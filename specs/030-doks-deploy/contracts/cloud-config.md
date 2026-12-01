@@ -16,6 +16,9 @@
 | `CTX_CLOUD_REGISTRY` | 是 | `registry.digitalocean.com/<名称>` | 非空 | 镜像仓库 |
 | `CTX_CLOUD_REGISTRY_READ_TOKEN` | 是 | DO 只读令牌 | 非空，输出中不回显 | 集群拉取 Secret `docr-pull` |
 | `CTX_CLOUD_REGISTRY_WRITE_TOKEN` | 是（用 `cloud-build` 时） | DO 读写令牌 | 同上 | BuildKit 推送 |
+| `CTX_CLOUD_POOL_DRIVER` | 否（R1） | `doks` | 为空或 `tools/cloud/pool/<值>.sh` 存在 | 节点池驱动：启停时开放 / 关闭弹性池（FR-039） |
+| `CTX_CLOUD_POOL_CLUSTER` | 配置驱动时是 | DOKS 集群名或 ID | 非空 | 驱动定位集群 |
+| `CTX_CLOUD_POOL_MAX` | 否 | `6`（默认） | 正整数 | 启动时弹性池自动扩缩上限 |
 | `MODEL_HOST` / `MODEL_NAME` / `MODEL_API_KEY` | 否 | 与 `.env.local` 相同 | — | AI 网关模型路由 |
 
 本地 `.env.local` 里的 `KEYCLOAK_PROVISIONER_*` 在云端不需要：自带 Keycloak 使用自动生成的管理员账号。`CONTEXTURE_BFF_CLIENT_SECRET` 和 `CONTEXTURE_OM_CLIENT_SECRET` 由 `secrets.sh` 自动生成并保存在集群中，不需要手工填写。

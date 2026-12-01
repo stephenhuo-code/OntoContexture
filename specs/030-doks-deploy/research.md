@@ -440,3 +440,31 @@ doctl v2.1.0、devspace v6.3.21、buildctl v0.34.1、jq 1.8.2（均发布满两�
 - `test_deploy.sh` 首轮重复部署时 DOKS 控制面接口断开（`Kubernetes cluster unreachable … EOF`），envoy-gateway、cert-manager 升级失败；重跑通过（326 秒）。
 - 005 e2e“US1 接入 MES 并首采”再次超时：Airflow 第一次尝试的任务 Pod 运行 26 秒后正常结束，调度器收到 `up_for_reschedule`，约 2 分钟后第二次尝试成功（04:39:25～04:42:35）。
   首次尝试的日志随 Pod 删除未保留，原因未定位；交负责人决定（acceptance.md A3）。
+
+## R20 停止后整个集群缩到 0（修订 R1，2026-12-01）
+
+- **实测现状（2026-12-01）**：开发机移到集群外的 droplet；`dev/devbox` 副本数 0；`primary-pool-1` 节点已销毁（DO 操作记录 09:04 UTC `destroy`）；
+  集群自动扩缩状态中两个节点组 `minSize: 0`、`maxSize: 0`，集群 0 节点；kube-system 的 `coredns`、`konnectivity-agent`、`hubble-relay`、`hubble-ui`
+  处于等待调度且未触发扩容。kube-system 中 `kube-dns`、`konnectivity-agent`、`cilium-operator` 有 PDB（`maxUnavailable: 1`）。
+- **官方文档**（docs.digitalocean.com，2026-12-01 查阅）：
+  - <https://docs.digitalocean.com/products/kubernetes/how-to/autoscale/>：最小节点数 “must be greater than or equal to `0`”；
+    “you can completely scale down all node pools of your cluster to zero nodes. To do this, set both the minimum and maximum nodes for each pool to zero.”
+    代价：“This leaves all workloads in a pending state because there are no nodes present in the cluster.” 缩容时自动扩缩 “respects” PDB，
+    并按 Kubernetes 的排空流程删除节点。
+  - <https://docs.digitalocean.com/products/kubernetes/how-to/add-node-pools/>：“A cluster requires at least one CPU node pool to run essential DOKS-managed workloads, such as CoreDNS.”
+  - <https://docs.digitalocean.com/products/kubernetes/details/limits/>：不支持 `kubectl delete node`，删除节点须用调整节点池大小或
+    `doctl kubernetes cluster node-pool delete-node`（默认先排空）。
+  - <https://docs.digitalocean.com/reference/doctl/reference/kubernetes/cluster/node-pool/update/>：`--auto-scale`、`--min-nodes`、`--max-nodes`；
+    API 字段 `auto_scale`、`min_nodes`、`max_nodes`（值为 0 时 doctl 的 JSON 输出省略该字段，本机 doctl v2.1.0 实测）。
+  - 文档**未说明**：把上限调到当前节点数以下时 DOKS 是否主动回收多余节点，以及集群自动扩缩是否因 kube-system Pod 拒绝回收节点。由实施记录实测。
+- **Decision**：
+  - 新增可选的节点池驱动（FR-039）：`CTX_CLOUD_POOL_DRIVER=doks` 时加载 `tools/cloud/pool/doks.sh`，提供 `ctx_pool_open` / `ctx_pool_close` /
+    `ctx_pool_max` / `ctx_pool_delete_node`；`doctl` 只出现在该文件中。DOKS 节点的 `doks.digitalocean.com/node-id` 标签即 `delete-node` 所需的节点 ID。
+    未配置驱动时为空实现，启停行为与修订前一致（例如阿里云 029 可另写驱动或不配置）。
+  - 停止（FR-040）：原流程停完织境负载后，若弹性池节点上没有“非织境、非 kube-system、非 DaemonSet”的 Pod，则 `ctx_pool_close`（上下限 0），
+    等待节点释放；超过 `CTX_LC_DELETE_AFTER`（默认 300 秒）仍有节点，则对每个剩余弹性池节点执行一次 `delete-node`（默认排空），继续等待至 0 或超时。
+    有外部负载时不关闭弹性池，沿用原超时报告。
+  - 启动 / 部署（FR-041）：`ctx_lc_resume` 开头 `ctx_pool_open`（0～`CTX_CLOUD_POOL_MAX`，默认 6）。
+  - 关闭时的保护（FR-042）：`ctx_require_pool_open`，用于工具箱、集群内构建与开发模式入口。
+- **Alternatives considered**：保留一个固定小节点承载系统组件（方案 A，费用约每月一个最小节点，负责人未选）；
+  只关闭弹性池而不删节点（文档未保证会回收，实测见下）；停止后手动在控制台删节点（方案 C，负责人未选）。

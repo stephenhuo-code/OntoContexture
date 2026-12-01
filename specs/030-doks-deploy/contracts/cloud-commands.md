@@ -8,6 +8,8 @@
 
 - 日志写入 `~/.cache/contexture/logs/`（持久卷），不写 `/tmp`；开发机重建后，被中断的命令再次执行即可收敛，残留的工具箱 / 构建 Pod 由下次同类命令或 `cloud-stop` 清理（research R18）。
 
+配置了节点池驱动且弹性池已关闭（上限 0）时，`cloud-lint`、`cloud-test`、`cloud-e2e`、`cloud-seed`、`cloud-mock-data`、`cloud-dev-metadata(-remove)`、`cloud-build`、`cloud-dev` 以退出码 2 拒绝，提示先执行 `make cloud-start`（FR-042）。
+
 退出码：`0` 成功；`1` 执行失败（如冒烟测试、测试、构建失败）；`2` 配置或前置条件不满足；`3` 未确认；`4` 超时（如等待节点释放）。
 
 | 命令 | 参数（make 变量） | 行为 | 需确认 | 对应需求 |
@@ -15,9 +17,9 @@
 | `cloud-tools` | — | 按 `tools/cloud/tools.lock` 把工具（含 jq）装到 `~/.local/bin`，并核对 SHA256；已装且版本一致的跳过；检查 git / curl / openssl / tar 是否存在 | 否 | FR-031 |
 | `cloud-deploy` | `VERSION=git-<sha>`（默认取状态记录中的稳定版本；首次部署必填） | 生成缺失的 Secret → 用 helmfile 同步 `cloud` 环境 → 执行 OM 本体配置（工具箱）→ 冒烟测试 → 更新状态记录 → 输出访问地址、LB IP 与 DNS 记录 | 处于开发模式时需要 | FR-002～FR-010、FR-019～FR-021、FR-024、FR-028 |
 | `cloud-info` | — | 输出各组件地址、登录方式与凭证所在 Secret 的名字和键（不输出值） | 否 | FR-029 |
-| `cloud-status` | — | 输出运行状态（运行中 / 已停止 / 部分运行）、是否处于开发模式、稳定版本（来源、提交、是否含未提交改动）、弹性池节点数、不在弹性池上的织境 Pod | 否 | FR-036、R7 |
-| `cloud-stop` | `TIMEOUT=25m` | 见 research R13；结束时输出弹性池节点数 | 有开发模式、构建或测试在运行时需要 | FR-032、FR-033、FR-035、FR-038 |
-| `cloud-start` | `TIMEOUT=30m` | 见 research R13；bff / web 恢复为稳定版本；证书 Ready 且冒烟测试通过后输出访问地址 | 否 | FR-034、FR-035 |
+| `cloud-status` | — | 输出运行状态（运行中 / 已停止 / 部分运行）、是否处于开发模式、稳定版本（来源、提交、是否含未提交改动）、弹性池节点数、弹性池上限（配置驱动时，R1）、不在弹性池上的织境 Pod | 否 | FR-036、FR-042、R7 |
+| `cloud-stop` | `TIMEOUT=25m` | 见 research R13；配置驱动时关闭弹性池（上限 0），宽限期后删除剩余弹性池节点（research R20）；结束时输出弹性池节点数 | 有开发模式、构建或测试在运行时需要 | FR-032、FR-033、FR-035、FR-038、FR-040 |
+| `cloud-start` | `TIMEOUT=30m` | 见 research R13；配置驱动时先开放弹性池（0～上限，`cloud-deploy` 同）；bff / web 恢复为稳定版本；证书 Ready 且冒烟测试通过后输出访问地址 | 否 | FR-034、FR-035、FR-041 |
 | `cloud-dev` | `TARGET=bff\|web\|all`（默认 all） | 开发模式，前台持续运行并显示日志；退出或中断时恢复为稳定版本 | 否 | FR-011～FR-014 |
 | `cloud-dev-reset` | — | 开发模式异常退出（含开发机重建）后，把 bff / web 恢复为稳定版本 | 否 | FR-012 |
 | `cloud-build` | `TARGET=bff\|web\|all`；`--dev` / `--toolbox`（构建开发或工具箱镜像，不部署） | 基于当前工作区在集群内构建并推送；默认部署到环境，并成为稳定版本 | 否 | FR-022 |
