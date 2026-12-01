@@ -461,10 +461,20 @@ doctl v2.1.0、devspace v6.3.21、buildctl v0.34.1、jq 1.8.2（均发布满两�
   - 新增可选的节点池驱动（FR-039）：`CTX_CLOUD_POOL_DRIVER=doks` 时加载 `tools/cloud/pool/doks.sh`，提供 `ctx_pool_open` / `ctx_pool_close` /
     `ctx_pool_max` / `ctx_pool_delete_node`；`doctl` 只出现在该文件中。DOKS 节点的 `doks.digitalocean.com/node-id` 标签即 `delete-node` 所需的节点 ID。
     未配置驱动时为空实现，启停行为与修订前一致（例如阿里云 029 可另写驱动或不配置）。
-  - 停止（FR-040）：原流程停完织境负载后，若弹性池节点上没有“非织境、非 kube-system、非 DaemonSet”的 Pod，则 `ctx_pool_close`（上下限 0），
-    等待节点释放；超过 `CTX_LC_DELETE_AFTER`（默认 300 秒）仍有节点，则对每个剩余弹性池节点执行一次 `delete-node`（默认排空），继续等待至 0 或超时。
-    有外部负载时不关闭弹性池，沿用原超时报告。
+  - 停止（FR-040）：原流程停完织境负载后，若弹性池节点上没有“非织境、非 kube-system、非 DaemonSet”的 Pod，则 `ctx_pool_close`，
+    再等待节点释放至 0 或超时。有外部负载时不关闭弹性池，沿用原超时报告。
+    （初版设计为“先设上限 0，宽限期后再删节点”，实测被 DOKS 拒绝，见下方实施记录；`ctx_pool_close` 改为“压上限→删节点→上限 0”。）
   - 启动 / 部署（FR-041）：`ctx_lc_resume` 开头 `ctx_pool_open`（0～`CTX_CLOUD_POOL_MAX`，默认 6）。
   - 关闭时的保护（FR-042）：`ctx_require_pool_open`，用于工具箱、集群内构建与开发模式入口。
+
+## 实施记录：R20 集群缩到 0（T096，2026-12-01 实测）
+
+- **开放弹性池**：`cloud-start` 从 0 节点启动，上限改为 6 后自动扩缩扩到 6 个节点（kube-system 托管组件随之调度到弹性池），之后自动缩到 4～5 个。
+- **上限不能低于当前节点数**：在 5 个节点运行时执行 `node-pool update --max-nodes 0`，DO API 返回
+  `422 validation error: number of nodes out of min/max range`（request 6eb4c737-…）。初版 `cloud-stop` 因此在“关闭弹性池”一步失败（织境负载已停、PostgreSQL 已休眠）。
+- **delete-node 立即减少期望节点数**：`--max-nodes 5`（等于当前数，接受）→ `delete-node <id> --force` 后 `count` 立即由 5 变 4、该节点状态 `deleting`，命令 0.5 秒返回；
+  删除其余 4 个后 `count` 为 0，此时 `--max-nodes 0` 被接受。节点随后异步排空并删除。
+- **结论**：DOKS 关闭弹性池 = 上限压到当前期望数 → 逐个 `delete-node`（默认排空）→ 上限 0；若自动扩缩在此期间又加了节点导致上限 0 被拒，重读后重试（最多 5 次）。
+  停止流程中原先的“宽限期后删除”逻辑随之删除。
 - **Alternatives considered**：保留一个固定小节点承载系统组件（方案 A，费用约每月一个最小节点，负责人未选）；
   只关闭弹性池而不删节点（文档未保证会回收，实测见下）；停止后手动在控制台删节点（方案 C，负责人未选）。

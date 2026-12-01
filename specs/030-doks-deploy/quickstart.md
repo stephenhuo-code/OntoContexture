@@ -1,12 +1,14 @@
 # Quickstart: DOKS 云端开发与部署环境
 
-验证从零到可用的全过程。命令都在开发机 devbox-0 的仓库根目录执行。各命令的细节见 [contracts/cloud-commands.md](contracts/cloud-commands.md)。
+验证从零到可用的全过程。命令都在开发机的仓库根目录执行（修订 R1 起开发机为集群外的独立机器，经公网访问集群 API 与织境域名）。各命令的细节见 [contracts/cloud-commands.md](contracts/cloud-commands.md)。
 
 ## 前置条件
 
 1. `~/.kube/doks.yaml` 可用：`kubectl --kubeconfig ~/.kube/doks.yaml get nodes` 能列出节点。
 2. 已有自有域名，可以添加 DNS 记录；已开通 DOCR，并准备好只读和读写两个令牌。
 3. GitHub 仓库 Secret 中已设置 `DIGITALOCEAN_REGISTRY_TOKEN`（读写）。
+4. （修订 R1）`doctl auth init` 已完成，`.env.cloud` 中 `CTX_CLOUD_POOL_DRIVER=doks`、`CTX_CLOUD_POOL_CLUSTER=<集群名或 ID>`（`doctl kubernetes cluster list` 查看）。
+   kubeconfig 可用 `KUBECONFIG=~/.kube/doks.yaml doctl kubernetes cluster kubeconfig save <集群名>` 生成，再 `chmod 600 ~/.kube/doks.yaml`。
 
 ## 1. 准备
 
@@ -73,9 +75,10 @@ make cloud-status
 ## 8. 启停（US6）
 
 ```bash
-make cloud-stop     # 20 分钟内结束，显示弹性池节点数 0
-make cloud-status   # 已停止
-make cloud-start    # 30 分钟内结束，冒烟测试通过
+make cloud-stop     # 20 分钟内结束，显示“弹性池节点：0（弹性池已关闭…）”；配置驱动时整个集群 0 节点（修订 R1）
+make cloud-status   # 已停止；弹性池上限：0（已关闭）
+make cloud-lint     # 弹性池关闭时立即拒绝，提示先 make cloud-start（修订 R1）
+make cloud-start    # 先开放弹性池（0～6），30 分钟内结束，冒烟测试通过
 ```
 
 预期：启动后，停止前接入的数据源和元数据仍在，域名不变；停止期间访问域名返回 503。

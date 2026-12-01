@@ -447,5 +447,5 @@ Phase 1 Setup ──► Phase 2 Foundational
 - [X] T093 [R1] 测试（红）：`test_lifecycle.sh` 停止时关闭弹性池、宽限期后删除剩余节点、有外部负载时不关闭；启动 / resume 先开放弹性池；状态显示上限
 - [X] T094 [R1] 测试（红）：弹性池关闭时 `toolbox.sh` / `build.sh` / `dev.sh` 以退出码 2 拒绝
 - [X] T095 [R1] 实现（绿）：`common.sh`、`pool/doks.sh`、`lifecycle.sh`、`toolbox.sh`、`build.sh`、`dev.sh`、`.env.cloud.example`
-- [ ] T096 [R1] 集群验证：`cloud-start` → 冒烟测试 → `cloud-stop` → 集群 0 节点；记录耗时与“上限调为 0 是否自动回收节点”的实测结论（research R20 实施记录）
-- [ ] T097 [R1] 文档：quickstart、README、acceptance（修订 R1 验收步骤与自动化验证结果）
+- [X] T096 [R1] 集群验证：`cloud-start` → 冒烟测试 → `cloud-stop` → 集群 0 节点；记录耗时与“上限调为 0 是否自动回收节点”的实测结论（research R20 实施记录）
+- [X] T097 [R1] 文档：quickstart、README、acceptance（修订 R1 验收步骤与自动化验证结果）
