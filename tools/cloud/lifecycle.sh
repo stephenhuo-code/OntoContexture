@@ -4,6 +4,7 @@
 #       不删除持久卷、Secret 与配置；随后等待弹性池节点被集群自动扩缩释放。
 # 启动：逆序恢复，等待就绪与证书，运行冒烟测试。两者均可重复执行，并能从中途失败收敛到目标状态。
 # 只处理织境的 namespace，永不触碰 dev（devbox-0）与 kube-*。
+# 修订 R1：配置了节点池驱动时，停止后关闭弹性池（上限 0）并在宽限期后删除剩余弹性池节点，使整个集群缩到 0；启动前重新开放弹性池。
 # 用法：tools/cloud/lifecycle.sh <stop|start|status|resume>（resume：只恢复不等待，供 cloud-deploy 使用）
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$HERE/deploy.sh"
@@ -95,6 +96,14 @@ ctx_lc_blockers() {  # 仍在弹性池节点上、不属于 DaemonSet 的 Pod
   done
 }
 
+# 弹性池节点上不属于织境、也不属于 kube-system 的非 DaemonSet Pod：有则不能关闭弹性池（R1，FR-040）
+CTX_LC_OWN_NS=(kube-system cnpg-system cert-manager doris-system envoy-gateway-system)
+ctx_lc_foreign_blockers() {
+  local own
+  own="^($(IFS='|'; echo "${CTX_LC_OWN_NS[*]}|${CTX_LC_WORKLOAD_NS[*]}"))	"
+  ctx_lc_blockers | grep -vE "$own" | grep . || true
+}
+
 ctx_lc_busy() {  # 正在运行的集群内测试或构建（FR-038）
   ctx_kubectl -n contexture-ci get pod contexture-toolbox --ignore-not-found -o name 2>/dev/null
   ctx_kubectl -n contexture-build get pods -l app.kubernetes.io/name=buildkitd -o name 2>/dev/null
@@ -125,11 +134,33 @@ ctx_lc_stop() {
   ctx_lc_stop_ns cnpg-system
   ctx_lc_stop_ns cert-manager
 
+  local closed=0 foreign
+  if ctx_pool_enabled; then
+    foreign=$(ctx_lc_foreign_blockers)
+    if [[ -z $foreign ]]; then
+      ctx_log "关闭弹性池 ${CTX_CLOUD_NODE_POOL:-}（自动扩缩上限 0，整个集群缩到 0 节点）"
+      ctx_pool_close || ctx_die "$CTX_EXIT_FAILED" "关闭弹性池失败"
+      closed=1
+    else
+      echo "弹性池节点上有不属于织境的工作负载，不关闭弹性池："
+      sed 's/^/  /' <<< "$foreign"
+    fi
+  fi
+
   ctx_log "等待弹性池释放节点（集群自动扩缩通常在约 10 分钟后回收闲置节点）"
-  local timeout=${CTX_LC_TIMEOUT:-1500} poll=${CTX_LC_POLL:-30} waited=0 nodes
+  local timeout=${CTX_LC_TIMEOUT:-1500} poll=${CTX_LC_POLL:-30} waited=0 nodes deleted=0 node
   while :; do
     nodes=$(ctx_lc_pool_nodes)
     [[ $nodes -le ${CTX_LC_MIN_NODES:-0} ]] && break
+    # 只剩 kube-system 托管组件时集群自动扩缩不回收最后的节点（R20）：宽限期后经驱动排空并删除
+    if [[ $closed == 1 && $deleted == 0 ]] && (( waited >= ${CTX_LC_DELETE_AFTER:-300} )) && [[ -z $(ctx_lc_foreign_blockers) ]]; then
+      echo "宽限期已过，删除剩余的弹性池节点（先排空）"
+      for node in $(ctx_kubectl get nodes -l "$CTX_CLOUD_NODE_LABEL=$CTX_CLOUD_NODE_POOL" -o name 2>/dev/null); do
+        ctx_pool_delete_node "${node#*/}" >/dev/null || echo "  删除节点 ${node#*/} 失败，继续等待"
+      done
+      deleted=1
+      continue
+    fi
     if (( waited >= timeout )); then
       echo "超过 ${timeout} 秒弹性池仍有 $nodes 个节点；以下 Pod 阻止了释放："
       ctx_lc_blockers | sed 's/^/  /'
@@ -137,7 +168,7 @@ ctx_lc_stop() {
     fi
     sleep "$poll"; waited=$((waited + poll))
   done
-  echo "已停止；弹性池节点：$nodes"
+  echo "已停止；弹性池节点：$nodes$([[ $closed == 1 ]] && echo "（弹性池已关闭，上限 0；执行 make cloud-start 重新开放）")"
   ctx_state_set lifecycle.state=stopped
 }
 
@@ -154,6 +185,10 @@ ctx_lc_wait_ready() {
 
 # 只恢复、不等待（cloud-start 与 cloud-deploy 共用；幂等，未停止时不改变副本数）
 ctx_lc_resume() {
+  if ctx_pool_enabled; then
+    ctx_log "开放弹性池 ${CTX_CLOUD_NODE_POOL:-}（自动扩缩 0～${CTX_CLOUD_POOL_MAX:-6}）"
+    ctx_pool_open || { echo "错误：开放弹性池失败" >&2; return 1; }
+  fi
   ctx_log "恢复控制器与数据库"
   ctx_lc_start_ns cnpg-system
   ctx_lc_start_ns cert-manager
@@ -216,6 +251,14 @@ ctx_lc_status() {
 稳定版本：bff/web $(ctx_state_get stableVersion.bffTag)（来源：$source；含未提交改动：$(ctx_state_get stableVersion.dirty)）
 弹性池节点：$(ctx_lc_pool_nodes)
 STATUS
+  if ctx_pool_enabled; then
+    local max; max=$(ctx_pool_max 2>/dev/null) || max=
+    case $max in
+      '') echo "弹性池上限：无法读取" ;;
+      0) echo "弹性池上限：0（已关闭）" ;;
+      *) echo "弹性池上限：$max（已开放）" ;;
+    esac
+  fi
   local off residue
   off=$(ctx_kubectl get pods -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.nodeName}{"\n"}{end}' 2>/dev/null |
     grep -E "^($(IFS='|'; echo "${CTX_LC_WORKLOAD_NS[*]}"))/" |
