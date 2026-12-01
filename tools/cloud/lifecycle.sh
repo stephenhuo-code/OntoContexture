@@ -4,7 +4,7 @@
 #       不删除持久卷、Secret 与配置；随后等待弹性池节点被集群自动扩缩释放。
 # 启动：逆序恢复，等待就绪与证书，运行冒烟测试。两者均可重复执行，并能从中途失败收敛到目标状态。
 # 只处理织境的 namespace，永不触碰 dev（devbox-0）与 kube-*。
-# 修订 R1：配置了节点池驱动时，停止后关闭弹性池（上限 0）并在宽限期后删除剩余弹性池节点，使整个集群缩到 0；启动前重新开放弹性池。
+# 修订 R1：配置了节点池驱动时，停止后关闭弹性池（上限 0，驱动删除剩余弹性池节点），使整个集群缩到 0；启动前重新开放弹性池。
 # 用法：tools/cloud/lifecycle.sh <stop|start|status|resume>（resume：只恢复不等待，供 cloud-deploy 使用）
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$HERE/deploy.sh"
@@ -138,7 +138,7 @@ ctx_lc_stop() {
   if ctx_pool_enabled; then
     foreign=$(ctx_lc_foreign_blockers)
     if [[ -z $foreign ]]; then
-      ctx_log "关闭弹性池 ${CTX_CLOUD_NODE_POOL:-}（自动扩缩上限 0，整个集群缩到 0 节点）"
+      ctx_log "关闭弹性池 ${CTX_CLOUD_NODE_POOL:-}（自动扩缩上限 0，排空并删除剩余节点，整个集群缩到 0 节点）"
       ctx_pool_close || ctx_die "$CTX_EXIT_FAILED" "关闭弹性池失败"
       closed=1
     else
@@ -147,20 +147,11 @@ ctx_lc_stop() {
     fi
   fi
 
-  ctx_log "等待弹性池释放节点（集群自动扩缩通常在约 10 分钟后回收闲置节点）"
-  local timeout=${CTX_LC_TIMEOUT:-1500} poll=${CTX_LC_POLL:-30} waited=0 nodes deleted=0 node
+  ctx_log "等待弹性池释放节点$([[ $closed == 1 ]] && echo "（节点排空并删除）" || echo "（集群自动扩缩通常在约 10 分钟后回收闲置节点）")"
+  local timeout=${CTX_LC_TIMEOUT:-1500} poll=${CTX_LC_POLL:-30} waited=0 nodes
   while :; do
     nodes=$(ctx_lc_pool_nodes)
     [[ $nodes -le ${CTX_LC_MIN_NODES:-0} ]] && break
-    # 只剩 kube-system 托管组件时集群自动扩缩不回收最后的节点（R20）：宽限期后经驱动排空并删除
-    if [[ $closed == 1 && $deleted == 0 ]] && (( waited >= ${CTX_LC_DELETE_AFTER:-300} )) && [[ -z $(ctx_lc_foreign_blockers) ]]; then
-      echo "宽限期已过，删除剩余的弹性池节点（先排空）"
-      for node in $(ctx_kubectl get nodes -l "$CTX_CLOUD_NODE_LABEL=$CTX_CLOUD_NODE_POOL" -o name 2>/dev/null); do
-        ctx_pool_delete_node "${node#*/}" >/dev/null || echo "  删除节点 ${node#*/} 失败，继续等待"
-      done
-      deleted=1
-      continue
-    fi
     if (( waited >= timeout )); then
       echo "超过 ${timeout} 秒弹性池仍有 $nodes 个节点；以下 Pod 阻止了释放："
       ctx_lc_blockers | sed 's/^/  /'

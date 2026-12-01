@@ -64,9 +64,8 @@ ctx_load_config() {
 # ---------- 节点池驱动（030 修订 R1，FR-039～FR-042、research R20） ----------
 # 云厂商专用的节点池调用只放在 tools/cloud/pool/<驱动>.sh；未配置驱动时以下为空实现，启停行为与修订前一致。
 ctx_pool_open() { :; }          # 开放弹性池：自动扩缩 0～CTX_CLOUD_POOL_MAX
-ctx_pool_close() { :; }         # 关闭弹性池：自动扩缩上限 0
+ctx_pool_close() { :; }         # 关闭弹性池：自动扩缩上限 0，并删除（先排空）弹性池中剩余的节点
 ctx_pool_max() { echo ""; }     # 当前自动扩缩上限
-ctx_pool_delete_node() { return 1; }   # ctx_pool_delete_node <节点名>：排空并删除一个弹性池节点
 ctx_pool_enabled() { [[ -n ${CTX_CLOUD_POOL_DRIVER:-} ]]; }
 
 ctx_pool_load_config() {
