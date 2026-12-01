@@ -87,3 +87,54 @@ test_confirm_requires_yes() {
   CONFIRM=yes ctx_confirm "删除" </dev/null
   CONFIRM= assert_status 3 ctx_confirm "删除"
 }
+
+# T092（030 修订 R1）：节点池驱动配置（FR-039）
+test_pool_driver_defaults_to_none_with_no_op_hooks() {
+  local d; d=$(tmpdir)
+  ctx_load_config "$(write_env "$d")"
+  assert_eq 6 "$CTX_CLOUD_POOL_MAX" "上限默认值"
+  ctx_pool_enabled && fail "未配置驱动时不应启用"
+  ctx_pool_open || fail "未配置驱动时 open 为空操作"
+  ctx_pool_close || fail "未配置驱动时 close 为空操作"
+  ctx_require_pool_open || fail "未配置驱动时不应拦截命令"
+}
+
+test_pool_driver_doks_loads_driver() {
+  local d; d=$(tmpdir)
+  ctx_load_config "$(write_env "$d" CTX_CLOUD_POOL_DRIVER=doks CTX_CLOUD_POOL_CLUSTER=my-cluster CTX_CLOUD_POOL_MAX=4)"
+  ctx_pool_enabled || fail "应启用驱动"
+  assert_eq 4 "$CTX_CLOUD_POOL_MAX"
+  assert_contains "$(declare -f ctx_pool_close)" "doctl"
+}
+
+test_unknown_pool_driver_exits_2() {
+  local d; d=$(tmpdir)
+  assert_status 2 ctx_load_config "$(write_env "$d" CTX_CLOUD_POOL_DRIVER=nope CTX_CLOUD_POOL_CLUSTER=c)"
+  assert_contains "$OUTPUT" CTX_CLOUD_POOL_DRIVER
+  assert_status 2 ctx_load_config "$(write_env "$d" 'CTX_CLOUD_POOL_DRIVER=../common' CTX_CLOUD_POOL_CLUSTER=c)"
+}
+
+test_pool_driver_requires_cluster() {
+  local d; d=$(tmpdir)
+  assert_status 2 ctx_load_config "$(write_env "$d" CTX_CLOUD_POOL_DRIVER=doks)"
+  assert_contains "$OUTPUT" CTX_CLOUD_POOL_CLUSTER
+}
+
+test_pool_max_must_be_positive_integer() {
+  local d v; d=$(tmpdir)
+  for v in 0 -1 abc 1.5; do
+    assert_status 2 ctx_load_config "$(write_env "$d" CTX_CLOUD_POOL_MAX=$v)"
+    assert_contains "$OUTPUT" CTX_CLOUD_POOL_MAX
+  done
+}
+
+test_require_pool_open_refuses_when_pool_closed() {
+  CTX_CLOUD_POOL_DRIVER=doks
+  ctx_pool_max() { echo 0; }
+  assert_status 2 ctx_require_pool_open
+  assert_contains "$OUTPUT" "make cloud-start"
+  ctx_pool_max() { echo 6; }
+  ctx_require_pool_open || fail "已开放时不应拦截"
+  ctx_pool_max() { return 1; }
+  assert_status 2 ctx_require_pool_open
+}
