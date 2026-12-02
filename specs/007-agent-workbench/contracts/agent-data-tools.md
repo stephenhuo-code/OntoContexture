@@ -63,7 +63,7 @@
 - 令牌的 `azp` 必须等于 `contexture-agent-default`，或其他已登记的 Agent 客户端。
 - 受众必须是 `contexture-ai-gateway`。
 
-规则写成 CEL。平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则放在 `deploy/components/ai-gateway/config/config.yaml`，由 `deploy/components/ai-gateway/tests/test_policies.py` 断言；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则放在 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵由 `testdata/tests/` 断言。
+规则写成 CEL。平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则放在 `deploy/components/ai-gateway/config/config.yaml`，由 `deploy/components/ai-gateway/tests/test_policies.py` 断言；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则放在 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵由 `testdata/tests/cluster/` 断言。
 
 ## 5. 返回与截断
 
@@ -74,7 +74,7 @@
 ## 6. 契约测试
 
 - `deploy/components/mcp-toolbox/tests/`：平台工具一条真实数据库调用（cluster 标记）；默认配置中不含测试库的名称、地址或账号。
-- `testdata/tests/`：测试环境的每个 `*_sql` 工具一条真实数据库调用（cluster 标记）。
+- `testdata/tests/cluster/`：测试环境的每个 `*_sql` 工具一条真实数据库调用（cluster 标记）。
 - 写语句（INSERT / UPDATE / DELETE / DDL）经任一 `*_sql` 工具执行，必须失败。
 - 超过 30 秒的查询必须被取消。
 - 取数结果与只读账号直接执行同一语句的结果一致（SC-010）。

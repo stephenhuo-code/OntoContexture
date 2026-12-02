@@ -122,7 +122,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [ ] T047 [P] [US1] 测试（Red）：`services/bff/tests/unit/test_assistant_api.py`——`POST /bff/v1/assistant/sessions`、`POST …/messages`（带 / 不带 context，按 T044 拼装正文）、`GET …/items`（返回 `page_context` 与 `user_text`）、`GET …/stream`；未登录返回 401；`require_web_context` 生效（FR-004、FR-006、FR-007）
 - [ ] T048 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-assistant.test.tsx`——顶栏「页面助手」开关与摘要面板「就此资产提问」打开侧栏，助手打开时替代摘要面板位置；输入区「发送时附带：〈类型〉〈名称〉〈FQN〉」可移除和恢复；未选中资产时提示不附带；用户消息显示发送时上下文；切换资产后历史消息不变；Enter 发送、Shift+Enter 换行（spec 界面基线第 2–3 条、FR-001、FR-006、FR-007）
 - [ ] T049 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-tool-sources.test.tsx`——工具调用块显示名称、状态（进行中 / 完成 / 失败 / 已取消）、参数与调用身份；来源区按工具调用推导资产名、FQN、读取时间，点击跳转 `/assets` 并选中（FR-008）
-- [ ] T050 [P] [US1] 集成测试（cluster，Red）：`services/bff/tests/integration/test_assistant_om_cluster.py`——以 engineer1 就一张 OM 表提问，回答中的字段与 OM `GET /api/v1/tables/name/{fqn}` 一致，items 中有 OM MCP `get_entity_details` 调用且参数为该 FQN；修改该表描述后再问，回答随之变化（SC-001）
+- [ ] T050 [P] [US1] 集成测试（cluster，Red）：`services/bff/tests/integration/test_assistant_om_cluster.py`——以 engineer1 就一张 OM 表提问，回答中的字段与 OM `GET /api/v1/tables/name/{fqn}` 一致，items 中有 OM MCP `get_entity_details` 调用且参数为该 FQN；修改该表描述后再问，回答随之变化（SC-001）；就一个在 OM 中有血缘的资产提问，items 中有 `get_entity_lineage` 调用，结果适配为血缘子图且节点与 OM `GET /api/v1/lineage/{entity}/name/{fqn}` 一致（SC-007）
 
 ### Implementation for User Story 1
 
@@ -169,9 +169,9 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T065 [P] [US3] 测试（Red）：`deploy/components/mcp-toolbox/tests/test_agent_tools.py`（cluster）——`contracts/agent-data-tools.md` §2 的每个工具对真实数据库调用成功，结果与只读账号直接执行同一语句一致（SC-010）；四个 `*_sql` 工具执行 INSERT、UPDATE、DELETE、CREATE 均失败且数据无变化（FR-037）；超过 30 秒的查询被取消；返回超过 1000 行时实际返回 1001 行用于截断判定（FR-036）
-- [ ] T066 [P] [US3] 测试（Red）：扩展 `deploy/components/ai-gateway/tests/test_policies.py`，按 T005 确认的「角色 × 工具」矩阵逐项断言允许 / 拒绝；拒绝也写入访问日志
-- [ ] T067 [P] [US3] 测试（Red）：`testdata/tests/test_agent_readonly_accounts.py`——MES / QMS 只读查询账号只有 SELECT，限制设置生效（`max_execution_time`、`statement_timeout`、`default_transaction_read_only`）；Doris 账号 `query_timeout=30`、`sql_select_limit=1001`
+- [ ] T065 [P] [US3] 测试（Red），按 `contracts/agent-data-tools.md` §0 分层（宪法 VIII）：平台工具（`list_objects`、`doris_ctx_sql`）在 `deploy/components/mcp-toolbox/tests/test_agent_tools.py`（cluster），并断言默认配置不含测试库的名称、地址或账号；测试环境工具（`doris_dw_sql`、`mes_sql`、`qms_sql`）在 `testdata/tests/cluster/test_agent_data_tools.py`。每个工具对真实数据库调用成功，结果与只读账号直接执行同一语句一致（SC-010）；四个 `*_sql` 工具执行 INSERT、UPDATE、DELETE、CREATE 均失败且数据无变化（FR-037）；超过 30 秒的查询被取消；返回超过 1000 行时实际返回 1001 行用于截断判定（FR-036）
+- [ ] T066 [P] [US3] 测试（Red）：`deploy/components/ai-gateway/tests/test_policies.py` 只断言平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的角色规则；T005 确认的完整「角色 × 工具」矩阵（含 `doris_dw_sql`、`mes_sql`、`qms_sql`）放在 `testdata/tests/cluster/test_agent_role_matrix.py`，逐项断言允许 / 拒绝；拒绝也写入访问日志
+- [ ] T067 [P] [US3] 测试（Red）：`testdata/tests/cluster/test_agent_readonly_accounts.py`——MES / QMS 只读查询账号只有 SELECT，限制设置生效（`max_execution_time`、`statement_timeout`、`default_transaction_read_only`）；Doris 账号 `query_timeout=30`、`sql_select_limit=1001`
 - [ ] T068 [P] [US3] 测试（Red）：`services/bff/tests/unit/test_audit_sync.py`——按 `contracts/audit-to-om.md` §2 把网关审计行映射为 `mcpExecution`（必填 `server`、`serverId`、`timestamp`、`status`；`executedBy` 格式；SQL 截断到 2000 字符；`metadata.audit_key = <trace_id>:<序号>`）；只同步 toolbox 后端；按 audit_key 幂等；日志后端或 OM 不可用时以非零退出并输出告警日志
 - [ ] T069 [P] [US3] 测试（Red）：`apps/web/src/__tests__/agent-results-table.test.tsx`——Toolbox 输出（每行一个 JSON 文本块）适配为 `result-types` 的 table；1001 行时只显示前 1000 行并提示「已达行数上限」；来源区显示数据源、表、行数、查询时间与审计编号（trace_id）；查询失败（超时、只读拒绝、无权限）显示真实错误，不显示部分结果（FR-039）
 - [ ] T070 [US3] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_data_cluster.py`——engineer1 与 admin1 各提一个 MES 统计、一个 QMS 问题、一个 Doris 明细；结果与直接查询一致；按规则无权的一方被拒且无数据；2 分钟内在 OM `GET /api/v1/mcpExecutions` 按 trace_id 查到记录（SC-010、SC-011）
@@ -197,7 +197,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T077 [P] [US4] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_security_cluster.py`——engineer1 的会话 ID 由 admin1 经代理与助手接口访问（列表、读取、发送、流）全部拒绝；伪造 `X-Forwarded-Email` 无效；直接请求 Omnigent 的拒绝清单与分享接口返回 403；退出后旧 Cookie 的请求返回 401，进行中的 MCP 调用因主体令牌接口返回 401 而失败（FR-018、FR-021、FR-022、FR-023）
+- [ ] T077 [P] [US4] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_security_cluster.py`——engineer1 的会话 ID 由 admin1 经代理与助手接口访问（列表、读取、发送、流）全部拒绝；伪造 `X-Forwarded-Email` 无效；直接请求 Omnigent 的拒绝清单与分享接口返回 403；退出后旧 Cookie 的请求返回 401，进行中的 MCP 调用因主体令牌接口返回 401 而失败；在 Keycloak 中移除 engineer1 的某角色后，新委托令牌生效时网关按新角色拒绝（spec 边界情况「角色变更」）（FR-018、FR-021、FR-022、FR-023）
 - [ ] T078 [P] [US4] 测试（Red）：`apps/web/src/__tests__/agent-auth-states.test.tsx`——收到 `auth.session_expired` 时显示「登录已过期」与「重新登录」，会话与消息保留；切换账号或退出时清空 agent 相关 react-query 缓存与助手状态（FR-015、FR-020）
 - [ ] T079 [P] [US4] 测试（Red）：`services/bff/tests/integration/test_agent_audit_cluster.py`——每次 OM MCP 与 Toolbox 调用在网关访问日志中可按人、Agent、trace_id 查到（SC-006、FR-024）
 
@@ -253,10 +253,10 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 ## Phase 10: Polish & Cross-Cutting Concerns
 
 - [ ] T095 [P] 文档：`docs/architecture/platform-architecture.md`（Omnigent 与云端沙箱、BFF 代理、取数链路、审计同步）、`README.md` 组件清单、`third_party/omnigent/UPSTREAM.yaml`（image_version 与 patches）、ADR-0002 / ADR-0003 补充 007 落地说明
-- [ ] T096 [P] 原型同步：按实现中确认的 Agent 名称、角色规则与查询清单更新 `prototype/index.html` 与 `prototype/README.md` 的示例说明（示例仍标注为示例）
+- [ ] T096 [P] 原型同步：按实现中确认的 Agent 名称与角色规则更新 `prototype/index.html` 与 `prototype/README.md` 的示例说明（示例仍标注为示例）
 - [ ] T097 `make lint`、`make test`、`pnpm --filter @contexture/web test`、`make coverage-check DIFF_BASE=main`（新增与修改代码行覆盖率 ≥ 80%）、`make components-check`、`make patches-check` 全部通过
 - [ ] T098 云端全量验证：`make cloud-deploy`（用流水线基于指定提交构建的镜像，宪法部署约束）、`make cloud-test`、`make cloud-e2e`、各组件 `smoke.sh` 通过；结果与失败原因如实记录
-- [ ] T099 编写 `specs/007-agent-workbench/acceptance.md`：前置条件与数据准备、预计用时、逐步操作（quickstart 场景 1–12，命令可直接复制）、每步预期、与用户故事和成功标准的对应、开发方自动化验证结果、已知限制（工作台英文界面；上游入口可见但服务端拒绝；工作台内不渲染织境组件；授权只到角色级；审计同步到 OM 有分钟级延迟；沙箱冷启动时间；对公网开放组件与测试账号的风险）、验收记录表
+- [ ] T099 编写 `specs/007-agent-workbench/acceptance.md`：前置条件与数据准备、预计用时、逐步操作（quickstart 场景 1–12，命令可直接复制）、每步预期、与用户故事和成功标准的对应、开发方自动化验证结果、已知限制（工作台英文界面；上游入口可见但服务端拒绝；工作台内不渲染织境组件；授权只到角色级；Doris 不使用专用资源组；审计同步到 OM 有分钟级延迟；沙箱冷启动时间；对公网开放组件与测试账号的风险）、验收记录表
 - [ ] T100 验收前确认集群状态与费用：记录本特性新增的云资源（每个活跃会话一个 runner Pod）；验收结束提醒负责人执行 `make cloud-stop CONFIRM=yes`
 
 ---
