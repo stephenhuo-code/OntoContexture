@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>007 Agent 工作台与页面助手 · 高保真原型</title>
+    <style>
+      :root {
+        --ctx-primary: #2563eb;
+        --ctx-primary-hover: #1d4ed8;
+        --ctx-ink: #172338;
+        --ctx-muted: #627087;
+        --ctx-border: #dfe5ee;
+        --ctx-surface: #ffffff;
+        --ctx-background: #f4f6fa;
+        --ctx-radius: 12px;
+        --ctx-ok: #15803d;
+        --ctx-warn: #b45309;
+        --ctx-danger: #b42318;
+        --ctx-font: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+        --ctx-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+        /* Omnigent 默认（浅色）示意色，仅用于嵌入区域 */
+        --om-bg: #fbfbfa;
+        --om-side: #f4f4f2;
+        --om-ink: #1c1c1a;
+        --om-muted: #74746e;
+        --om-border: #e4e4df;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { margin: 0; color: var(--ctx-ink); font-family: var(--ctx-font); background: var(--ctx-background); font-size: 14px; line-height: 1.55; }
+      button { font-family: inherit; }
+      a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--ctx-primary); outline-offset: 2px; }
+      code, .mono { font-family: var(--ctx-mono); font-size: 12px; }
+
+      /* ── 原型评审工具栏（不进入生产） ── */
+      .proto-banner { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; padding: 6px 14px; background: #172338; color: #e2e8f0; font-size: 12px; border-bottom: 1px solid #2b3b55; }
+      .proto-tag { background: #2563eb; color: #fff; font-weight: 600; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+      .proto-note { color: #94a3b8; }
+      .proto-presets { display: flex; gap: 5px; flex-wrap: wrap; }
+      .proto-btn { border: 1px solid #334155; background: #1e293b; color: #e2e8f0; border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
+      .proto-btn:hover { background: #334155; }
+      .proto-btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 600; }
+      .proto-btn.decide { border-color: #a16207; color: #fde68a; }
+      .proto-caption { width: 100%; color: #cbd5e1; padding: 2px 0 0; }
+      .proto-caption b { color: #fff; }
+
+      /* ── 织境外壳（对齐 apps/web 与 006 原型） ── */
+      .app-shell { display: flex; height: calc(100dvh - var(--banner-h, 64px)); overflow: hidden; }
+      .primary-rail { flex: 0 0 76px; background: linear-gradient(180deg, #f3f6fe 0%, #e8eefc 100%); border-right: 1px solid #dfe6f5; display: flex; flex-direction: column; align-items: center; padding: 18px 10px; gap: 16px; }
+      .brand { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, #3b82f6 0%, #4f46e5 100%); box-shadow: 0 8px 18px #3b5bdb40; color: #fff; }
+      .brand svg { width: 28px; height: 28px; stroke-width: 1.8; }
+      .rail-divider { width: 28px; height: 2px; border-radius: 1px; background: #d5ddef; }
+      .primary-rail nav { display: flex; flex-direction: column; gap: 14px; }
+      .primary-link { position: relative; display: grid; place-items: center; color: #4b5b74; width: 50px; height: 50px; border-radius: 14px; border: 1px solid transparent; cursor: pointer; background: transparent; }
+      .primary-link svg { width: 26px; height: 26px; }
+      .primary-link:hover { background: #ffffffa8; color: var(--ctx-primary); }
+      .primary-link[aria-current="page"] { background: #fff; border-color: #cfdcf8; color: var(--ctx-primary); box-shadow: 0 4px 12px #2f5bd51a; }
+      .primary-link[aria-current="page"]::before { content: ""; position: absolute; left: -11px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ctx-primary); }
+      .primary-link .tip { position: absolute; left: 58px; white-space: nowrap; background: #172338; color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 30; }
+      .primary-link:hover .tip { opacity: 1; }
+      .rail-caption { margin-top: auto; font-size: 13px; color: #4b5b74; font-weight: 500; }
+
+      .secondary-rail { flex: 0 0 236px; background: var(--ctx-surface); border-right: 1px solid var(--ctx-border); padding: 0 12px 16px; display: flex; flex-direction: column; overflow-y: auto; }
+      .module-label { flex: 0 0 64px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; border-bottom: 1px solid var(--ctx-border); margin: 0 -12px 10px; padding: 0 18px; }
+      .module-label svg { width: 22px; height: 22px; color: var(--ctx-primary); }
+      .tree-row { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 9px; color: #344256; font-size: 13.5px; }
+      .tree-row.selected { background: #eaf1ff; color: var(--ctx-primary); font-weight: 600; }
+      .tree-row .count { margin-left: auto; font-size: 12px; color: var(--ctx-muted); }
+
+      .workspace { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+      .page-header { flex: 0 0 64px; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--ctx-surface); border-bottom: 1px solid var(--ctx-border); }
+      .page-title { font-weight: 700; font-size: 16px; white-space: nowrap; }
+      .crumb { color: var(--ctx-muted); font-size: 13px; }
+      .search-box { flex: 1 1 auto; max-width: 560px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--ctx-border); border-radius: 10px; padding: 0 10px; height: 38px; background: #fff; }
+      .search-box input { border: 0; outline: 0; flex: 1; font: inherit; }
+      .header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+      .avatar { width: 32px; height: 32px; border-radius: 50%; background: #e0e8f8; color: #2f4a7a; display: grid; place-items: center; font-weight: 600; font-size: 13px; }
+
+      .ctx-button { display: inline-flex; align-items: center; gap: 6px; border-radius: 9px; padding: 6px 12px; font-size: 13px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+      .ctx-button svg { width: 16px; height: 16px; }
+      .ctx-button--primary { background: var(--ctx-primary); color: #fff; }
+      .ctx-button--primary:hover { background: var(--ctx-primary-hover); }
+      .ctx-button--secondary { background: #fff; border-color: var(--ctx-border); color: var(--ctx-ink); }
+      .ctx-button--secondary:hover { border-color: #b9c6da; }
+      .ctx-button--ghost { background: transparent; color: var(--ctx-muted); }
+      .ctx-button--ghost:hover { background: #eef2f8; color: var(--ctx-ink); }
+      .ctx-button[aria-pressed="true"] { background: #eaf1ff; border-color: #bcd0f7; color: var(--ctx-primary); }
+      .ctx-button:disabled { opacity: .5; cursor: not-allowed; }
+      .icon-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; color: var(--ctx-muted); cursor: pointer; }
+      .icon-btn:hover { background: #eef2f8; color: var(--ctx-ink); }
+      .icon-btn svg { width: 17px; height: 17px; }
+
+      .body-row { flex: 1 1 auto; display: flex; min-height: 0; }
+      .content { flex: 1 1 auto; overflow: auto; padding: 18px 20px; min-width: 0; }
+
+      /* 资产列表（006 已交付页面的简化示意） */
+      .filter-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: var(--ctx-muted); font-size: 13px; }
+      .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #eaf1ff; color: var(--ctx-primary); font-size: 12px; }
+      .result-card { background: #fff; border: 1px solid var(--ctx-border); border-radius: var(--ctx-radius); padding: 12px 14px; margin-bottom: 10px; cursor: pointer; }
+      .result-card:hover { border-color: #b9c9e6; }
+      .result-card.selected { border-color: var(--ctx-primary); box-shadow: 0 0 0 3px #2563eb1f; }
+      .result-head { display: flex; align-items: center; gap: 8px; }
+      .type-pill { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: #eef2f8; color: #475569; }
+      .result-name { font-weight: 600; }
+      .fqn { color: var(--ctx-muted); font-family: var(--ctx-mono); font-size: 12px; }
+      .result-desc { color: #3b4a60; margin: 4px 0 6px; font-size: 13px; }
+      .meta-row { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ctx-muted); font-size: 12px; }
+
+      .summary-panel { flex: 0 0 330px; background: #fff; border-left: 1px solid var(--ctx-border); overflow: auto; }
+      .summary-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--ctx-border); }
+      .summary-head .row { display: flex; align-items: center; gap: 8px; }
+      .summary-section { padding: 12px 16px; border-bottom: 1px solid #eef1f6; font-size: 13px; }
+      .summary-section dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; margin: 0; }
+      .summary-section dt { color: var(--ctx-muted); }
+      .summary-section dd { margin: 0; }
+      .ask-asset { margin-top: 10px; width: 100%; justify-content: center; }
+      .new-mark { display: inline-block; font-size: 10px; font-weight: 700; color: #fff; background: #f97316; border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+
+      /* ── 页面助手（织境自建侧栏） ── */
+      .assistant { flex: 0 0 420px; display: flex; flex-direction: column; background: #fff; border-left: 1px solid var(--ctx-border); min-width: 0; box-shadow: -8px 0 24px #17233810; }
+      .as-head { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--ctx-border); }
+      .as-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+      .as-title b { font-size: 14px; }
+      .as-title span { font-size: 12px; color: var(--ctx-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .agent-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #4338ca; background: #eef2ff; border-radius: 6px; padding: 1px 6px; }
+      .as-alert { margin: 10px 12px 0; padding: 9px 11px; border-radius: 10px; font-size: 13px; display: flex; gap: 8px; align-items: flex-start; }
+      .as-alert.warn { background: #fffbeb; border: 1px solid #fcd9a1; color: #7c4a03; }
+      .as-alert.error { background: #fff1f0; border: 1px solid #f5c2c0; color: #8a1c13; }
+      .as-alert.info { background: #eff6ff; border: 1px solid #c7dbfb; color: #1e40af; }
+      .as-alert .grow { flex: 1; }
+      .as-alert code { background: #ffffff99; padding: 0 4px; border-radius: 4px; }
+      .as-body { flex: 1 1 auto; overflow-y: auto; padding: 12px 14px 16px; }
+      .as-empty { text-align: center; color: var(--ctx-muted); padding: 40px 14px 10px; font-size: 13px; }
+      .as-empty svg { width: 34px; height: 34px; color: #9fb3d6; }
+
+      .msg { margin-bottom: 16px; }
+      .msg-user { display: flex; flex-direction: column; align-items: flex-end; }
+      .msg-ctx { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 1px 7px; margin-bottom: 4px; max-width: 100%; }
+      .msg-ctx svg { width: 12px; height: 12px; flex: none; }
+      .msg-ctx .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ctx-muted); }
+      .bubble { background: #2563eb; color: #fff; border-radius: 14px 14px 4px 14px; padding: 8px 12px; max-width: 88%; }
+      .msg-time { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+      .msg-agent .who { font-size: 12px; color: var(--ctx-muted); margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+      .msg-agent p { margin: 6px 0; }
+      .cursor { display: inline-block; width: 7px; height: 15px; background: var(--ctx-primary); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+      @keyframes blink { 50% { opacity: 0; } }
+      .tool { border: 1px solid var(--ctx-border); border-radius: 10px; margin: 6px 0; font-size: 12.5px; background: #fafbfd; }
+      .tool summary { list-style: none; display: flex; align-items: center; gap: 7px; padding: 6px 10px; cursor: pointer; }
+      .tool summary::-webkit-details-marker { display: none; }
+      .tool .st { margin-left: auto; font-size: 11.5px; }
+      .st-run { color: var(--ctx-primary); }
+      .st-ok { color: var(--ctx-ok); }
+      .st-err { color: var(--ctx-danger); }
+      .st-cancel { color: var(--ctx-muted); }
+      .tool .tool-body { border-top: 1px dashed var(--ctx-border); padding: 7px 10px; color: #3b4a60; }
+      .tool .tool-body div { margin: 2px 0; }
+      .spinner { width: 12px; height: 12px; border: 2px solid #bfd3f8; border-top-color: var(--ctx-primary); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .sources { margin-top: 8px; border-top: 1px solid #eef1f6; padding-top: 6px; font-size: 12px; color: var(--ctx-muted); }
+      .sources a { color: var(--ctx-primary); text-decoration: none; cursor: pointer; }
+      .sources li { margin: 2px 0; }
+      .sources ul { margin: 2px 0 0; padding-left: 16px; }
+      .stopped-note { font-size: 12px; color: var(--ctx-muted); border-left: 3px solid #cbd5e1; padding-left: 8px; margin-top: 6px; }
+
+      .as-foot { flex: 0 0 auto; border-top: 1px solid var(--ctx-border); padding: 10px 12px 12px; background: #fff; }
+      .ctx-attach { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #334155; margin-bottom: 7px; flex-wrap: wrap; }
+      .ctx-attach .pill { display: inline-flex; align-items: center; gap: 5px; background: #eaf1ff; color: #1e40af; border-radius: 7px; padding: 2px 4px 2px 8px; max-width: 100%; }
+      .ctx-attach .pill .mono { font-size: 11px; color: #4565a8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+      .ctx-attach .x { border: 0; background: none; color: #4565a8; cursor: pointer; padding: 0 3px; font-size: 14px; line-height: 1; }
+      .composer { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--ctx-border); border-radius: 12px; padding: 8px; }
+      .composer textarea { flex: 1; border: 0; outline: 0; resize: none; font: inherit; min-height: 40px; max-height: 120px; }
+      .composer:focus-within { border-color: #9db8ec; }
+      .foot-hint { font-size: 11.5px; color: #94a3b8; margin-top: 5px; }
+
+      .history { position: absolute; top: 52px; right: 10px; width: 320px; background: #fff; border: 1px solid var(--ctx-border); border-radius: 12px; box-shadow: 0 12px 32px #17233826; z-index: 20; padding: 8px; }
+      .history h4 { margin: 4px 6px 6px; font-size: 12px; color: var(--ctx-muted); font-weight: 600; }
+      .history .h-item { display: flex; flex-direction: column; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+      .history .h-item:hover { background: #f3f6fb; }
+      .history .h-item.cur { background: #eaf1ff; }
+      .history .h-item span { font-size: 11.5px; color: var(--ctx-muted); }
+
+      /* ── 结果组件 ── */
+      .rc { border: 1px solid var(--ctx-border); border-radius: 10px; background: #fff; margin: 8px 0; overflow: hidden; font-size: 12.5px; }
+      .rc-head { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: #f8fafc; border-bottom: 1px solid var(--ctx-border); font-weight: 600; font-size: 12px; }
+      .rc-head .tag { margin-left: auto; font-weight: 500; font-size: 11px; color: var(--ctx-muted); }
+      .rc table { width: 100%; border-collapse: collapse; }
+      .rc th, .rc td { text-align: left; padding: 5px 9px; border-bottom: 1px solid #eef1f6; }
+      .rc th { color: var(--ctx-muted); font-weight: 500; background: #fcfdfe; }
+      .rc .rc-foot { padding: 5px 10px; color: var(--ctx-muted); font-size: 11.5px; display: flex; gap: 10px; }
+      .rc .rc-foot a { color: var(--ctx-primary); cursor: pointer; }
+      .lineage { padding: 8px; }
+      .lineage svg { width: 100%; height: auto; display: block; }
+      .obj-card { padding: 10px 12px; display: grid; grid-template-columns: 84px 1fr; gap: 4px 10px; }
+      .obj-card dt { color: var(--ctx-muted); }
+      .obj-card dd { margin: 0; }
+      .diff td.changed { background: #fff7e6; }
+      .rc-degraded { padding: 10px 12px; color: var(--ctx-muted); }
+      .sample-mark { display: inline-block; font-size: 10.5px; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; border-radius: 5px; padding: 0 5px; font-weight: 600; }
+
+      /* ── 工作台 / 新建对话页 ── */
+      .embed-frame { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; border-left: 0; position: relative; }
+      .embed-flag { position: absolute; right: 12px; bottom: 12px; z-index: 5; background: #172338e6; color: #e2e8f0; font-size: 11.5px; padding: 4px 9px; border-radius: 7px; max-width: 360px; }
+      .om { flex: 1; display: flex; min-height: 0; background: var(--om-bg); color: var(--om-ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13.5px; }
+      .om-side { flex: 0 0 248px; background: var(--om-side); border-right: 1px solid var(--om-border); display: flex; flex-direction: column; padding: 10px 8px; overflow-y: auto; }
+      .om-brand { display: flex; align-items: center; gap: 8px; padding: 2px 6px 10px; font-weight: 600; }
+      .om-brand .logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #3b82f6, #4f46e5); }
+      .om-brand .acts { margin-left: auto; display: flex; gap: 2px; color: var(--om-muted); font-size: 12px; }
+      .om-brand .acts span { padding: 2px 5px; border-radius: 5px; }
+      .om-nav div { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+      .om-nav div:hover { background: #e9e9e5; }
+      .om-nav .kbd { margin-left: auto; font-size: 11px; color: var(--om-muted); }
+      .proto-pin { margin-left: auto; font-size: 10.5px; color: #92400e; background: #fef3c7; border: 1px dashed #f59e0b; border-radius: 4px; padding: 0 4px; font-family: var(--ctx-font); }
+      .om-sec { margin-top: 12px; font-size: 11.5px; color: var(--om-muted); padding: 4px 8px; display: flex; justify-content: space-between; }
+      .om-item { padding: 5px 8px 5px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .om-item:hover { background: #e9e9e5; }
+      .om-item.cur { background: #e3e3de; font-weight: 600; }
+      .om-folder { padding: 5px 8px; color: #3a3a36; }
+      .om-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+      .om-header { flex: 0 0 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--om-border); }
+      .om-header .ttl { font-weight: 600; }
+      .om-header .r { margin-left: auto; display: flex; gap: 6px; align-items: center; color: var(--om-muted); font-size: 12px; }
+      .om-toggle { display: inline-flex; border: 1px solid var(--om-border); border-radius: 7px; overflow: hidden; }
+      .om-toggle span { padding: 2px 9px; cursor: pointer; }
+      .om-toggle span.on { background: #fff; color: var(--om-ink); }
+      
+      .om-transcript { flex: 1; overflow-y: auto; padding: 18px 0; }
+      .om-col { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+      .om-user { background: #efefeb; border-radius: 12px; padding: 8px 12px; margin: 14px 0 14px auto; width: fit-content; max-width: 80%; }
+      .om-user .injected { font-family: var(--ctx-mono); font-size: 11px; color: #6d6d66; border-bottom: 1px dashed #cfcfc8; margin-bottom: 4px; padding-bottom: 4px; white-space: pre-wrap; }
+      .om-tool { border: 1px solid var(--om-border); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; margin: 6px 0; color: #4b4b46; background: #fff; display: flex; gap: 8px; }
+      .om-tool b { font-weight: 600; }
+      .om-composer { margin: 0 auto 16px; max-width: 720px; width: calc(100% - 40px); border: 1px solid var(--om-border); border-radius: 14px; background: #fff; padding: 10px 12px; }
+      .om-composer .ph { color: #a1a19b; min-height: 36px; }
+      .om-composer .bar { display: flex; align-items: center; gap: 8px; color: var(--om-muted); font-size: 12px; }
+      .om-composer .send { margin-left: auto; background: #1c1c1a; color: #fff; border-radius: 8px; padding: 3px 10px; }
+      .om-err { border: 1px solid #f1c6c2; background: #fff6f5; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 13px; }
+      .om-err b { color: #9b1c12; }
+      .om-err .a { margin-top: 6px; display: flex; gap: 10px; color: #6b6b65; font-size: 12px; }
+      .om-home { flex: 1; display: grid; place-items: center; }
+      .om-home h2 { font-weight: 600; font-size: 24px; text-align: center; margin: 0 0 14px; }
+      .om-picks { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--om-muted); margin-top: 8px; }
+      .om-picks span { border: 1px solid var(--om-border); border-radius: 7px; padding: 2px 8px; background: #fff; }
+      .om-picks span.q { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+
+      .newchat { max-width: 760px; margin: 40px auto; }
+      .newchat h1 { font-size: 22px; margin: 0 0 4px; }
+      .newchat .sub { color: var(--ctx-muted); margin-bottom: 18px; }
+      .nc-box { background: #fff; border: 1px solid var(--ctx-border); border-radius: 14px; padding: 12px; }
+      .nc-box textarea { width: 100%; border: 0; outline: 0; resize: none; font: inherit; min-height: 70px; }
+      .nc-bar { display: flex; align-items: center; gap: 8px; }
+      .select { border: 1px solid var(--ctx-border); border-radius: 8px; padding: 4px 8px; font-size: 13px; background: #fff; }
+      .recent { margin-top: 26px; }
+      .recent h3 { font-size: 14px; margin: 0 0 8px; }
+      .recent-item { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--ctx-border); border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; cursor: pointer; }
+      .recent-item span { color: var(--ctx-muted); font-size: 12px; margin-left: auto; }
+      .state-box { background: #fff; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 22px; text-align: center; color: var(--ctx-muted); }
+      .state-box.err { border: 1px solid #f5c2c0; background: #fff8f7; color: #8a1c13; text-align: left; }
+
+      .samples { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      .samples h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 15px; }
+      .samples .cell { background: #fff; border: 1px solid var(--ctx-border); border-radius: 12px; padding: 10px 12px; }
+      .samples .cell > b { font-size: 13px; }
+      .samples .cell p { color: var(--ctx-muted); font-size: 12px; margin: 2px 0 4px; }
+
+      /* 待确认面板 */
+      .decide-panel { position: fixed; right: 16px; top: calc(var(--banner-h, 64px) + 12px); width: 470px; max-height: calc(100dvh - var(--banner-h, 64px) - 30px); overflow: auto; background: #fff; border: 1px solid #f2d28c; border-radius: 14px; box-shadow: 0 18px 48px #17233833; z-index: 50; padding: 14px 16px; font-size: 13px; }
+      .decide-panel h3 { margin: 0 0 4px; font-size: 15px; }
+      .decide-panel .d { border-top: 1px solid #f1f5f9; padding: 9px 0; }
+      .decide-panel .d b { color: #92400e; }
+      .decide-panel .opt { margin: 3px 0 0 12px; color: #334155; }
+      .decide-panel .opt.rec::after { content: "（已确认）"; color: var(--ctx-primary); font-size: 12px; }
+      .decide-panel .src { color: var(--ctx-muted); font-size: 12px; margin-top: 3px; }
+      .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #172338; color: #fff; padding: 8px 14px; border-radius: 9px; font-size: 13px; z-index: 60; }
+    </style>
+  </head>
+  <body>
+    <div class="proto-banner" id="banner" role="region" aria-label="原型评审工具栏">
+      <span class="proto-tag">007 高保真原型</span>
+      <span>Agent 工作台与页面助手（方案 B：织境自建助手 + Omnigent 官方嵌入工作台，同一服务端会话）</span>
+      <span class="proto-note">原型中的资产、会话、时间与回答均为示例，生产不得内置或回退；工作台区域仅示意 Omnigent v0.18.0 布局</span>
+      <div class="proto-presets" id="presets"></div>
+      <div class="proto-caption" id="caption"></div>
+    </div>
+
+    <div class="app-shell">
+      <aside class="primary-rail" aria-label="主导航">
+        <span class="brand" aria-label="织境">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v16" /><path d="M15 4v16" /><path d="M3 9.5c3-2.6 6-2.6 9 0s6 2.6 9 0" /><path d="M3 14.5c3-2.6 6-2.6 9 0s6 2.6 9 0" /></svg>
+        </span>
+        <span class="rail-divider" aria-hidden="true"></span>
+        <nav aria-label="一级导航">
+          <button type="button" class="primary-link" data-nav="newchat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z" /><path d="M12 8v8" /><path d="M8 12h8" /></svg>
+            <span class="tip">新建对话</span>
+          </button>
+          <button type="button" class="primary-link" data-nav="home">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h5v-6h4v6h5V9.5" /></svg>
+            <span class="tip">首页</span>
+          </button>
+          <button type="button" class="primary-link" data-nav="assets">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z" /><path d="M4 6v12c0 1.7 3.6 3 8 3" /><path d="M20 6v5" /><path d="M4 12c0 1.7 3.6 3 8 3" /><path d="M17.5 20.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" /><path d="m19.7 19.7 1.8 1.8" /></svg>
+            <span class="tip">资产</span>
+          </button>
+          <button type="button" class="primary-link" data-nav="workbench">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6Z" /><path d="M18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8Z" /><path d="M18 3v3M16.5 4.5h3" /></svg>
+            <span class="tip">Agent 工作台</span>
+          </button>
+        </nav>
+        <span class="rail-caption">织境</span>
+      </aside>
+      <div id="screen" style="display: contents"></div>
+    </div>
+
+    <div class="decide-panel" id="decidePanel" hidden></div>
+    <div class="toast" id="toast" hidden></div>
+
+    <script>
+      /* ============ 示例数据（仅原型；生产全部来自 OpenMetadata / Omnigent） ============ */
+      const ASSETS = [
+        { id: "a1", type: "数据表", name: "material", display: "物料主数据", fqn: "mock-mes.default.mes.material", desc: "MES 物料主数据，含物料编码、名称、单位与物料类别。", owner: "张工", domain: "生产", tier: "Tier 2", level: "二级", cols: 12 },
+        { id: "a2", type: "数据表", name: "work_order", display: "生产工单", fqn: "mock-mes.default.mes.work_order", desc: "生产工单头表，记录工单号、物料、计划数量与状态。", owner: "张工", domain: "生产", tier: "Tier 1", level: "二级", cols: 18 },
+        { id: "a3", type: "数据表", name: "inspection_record", display: "检验记录", fqn: "mock-qms.default.qms.inspection_record", desc: "QMS 来料与过程检验记录。", owner: "未设置", domain: "质量", tier: "未设置", level: "三级", cols: 15 },
+      ];
+      const QUERIES = {
+        query: { tool: "MCP Toolbox · 预定义查询「工单按状态计数」", src: "mock-mes（MES 源库，只读账号）", srcName: "MES 源系统库", table: "mes.work_order", sql: "work_order_count_by_status（无参数）", cols: ["status", "cnt"], rows: [["生产中", 42], ["已完工", 318], ["暂停", 6], ["已取消", 9]], ms: "0.3 秒", trace: "trace-5e8a…", text: "<p>按 <code>status</code> 统计，MES 源库 <code>mes.work_order</code> 当前共 375 张工单：</p>", after: "<p>已完工占 85%；暂停 6 张，可在 MES 中核对原因。</p>" },
+        doris: { tool: "Doris MCP · 只读查询（本角色可见库表）", src: "Doris 本体实例库（只读账号）", srcName: "Doris 本体实例库", table: "ctx_demo.work_order", sql: "SELECT order_no, material_code, plan_qty, line_id FROM ctx_demo.work_order WHERE status = '生产中' LIMIT 1000", cols: ["order_no", "material_code", "plan_qty", "line_id"], rows: [["WO-2026-000123", "M-10086", 500, "L3"], ["WO-2026-000127", "M-10091", 1200, "L1"], ["WO-2026-000131", "M-10086", 300, "L3"]], truncated: true, limit: 1000, ms: "1.8 秒", trace: "trace-a19c…", text: "<p>Doris 本体实例库中本月生产中的工单超过行数上限，以下仅示意前几行：</p>", after: "" },
+      };
+      const AGENT = "默认 Agent"; // D2：名称与可选范围待定，来自 Omnigent /v1/agents
+
+      const S = {
+        view: "assets", // assets | workbench | newchat | samples
+        selected: "a1",
+        keyword: "物料",
+        assistant: false,
+        attach: true, // 输入框上方是否附带当前资产
+        history: false,
+        msgs: [],
+        alert: null, // reconnect | omDown | agentDown | authExpired | ctxGone
+        sending: false,
+        wbMode: "chat", // chat | execDenied | autoDenied | home
+        ncState: "ok", // ok | error | loading
+        sessionTitle: "新会话",
+        decide: false,
+        draft: "",
+      };
+      const asset = (id) => ASSETS.find((a) => a.id === id);
+      const now = () => "10:" + String(20 + S.msgs.length).padStart(2, "0");
+
+      /* ============ 图标 ============ */
+      const I = {
+        table: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>',
+        close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+        hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+        expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>',
+        spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6Z"/><path d="M18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8Z"/></svg>',
+        send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+        stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
+        search: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#7a889c" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+        back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+      };
+
+      /* ============ 结果组件 ============ */
+      function rcTable(sample) {
+        return `<div class="rc"><div class="rc-head">表格 · material 字段 ${sample ? '<span class="sample-mark">组件样例 · 非实际查询结果</span>' : ""}<span class="tag">来自 OM 元数据</span></div>
+          <table><tr><th>字段</th><th>类型</th><th>描述</th></tr>
+          <tr><td class="mono">material_code</td><td>VARCHAR(32)</td><td>物料编码（主键）</td></tr>
+          <tr><td class="mono">material_name</td><td>VARCHAR(128)</td><td>物料名称</td></tr>
+          <tr><td class="mono">uom</td><td>VARCHAR(8)</td><td>计量单位</td></tr>
+          <tr><td class="mono">category</td><td>VARCHAR(32)</td><td>物料类别</td></tr></table>
+          <div class="rc-foot">共 12 列，显示 4 列 <a data-act="openAsset" data-id="a1">在资产页查看全部</a></div></div>`;
+      }
+      function rcLineage(sample) {
+        return `<div class="rc"><div class="rc-head">血缘 / 追溯子图 ${sample ? '<span class="sample-mark">组件样例 · 非实际查询结果</span>' : ""}<span class="tag">来自 OM 血缘</span></div>
+          <div class="lineage"><svg viewBox="0 0 380 120" font-size="11" font-family="system-ui">
+            <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>
+            <rect x="6" y="14" width="104" height="34" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/><text x="58" y="35" text-anchor="middle" fill="#334155">mes.material</text>
+            <rect x="6" y="72" width="104" height="34" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/><text x="58" y="93" text-anchor="middle" fill="#334155">mes.routing</text>
+            <rect x="140" y="43" width="110" height="34" rx="7" fill="#eaf1ff" stroke="#2563eb" stroke-width="1.5"/><text x="195" y="64" text-anchor="middle" fill="#1e40af" font-weight="600">mes.work_order</text>
+            <rect x="276" y="43" width="98" height="34" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/><text x="325" y="64" text-anchor="middle" fill="#334155">dwd.wo_daily</text>
+            <path d="M110 31 C125 31 125 55 138 58" stroke="#94a3b8" fill="none" marker-end="url(#ar)"/>
+            <path d="M110 89 C125 89 125 66 138 63" stroke="#94a3b8" fill="none" marker-end="url(#ar)"/>
+            <path d="M250 60 H274" stroke="#94a3b8" fill="none" marker-end="url(#ar)"/>
+          </svg></div><div class="rc-foot">上游 2 · 下游 1（深度 1） <a data-act="openAsset" data-id="a2">打开 work_order</a></div></div>`;
+      }
+      function rcObject(sample) {
+        return `<div class="rc"><div class="rc-head">对象卡片 ${sample ? '<span class="sample-mark">组件样例 · 非实际查询结果</span>' : ""}<span class="tag">示例：本体对象</span></div>
+          <dl class="obj-card"><dt>对象类型</dt><dd>生产工单</dd><dt>编号</dt><dd class="mono">WO-2026-000123</dd><dt>物料</dt><dd>M-10086 电机端盖</dd><dt>状态</dt><dd>生产中</dd></dl>
+          <div class="rc-foot">对象详情页由 027 交付；007 只交付卡片渲染与契约</div></div>`;
+      }
+      function rcDiff(sample) {
+        return `<div class="rc diff"><div class="rc-head">口径差异 ${sample ? '<span class="sample-mark">组件样例 · 非实际查询结果</span>' : ""}<span class="tag">数据归属 015</span></div>
+          <table><tr><th>项</th><th>口径 A</th><th>口径 B</th></tr>
+          <tr><td>统计对象</td><td>完工工单</td><td>完工工单</td></tr>
+          <tr><td>时间字段</td><td class="changed">actual_end_time</td><td class="changed">report_time</td></tr>
+          <tr><td>排除条件</td><td>status ≠ 取消</td><td class="changed">status ≠ 取消 且非返工</td></tr></table></div>`;
+      }
+      function rcQuery(q, sample) {
+        const head = q.cols.map((c) => `<th>${c}</th>`).join("");
+        const rows = q.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("");
+        return `<div class="rc"><div class="rc-head">表格 · 查询结果 ${sample ? '<span class="sample-mark">组件样例 · 非实际查询结果</span>' : ""}<span class="tag">来自 ${q.srcName}（只读查询）</span></div>
+          <div style="overflow-x:auto"><table><tr>${head}</tr>${rows}</table></div>
+          <div class="rc-foot">${q.truncated ? `<span style="color:var(--ctx-warn)">已达行数上限 ${q.limit} 行，只返回前 ${q.limit} 行；请缩小查询范围</span>` : `共 ${q.rows.length} 行`}<span>用时 ${q.ms}</span></div></div>`;
+      }
+      function rcDegraded() {
+        return `<div class="rc"><div class="rc-head">无法渲染的结果<span class="tag">退化显示</span></div><div class="rc-degraded">结果类型 <code>unknown_v2</code> 不在织境结果类型契约中，按原始 JSON 显示：<pre class="mono" style="margin:6px 0 0;white-space:pre-wrap">{"type":"unknown_v2","items":[…]}</pre></div></div>`;
+      }
+      function rcEmpty() {
+        return `<div class="rc"><div class="rc-head">表格<span class="tag">空结果</span></div><div class="rc-degraded">没有符合条件的记录。</div></div>`;
+      }
+
+      /* ============ 对话脚本（示例） ============ */
+      function userMsg(text, a) {
+        return { role: "user", text, ctx: a ? { name: a.display + "（" + a.name + "）", fqn: a.fqn, type: a.type } : null, time: now() };
+      }
+      function agentDone(kind, a) {
+        if (kind === "fields")
+          return {
+            role: "agent", state: "done",
+            tools: [{ name: "OM MCP · 读取资产详情", status: "ok", params: `fqn = ${a.fqn}`, out: "返回 12 列、描述、负责人与分级" }],
+            text: `<p><b>${a.display}</b>（<code>${a.name}</code>）是 MES 的物料主数据表，主键为 <code>material_code</code>。主要字段如下：</p>`,
+            result: rcTable(false),
+            after: "<p>其中 <code>category</code> 未关联业务术语；负责人为张工，分级 Tier 2。</p>",
+            sources: [a],
+          };
+        if (kind === "query" || kind === "doris") {
+          const q = QUERIES[kind];
+          return {
+            role: "agent", state: "done",
+            tools: [
+              { name: "OM MCP · 读取资产详情", status: "ok", params: `fqn = ${a.fqn}`, out: "取得表结构与字段含义" },
+              { name: q.tool, status: "ok", params: `数据源 = ${q.src}；查询 = ${q.sql}`, out: `返回 ${q.rows.length} 行，用时 ${q.ms}${q.truncated ? "，已达行数上限" : ""}` },
+            ],
+            text: q.text,
+            result: rcQuery(q, false),
+            after: q.after || "",
+            sources: [a],
+            dataSources: [q],
+          };
+        }
+        if (kind === "lineage")
+          return {
+            role: "agent", state: "done",
+            tools: [{ name: "OM MCP · 读取血缘", status: "ok", params: `fqn = ${a.fqn}，上下游深度 1`, out: "上游 2 个、下游 1 个实体" }],
+            text: `<p><b>${a.display}</b> 的上游是物料主数据与工艺路线，下游是工单日汇总表：</p>`,
+            result: rcLineage(false),
+            after: "",
+            sources: [a],
+          };
+      }
+      function setConversation(kind) {
+        const a1 = asset("a1"), a2 = asset("a2");
+        S.sessionTitle = "物料主数据字段";
+        if (kind === "one") S.msgs = [userMsg("这张表有哪些关键字段？", a1), agentDone("fields", a1)];
+        if (kind === "two") S.msgs = [userMsg("这张表有哪些关键字段？", a1), agentDone("fields", a1), userMsg("它的上下游是什么？", a2), agentDone("lineage", a2)];
+      }
+
+      /* ============ 渲染：页面助手 ============ */
+      function ctxBadge(c) {
+        if (!c) return `<span class="msg-ctx">未附带页面上下文</span>`;
+        return `<span class="msg-ctx" title="发送时附带的上下文">${I.table}发送时：${c.type} ${c.name}<span class="mono">${c.fqn}</span></span>`;
+      }
+      function toolHtml(t) {
+        const st = { run: '<span class="st st-run">读取中…</span>', ok: '<span class="st st-ok">完成</span>', err: '<span class="st st-err">失败</span>', cancel: '<span class="st st-cancel">已取消</span>' }[t.status];
+        const icon = t.status === "run" ? '<span class="spinner"></span>' : "🔧";
+        return `<details class="tool" ${t.status === "err" ? "open" : ""}><summary>${icon}<span>${t.name}</span>${st}</summary>
+          <div class="tool-body"><div>参数：<code>${t.params}</code></div><div>调用身份：委托令牌（sub = 当前用户 engineer1，azp = ${AGENT}）</div>${t.out ? `<div>结果：${t.out}</div>` : ""}</div></details>`;
+      }
+      function msgHtml(m) {
+        if (m.role === "user")
+          return `<div class="msg msg-user">${ctxBadge(m.ctx)}<div class="bubble">${m.text}</div><div class="msg-time">${m.time}</div></div>`;
+        let h = `<div class="msg msg-agent"><div class="who"><span class="agent-badge">${I.spark.replace("<svg", '<svg width="12" height="12"')}${AGENT}</span></div>`;
+        h += (m.tools || []).map(toolHtml).join("");
+        if (m.state === "omErr")
+          h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>读取 OpenMetadata 失败</b>，本次未生成回答。<br/>错误：<code>OM_UNAVAILABLE</code>（示意，正式码在契约中定义）<br/>不使用缓存或示例内容代替。</div><button class="ctx-button ctx-button--secondary" data-act="retry">重试</button></div>`;
+        if (m.state === "writeDenied")
+          h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>查询被拒绝：只允许只读查询</b><br/>错误：<code>READ_ONLY_VIOLATION</code>（示意）· 审计编号 <code>trace-9b21…</code><br/>数据库未做任何修改。Phase 1 不支持写回业务系统。</div></div>`;
+        if (m.state === "noPerm")
+          h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>没有权限执行该查询</b><br/>你的角色（示例：生产组）不能使用 QMS 的查询。错误：<code>TOOL_NOT_PERMITTED</code>（示意）· 审计编号 <code>trace-d4f2…</code><br/>未返回任何数据。如需访问，请联系管理员调整 Keycloak 角色 / 组。</div></div>`;
+        if (m.state === "timeout")
+          h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>查询超时</b>（超过 30 秒上限，已取消）<br/>错误：<code>QUERY_TIMEOUT</code>（示意）· 审计编号 <code>trace-4c07…</code><br/>可以缩小时间范围或增加过滤条件后重试；不显示部分或估算结果。</div><button class="ctx-button ctx-button--secondary" data-act="toast" data-msg="已重新发送（示意）">重试</button></div>`;
+        h += m.text || "";
+        if (m.state === "streaming") h += '<span class="cursor"></span>';
+        if (m.result) h += m.result;
+        if (m.after) h += m.after;
+        if (m.state === "stopped") h += `<div class="stopped-note">已停止生成，以上为停止前已生成的内容。</div>`;
+        if (m.sources && m.state === "done")
+          h += `<div class="sources">来源<ul>${m.sources.map((a) => `<li><a data-act="openAsset" data-id="${a.id}">${a.display}（${a.name}）</a> <span class="mono">${a.fqn}</span> · OpenMetadata · 读取于 ${m.readAt || "10:21"}</li>`).join("")}${(m.dataSources || []).map((q) => `<li>${q.srcName} <span class="mono">${q.table}</span> · 只读查询 · 返回 ${q.rows.length} 行 · 查询于 10:23 · 审计编号 <span class="mono">${q.trace}</span></li>`).join("")}</ul></div>`;
+        return h + "</div>";
+      }
+      function alertHtml() {
+        const A = {
+          reconnect: `<div class="as-alert warn"><span class="spinner"></span><div class="grow">与 Agent 服务的连接中断，正在重连…<br/>恢复后从会话快照补齐消息，不会重复显示。发送暂不可用。</div></div>`,
+          agentDown: `<div class="as-alert error"><div class="grow"><b>Agent 服务不可用</b><br/>错误：<code>OMNIGENT_UNAVAILABLE</code>（示意）· 请求编号 <code>req-7f3a…</code><br/>已有消息保留，恢复后可继续。</div><button class="ctx-button ctx-button--secondary" data-act="retry">重试</button></div>`,
+          authExpired: `<div class="as-alert error"><div class="grow"><b>登录已过期</b>，Agent 无法以你的身份读取数据。<br/>重新登录后回到此会话继续；会话和消息保留在服务端。</div><button class="ctx-button ctx-button--primary" data-act="toast" data-msg="跳转 Keycloak 登录（示意）">重新登录</button></div>`,
+          ctxGone: `<div class="as-alert info"><div class="grow">当前页面没有选中资产，下一条消息不附带资产上下文。历史消息仍显示各自发送时的资产。</div></div>`,
+        };
+        return S.alert ? A[S.alert] || "" : "";
+      }
+      function assistantHtml() {
+        const a = asset(S.selected);
+        const blocked = ["reconnect", "agentDown", "authExpired"].includes(S.alert);
+        const showAttach = S.view === "assets" && a && S.attach;
+        const hist = S.history
+          ? `<div class="history" role="dialog" aria-label="历史会话"><h4>我的会话（来自 Omnigent，与工作台一致）</h4>
+              <div class="h-item cur">物料主数据字段<span>今天 10:21 · 4 条消息</span></div>
+              <div class="h-item">检验记录缺少负责人<span>昨天 16:40 · 6 条消息</span></div>
+              <div class="h-item">工单状态字段含义<span>11-28 · 2 条消息</span></div>
+              <div style="padding:6px 8px;font-size:12px;color:var(--ctx-muted)">按项目分组、归档等管理在工作台进行</div></div>`
+          : "";
+        return `<aside class="assistant" aria-label="页面助手" style="position:relative">
+          <div class="as-head">
+            <div class="as-title"><b>页面助手 <span class="agent-badge">${AGENT}</span></b><span>${S.msgs.length ? S.sessionTitle : "新会话"}</span></div>
+            <button class="icon-btn" title="新会话" data-act="newSession">${I.plus}</button>
+            <button class="icon-btn" title="历史会话" data-act="toggleHistory">${I.hist}</button>
+            <button class="icon-btn" title="在工作台继续" data-act="toWorkbench" ${S.msgs.length ? "" : "disabled"}>${I.expand}</button>
+            <button class="icon-btn" title="关闭" data-act="closeAssistant">${I.close}</button>
+          </div>${hist}
+          ${alertHtml()}
+          <div class="as-body" id="asBody">${
+            S.msgs.length
+              ? S.msgs.map(msgHtml).join("")
+              : `<div class="as-empty">${I.spark}<div style="margin-top:6px">就当前页面提问。<br/>问题会附带你选中的资产，Agent 通过 OpenMetadata 读取元数据，也可以只读查询该资产的数据，并注明来源。</div></div>`
+          }</div>
+          <div class="as-foot">
+            ${showAttach ? `<div class="ctx-attach">发送时附带：<span class="pill">${I.table.replace("<svg", '<svg width="12" height="12"')}${a.type} ${a.display}<span class="mono">${a.fqn}</span><button class="x" title="不附带" data-act="detach">×</button></span></div>` : S.view === "assets" && a ? `<div class="ctx-attach">未附带页面上下文 <button class="ctx-button ctx-button--ghost" style="padding:0 6px" data-act="attach">附带 ${a.display}</button></div>` : ""}
+            <div class="composer"><textarea id="asInput" rows="2" placeholder="${blocked ? "当前无法发送" : "就当前资产提问，Enter 发送，Shift+Enter 换行"}" ${blocked ? "disabled" : ""}>${S.draft}</textarea>
+              ${S.sending ? `<button class="ctx-button ctx-button--secondary" data-act="stop">${I.stop}停止</button>` : `<button class="ctx-button ctx-button--primary" data-act="send" ${blocked ? "disabled" : ""}>${I.send}发送</button>`}</div>
+            <div class="foot-hint">只读：Agent 可读取元数据，并按你的角色只读查询源系统库与 Doris（限时、限行，每次查询记审计）；不执行终端、代码或定时任务。</div>
+          </div></aside>`;
+      }
+
+      /* ============ 渲染：资产页 ============ */
+      function assetsScreen() {
+        const a = asset(S.selected);
+        const cards = ASSETS.map(
+          (x) => `<div class="result-card ${x.id === S.selected ? "selected" : ""}" data-act="select" data-id="${x.id}">
+            <div class="result-head"><span class="type-pill">${x.type}</span><span class="result-name">${x.display}（${x.name}）</span></div>
+            <div class="fqn">${x.fqn}</div><div class="result-desc">${x.desc}</div>
+            <div class="meta-row"><span>负责人：${x.owner}</span><span>业务域：${x.domain}</span><span>分级：${x.tier}</span><span>数据安全级别：${x.level}</span></div></div>`
+        ).join("");
+        const summary = a
+          ? `<aside class="summary-panel" aria-label="资产摘要"><div class="summary-head"><div class="row"><span class="type-pill">${a.type}</span><b>${a.display}（${a.name}）</b><button class="icon-btn" style="margin-left:auto" data-act="deselect" title="关闭摘要">${I.close}</button></div>
+              <div class="fqn" style="margin-top:4px">${a.fqn}</div>
+              <button class="ctx-button ctx-button--primary ask-asset" data-act="askAsset">${I.spark}就此资产提问<span class="new-mark">007</span></button></div>
+              <div class="summary-section"><dl><dt>描述</dt><dd>${a.desc}</dd><dt>负责人</dt><dd>${a.owner}</dd><dt>业务域</dt><dd>${a.domain}</dd><dt>分级（Tier）</dt><dd>${a.tier}</dd><dt>数据安全级别</dt><dd>${a.level}</dd><dt>列</dt><dd>${a.cols}</dd></dl></div>
+              <div class="summary-section" style="color:var(--ctx-muted)">（其余为 006 已交付的摘要内容，此处省略）</div></aside>`
+          : "";
+        return `<aside class="secondary-rail"><div class="module-label">${I.table.replace("<svg", '<svg width="22" height="22"')}数据资产</div>
+            <div class="tree-row selected">数据表<span class="count">3</span></div><div class="tree-row">列<span class="count">9</span></div><div class="tree-row">业务术语<span class="count">2</span></div></aside>
+          <div class="workspace"><header class="page-header"><span class="page-title">数据资产</span>
+            <div class="search-box">${I.search}<input id="kw" value="${S.keyword}" aria-label="搜索资产" /></div>
+            <div class="header-actions"><button class="ctx-button ctx-button--secondary" aria-pressed="${S.assistant}" data-act="toggleAssistant">${I.spark}页面助手<span class="new-mark">007</span></button><span class="avatar" title="engineer1">E1</span></div></header>
+            <div class="body-row"><div class="content"><div class="filter-bar">搜索「${S.keyword}」· 3 个结果 <span class="chip">类型：数据表 ×</span></div>${cards}</div>
+            ${S.assistant ? "" : summary}${S.assistant ? assistantHtml() : ""}</div></div>`;
+      }
+
+      /* ============ 渲染：Agent 工作台（Omnigent 官方嵌入示意） ============ */
+      function omTranscript() {
+        if (!S.msgs.length) return `<div class="om-col" style="color:var(--om-muted);padding-top:60px;text-align:center">（选中一个会话，或新建会话）</div>`;
+        return `<div class="om-col">${S.msgs
+          .map((m) => {
+            if (m.role === "user")
+              return `<div class="om-user">${m.ctx ? `<div class="injected">[页面上下文] ${m.ctx.type} ${m.ctx.fqn}</div>` : ""}${m.text}</div>`;
+            return `${(m.tools || []).map((t) => `<div class="om-tool">▸ <b>${t.name.replace("OM MCP · ", "om_mcp.")}</b><span style="margin-left:auto">Parameters · Output</span></div>`).join("")}
+              <div>${(m.text || "").replace(/<\/?b>/g, "")}</div>
+              <div class="om-tool" style="color:#6d6d66">（工具原始输出：JSON。织境结果组件不在工作台内渲染，见 D5）</div>${m.after || ""}`;
+          })
+          .join("")}</div>`;
+      }
+      function workbenchScreen() {
+        const autoRow = `<div data-act="omAuto">⏱ Automations<span class="proto-pin" title="原型标注，不是界面元素">标注：服务端拒绝</span></div>`;
+        let main;
+        if (S.wbMode === "home") {
+          main = `<div class="om-home"><div style="width:min(640px,90%)"><h2>What should we build?</h2>
+            <div class="om-composer" style="width:100%"><div class="ph">Describe a task, or try a skill</div>
+            <div class="bar"><span>Agent ▾</span><span>Model ▾</span><span class="send">Start session</span></div></div>
+            <div class="om-picks"><span class="q">Host：Local machine / Cloud ▾</span><span class="q">Workspace：Open folder ▾</span><span>Work in a project</span></div>
+            <p style="font-size:12px;color:#92400e;margin-top:10px">⚠ 上游新建会话页面向编码任务，含主机与工作目录选择；织境场景不需要这些选项，见 D3。标题可用服务端 branding 的 heading 改写或隐藏。</p></div></div>`;
+        } else {
+          let extra = "";
+          if (S.wbMode === "execDenied")
+            extra = `<div class="om-col"><div class="om-err"><b>Something went wrong</b><div>403 <code>EXECUTION_NOT_ENABLED</code>：终端与代码执行未开放（由 012 安全沙箱验收后开放）。</div><div class="a"><span>Copy error message</span><span>View diagnostics</span></div></div><p style="font-size:12px;color:#6d6d66">↑ 用户点了 “Terminal view”。入口能否隐藏取决于官方扩展或补丁（sidebarConfig 不能隐藏），但无论入口是否可见，BFF / 服务端都直接拒绝。</p></div>`;
+          if (S.wbMode === "autoDenied")
+            extra = `<div class="om-col"><div class="om-err"><b>Something went wrong</b><div>403 <code>EXECUTION_NOT_ENABLED</code>：定时执行（Automations）未开放。</div><div class="a"><span>Copy error message</span></div></div></div>`;
+          main = `<div class="om-header"><span class="ttl">${S.msgs.length ? S.sessionTitle : "New session"}</span><span style="color:var(--om-muted);font-size:12px">${AGENT}</span>
+              <div class="r"><span class="om-toggle"><span class="on">Chat view</span><span data-act="omTerminal">Terminal view</span></span><span class="proto-pin" title="原型标注，不是界面元素">标注：服务端拒绝</span><span>Share session</span><span class="proto-pin" title="原型标注，不是界面元素">标注：分享已关闭（服务端拒绝）</span><span>⋯</span></div></div>
+            <div class="om-transcript">${extra}${omTranscript()}</div>
+            <div class="om-composer"><div class="ph">Send a message…</div><div class="bar"><span>+</span><span>Permission mode ▾</span><span>Model ▾</span><span class="send">Send</span></div></div>`;
+        }
+        return `<div class="embed-frame"><div class="om" aria-label="Omnigent 工作台（官方嵌入）">
+            <aside class="om-side"><div class="om-brand"><span class="logo"></span>织境 Agent<span class="acts"><span>Search</span><span>Settings</span></span></div>
+              <div class="om-nav"><div data-act="omHome">✎ New session<span class="kbd">⌘⌥N</span></div>${autoRow}<div>📥 Inbox</div></div>
+              <div class="om-sec"><span>Projects</span><span>＋</span></div>
+              <div class="om-folder">▸ 物料数据治理</div><div class="om-folder">▸ 质量检验</div>
+              <div class="om-sec"><span>Sessions</span><span>Filter</span></div>
+              <div class="om-item ${S.msgs.length && S.wbMode !== "home" ? "cur" : ""}" data-act="omSession">物料主数据字段</div>
+              <div class="om-item">检验记录缺少负责人</div><div class="om-item">工单状态字段含义</div>
+            </aside><div class="om-main">${main}</div></div>
+            <div class="embed-flag">嵌入区域：Omnigent v0.18.0 默认界面（英文、上游样式），由 OmnigentApp 渲染；此处仅示意布局，不复刻上游 UI。品牌名经服务端 branding 配置。</div></div>`;
+      }
+
+      /* ============ 渲染：新建对话（织境轻量页，D3 方案 A） ============ */
+      function newchatScreen() {
+        let recent;
+        if (S.ncState === "error")
+          recent = `<div class="state-box err"><b>最近对话读取失败</b><br/>错误：<code>OMNIGENT_UNAVAILABLE</code>（示意）· 请求编号 <code>req-1c9e…</code><div style="margin-top:8px"><button class="ctx-button ctx-button--secondary" data-act="ncRetry">重试</button></div></div>`;
+        else if (S.ncState === "empty") recent = `<div class="state-box">还没有对话。</div>`;
+        else
+          recent = ["物料主数据字段|今天 10:21", "检验记录缺少负责人|昨天 16:40", "工单状态字段含义|11-28"]
+            .map((s) => { const [t, d] = s.split("|"); return `<div class="recent-item" data-act="toWorkbench">${I.spark.replace("<svg", '<svg width="16" height="16"')}${t}<span>${d}</span></div>`; })
+            .join("");
+        return `<div class="workspace"><header class="page-header"><span class="page-title">新建对话</span><div class="header-actions"><span class="avatar">E1</span></div></header>
+          <div class="content"><div class="newchat"><h1>新建对话</h1><div class="sub">向 Agent 提问；对话在 Agent 工作台中打开，并出现在工作台会话列表。</div>
+            <div class="nc-box"><textarea placeholder="输入问题，例如：生产相关的表有哪些？"></textarea>
+              <div class="nc-bar"><select class="select" aria-label="Agent"><option>${AGENT}</option></select><span style="font-size:12px;color:var(--ctx-muted)">Agent 列表来自 Omnigent（D2）</span>
+              <button class="ctx-button ctx-button--primary" style="margin-left:auto" data-act="ncStart">${I.send}开始对话</button></div></div>
+            <div class="recent"><h3>最近对话 <span style="font-size:12px;color:var(--ctx-muted);font-weight:400">来自 Omnigent</span></h3>${recent}</div></div></div></div>`;
+      }
+
+      /* ============ 渲染：结果组件样例 ============ */
+      function samplesScreen() {
+        return `<div class="workspace"><header class="page-header"><span class="page-title">织境结果组件 · 样例</span><span class="crumb">在页面助手与业务页面中渲染；工作台内不要求（D5）</span></header>
+          <div class="content"><div class="samples"><h3>四类结果组件</h3>
+            <div class="cell"><b>表格</b><p>行列结果；超出时截断并提供跳转</p>${rcTable(true)}</div>
+            <div class="cell"><b>血缘 / 追溯子图</b><p>以选中对象为中心，节点可跳转资产页</p>${rcLineage(true)}</div>
+            <div class="cell"><b>对象卡片</b><p>本体对象摘要；对象详情页在 027</p>${rcObject(true)}</div>
+            <div class="cell"><b>口径差异</b><p>两种口径逐项对比，差异高亮；数据在 015</p>${rcDiff(true)}</div>
+            <h3>退化与空结果</h3>
+            <div class="cell"><b>空结果</b>${rcEmpty()}</div><div class="cell"><b>无法识别的结果类型</b>${rcDegraded()}</div></div></div></div>`;
+      }
+
+      /* ============ 渲染入口 ============ */
+      function render() {
+        const map = { assets: assetsScreen, workbench: workbenchScreen, newchat: newchatScreen, samples: samplesScreen };
+        document.getElementById("screen").innerHTML = map[S.view]();
+        document.querySelectorAll("[data-nav]").forEach((b) => b.toggleAttribute("aria-current", false));
+        const nav = { assets: "assets", workbench: "workbench", newchat: "newchat", samples: "assets" }[S.view];
+        const cur = document.querySelector(`[data-nav="${nav}"]`);
+        if (cur) cur.setAttribute("aria-current", "page");
+        const body = document.getElementById("asBody");
+        if (body) body.scrollTop = body.scrollHeight;
+        const ta = document.getElementById("asInput");
+        if (ta) ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); act("send"); } });
+        renderDecide();
+        document.documentElement.style.setProperty("--banner-h", document.getElementById("banner").offsetHeight + "px");
+      }
+      function toast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg; t.hidden = false;
+        clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2200);
+      }
+
+      /* ============ 交互 ============ */
+      let timers = [];
+      const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+      function startAnswer(text) {
+        const a = S.view === "assets" && S.attach ? asset(S.selected) : null;
+        S.msgs.push(userMsg(text, a));
+        if (S.msgs.length === 1) S.sessionTitle = text.slice(0, 14);
+        const kind = /多少|统计|查询|数据|几条|分布/.test(text) ? "query" : a && a.id === "a2" ? "lineage" : "fields";
+        const target = a || asset(kind === "query" ? "a2" : "a1");
+        const done = agentDone(kind, target);
+        const m = { role: "agent", state: "streaming", tools: [{ ...done.tools[0], status: "run", out: "" }], text: "" };
+        S.msgs.push(m); S.sending = true; S.draft = ""; render();
+        timers.push(setTimeout(() => { m.tools = done.tools.map((t, i) => (i === done.tools.length - 1 && done.tools.length > 1 ? { ...t, status: "run", out: "" } : t)); render(); }, 900));
+        timers.push(setTimeout(() => { m.tools = done.tools; m.text = done.text.slice(0, 40); render(); }, 1500));
+        timers.push(setTimeout(() => { m.text = done.text; render(); }, 2000));
+        timers.push(setTimeout(() => { Object.assign(m, done, { state: "done" }); S.sending = false; render(); }, 2900));
+      }
+      function act(name, el) {
+        const id = el && el.dataset.id;
+        switch (name) {
+          case "select": S.selected = id; S.alert = null; S.attach = true; break;
+          case "deselect": S.selected = null; break;
+          case "toggleAssistant": S.assistant = !S.assistant; S.history = false; break;
+          case "askAsset": S.assistant = true; S.attach = true; break;
+          case "closeAssistant": S.assistant = false; S.history = false; break;
+          case "detach": S.attach = false; break;
+          case "attach": S.attach = true; break;
+          case "toggleHistory": S.history = !S.history; break;
+          case "newSession": clearTimers(); S.msgs = []; S.sending = false; S.alert = null; S.history = false; toast("已新建会话（在 Omnigent 创建，工作台可见）"); break;
+          case "send": {
+            const ta = document.getElementById("asInput");
+            const v = (ta && ta.value.trim()) || "";
+            if (!v || S.sending) return;
+            startAnswer(v); return;
+          }
+          case "stop": {
+            clearTimers();
+            const m = S.msgs[S.msgs.length - 1];
+            m.state = "stopped"; m.tools = m.tools.map((t) => (t.status === "run" ? { ...t, status: "cancel" } : t));
+            if (!m.text) m.text = "<p>（停止前未生成文字）</p>";
+            S.sending = false; break;
+          }
+          case "retry": S.alert = null; if (S.msgs.length && S.msgs[S.msgs.length - 1].state === "omErr") { S.msgs.pop(); const u = S.msgs.pop(); S.selected = "a1"; startAnswer(u.text); return; } toast("已重试"); break;
+          case "openAsset": S.view = "assets"; S.selected = id; S.keyword = "物料"; toast("在资产页打开 " + asset(id).fqn); break;
+          case "toWorkbench": S.view = "workbench"; S.wbMode = "chat"; S.history = false; if (!S.msgs.length) setConversation("two"); toast("在工作台打开同一会话"); break;
+          case "omTerminal": S.wbMode = "execDenied"; break;
+          case "omAuto": S.wbMode = "autoDenied"; break;
+          case "omHome": S.wbMode = "home"; break;
+          case "omSession": S.wbMode = "chat"; break;
+          case "ncRetry": S.ncState = "ok"; break;
+          case "ncStart": S.view = "workbench"; S.wbMode = "chat"; setConversation("one"); toast("已在 Omnigent 创建会话并在工作台打开"); break;
+          case "toast": toast(el.dataset.msg); return;
+          default: return;
+        }
+        render();
+      }
+      document.addEventListener("click", (e) => {
+        const nav = e.target.closest("[data-nav]");
+        if (nav) {
+          const v = nav.dataset.nav;
+          if (v === "home") { toast("首页不在本特性范围"); return; }
+          S.view = v; if (v === "workbench") S.wbMode = S.msgs.length ? "chat" : "home"; if (v === "newchat") S.ncState = "ok";
+          render(); return;
+        }
+        const t = e.target.closest("[data-act]");
+        if (t) act(t.dataset.act, t);
+      });
+      document.addEventListener("input", (e) => { if (e.target.id === "asInput") S.draft = e.target.value; if (e.target.id === "kw") S.keyword = e.target.value; });
+
+      /* ============ 预设状态 ============ */
+      const base = () => { clearTimers(); Object.assign(S, { view: "assets", selected: "a1", keyword: "物料", assistant: false, attach: true, history: false, msgs: [], alert: null, sending: false, wbMode: "chat", ncState: "ok", draft: "" }); };
+      const PRESETS = [
+        ["1. 资产页入口", "006 摘要面板新增「就此资产提问」，顶栏新增「页面助手」开关。点结果卡片切换资产。", () => {}],
+        ["2. 助手打开（空会话）", "输入框上方显示「发送时附带」当前资产，可移除。直接输入问题按 Enter 体验流式回答。", () => { S.assistant = true; }],
+        ["3. 回答生成中", "工具调用块显示经 OM MCP 读取（展开可见参数与委托身份），流式输出，可「停止」。", () => { S.assistant = true; startAnswer("这张表有哪些关键字段？"); }],
+        ["4. 回答完成 · 表格 + 来源", "表格结果组件；来源列出资产名、FQN、读取时间，可跳回资产页。", () => { S.assistant = true; setConversation("one"); }],
+        ["5. 切换资产后继续", "第一条消息仍显示当时附带的物料主数据；第二条附带生产工单，返回血缘子图。历史不被改写。", () => { S.assistant = true; S.selected = "a2"; setConversation("two"); }],
+        ["6. 已停止", "停止后保留已生成部分，进行中的工具调用标为「已取消」。", () => { S.assistant = true; setConversation("one"); S.msgs.push(userMsg("上下游是什么？", asset("a1"))); S.msgs.push({ role: "agent", state: "stopped", tools: [{ name: "OM MCP · 读取血缘", status: "cancel", params: "fqn = mock-mes.default.mes.material" }], text: "<p>物料主数据的上游是</p>" }); }],
+        ["7. 连接中断 → 恢复", "告警并禁止发送；约 3 秒后从会话快照恢复，消息不重复。", () => { S.assistant = true; setConversation("one"); S.alert = "reconnect"; timers.push(setTimeout(() => { S.alert = null; render(); toast("已重连，已从快照补齐"); }, 3000)); }],
+        ["8. Agent 服务不可用", "显示真实错误码和请求编号，禁止发送，可重试。", () => { S.assistant = true; setConversation("one"); S.alert = "agentDown"; }],
+        ["9. 读取 OM 失败", "工具失败，本次不生成回答；不用缓存或示例代替。", () => { S.assistant = true; S.msgs = [userMsg("这张表有哪些关键字段？", asset("a1")), { role: "agent", state: "omErr", tools: [{ name: "OM MCP · 读取资产详情", status: "err", params: "fqn = mock-mes.default.mes.material", out: "连接 OpenMetadata 超时" }] }]; }],
+        ["10. 登录过期", "委托身份失效：停止调用，提示重新登录，会话保留。", () => { S.assistant = true; setConversation("one"); S.alert = "authExpired"; }],
+        ["11. 历史会话", "助手里切换自己的会话；列表来自 Omnigent，与工作台一致。", () => { S.assistant = true; setConversation("two"); S.history = true; }],
+        ["12. 侧栏 → 工作台", "「在工作台继续」打开同一会话；点一级导航「资产」返回，搜索词和选中项保留。", () => { setConversation("two"); S.selected = "a2"; S.view = "workbench"; S.wbMode = "chat"; }],
+        ["13. 执行能力被拒绝", "Terminal / Automations 入口在上游界面中原样可见（sidebarConfig 无法隐藏，橙色虚线框只是原型标注），点击后服务端 403。", () => { setConversation("one"); S.view = "workbench"; S.wbMode = "execDenied"; }],
+        ["14. 工作台新建会话（上游）", "上游 New session 页面含主机 / 工作目录选择（面向编码），与 D3 方案 B 对应。", () => { S.view = "workbench"; S.wbMode = "home"; }],
+        ["15. 新建对话（织境页）", "D3 方案 A：选 Agent、输入问题，在工作台打开；下方最近对话。", () => { S.view = "newchat"; }],
+        ["16. 新建对话 · 读取失败", "最近对话读取失败的错误态与重试。", () => { S.view = "newchat"; S.ncState = "error"; }],
+        ["17. 查询源系统库", "就「生产工单」提问统计类问题：Agent 先经 OM 读表结构，再调用 MCP Toolbox 的预定义查询（按 Keycloak 角色授权）查询 MES 源库；来源列出数据源、表、行数与审计编号。也可在助手里输入含「多少 / 统计 / 查询」的问题体验。", () => { S.assistant = true; S.selected = "a2"; S.sessionTitle = "工单状态分布"; S.msgs = [userMsg("各状态的工单各有多少？", asset("a2")), agentDone("query", asset("a2"))]; }],
+        ["18. 查询 Doris 实例库 · 行数上限", "经官方 Doris MCP 查询织境本体实例库（只读、本角色可见库表）；结果超过行数上限时只返回上限行数并明确提示。", () => { S.assistant = true; S.selected = "a2"; S.sessionTitle = "工单实例明细"; S.msgs = [userMsg("列出本月所有生产中的工单实例", asset("a2")), agentDone("doris", asset("a2"))]; }],
+        ["19. 写操作被拒绝", "Agent 生成了修改数据的语句：Doris MCP 的只读校验与只读账号双重拒绝，数据库无变化，审计记录这次尝试。（Toolbox 只提供预定义查询，无法发出写语句。）", () => { S.assistant = true; S.selected = "a2"; S.msgs = [userMsg("把状态为暂停的工单都改成取消", asset("a2")), { role: "agent", state: "writeDenied", tools: [{ name: "Doris MCP · 只读查询", status: "err", params: "数据源 = Doris 本体实例库；SQL = UPDATE ctx_demo.work_order SET status='已取消' WHERE status='暂停'", out: "拒绝：只读" }] }]; }],
+        ["20. 查询超时", "查询超过时间上限被取消，显示真实错误，不给部分或估算结果。", () => { S.assistant = true; S.selected = "a2"; S.msgs = [userMsg("统计过去三年每天每条产线的工单数", asset("a2")), { role: "agent", state: "timeout", tools: [{ name: "MCP Toolbox · 预定义查询「产线日工单数」", status: "err", params: "数据源 = mock-mes；参数：起始 = 2023-12-01，结束 = 2026-12-01", out: "超时（30 秒）" }] }]; }],
+        ["21. 无权限（按角色）", "用户的 Keycloak 角色 / 组不能使用该查询：拒绝且不返回数据，审计记录这次尝试。", () => { S.assistant = true; S.selected = "a3"; S.msgs = [userMsg("上个月来料检验不合格的批次有哪些？", asset("a3")), { role: "agent", state: "noPerm", tools: [{ name: "OM MCP · 读取资产详情", status: "ok", params: "fqn = mock-qms.default.qms.inspection_record", out: "取得表结构" }, { name: "MCP Toolbox · 预定义查询「不合格检验批次」", status: "err", params: "数据源 = mock-qms；参数：月份 = 2026-11", out: "拒绝：角色无权限" }] }]; }],
+        ["22. 结果组件样例", "四类结果组件 + 空结果 + 无法识别类型的退化显示；均标注为组件样例。", () => { S.view = "samples"; }],
+      ];
+      let activePreset = 0;
+      function renderPresets() {
+        const bar = document.getElementById("presets");
+        bar.innerHTML = PRESETS.map((p, i) => `<button class="proto-btn ${i === activePreset ? "active" : ""}" data-p="${i}">${p[0]}</button>`).join("") + `<button class="proto-btn decide" data-d="1">D1–D8 决定</button>`;
+        document.getElementById("caption").innerHTML = `<b>${PRESETS[activePreset][0]}</b>：${PRESETS[activePreset][1]}`;
+      }
+      document.getElementById("presets").addEventListener("click", (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.d) { S.decide = !S.decide; renderDecide(); return; }
+        activePreset = +b.dataset.p; base(); PRESETS[activePreset][2](); renderPresets(); render();
+      });
+
+      /* ============ 待确认事项 ============ */
+      const DECISIONS = [
+        ["D1", "Agent 工作台页是否保留织境二级栏", ["收起织境二级栏，整页交给 OmnigentApp（它自带会话侧栏，避免两套会话列表）", "保留织境二级栏放会话列表，需裁剪上游侧栏（sidebarConfig 不支持，需补丁）"], "Omnigent Sidebar.tsx：New session / Automations / Inbox / Projects / Sessions"],
+        ["D2", "页面助手用哪个 Agent", ["固定一个默认 Agent（名称和定义由你指定），助手不提供切换", "助手头部提供 Agent 下拉，列表来自 Omnigent /v1/agents"], "开发计划 §007 未规定 Agent 数量与名称"],
+        ["D3", "一级入口「新建对话」的形态", ["织境轻量页：选 Agent、输入问题，在工作台打开（预设 15）", "直接进入工作台的上游 New session 页（预设 14，含主机 / 工作目录选择，面向编码）"], "生产外壳已有「新建对话」入口（/agents/new，未开放）"],
+        ["D4", "页面助手的入口范围", ["顶栏「页面助手」开关 + 资产摘要「就此资产提问」，007 只在数据资产页提供", "外壳全局常驻，所有页面都可打开"], "ADR-0003 §3「全局 Agent 侧边栏」；007 计划只要求资产上下文"],
+        ["D5", "工作台内的结果展示", ["工作台按上游默认显示工具原始输出；织境结果组件只在助手与业务页面渲染", "本期要求工作台内也用织境组件（需官方扩展或补丁）"], "开发计划 §007：嵌入内渲染只做可行性验证，不作为完成条件"],
+        ["D6", "工作台英文界面", ["保留上游英文默认界面，仅用服务端 branding 换名称与标识", "本期中文化（上游无 i18n，需补丁，范围大）"], "Omnigent 无 i18n；branding 键 app_name / heading / logo / powered_by"],
+        ["D7", "来源展示粒度", ["资产名 + FQN + 读取时间，可跳回资产页", "只显示资产名与链接"], "计划 §007：回答须说明 OM 来源，验证记录须能对应 OM 当前内容"],
+        ["D8", "页面上下文在工作台里怎么显示", ["上下文以一段前缀写入消息正文，工作台显示为 [页面上下文] …（预设 12）", "作为消息元数据保存，工作台不显示，只在助手中显示（需验证上游能否携带并保留元数据）"], "嵌入契约：无现成 pageContext 参数，需 BFF / 官方会话接口适配"],
+      ];
+      function renderDecide() {
+        const p = document.getElementById("decidePanel");
+        p.hidden = !S.decide;
+        if (!S.decide) return;
+        p.innerHTML = `<div style="display:flex;align-items:center"><h3>D1–D8（负责人 2026-12-02 已确认，按方案 A）</h3><button class="icon-btn" style="margin-left:auto" onclick="S.decide=false;renderDecide()">${I.close}</button></div>
+          <div style="color:var(--ctx-muted);font-size:12px">原型按每项的方案 A 制作，已写入 spec.md「待决事项落地」。</div>
+          ${DECISIONS.map(([k, q, opts, src]) => `<div class="d"><b>${k}</b> ${q}${opts.map((o, i) => `<div class="opt ${i === 0 ? "rec" : ""}">${String.fromCharCode(65 + i)}. ${o}</div>`).join("")}<div class="src">依据：${src}</div></div>`).join("")}`;
+      }
+
+      renderPresets();
+      render();
+      window.addEventListener("resize", () => document.documentElement.style.setProperty("--banner-h", document.getElementById("banner").offsetHeight + "px"));
+    </script>
+  </body>
+</html>
