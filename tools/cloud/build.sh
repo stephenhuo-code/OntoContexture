@@ -28,6 +28,7 @@ ctx_toolbox_image_ref() {
 ctx_build_main() {
   local target=${1:-all}
   ctx_load_config
+  ctx_require_pool_open   # 修订 R1，FR-042
   case $target in
     --dev)
       ctx_buildkit_build services/bff/Dockerfile dev "$(ctx_dev_image bff)" || exit "$CTX_EXIT_FAILED"

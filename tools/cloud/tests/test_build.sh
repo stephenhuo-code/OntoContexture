@@ -63,3 +63,13 @@ test_dev_mode_is_ended_before_deploying_a_build() {
   [[ $(grep -n dev-reset <<< "$calls" | cut -d: -f1) -lt $(grep -n helmfile <<< "$calls" | cut -d: -f1) ]] ||
     fail "须先结束开发模式再部署"
 }
+
+# T094（030 修订 R1，FR-042）
+test_r1_refuses_build_when_pool_closed() {
+  CTX_CLOUD_POOL_DRIVER=doks
+  ctx_pool_max() { echo 0; }
+  assert_status 2 ctx_build_main bff
+  assert_contains "$OUTPUT" "make cloud-start"
+  assert_status 2 ctx_build_main --toolbox
+  assert_not_contains "$(stub_calls)" "build "
+}

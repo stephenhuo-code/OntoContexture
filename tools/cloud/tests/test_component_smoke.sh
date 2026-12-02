@@ -184,3 +184,49 @@ SH
   out=$(PATH="$dir:$PATH" bash "$REPO_ROOT/deploy/components/keycloak/tests/smoke.sh" 2>&1) || fail "Job 已完成应通过：$out"
   assert_contains "$out" "import OK"
 }
+
+# 030 修订 R1 实测缺陷（2026-12-01）：一次性初始化 Job 设有 ttlSecondsAfterFinished=86400，停止超过 1 天后被清理，
+# 冒烟测试取到空的 Job 名并执行 kubectl wait ""（error: the server doesn't have a resource type ""），cloud-start 失败。
+# Job 不在时须改为检查初始化结果本身，且不得以空名调用 kubectl。
+fake_jobless_path() {  # 没有任何 Job；临时 Pod 成功，日志为 $FAKE_LOGS
+  local dir; dir=$(tmpdir)
+  cat > "$dir/kubectl" <<'SH'
+#!/usr/bin/env bash
+echo "kubectl $*" >> "$STUB_LOG"
+case "$*" in
+  *"get jobs"*) ;;
+  *"jsonpath={.status.phase}"*) echo Succeeded ;;
+  *" logs "*) printf '%s\n' "$FAKE_LOGS" ;;
+  *"get secret"*) echo cHc= ;;
+esac
+exit 0
+SH
+  chmod +x "$dir/kubectl"
+  printf '%s' "$dir"
+}
+
+test_doris_smoke_checks_reader_login_when_init_job_was_cleaned_up() {
+  stub_log_init
+  local p out; p=$(fake_jobless_path)
+  out=$(PATH="$p:$PATH" FAKE_LOGS=$'Database\nctx_instances' bash "$REPO_ROOT/deploy/components/doris/tests/smoke.sh" 2>&1) || fail "Job 已清理时应以 ctx_reader 登录结果为准：$out"
+  assert_contains "$out" "doris OK"
+  assert_not_contains "$(stub_calls)" 'wait  '
+  assert_not_contains "$(stub_calls)" 'wait --for'
+}
+
+test_keycloak_smoke_checks_realm_discovery_when_import_job_was_cleaned_up() {
+  stub_log_init
+  local p out; p=$(fake_jobless_path)
+  out=$(PATH="$p:$PATH" FAKE_LOGS='{"issuer":"https://sso.example/realms/digital-workforce"}' bash "$REPO_ROOT/deploy/components/keycloak/tests/smoke.sh" 2>&1) ||
+    fail "Job 已清理时应以领域发现地址为准：$out"
+  assert_contains "$(stub_calls)" "realms/digital-workforce/.well-known/openid-configuration"
+  assert_not_contains "$(stub_calls)" 'wait  '
+}
+
+test_keycloak_smoke_fails_when_import_job_gone_and_realm_missing() {
+  stub_log_init
+  local p; p=$(fake_jobless_path)
+  PATH="$p:$PATH" FAKE_LOGS='{"error":"Realm does not exist"}' bash "$REPO_ROOT/deploy/components/keycloak/tests/smoke.sh" >/dev/null 2>&1 &&
+    fail "领域不存在时不应通过"
+  return 0
+}

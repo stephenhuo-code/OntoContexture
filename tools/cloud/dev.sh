@@ -41,6 +41,7 @@ ctx_dev_main() {
   local target=${1:-all} profile=() lock_tag
   ctx_load_config
   if [[ $target == reset ]]; then ctx_dev_reset; echo "已恢复为稳定版本"; return 0; fi
+  ctx_require_pool_open   # 修订 R1，FR-042
   case $target in
     all) ;;
     bff) profile=(-p bff-only) ;;

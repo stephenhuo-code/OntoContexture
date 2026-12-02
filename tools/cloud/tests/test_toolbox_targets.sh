@@ -94,3 +94,15 @@ test_dev_metadata_remove_passes_remove_flag() {
   ctx_toolbox_main dev-metadata-remove < /dev/null >/dev/null
   assert_contains "$(stub_calls)" "mockfactory om-import --target local --om-url http://openmetadata.contexture:8585 --remove"
 }
+
+# T094（030 修订 R1，FR-042）：弹性池已关闭时立即拒绝，不在集群里留下等待调度的工具箱 Pod
+test_r1_refuses_every_target_when_pool_closed() {
+  CTX_CLOUD_POOL_DRIVER=doks
+  ctx_pool_max() { echo 0; }
+  local t
+  for t in lint test e2e seed mock-data dev-metadata dev-metadata-remove; do
+    CONFIRM=yes assert_status 2 ctx_toolbox_main "$t"
+    assert_contains "$OUTPUT" "make cloud-start"
+  done
+  assert_eq "" "$(stub_calls)"
+}

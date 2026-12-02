@@ -94,3 +94,14 @@ test_devspace_raises_web_resources_for_vite() {
   assert_contains "$y" "path: spec.containers.name=web.resources"
   assert_contains "$y" "memory: 1Gi"
 }
+
+# T094（030 修订 R1，FR-042）：reset 不需要弹性池，仍可执行
+test_r1_refuses_dev_mode_when_pool_closed_but_allows_reset() {
+  CTX_CLOUD_POOL_DRIVER=doks
+  ctx_pool_max() { echo 0; }
+  assert_status 2 ctx_dev_main all
+  assert_contains "$OUTPUT" "make cloud-start"
+  assert_not_contains "$(stub_calls)" "devspace"
+  ctx_dev_reset() { stub_record "reset"; }
+  ctx_dev_main reset >/dev/null || fail "弹性池关闭时 reset 仍应可用"
+}

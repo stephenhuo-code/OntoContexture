@@ -1,8 +1,8 @@
 # 030 DOKS 云端开发与部署环境：验收文档
 
-**状态：已验收通过并关闭（2026-11-12，产品负责人确认）。**
+**状态：已验收通过并关闭（2026-11-12，产品负责人确认）。修订 R1（2026-12-01）已验收通过（2026-12-02，产品负责人确认），见第 9 节。**
 
-- 特性分支：`030-doks-deploy`（已推送；负责人验收通过后于 2026-11-12 决定合并到 main，以 merge 提交保留测试先行的提交顺序）
+- 特性分支：`030-doks-deploy`（已推送；负责人验收通过后于 2026-11-12 决定合并到 main，以 merge 提交保留测试先行的提交顺序）；修订 R1 分支 `030-doks-deploy-r1`（2026-12-02 验收通过后合并到 main，同样以 merge 提交保留提交顺序）
 - 规格：[spec.md](spec.md)；计划：[plan.md](plan.md)；调研与实测记录：[research.md](research.md)（各“实施记录”小节）；命令契约：[contracts/cloud-commands.md](contracts/cloud-commands.md)
 - 本文数字均来自 2026-11-11～11-12 在 DOKS 集群上的实测。
 
@@ -195,3 +195,77 @@ tools/cloud/tests/render-compare.sh
 **验收后遗留（负责人 2026-11-12 决定后续再改）**：`tests/cloud/test_lifecycle.sh` 的 Langfuse 快照查询 ClickHouse `traces` 表，而当前 Langfuse 版本的数据写在
 `events_core`，该项比对未起作用（Langfuse 数据本身持久化在持久卷上，11-11 写入的事件经 4 次启停仍在）；第 4 节与 research 中“Langfuse 轨迹 0”的表述待随测试一并更正。
 Langfuse 接收平台全部 OTel span（Collector 公共配置），是否过滤留待 010 决定；云端 Langfuse 注册保持开放（负责人决定）。
+
+
+---
+
+## 9. 修订 R1：开发机移出集群，停止后整个集群缩到 0（2026-12-01；2026-12-02 验收通过）
+
+- 分支：`030-doks-deploy-r1`（2026-12-02 验收通过后合并到 main）；规格：[spec.md](spec.md)“修订 R1”；调研与实测：[research.md](research.md) R20 及其实施记录。
+- 范围：`.env.cloud` 新增可选的节点池驱动（`CTX_CLOUD_POOL_DRIVER=doks`、`CTX_CLOUD_POOL_CLUSTER`、`CTX_CLOUD_POOL_MAX`）；
+  `cloud-stop` 关闭弹性池并删除剩余节点，`cloud-start` / `cloud-deploy` 先开放弹性池；弹性池关闭时集群内命令立即拒绝；
+  顺带修复 doris / keycloak 冒烟测试在初始化 Job 被 TTL 清理后失败的缺陷。
+
+### 9.1 前置条件
+
+| 项目 | 检查方法 | 现状 |
+| --- | --- | --- |
+| 开发机 | 集群外的新开发机，仓库根目录执行 | `ubuntu-s-4vcpu-8gb-sfo2`（sfo2） |
+| doctl 登录 | `doctl account get` 能显示账号 | 已登录 |
+| `.env.cloud` | 含 `CTX_CLOUD_POOL_DRIVER=doks` 与 `CTX_CLOUD_POOL_CLUSTER=k8s-1-37-0-do-3-sfo2-1794214302544` | 已配置 |
+| kubeconfig | `kubectl --kubeconfig ~/.kube/doks.yaml get nodes` 不报错（0 节点时显示 No resources found） | 2026-12-01 由 doctl 生成，7 天后需重新生成 |
+
+### 9.2 逐步验收（约 50 分钟，大部分是等待扩容与排空）
+
+```bash
+make cloud-status                 # 预期：已停止；弹性池节点：0；弹性池上限：0（已关闭）
+kubectl --kubeconfig ~/.kube/doks.yaml get nodes    # 预期：No resources found（整个集群 0 节点）
+make cloud-lint                   # 预期：立即失败，提示“弹性池已关闭（云端环境已停止）：先执行 make cloud-start”，退出码 2
+make cloud-start                  # 预期：先显示“开放弹性池 elastic-pool（自动扩缩 0～6）”，冒烟测试全部 ✔，输出访问地址
+```
+
+浏览器打开 <https://ctx.stephenwebsite.net>，用 `engineer1` / `engineer1` 登录，预期进入首页、数据仍在。
+
+```bash
+make cloud-stop CONFIRM=yes       # 预期：显示“关闭弹性池 …（排空并删除剩余节点）”，最后“已停止；弹性池节点：0（弹性池已关闭…）”
+kubectl --kubeconfig ~/.kube/doks.yaml get nodes    # 预期：No resources found
+doctl kubernetes cluster node-pool list k8s-1-37-0-do-3-sfo2-1794214302544    # 预期：两个节点池 Count 都是 0
+```
+
+### 9.3 开发方自动化验证（2026-12-01）
+
+| 项目 | 结果 |
+| --- | --- |
+| `make cloud-unit`（本机） | 193 个用例全部通过（修订前 163 个） |
+| `make cloud-lint`（集群内） | 通过 |
+| `make cloud-test`（集群内） | Python 557 通过、覆盖率 90.19%；bash 单元测试在 kcov 下全部通过；`@contexture/ui` 24 通过；`@contexture/web` 147 通过；变更行覆盖率（相对 main）56/57 = 98.25%。说明：前两轮 `cloud-test` 因已知不稳定用例 `column-locate`（第 7 节 A2，006 遗留，3 轮中 2 轮失败）中断，第三轮在工具箱中按同一命令链执行并全部通过 |
+| `cloud-start`（真实集群，从 0 节点） | 开放弹性池后扩到 6 个节点；首轮 doris、keycloak 冒烟测试失败（初始化 Job 停止 19 天后已按 TTL 清理，030 原有缺陷），先补失败测试再修复，重跑后 20 项冒烟测试全部 ✔，耗时 4 分 35 秒（节点已就绪） |
+| `cloud-stop`（真实集群） | 初版在“关闭弹性池”一步被 DOKS 拒绝（422，上限不能低于当前节点数），手动按“压上限→删节点→上限 0”把集群缩到 0（17 分钟）；据此补失败测试并修正驱动。修正后的验证结果见 9.4 |
+| `cloud-e2e` | 未执行：本修订只改启停脚本与两个冒烟测试，不涉及页面与接口；负责人验收 9.2 中的登录检查覆盖访问路径 |
+
+### 9.4 修正后的停止实测
+
+2026-12-01 22:41～22:45（UTC）：在已停止的环境上手动把弹性池上限开到 1，自动扩缩为等待中的 CoreDNS 扩出 1 个节点（2 分 43 秒 Ready，当时节点上只有 DaemonSet Pod）；
+随后执行修正后的 `make cloud-stop`：外部负载检查通过 → 关闭弹性池（压上限、删除节点、上限 0）→ 节点删除，**69 秒**结束，输出“已停止；弹性池节点：0（弹性池已关闭…）”；
+`kubectl get nodes` 为 No resources found，`doctl … node-pool list` 两个池 Count 均为 0，`cloud-status` 显示“已停止；弹性池上限：0（已关闭）”。
+带完整织境负载与 kube-system 托管组件的排空，以手动执行同一操作序列的实测为准（22:23 开始删除 5 个节点，22:40 集群 0 节点，约 17 分钟）。
+
+### 9.5 已知限制
+
+- **停止期间整个集群 0 节点**：CoreDNS 等 DOKS 托管组件不可用（负责人选择方案 B 时知情）；Kubernetes API 仍可访问。
+- **启动后 kube-system 托管组件也调度在弹性池上**，占用少量弹性池资源；本次实测有 1 个 `otel-collector-agent` DaemonSet Pod 因所在节点内存不足处于 Pending（冒烟测试不受影响），
+  与 DaemonSet 未设置优先级有关，未在本修订处理。
+- **最后一个节点排空较慢**：实测约 17 分钟（kube-system 有 `maxUnavailable: 1` 的 PDB）；`cloud-stop` 等待上限沿用 25 分钟。
+- **验收前未用流水线版本重新部署**：宪法要求验收前用流水线基于指定提交构建的版本部署；本修订不改镜像，环境仍运行 2026-11-12 的稳定版本 `ws-1cefe96bda3a`（工作区构建）。如需严格执行，先 `make cloud-images`（推送标签，需确认）再 `make cloud-deploy VERSION=git-<sha>`。
+- **旧 devbox**（`dev` namespace 及其持久卷）未清理，持久卷仍计费；节点池上限 2026-12-01 被改为 0 的操作者未能从 DO 操作记录确认。
+- **本机 git 未配置身份**：本修订的提交用 `git -c` 临时指定与历史一致的作者，未修改 git 配置。
+
+### 9.6 验收记录
+
+| 步骤 | 结果（通过 / 不通过 / 未执行） | 备注 | 验收人 / 日期 |
+| --- | --- | --- | --- |
+| 9.2 停止状态检查与命令拒绝 | 通过 | | stephenhuo-code / 2026-12-02 |
+| 9.2 启动与登录 | 通过 | 01:44（UTC）启动完成 | stephenhuo-code / 2026-12-02 |
+| 9.2 停止并缩到 0 节点 | 未执行 | 负责人验收后保留环境继续使用，未在验收中停止；停止并缩到 0 以开发方实测（9.4）为准，负责人据此确认验收通过 | stephenhuo-code / 2026-12-02 |
+
+**结论：修订 R1 验收通过（产品负责人 2026-12-02 确认）。**

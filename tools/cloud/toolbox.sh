@@ -29,6 +29,7 @@ ctx_mock_smoke() {
 ctx_toolbox_main() {
   local target=${1:-}
   ctx_load_config
+  ctx_require_pool_open   # 修订 R1，FR-042
   case $target in
     lint) ctx_toolbox_run "$CTX_PREPARE && make lint" ;;
     test)

@@ -437,3 +437,15 @@ Phase 1 Setup ──► Phase 2 Foundational
 2. **开发能力**：US5 → US3 → US2。
 3. **省钱与收尾**：US6 → US7 → Phase 10。
 4. 保留测试先行的提交顺序，不使用 squash 合并。
+
+
+## 修订 R1（2026-12-01）：停止后整个集群缩到 0（spec 修订 R1、research R20）
+
+- [X] T090 [R1] 修订 spec / research R20 / plan / tasks / 契约（本节）
+- [X] T091 [R1] 测试（红）：`tools/cloud/tests/test_pool_doks.sh`（驱动调用 doctl 的参数、上限读取、删除节点用 node-id 标签）
+- [X] T092 [R1] 测试（红）：`test_config.sh` 驱动配置校验（未知驱动、缺集群、上限非正整数、未配置驱动时为空实现）
+- [X] T093 [R1] 测试（红）：`test_lifecycle.sh` 停止时关闭弹性池、宽限期后删除剩余节点、有外部负载时不关闭；启动 / resume 先开放弹性池；状态显示上限
+- [X] T094 [R1] 测试（红）：弹性池关闭时 `toolbox.sh` / `build.sh` / `dev.sh` 以退出码 2 拒绝
+- [X] T095 [R1] 实现（绿）：`common.sh`、`pool/doks.sh`、`lifecycle.sh`、`toolbox.sh`、`build.sh`、`dev.sh`、`.env.cloud.example`
+- [X] T096 [R1] 集群验证：`cloud-start` → 冒烟测试 → `cloud-stop` → 集群 0 节点；记录耗时与“上限调为 0 是否自动回收节点”的实测结论（research R20 实施记录）
+- [X] T097 [R1] 文档：quickstart、README、acceptance（修订 R1 验收步骤与自动化验证结果）

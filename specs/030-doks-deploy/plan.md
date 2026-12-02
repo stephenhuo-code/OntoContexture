@@ -154,3 +154,18 @@ docs/adr/0014-云端开发环境.md              # 工具选型 ADR（R17）
 | --- | --- | --- |
 | 在 DOKS（非阿里云 ACK / ACR）上建立测试 / 演示环境 | 负责人的开发机就在 DOKS 集群中，无 Docker、资源小，无法运行 kind；需要可公网访问的开发与演示环境（负责人 2026-11-10 决定） | 等待 029 阿里云测试环境：排在 2027-04，无法支撑当前开发；本地 kind：开发机条件不允许。处置：A 阶段提交宪法 MINOR 修订，在首次云端部署前取得负责人批准，增加“自有云端开发环境（DOKS）”条款并写明其不承载客户数据；029 仍按原计划 |
 | 测试环境不由“流水线基于已合并提交”部署：镜像可由任意分支手动构建，开发模式运行未提交代码 | 这是开发环境的本质需求：改代码后几秒内生效，不经 git（spec US2、US5） | 只部署已合并提交：每轮修改都要走 PR 合并，开发不可行。处置：同一宪法修订中写明该环境属于开发环境，状态命令标明版本来源与是否含未提交改动（FR-036），演示与验收前用流水线版本重新部署 |
+
+## 修订 R1（2026-12-01）：停止后整个集群缩到 0
+
+依据 spec“修订 R1”、research R20。
+
+- **改动范围**：`tools/cloud/common.sh`（配置项 `CTX_CLOUD_POOL_DRIVER`、`CTX_CLOUD_POOL_CLUSTER`、`CTX_CLOUD_POOL_MAX` 的校验与驱动加载、`ctx_require_pool_open`）；
+  新增 `tools/cloud/pool/doks.sh`（唯一调用 `doctl` 的位置）；`tools/cloud/lifecycle.sh`（停止时关闭弹性池并在宽限期后删除剩余节点、启动时开放弹性池、状态显示上限）；
+  `tools/cloud/toolbox.sh`、`tools/cloud/build.sh`、`tools/cloud/dev.sh`（弹性池关闭时拒绝运行）；`.env.cloud.example`；契约 `cloud-config.md`、`cloud-commands.md`；
+  `quickstart.md`、`acceptance.md`、`README.md`。不新增服务、不改 Chart 与 helmfile。
+- **Constitution Check（R1）**：
+  - 测试先行：先提交 `tools/cloud/tests/` 中的失败测试（驱动、配置、启停、保护），再提交实现。✅
+  - 云厂商专用参数集中：DO 专用调用只在 `tools/cloud/pool/doks.sh`，配置项名称厂商无关，未配置驱动时脚本行为不变。✅
+  - 凭证：DO 账号凭证由 `doctl auth init` 保存在开发机（不入库），脚本不读取、不输出。✅
+  - 集成验证：在真实 DOKS 集群执行 `cloud-start` → 冒烟测试 → `cloud-stop` → 集群 0 节点，结果写入 research 实施记录与 acceptance。✅
+- **风险**：停止期间托管组件不可用（负责人知情）；从 0 节点启动时 CoreDNS 等需随第一个弹性节点就绪，计入启动耗时。

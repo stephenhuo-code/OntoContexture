@@ -182,3 +182,85 @@ test_stop_hibernates_clusters_not_yet_hibernated() {
   ctx_lc_cnpg on >/dev/null
   assert_contains "$(stub_calls)" "annotate -n contexture cluster.postgresql.cnpg.io/pg cnpg.io/hibernation=on"
 }
+
+# ---------- 030 修订 R1（T093）：节点池驱动——停止后整个集群缩到 0（FR-039～FR-042、research R20） ----------
+use_pool_driver() {
+  CTX_CLOUD_POOL_DRIVER=stub CTX_CLOUD_POOL_MAX=6
+  ctx_pool_open() { stub_record "pool-open"; return "${POOL_OPEN_STATUS:-0}"; }
+  ctx_pool_close() { stub_record "pool-close"; NODES=0; return "${POOL_CLOSE_STATUS:-0}"; }   # 驱动负责删除节点
+  ctx_pool_max() { echo "${POOL_MAX:-6}"; }
+}
+
+test_r1_stop_closes_pool_after_all_contexture_controllers_stopped() {
+  use_pool_driver
+  ctx_lc_stop >/dev/null
+  local close; close=$(line_of "pool-close")
+  [[ -n $close ]] || fail "配置驱动时停止须关闭弹性池"
+  [[ $(line_of "scale -n cert-manager") -lt $close ]] || fail "须在织境控制器全部停止后关闭弹性池"
+  [[ $close -lt $(line_of "lifecycle.state=stopped") ]] || fail "关闭弹性池后才记录已停止"
+  assert_not_contains "$(stub_calls)" "pool-delete-node"
+}
+
+test_r1_stop_with_only_system_pods_on_pool_closes_and_waits_for_zero_nodes() {
+  use_pool_driver
+  NODES=2 BLOCKERS=$'kube-system	coredns-abc
+kube-system	konnectivity-agent-x
+' CTX_LC_POLL=1 CTX_LC_TIMEOUT=3
+  local out; out=$(ctx_lc_stop)
+  assert_contains "$(stub_calls)" "pool-close"
+  assert_contains "$out" "弹性池节点：0"
+  assert_contains "$(stub_calls | tail -1)" "lifecycle.state=stopped"
+}
+
+test_r1_stop_fails_without_recording_stopped_when_pool_close_fails() {
+  use_pool_driver
+  POOL_CLOSE_STATUS=1
+  assert_status 1 ctx_lc_stop
+  assert_contains "$OUTPUT" "关闭弹性池失败"
+  assert_not_contains "$(stub_calls)" "lifecycle.state=stopped"
+}
+
+test_r1_stop_keeps_pool_open_and_reports_foreign_workloads() {
+  use_pool_driver
+  NODES=1 BLOCKERS=$'other-ns\tsomething-0\nkube-system\tcoredns-abc\n' CTX_LC_TIMEOUT=1 CTX_LC_POLL=1
+  assert_status 4 ctx_lc_stop
+  assert_contains "$OUTPUT" "something-0"
+  assert_not_contains "$(stub_calls)" "pool-close"
+}
+
+test_r1_stop_ignores_terminating_contexture_pods_when_deciding_to_close() {
+  use_pool_driver
+  NODES=1 BLOCKERS=$'contexture\tweb-123\ncert-manager\tcert-manager-1\n' CTX_LC_POLL=1 CTX_LC_TIMEOUT=3
+  ctx_lc_stop >/dev/null
+  assert_contains "$(stub_calls)" "pool-close"
+}
+
+test_r1_stop_without_driver_never_touches_pool() {
+  ctx_pool_close() { stub_record "pool-close"; }
+  ctx_lc_stop >/dev/null
+  assert_not_contains "$(stub_calls)" "pool-"
+}
+
+test_r1_resume_opens_pool_before_restoring_anything() {
+  use_pool_driver
+  for f in "$FAKE"/*; do sed -i -E 's#^([^ ]+) ([0-9]+) $#\1 0 \2#' "$f"; done
+  ctx_lc_resume >/dev/null
+  local open; open=$(line_of "pool-open")
+  [[ -n $open && $open -lt $(line_of "scale -n cnpg-system") ]] || fail "须先开放弹性池再恢复控制器"
+}
+
+test_r1_resume_fails_without_restoring_when_pool_cannot_open() {
+  use_pool_driver
+  POOL_OPEN_STATUS=1
+  for f in "$FAKE"/*; do sed -i -E 's#^([^ ]+) ([0-9]+) $#\1 0 \2#' "$f"; done
+  ctx_lc_resume >/dev/null 2>&1 && fail "开放弹性池失败时 resume 应失败"
+  assert_not_contains "$(stub_calls)" "scale "
+}
+
+test_r1_status_shows_pool_limit_when_driver_configured() {
+  use_pool_driver
+  POOL_MAX=0
+  assert_contains "$(ctx_lc_status)" "弹性池上限：0（已关闭）"
+  POOL_MAX=6
+  assert_contains "$(ctx_lc_status)" "弹性池上限：6（已开放）"
+}

@@ -53,6 +53,8 @@ pnpm --filter @contexture/web dev   # 前端开发服务器（/bff 代理到 loc
 ## 云端开发与部署（DOKS，030）
 
 在 DigitalOcean Kubernetes 上运行一套织境，兼作开发环境：开发机不需要 Docker，构建、测试都在集群内执行。
+开发机可以是集群外的任意 Linux 机器；配置节点池驱动（`.env.cloud` 中 `CTX_CLOUD_POOL_DRIVER=doks`，需 `doctl auth init`）后，
+`make cloud-stop` 会关闭弹性池并让整个集群缩到 0 节点，`make cloud-start` 先重新开放弹性池（030 修订 R1）。
 云端命令统一以 `cloud-` 开头，只作用于 `.env.cloud` 指定的集群，与上面的本地命令互不影响。
 完整步骤见 [specs/030-doks-deploy/quickstart.md](specs/030-doks-deploy/quickstart.md)。
 
@@ -69,7 +71,7 @@ make cloud-unit                   # 云端脚本的 bash 单元测试（开发�
 make cloud-build TARGET=bff|web|all        # 在集群内构建并部署（成为稳定版本）
 make cloud-seed / cloud-mock-data           # 数据初始化 / 重建模拟数据（后者须确认）
 make cloud-dev-metadata / cloud-dev-metadata-remove   # 导入 / 删除 006 开发态元数据（cloud-e2e 的资产搜索场景需要）
-make cloud-stop / cloud-start / cloud-status   # 停止并释放弹性池 / 恢复 / 查看状态
+make cloud-stop / cloud-start / cloud-status   # 停止并释放弹性池（配置驱动时集群缩到 0）/ 恢复 / 查看状态
 make cloud-uninstall              # 卸载（须确认，删除全部数据）
 ```
 
