@@ -29,7 +29,7 @@
    - 最小补丁：给 Omnigent 的 MCP 请求头增加扩展点；
    - 提供器以 Agent 自己的 Keycloak 客户端交换令牌（`sub` = 人，`azp` = Agent），令牌只在内存中。
 4. **取数**（R9）：
-   - Toolbox 增加 MES / QMS 数据源与预定义查询，Doris 按数据源各开一个只读 SQL 工具；
+   - Toolbox 增加 MES / QMS 数据源；四个数据源各开一个只读 SQL 工具与只读账号（不做预定义查询）；
    - 网关增加 OM MCP 后端、角色 → 工具规则、OM 写工具拒绝；
    - 30 秒 / 1000 行的限制落在数据库账号与语句上。
 5. **模型**（R7）：经网关模型入口，网关为 Omnigent 配一把虚拟 key，服务商 key 只在网关。
@@ -157,7 +157,7 @@ extensions/omnigent-plugins/            # 新增 Python 包 contexture_omnigent
 │   ├── auth.py             # KeycloakAuthProvider（复用 contexture_core.auth.TokenVerifier）
 │   ├── guard.py            # ASGI 拒绝中间件（读取共享拒绝清单）
 │   └── mcp_headers.py      # MCP 请求头提供器：主体令牌 → Agent 客户端交换（R6）
-├── agents/contexture-data-assistant/agent.yaml
+├── agents/genius/agent.yaml
 └── tests/
 
 third_party/omnigent/

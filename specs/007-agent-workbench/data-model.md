@@ -9,9 +9,9 @@
 | 页面上下文 Page Context | 写在用户消息正文的前缀里（Omnigent） | DTO `PageContext`；由 BFF 拼装、BFF 与前端解析 | 不单独持久化（R5） |
 | 来源引用 Source Reference | 由工具调用条目推导（`function_call` 的参数 + `function_call_output`） | 结果类型 `source` | 只列 Agent 实际调用过的资产与数据源 |
 | 结果 Result | 工具输出文本（Omnigent） | `result-types.schema.json` | 前端适配，不持久化（R12） |
-| Agent | Omnigent 预登记的 Agent YAML（仓库配置）+ Keycloak 客户端 | — | `contexture-data-assistant` / `contexture-agent-default`（R14） |
+| Agent | Omnigent 预登记的 Agent YAML（仓库配置）+ Keycloak 客户端 | — | `genius` / `contexture-agent-default`（R14） |
 | 委托身份 | Keycloak 签发的短期令牌 | 只在内存中 | 不落盘（R6） |
-| 数据源 / 预定义查询 / 角色规则 | 仓库配置：Toolbox `tools.yaml`、网关 `config.yaml` | — | 配置即代码（FR-034 / FR-040） |
+| 数据源 / 角色规则 | 仓库配置：Toolbox `tools.yaml`、网关 `config.yaml` | — | 配置即代码（FR-034 / FR-040） |
 | 数据库 MCP 服务 | OM `mcpService` / `mcpServer` | — | 复用 OM 原生 AI 治理实体（R10） |
 | 查询审计记录 | 网关访问日志（正本）→ OM `mcpExecution`（同步） | 同步作业的映射 | 不建织境审计库（R10） |
 

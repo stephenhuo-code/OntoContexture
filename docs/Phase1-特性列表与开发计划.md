@@ -45,7 +45,7 @@ NebulaGraph 属性图、OpenFGA、Trino、MetricFlow、CLI / API 类工具型数
 004 范围与既定交付顺序保持不变；007 的 1.5 周仍为暂估，须在真实身份 / 上下文 / 同会话验证后复估。
 
 **范围调整（2026-12-02，负责人决定）**：Agent 需要直接查询数据库内容，并入 007 验收。AI 网关（agentgateway）与 MCP Toolbox 已由 001 部署并验收，
-007 直接复用：Agent 经网关取数（Toolbox 连接 Doris 与 003 模拟 MES / QMS；MES / QMS 只开放预定义查询，Doris 允许在按角色可见库表内执行只读 SQL），
+007 直接复用：Agent 经网关取数（Toolbox 连接 Doris 与 003 模拟 MES / QMS，Agent 写只读 SQL，按角色可用的库与只读账号可见的表；预定义查询留给后续 OM 治理），
 OM 内置 MCP 接到同一网关，模型调用经网关模型入口；工具按 Keycloak 角色授权（宪法 v2.4.x Phase 1 例外）；审计以网关访问日志为正本并同步写入 OM。
 009 保留网关管理界面、外部 Agent 平台接入、客户数据库接入与加固。Agent 在云端托管沙箱（Omnigent 官方 Kubernetes 提供方，集群内按会话启动 runner Pod）中执行，
 终端与代码执行仍关闭，沙箱加固与开放执行能力仍归 012。007 工期待 plan 阶段重估（暂估 4.5–5 周），后续日期随之调整。
@@ -456,8 +456,8 @@ $speckit-specify 实现资产搜索与摘要：按 OM Explore 的浏览树、搜
 ### 007 Agent 工作台与页面助手
 
 - **依赖**：004、006；基于 004 的兼容性 spike 结论；不等待 012 的执行沙箱。
-- **范围调整（2026-12-02，负责人决定）**：Agent 直接查询数据库（见文首“范围调整”）：复用 001 的 AI 网关与 MCP Toolbox，Toolbox 增加 MES / QMS 数据源与预定义查询、
-  Doris 按角色只读 SQL；网关按 Keycloak 角色授权工具并接入 OM 内置 MCP；模型调用经网关；审计同步写入 OM，Toolbox 登记到 OM；
+- **范围调整（2026-12-02，负责人决定）**：Agent 直接查询数据库（见文首“范围调整”）：复用 001 的 AI 网关与 MCP Toolbox，Toolbox 增加 MES / QMS 数据源，
+  三个库都按角色只读 SQL；网关按 Keycloak 角色授权工具并接入 OM 内置 MCP；模型调用经网关；审计同步写入 OM，Toolbox 登记到 OM；
   页面助手以表格结果组件展示查询结果并注明数据源与审计编号。工期在 plan 阶段重估。
 - **复用**：锁定版本的 OmnigentApp、官方客户端 / 已发布 API 与服务端；001 的 BFF 鉴权与令牌交换库。
   不复制上游 UI，必要前后端改动按配置 → 官方扩展点 → 最小补丁处理。

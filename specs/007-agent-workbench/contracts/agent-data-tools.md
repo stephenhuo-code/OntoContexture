@@ -17,18 +17,21 @@
 - **QMS**：`statement_timeout='30s'`、`default_transaction_read_only=on`；
 - **Doris**：用户属性 `query_timeout=30`、`sql_select_limit=1001`。
 
-## 2. 工具
+## 2. 工具（全部为只读 SQL，负责人 2026-12-02 决定不做预定义查询）
 
 | 工具名 | 类型 | 数据源 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
 | `list_objects` | mysql-sql（已有） | ctx-doris | type_key、limit | 001 已有，保留 |
-| `doris_ctx_sql` | mysql-execute-sql | ctx-doris | `sql`（单条只读语句） | 本角色可见：`ctx_<tenant>` |
-| `doris_dw_sql` | mysql-execute-sql | ctx-doris-dw | `sql` | 本角色可见：`mock_dw` |
-| `mes_*` | mysql-sql | mock-mes | 绑定参数 | 预定义查询。清单在实现阶段按 003 的表定义拟定，报负责人确认；每条语句末尾带 `LIMIT 1001` |
-| `qms_*` | postgres-sql | mock-qms | 绑定参数 | 同上 |
+| `doris_ctx_sql` | mysql-execute-sql | ctx-doris | `sql`（单条只读语句） | 可见范围：`ctx_<tenant>` |
+| `doris_dw_sql` | mysql-execute-sql | ctx-doris-dw | `sql` | 可见范围：`mock_dw` |
+| `mes_sql` | mysql-execute-sql | mock-mes | `sql` | 可见范围：MES 业务表（`mes_agent_ro` 的 SELECT 授权） |
+| `qms_sql` | postgres-execute-sql | mock-qms | `sql` | 可见范围：QMS 业务表（`qms_agent_ro` 的 SELECT 授权） |
 
-- 所有工具的说明中都写明：只读、30 秒、1000 行。
-- 预定义查询清单是配置（`tools.yaml`），新增查询不改代码（FR-040）。
+- 所有工具的说明中都写明：只读、30 秒、1000 行、单条语句。
+- **行数上限**：
+  - MySQL 与 Doris 用会话变量 `sql_select_limit=1001`；
+  - PostgreSQL 没有对应变量，需在 E7 核实 Toolbox `postgres-execute-sql` 有无行数上限；没有时报负责人，在扩展或补丁、只读视图包装之间选择。
+- 预定义查询（参数化、按列裁剪）留给后续 OM 治理特性。
 
 ## 3. OM 内置 MCP（网关第二后端 `om`）
 
@@ -36,12 +39,12 @@
 - 网关只放行这些工具：`search_metadata`、`semantic_search`、`get_entity_details`、`get_entity_lineage`、`get_user_context`。
 - 以下工具一律拒绝，不论角色：`create_entity`、`patch_entity`、`create_lineage`、`create_test_case`、`describe_entity_type`、`root_cause_analysis`、`get_test_definitions`、`company_context`、`find_context`、`get_persona_context`。
 
-## 4. 网关 `mcpAuthorization`（角色 → 工具，草案，待负责人确认）
+## 4. 网关 `mcpAuthorization`（角色 → 工具，负责人 2026-12-02 确认）
 
 | 角色 | 可用工具 |
 | --- | --- |
-| `ai-engineer` | OM 只读工具；`list_objects`、`doris_ctx_sql`、`doris_dw_sql`；`mes_*` |
-| `admin` | `ai-engineer` 的全部工具，加 `qms_*` |
+| `ai-engineer` | OM 只读工具；`list_objects`、`doris_ctx_sql`、`doris_dw_sql`、`mes_sql` |
+| `admin` | `ai-engineer` 的全部工具，加 `qms_sql` |
 | `business-user` | 无（不能使用织境 Web） |
 
 另有两条要求：
@@ -60,6 +63,6 @@
 ## 6. 契约测试
 
 - `deploy/components/mcp-toolbox/tests/`：每个工具一条真实数据库调用（cluster 标记）。
-- 写语句（INSERT / UPDATE / DELETE / DDL）经 `doris_*_sql` 执行，必须失败。
+- 写语句（INSERT / UPDATE / DELETE / DDL）经任一 `*_sql` 工具执行，必须失败。
 - 超过 30 秒的查询必须被取消。
 - 取数结果与只读账号直接执行同一语句的结果一致（SC-010）。

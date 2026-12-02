@@ -147,13 +147,13 @@
   - `mock-qms`：PostgreSQL，`qms-meta-ro` 同理；
   - 已有的 `ctx-doris`：`ctx_reader`，可见 `ctx_<tenant>`；
   - 新增 `ctx-doris-dw`：`mock-dw-reader`，可见 `mock_dw`。
-- **MES / QMS 只开放预定义查询**（`mysql-sql` / `postgres-sql`，只绑定参数）。
-- **Doris 按数据源各开一个只读 SQL 工具**（`mysql-execute-sql`）。每个工具绑定一个只读账号，“本角色可见库表”由“该角色能调用哪些 Doris 工具”加上该账号的 Doris 授权共同决定（clarify Q1）。
+- **四个数据源都开放只读 SQL**（`mysql-execute-sql` / `postgres-execute-sql`），负责人 2026-12-02 决定不做预定义查询（归后续 OM 治理）。
+- **每个数据源一个只读 SQL 工具、一个只读账号**。“本角色可见库表” = 该角色能调用哪些工具（网关规则）+ 该账号的表级授权（clarify Q1）。
 - **角色 → 工具的规则**写在网关的 `mcpAuthorization` 里（配置即代码，FR-034）。
   - Toolbox 本身不能按角色声明授权（Toolbox 调研 B：只能按 scope），所以授权放在网关，这也是网关的既有职责。
-  - **规则草案（待负责人确认，clarify Q5）**：
-    - `ai-engineer`（engineer1）：OM 只读工具、MES 预定义查询、Doris `ctx` 与 `mock_dw` 只读 SQL；
-    - `admin`（admin1）：以上全部，加上 QMS 预定义查询；
+  - **规则（负责人 2026-12-02 确认，clarify Q5）**：
+    - `ai-engineer`（engineer1）：OM 只读工具，MES、Doris `ctx` 与 `mock_dw` 只读 SQL；
+    - `admin`（admin1）：以上全部，加上 QMS 只读 SQL；
     - `business-user`：不能用织境 Web（F4），不开放。
     - 这样 engineer1 查 QMS 被拒绝、admin1 能查，作为“有权 / 无权”对照（SC-010）。
 - **OM 内置 MCP**：
@@ -164,8 +164,8 @@
 
   | 数据源 | 超时 | 行数上限 | 实测项 |
   | --- | --- | --- | --- |
-  | MES（MySQL） | 只读账号会话变量 `max_execution_time=30000`（DSN 参数或账号级设置） | 预定义语句写死 `LIMIT 1001` | — |
-  | QMS（PostgreSQL） | 只读账号 `ALTER ROLE … SET statement_timeout='30s'`，并设 `default_transaction_read_only=on` | 同 MES | — |
+  | MES（MySQL） | 只读账号 `max_execution_time=30000` | 会话变量 `sql_select_limit=1001` | E7 |
+  | QMS（PostgreSQL） | 只读账号 `ALTER ROLE … SET statement_timeout='30s'`，并设 `default_transaction_read_only=on` | 无对应会话变量；E7 核实 Toolbox 是否有行数上限，没有则报负责人 | E7 |
   | Doris | 用户属性 `query_timeout=30` | 会话变量 `sql_select_limit=1001` | E7 |
 
   - 取到第 1001 行即判定“已截断”，只展示前 1000 行。
@@ -225,9 +225,9 @@
   - 产物作为 `apps/web` 的构建输入，以动态 import 懒加载，只在 `/agents/workbench` 加载。
 - 品牌：Omnigent 服务端配置 `branding: {app_name: 织境 Agent, logo: …}`（D6）。
 
-### R14 默认 Agent（D2，待负责人确认）
+### R14 默认 Agent：Genius（D2，负责人 2026-12-02 确定名称）
 
-- **草案**：`contexture-data-assistant`，显示名「数据助手」。
+- **定义**：`genius`，显示名「Genius」。
   - 系统提示要求：先经 OM 了解资产再取数；回答注明来源；不编造数据；无权限或失败时如实说明。
   - 工具：网关 MCP，按用户角色可用的工具。
   - 无 `terminals:`，`os_env` 为空。
@@ -245,7 +245,7 @@
 | E4 | MCP 与委托凭证 | MCP 请求头扩展点的最小补丁可行；提供器取得主体令牌并以 Agent 客户端交换；网关校验通过；OM MCP 接受透传令牌；令牌不落盘；用户退出后调用失败 | 补丁不可行时报负责人，并评估“BFF 侧代调工具”等替代 | not_run |
 | E5 | 模型调用 | 网关 llm 路由的 `apiKey` 认证可被 Omnigent 执行器使用，审计带调用方标识 | 退回 R7 的方案 b，或给 Omnigent 配预设 key（需报负责人） | not_run |
 | E6 | 执行与分享边界 | 终端、定时任务、主机、分享、会话级 MCP 增删的直接请求在 BFF 与 Omnigent 两层都返回 403；runner 回调不受影响 | 无 | not_run |
-| E7 | 取数限制 | Doris 的 `query_timeout` / `sql_select_limit` 账号级设置在 Toolbox 连接上生效；MySQL / PG 超时设置生效；网关按角色规则拒绝 | 改用预定义语句加 `LIMIT`，Doris 也只开放预定义查询（需报负责人） | not_run |
+| E7 | 取数限制 | Doris 与 MySQL 的超时和 `sql_select_limit` 在 Toolbox 连接上生效；PostgreSQL 的 `statement_timeout` 与只读事务生效，并核实 `postgres-execute-sql` 有无行数上限；DML / DDL 在四个工具上全部失败；网关按角色规则拒绝 | PostgreSQL 无法限行时，在 Toolbox 扩展 / 补丁与只读视图包装之间选择，报负责人 | not_run |
 | E8 | 审计同步 | 从日志后端取得网关审计行，并按 trace 幂等写入 OM `mcpExecution`；Toolbox 登记为 `mcpServer` | 退为只登记 Toolbox，写入改由网关日志导出（报负责人） | not_run |
 
 **工期复估（暂定，实验后定稿）**：

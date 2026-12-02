@@ -323,10 +323,10 @@
         { id: "a3", type: "数据表", name: "inspection_record", display: "检验记录", fqn: "mock-qms.default.qms.inspection_record", desc: "QMS 来料与过程检验记录。", owner: "未设置", domain: "质量", tier: "未设置", level: "三级", cols: 15 },
       ];
       const QUERIES = {
-        query: { tool: "MCP Toolbox · 预定义查询「工单按状态计数」（经 AI 网关）", src: "mock-mes（MES 源库，只读账号）", srcName: "MES 源系统库", table: "mes.work_order", sql: "work_order_count_by_status（无参数）", cols: ["status", "cnt"], rows: [["生产中", 42], ["已完工", 318], ["暂停", 6], ["已取消", 9]], ms: "0.3 秒", trace: "trace-5e8a…", text: "<p>按 <code>status</code> 统计，MES 源库 <code>mes.work_order</code> 当前共 375 张工单：</p>", after: "<p>已完工占 85%；暂停 6 张，可在 MES 中核对原因。</p>" },
+        query: { tool: "MCP Toolbox · MES 只读 SQL（经 AI 网关）", src: "mock-mes（MES 源库，只读账号）", srcName: "MES 源系统库", table: "mes.work_order", sql: "SELECT status, COUNT(*) AS cnt FROM work_order GROUP BY status", cols: ["status", "cnt"], rows: [["生产中", 42], ["已完工", 318], ["暂停", 6], ["已取消", 9]], ms: "0.3 秒", trace: "trace-5e8a…", text: "<p>按 <code>status</code> 统计，MES 源库 <code>mes.work_order</code> 当前共 375 张工单：</p>", after: "<p>已完工占 85%；暂停 6 张，可在 MES 中核对原因。</p>" },
         doris: { tool: "MCP Toolbox · Doris 只读 SQL（经 AI 网关，本角色可见库表）", src: "Doris 本体实例库（只读账号）", srcName: "Doris 本体实例库", table: "ctx_demo.work_order", sql: "SELECT order_no, material_code, plan_qty, line_id FROM ctx_demo.work_order WHERE status = '生产中' LIMIT 1000", cols: ["order_no", "material_code", "plan_qty", "line_id"], rows: [["WO-2026-000123", "M-10086", 500, "L3"], ["WO-2026-000127", "M-10091", 1200, "L1"], ["WO-2026-000131", "M-10086", 300, "L3"]], truncated: true, limit: 1000, ms: "1.8 秒", trace: "trace-a19c…", text: "<p>Doris 本体实例库中本月生产中的工单超过行数上限，以下仅示意前几行：</p>", after: "" },
       };
-      const AGENT = "默认 Agent"; // D2：名称与可选范围待定，来自 Omnigent /v1/agents
+      const AGENT = "Genius"; // D2：负责人 2026-12-02 确定，固定一个默认 Agent
 
       const S = {
         view: "assets", // assets | workbench | newchat | samples
@@ -477,7 +477,7 @@
         if (m.state === "writeDenied")
           h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>查询被拒绝：只允许只读查询</b><br/>错误：<code>READ_ONLY_VIOLATION</code>（示意）· 审计编号 <code>trace-9b21…</code><br/>数据库未做任何修改。Phase 1 不支持写回业务系统。</div></div>`;
         if (m.state === "noPerm")
-          h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>没有权限执行该查询</b><br/>你的角色（示例：生产组）不能使用 QMS 的查询。错误：<code>TOOL_NOT_PERMITTED</code>（示意）· 审计编号 <code>trace-d4f2…</code><br/>未返回任何数据。如需访问，请联系管理员调整 Keycloak 角色 / 组。</div></div>`;
+          h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>没有权限执行该查询</b><br/>你的角色（示例：ai-engineer）不能查询 QMS 源库。错误：<code>TOOL_NOT_PERMITTED</code>（示意）· 审计编号 <code>trace-d4f2…</code><br/>未返回任何数据。如需访问，请联系管理员调整 Keycloak 角色 / 组。</div></div>`;
         if (m.state === "timeout")
           h += `<div class="as-alert error" style="margin:6px 0"><div class="grow"><b>查询超时</b>（超过 30 秒上限，已取消）<br/>错误：<code>QUERY_TIMEOUT</code>（示意）· 审计编号 <code>trace-4c07…</code><br/>可以缩小时间范围或增加过滤条件后重试；不显示部分或估算结果。</div><button class="ctx-button ctx-button--secondary" data-act="toast" data-msg="已重新发送（示意）">重试</button></div>`;
         h += m.text || "";
@@ -740,11 +740,11 @@
         ["14. 工作台新建会话（上游）", "上游 New session 页面含主机 / 工作目录选择（面向编码），与 D3 方案 B 对应。", () => { S.view = "workbench"; S.wbMode = "home"; }],
         ["15. 新建对话（织境页）", "D3 方案 A：选 Agent、输入问题，在工作台打开；下方最近对话。", () => { S.view = "newchat"; }],
         ["16. 新建对话 · 读取失败", "最近对话读取失败的错误态与重试。", () => { S.view = "newchat"; S.ncState = "error"; }],
-        ["17. 查询源系统库", "就「生产工单」提问统计类问题：Agent 先经 OM 读表结构，再经 AI 网关调用 MCP Toolbox 的预定义查询（网关按 Keycloak 角色授权）查询 MES 源库；来源列出数据源、表、行数与审计编号。也可在助手里输入含「多少 / 统计 / 查询」的问题体验。", () => { S.assistant = true; S.selected = "a2"; S.sessionTitle = "工单状态分布"; S.msgs = [userMsg("各状态的工单各有多少？", asset("a2")), agentDone("query", asset("a2"))]; }],
+        ["17. 查询源系统库", "就「生产工单」提问统计类问题：Agent 先经 OM 读表结构，再经 AI 网关调用 MCP Toolbox，自己写只读 SQL 查询 MES 源库（网关按 Keycloak 角色授权）；来源列出数据源、表、行数与审计编号。也可在助手里输入含「多少 / 统计 / 查询」的问题体验。", () => { S.assistant = true; S.selected = "a2"; S.sessionTitle = "工单状态分布"; S.msgs = [userMsg("各状态的工单各有多少？", asset("a2")), agentDone("query", asset("a2"))]; }],
         ["18. 查询 Doris 实例库 · 行数上限", "经 AI 网关调用 Toolbox 的 Doris 只读 SQL 工具查询织境本体实例库（本角色可见库表）；结果超过行数上限时只返回上限行数并明确提示。", () => { S.assistant = true; S.selected = "a2"; S.sessionTitle = "工单实例明细"; S.msgs = [userMsg("列出本月所有生产中的工单实例", asset("a2")), agentDone("doris", asset("a2"))]; }],
-        ["19. 写操作被拒绝", "Agent 生成了修改数据的语句：Doris 只读账号拒绝，数据库无变化，审计记录这次尝试。（Toolbox 只提供预定义查询，无法发出写语句。）", () => { S.assistant = true; S.selected = "a2"; S.msgs = [userMsg("把状态为暂停的工单都改成取消", asset("a2")), { role: "agent", state: "writeDenied", tools: [{ name: "MCP Toolbox · Doris 只读 SQL（经 AI 网关）", status: "err", params: "数据源 = Doris 本体实例库；SQL = UPDATE ctx_demo.work_order SET status='已取消' WHERE status='暂停'", out: "拒绝：只读" }] }]; }],
-        ["20. 查询超时", "查询超过时间上限被取消，显示真实错误，不给部分或估算结果。", () => { S.assistant = true; S.selected = "a2"; S.msgs = [userMsg("统计过去三年每天每条产线的工单数", asset("a2")), { role: "agent", state: "timeout", tools: [{ name: "MCP Toolbox · 预定义查询「产线日工单数」（经 AI 网关）", status: "err", params: "数据源 = mock-mes；参数：起始 = 2023-12-01，结束 = 2026-12-01", out: "超时（30 秒）" }] }]; }],
-        ["21. 无权限（按角色）", "用户的 Keycloak 角色 / 组不能使用该查询：AI 网关拒绝且不返回数据，网关审计记录这次尝试。", () => { S.assistant = true; S.selected = "a3"; S.msgs = [userMsg("上个月来料检验不合格的批次有哪些？", asset("a3")), { role: "agent", state: "noPerm", tools: [{ name: "OM MCP · 读取资产详情", status: "ok", params: "fqn = mock-qms.default.qms.inspection_record", out: "取得表结构" }, { name: "MCP Toolbox · 预定义查询「不合格检验批次」（经 AI 网关）", status: "err", params: "数据源 = mock-qms；参数：月份 = 2026-11", out: "网关拒绝：角色无权限" }] }]; }],
+        ["19. 写操作被拒绝", "Agent 生成了修改数据的语句：Doris 只读账号拒绝，数据库无变化，审计记录这次尝试。（四个库的只读 SQL 工具都会这样拒绝写操作。）", () => { S.assistant = true; S.selected = "a2"; S.msgs = [userMsg("把状态为暂停的工单都改成取消", asset("a2")), { role: "agent", state: "writeDenied", tools: [{ name: "MCP Toolbox · Doris 只读 SQL（经 AI 网关）", status: "err", params: "数据源 = Doris 本体实例库；SQL = UPDATE ctx_demo.work_order SET status='已取消' WHERE status='暂停'", out: "拒绝：只读" }] }]; }],
+        ["20. 查询超时", "查询超过时间上限被取消，显示真实错误，不给部分或估算结果。", () => { S.assistant = true; S.selected = "a2"; S.msgs = [userMsg("统计过去三年每天每条产线的工单数", asset("a2")), { role: "agent", state: "timeout", tools: [{ name: "MCP Toolbox · MES 只读 SQL（经 AI 网关）", status: "err", params: "数据源 = mock-mes；SQL = SELECT line_code, DATE(planned_start), COUNT(*) FROM work_order … GROUP BY 1, 2", out: "超时（30 秒）" }] }]; }],
+        ["21. 无权限（按角色）", "用户的 Keycloak 角色 / 组不能使用该查询：AI 网关拒绝且不返回数据，网关审计记录这次尝试。", () => { S.assistant = true; S.selected = "a3"; S.msgs = [userMsg("上个月来料检验不合格的批次有哪些？", asset("a3")), { role: "agent", state: "noPerm", tools: [{ name: "OM MCP · 读取资产详情", status: "ok", params: "fqn = mock-qms.default.qms.inspection_record", out: "取得表结构" }, { name: "MCP Toolbox · QMS 只读 SQL（经 AI 网关）", status: "err", params: "数据源 = mock-qms；SQL = SELECT insp_no, batch_no FROM inspection_record WHERE result = …", out: "网关拒绝：角色无权限" }] }]; }],
         ["22. 结果组件样例", "四类结果组件 + 空结果 + 无法识别类型的退化显示；均标注为组件样例。", () => { S.view = "samples"; }],
       ];
       let activePreset = 0;
