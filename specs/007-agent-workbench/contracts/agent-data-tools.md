@@ -1,15 +1,26 @@
 # 契约：Agent 取数工具、按角色授权与限制
 
-依据：spec FR-032～FR-041、clarify Q1 / Q4 / Q5、research R9、R11；`deploy/components/ai-gateway/config/config.yaml`、`deploy/components/mcp-toolbox/config/tools.yaml`。
+依据：spec FR-032～FR-041、clarify Q1 / Q4 / Q5、research R9、R11；宪法 v2.5.0 原则 VIII。
+
+## 0. 配置分层（宪法 VIII）
+
+| 层 | 位置 | 内容 | 是否随产品交付 |
+| --- | --- | --- | --- |
+| 平台默认 | `deploy/components/mcp-toolbox/config/tools.yaml`、`deploy/components/ai-gateway/config/config.yaml` | `ctx-doris` 数据源，`list_objects`、`doris_ctx_sql`；OM 后端及其只读工具放行与写工具拒绝；`azp` / 受众校验；平台工具的角色规则 | 是 |
+| 测试环境 | `testdata/deploy/agent-data/`（新增；由 `make mock-data` / `make cloud-mock-data` 下发） | `ctx-doris-dw`、`mock-mes`、`mock-qms` 数据源，`doris_dw_sql`、`mes_sql`、`qms_sql`，以及这三个工具的角色规则 | 否 |
+| 客户环境 | 客户部署时提供，与测试环境同一格式 | 客户业务库的数据源、工具与角色规则 | 由客户配置 |
+
+- 平台默认配置 MUST NOT 出现测试库的名称、地址、账号或表名；契约测试断言这一点。
+- 叠加方式在 E7 核实：Toolbox 是否支持多个工具配置文件合并加载；网关的数据源工具规则如何与默认规则合并（helmfile 环境值，或网关多配置）。核实结论写回本节。
 
 ## 1. 数据源（MCP Toolbox `sources`）
 
 | 名称 | 类型 | 连接 | 账号（Secret） | 可见范围 |
 | --- | --- | --- | --- | --- |
-| `ctx-doris` | mysql（Doris FE 9030） | `doris-fe-service.contexture` | `ctx_reader`（已有） | `ctx_<tenant>` |
-| `ctx-doris-dw` | mysql（Doris FE 9030） | 同上 | `mock-dw-reader`（已有 Secret） | `mock_dw` |
-| `mock-mes` | mysql | `mock-mes.mock-sources:3306` | 新建只读查询账号 `mes_agent_ro`（只授 SELECT） | MES 业务库 |
-| `mock-qms` | postgres | `mock-qms-rw.mock-sources:5432`（E7 核实服务名） | 新建只读账号 `qms_agent_ro` | QMS 业务库 |
+| `ctx-doris` | mysql（Doris FE 9030） | `doris-fe-service.contexture` | `ctx_reader`（已有） | `ctx_<tenant>`（平台默认） |
+| `ctx-doris-dw` | mysql（Doris FE 9030） | 同上 | `mock-dw-reader`（已有 Secret） | `mock_dw`（测试环境） |
+| `mock-mes` | mysql | `mock-mes.mock-sources:3306` | 新建只读查询账号 `mes_agent_ro`（只授 SELECT） | MES 业务库（测试环境） |
+| `mock-qms` | postgres | `mock-qms-rw.mock-sources:5432`（E7 核实服务名） | 新建只读账号 `qms_agent_ro` | QMS 业务库（测试环境） |
 
 各账号的限制（30 秒 / 1000 行，research R9）：
 
@@ -39,7 +50,7 @@
 - 网关只放行这些工具：`search_metadata`、`semantic_search`、`get_entity_details`、`get_entity_lineage`、`get_user_context`。
 - 以下工具一律拒绝，不论角色：`create_entity`、`patch_entity`、`create_lineage`、`create_test_case`、`describe_entity_type`、`root_cause_analysis`、`get_test_definitions`、`company_context`、`find_context`、`get_persona_context`。
 
-## 4. 网关 `mcpAuthorization`（角色 → 工具，负责人 2026-12-02 确认）
+## 4. 网关 `mcpAuthorization`（角色 → 工具，负责人 2026-12-02 确认；测试环境的完整规则）
 
 | 角色 | 可用工具 |
 | --- | --- |
@@ -52,7 +63,7 @@
 - 令牌的 `azp` 必须等于 `contexture-agent-default`，或其他已登记的 Agent 客户端。
 - 受众必须是 `contexture-ai-gateway`。
 
-规则写成 CEL，放在 `deploy/components/ai-gateway/config/config.yaml`。测试扩展 `deploy/components/ai-gateway/tests/test_policies.py`，按「角色 × 工具」矩阵逐项断言。
+规则写成 CEL。平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则放在 `deploy/components/ai-gateway/config/config.yaml`，由 `deploy/components/ai-gateway/tests/test_policies.py` 断言；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则放在 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵由 `testdata/tests/` 断言。
 
 ## 5. 返回与截断
 
@@ -62,7 +73,8 @@
 
 ## 6. 契约测试
 
-- `deploy/components/mcp-toolbox/tests/`：每个工具一条真实数据库调用（cluster 标记）。
+- `deploy/components/mcp-toolbox/tests/`：平台工具一条真实数据库调用（cluster 标记）；默认配置中不含测试库的名称、地址或账号。
+- `testdata/tests/`：测试环境的每个 `*_sql` 工具一条真实数据库调用（cluster 标记）。
 - 写语句（INSERT / UPDATE / DELETE / DDL）经任一 `*_sql` 工具执行，必须失败。
 - 超过 30 秒的查询必须被取消。
 - 取数结果与只读账号直接执行同一语句的结果一致（SC-010）。

@@ -140,7 +140,9 @@
 
 ### R9 取数工具与按角色授权（E7）
 
-依据为宪法 v2.4.1 Phase 1 例外、clarify Q1 / Q4 / Q5、F1–F3。
+依据为宪法 v2.4.1 Phase 1 例外、clarify Q1 / Q4 / Q5、F1–F3；配置分层依据宪法 v2.5.0 原则 VIII。
+
+- **配置分层（宪法 VIII，负责人 2026-12-02）**：平台默认配置只含 `ctx-doris`（`list_objects`、`doris_ctx_sql`）、OM 只读工具与通用规则；`mock_dw`、MES、QMS 的数据源、工具、账号与角色规则是针对测试数据的配置，放在 `testdata/deploy/agent-data/`，不进入客户交付物。叠加方式在 E7 核实。
 
 - **Toolbox 增加数据源**：
   - `mock-mes`：MySQL，只读账号 `mes-meta-ro` 或新建只读查询账号；
@@ -245,7 +247,7 @@
 | E4 | MCP 与委托凭证 | MCP 请求头扩展点的最小补丁可行；提供器取得主体令牌并以 Agent 客户端交换；网关校验通过；OM MCP 接受透传令牌；令牌不落盘；用户退出后调用失败 | 补丁不可行时报负责人，并评估“BFF 侧代调工具”等替代 | not_run |
 | E5 | 模型调用 | 网关 llm 路由的 `apiKey` 认证可被 Omnigent 执行器使用，审计带调用方标识 | 退回 R7 的方案 b，或给 Omnigent 配预设 key（需报负责人） | not_run |
 | E6 | 执行与分享边界 | 终端、定时任务、主机、分享、会话级 MCP 增删的直接请求在 BFF 与 Omnigent 两层都返回 403；runner 回调不受影响 | 无 | not_run |
-| E7 | 取数限制 | Doris 与 MySQL 的超时和 `sql_select_limit` 在 Toolbox 连接上生效；PostgreSQL 的 `statement_timeout` 与只读事务生效，并核实 `postgres-execute-sql` 有无行数上限；DML / DDL 在四个工具上全部失败；网关按角色规则拒绝 | PostgreSQL 无法限行时，在 Toolbox 扩展 / 补丁与只读视图包装之间选择，报负责人 | not_run |
+| E7 | 取数限制与配置分层 | 测试环境配置（`testdata/deploy/agent-data/`）能叠加到平台默认的 Toolbox 与网关配置上，且默认配置单独部署时不含测试库工具；Doris 与 MySQL 的超时和 `sql_select_limit` 在 Toolbox 连接上生效；PostgreSQL 的 `statement_timeout` 与只读事务生效，并核实 `postgres-execute-sql` 有无行数上限；DML / DDL 在四个工具上全部失败；网关按角色规则拒绝 | PostgreSQL 无法限行时，在 Toolbox 扩展 / 补丁与只读视图包装之间选择，报负责人 | not_run |
 | E8 | 审计同步 | 从日志后端取得网关审计行，并按 trace 幂等写入 OM `mcpExecution`；Toolbox 登记为 `mcpServer` | 退为只登记 Toolbox，写入改由网关日志导出（报负责人） | not_run |
 
 **工期复估（暂定，实验后定稿）**：

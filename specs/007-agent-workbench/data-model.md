@@ -11,7 +11,7 @@
 | 结果 Result | 工具输出文本（Omnigent） | `result-types.schema.json` | 前端适配，不持久化（R12） |
 | Agent | Omnigent 预登记的 Agent YAML（仓库配置）+ Keycloak 客户端 | — | `genius` / `contexture-agent-default`（R14） |
 | 委托身份 | Keycloak 签发的短期令牌 | 只在内存中 | 不落盘（R6） |
-| 数据源 / 角色规则 | 仓库配置：Toolbox `tools.yaml`、网关 `config.yaml` | — | 配置即代码（FR-034 / FR-040） |
+| 数据源 / 角色规则 | 平台默认：Toolbox `tools.yaml`、网关 `config.yaml`（只含平台工具）；业务库：环境配置（测试环境在 `testdata/deploy/agent-data/`） | — | 配置即代码（FR-034 / FR-040）；分层见 contracts/agent-data-tools.md §0（宪法 VIII） |
 | 数据库 MCP 服务 | OM `mcpService` / `mcpServer` | — | 复用 OM 原生 AI 治理实体（R10） |
 | 查询审计记录 | 网关访问日志（正本）→ OM `mcpExecution`（同步） | 同步作业的映射 | 不建织境审计库（R10） |
 

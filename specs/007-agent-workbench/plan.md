@@ -94,7 +94,7 @@
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*（宪法 v2.4.1）
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*（宪法 v2.5.0）
 
 | 条款 | 结论 | 依据 |
 | --- | --- | --- |
@@ -105,6 +105,7 @@
 | V 可观测性 | PASS | BFF 使用 `traced_client` 并注入 traceparent；网关已有 OTel，Toolbox 以 `--telemetry-otlp` 输出。Omnigent 的 OTel 完整接入属于 012（spec 范围外），007 只要求 Omnigent 日志为 JSON、带请求 trace 头。审计同步作业输出结构化日志 |
 | VI 以服务集成、定制分级 | PASS（含一个待批准补丁） | 用户识别、中间件、启动模块都走官方扩展点（`create_app(auth_provider)`、ASGI 包装）。分享、品牌只改配置。**MCP 请求头扩展点需要一个最小补丁**（R6）：只加扩展缝隙，功能实现放在 `extensions/omnigent-plugins`；在 `PATCHES.md` 登记并先向上游提 issue。E4 实测之后再实施 |
 | VII 数据模型复用 | PASS | 不新增实体或表。会话与消息的正本在 Omnigent；MCP 治理与执行记录复用 OM 原生实体；页面上下文写在消息正文里（R5）。DTO 与正本的映射见 data-model.md |
+| VIII 平台通用 | PASS | 不写针对特定数据的处理逻辑：Agent 自行编写只读 SQL。平台默认配置只含 `ctx-doris` 与 OM 工具；MES、QMS、`mock_dw` 的数据源、工具、账号与角色规则放在 `testdata/deploy/agent-data/`，不进入交付物（contracts/agent-data-tools.md §0）。默认配置不含测试库名称由契约测试断言 |
 | 部署约束（Phase 1 单租户 / DOKS） | PASS | 单租户，`tenant_id` 为部署常量；DOKS 环境只放模拟数据；模型 key 与凭证只放在 Secret 与开发机上不入库的配置里；对公网开放的组件只有经 BFF 的入口 |
 | 开发流程：原型先行与真实数据 | PASS | 原型已确认，并与 spec 同步（更正后的工具名与预设已更新）。所有回答、数据、会话都来自 Omnigent / OM / 数据库；出错时显示真实错误码，不回退到示例。对象卡片与口径差异只用测试夹具并标注为样例（FR-028） |
 | 开发流程：acceptance.md | PASS | tasks 的最后阶段编写，写入已知限制：工作台英文界面、上游入口可见但服务端拒绝、工作台内不渲染织境组件、Phase 1 授权只到角色级、审计同步存在延迟 |
@@ -183,11 +184,12 @@ contracts/openapi/bff.yaml（0.4.0）、contracts/schemas/result-types.json
 
 deploy/components/
 ├── omnigent/               # 新增：chart、values、config（branding、sharing off、agents、sandbox: kubernetes）、沙箱命名空间 / RBAC / NetworkPolicy、tests/smoke.sh
-├── ai-gateway/config/config.yaml   # OM 后端、角色规则、llm apiKey
-├── mcp-toolbox/config/tools.yaml   # MES / QMS / Doris 工具
+├── ai-gateway/config/config.yaml   # 平台默认：OM 后端、平台工具角色规则、llm apiKey
+├── mcp-toolbox/config/tools.yaml   # 平台默认：ctx-doris（list_objects、doris_ctx_sql）
 └── keycloak/config/        # contexture-omnigent、contexture-agent-default 客户端与受众映射
 deploy/charts/bff/          # audit-sync CronJob、内部接口 Service（不挂入口路由）
 testdata/deploy/            # MES / QMS 只读查询账号与限制
+testdata/deploy/agent-data/ # 测试环境：mock_dw / MES / QMS 数据源、工具与角色规则（宪法 VIII，不进入交付物）
 .github/workflows/cloud-images.yml  # omnigent 镜像与 embed 产物
 ```
 

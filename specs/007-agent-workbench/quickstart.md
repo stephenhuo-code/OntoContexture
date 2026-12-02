@@ -6,7 +6,7 @@
 
 ```bash
 make cloud-status                    # 已运行；未运行先 make cloud-start
-make cloud-mock-data                 # MES / QMS / mock_dw 模拟数据（如尚未部署）
+make cloud-mock-data                 # MES / QMS / mock_dw 模拟数据，以及测试环境的取数工具与角色规则（testdata/deploy/agent-data/，宪法 VIII）
 make cloud-seed                      # OM 元数据（005 采集或 006 开发态导入）
 make cloud-deploy                    # 部署含 omnigent、更新后的 ai-gateway / mcp-toolbox / keycloak / bff / web
 ```
@@ -18,8 +18,9 @@ make cloud-deploy                    # 部署含 omnigent、更新后的 ai-gate
 
 ```bash
 deploy/components/omnigent/tests/smoke.sh       # 服务端就绪、/v1/info 品牌、拒绝清单 403、新会话在 omnigent-sandboxes 启动 runner Pod 并回连
-deploy/components/ai-gateway/tests/smoke.sh     # 角色 × 工具矩阵、OM 写工具被拒
-deploy/components/mcp-toolbox/tests/smoke.sh    # 各数据源只读查询、写语句失败、超时取消
+deploy/components/ai-gateway/tests/smoke.sh     # 平台工具的角色规则、OM 写工具被拒
+deploy/components/mcp-toolbox/tests/smoke.sh    # 平台工具只读查询、写语句失败、超时取消；默认配置不含测试库
+uv run pytest testdata/tests/cluster -k agent_data   # 测试环境的 MES / QMS / mock_dw 工具与「角色 × 工具」矩阵
 ```
 
 ## 2. 场景（对应 spec 用户故事）

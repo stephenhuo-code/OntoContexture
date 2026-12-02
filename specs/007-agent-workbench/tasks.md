@@ -55,7 +55,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [ ] T011 E4 委托凭证：在实验分支实现 MCP 请求头扩展点的最小补丁（`omnigent/tools/mcp.py` 的 `_resolve_http_headers` 按 entry point 加载提供器），提供器从桩接口取主体令牌，以 `contexture-agent-default` 客户端做标准令牌交换；验证：网关 `jwtAuth` 通过且访问日志 `azp` 正确；网关透传到 OM 内置 MCP 时 OM 接受（否则验证网关侧改写或再次交换）；令牌不写入 Agent 包或磁盘；主体令牌接口返回 401 时调用失败
 - [ ] T012 E5 模型调用：网关 llm 路由增加 agentgateway `apiKey` 认证（虚拟 key），Omnigent 执行器以 `auth: {type: api_key, base_url: <网关>/v1}` 调用；验证调用成功且访问日志能区分调用方；失败时按 research R7 方案 b 评估
 - [ ] T013 E6 执行与分享边界：对 `contracts/omnigent-proxy.md` §3 的每条路径分别直接请求 Omnigent 与经实验版 BFF 代理请求，全部 403；`OMNIGENT_SHARING_MODE=off` 后分享接口被拒；会话创建时传入 `host_id` / `workspace` 被忽略或拒绝
-- [ ] T014 E7 取数限制：在 Doris 为 `ctx_reader` 与 mock_dw 只读账号设置 `query_timeout=30`、`sql_select_limit=1001`，确认在 Toolbox `mysql` 连接上生效；MySQL `max_execution_time` 与 `sql_select_limit`、PostgreSQL `statement_timeout` 与 `default_transaction_read_only` 生效；核实 `postgres-execute-sql` 有无行数上限（没有则报负责人选择扩展 / 补丁或只读视图）；四个 `*_sql` 工具对 DML / DDL 失败；网关按角色规则拒绝；核实 `mock-qms` 集群内服务名
+- [ ] T014 E7 取数限制：在 Doris 为 `ctx_reader` 与 mock_dw 只读账号设置 `query_timeout=30`、`sql_select_limit=1001`，确认在 Toolbox `mysql` 连接上生效；MySQL `max_execution_time` 与 `sql_select_limit`、PostgreSQL `statement_timeout` 与 `default_transaction_read_only` 生效；核实 `postgres-execute-sql` 有无行数上限（没有则报负责人选择扩展 / 补丁或只读视图）；四个 `*_sql` 工具对 DML / DDL 失败；网关按角色规则拒绝；核实 `mock-qms` 集群内服务名；核实配置分层的叠加方式（Toolbox 多个工具配置文件、网关规则合并），确认只部署平台默认配置时不出现测试库工具（宪法 VIII）
 - [ ] T015 E8 审计同步：从日志后端（OpenSearch `ctx-logs*`）查到网关审计行；以专用 OM 服务账号 `POST /api/v1/mcpExecutions` 写入一条映射记录并按 `metadata.audit_key` 查重；`PUT /api/v1/services/mcpServices` 与 `PUT /api/v1/mcpServers` 登记 Toolbox 及其工具清单
 - [ ] T016 汇总实验结论：更新 research.md（E1–E8 状态与偏差）、plan.md（去掉“草案”、写入复估工期）、spec 中受影响的需求（如有），以及 Phase 1 计划文档的 007 工期与后续日期；报负责人确认后才进入 T018
 - [ ] T017 清理实验资源（删除 `agent-spike*` 命名空间与临时镜像标签），`make cloud-stop CONFIRM=yes` 后确认集群 0 节点
@@ -179,8 +179,8 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 ### Implementation for User Story 3
 
 - [ ] T071 [US3] 数据库账号与限制：`testdata/deploy/mes`、`testdata/deploy/qms` 新建只读查询账号与限制，凭证加入 `testdata/deploy/secrets.sh` 与云端 values；`deploy/components/doris/config/templates/_script.tpl` 为 `ctx_reader` 与 mock_dw 只读账号设置用户属性
-- [ ] T072 [US3] Toolbox 配置：`deploy/components/mcp-toolbox/config/tools.yaml` 增加数据源 `ctx-doris-dw`、`mock-mes`、`mock-qms` 与工具（`doris_ctx_sql`、`doris_dw_sql`、`mes_sql`、`qms_sql`，描述写明只读、30 秒、1000 行、单条语句）；chart 注入新 Secret；`--telemetry-otlp` 指向 otel-collector；更新 `contracts/mcp/` 中的工具契约
-- [ ] T073 [US3] 网关规则：`deploy/components/ai-gateway/config/config.yaml` 的 `mcpAuthorization` 写入 T005 确认的规则
+- [ ] T072 [US3] Toolbox 配置（按 contracts/agent-data-tools.md §0 分层，宪法 VIII）：平台默认 `deploy/components/mcp-toolbox/config/tools.yaml` 只增加 `doris_ctx_sql`；测试环境 `testdata/deploy/agent-data/` 新增数据源 `ctx-doris-dw`、`mock-mes`、`mock-qms` 与工具 `doris_dw_sql`、`mes_sql`、`qms_sql`，由 `make mock-data` / `make cloud-mock-data` 按 E7 结论叠加部署（描述均写明只读、30 秒、1000 行、单条语句）；`deploy/components/mcp-toolbox/tests/` 增加断言：默认配置不含测试库的名称、地址或账号；chart 注入新 Secret；`--telemetry-otlp` 指向 otel-collector；更新 `contracts/mcp/` 中的工具契约
+- [ ] T073 [US3] 网关规则：T005 确认的规则分两层写入——平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则写入 `deploy/components/ai-gateway/config/config.yaml`；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则写入 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵测试放在 `testdata/tests/cluster/`
 - [ ] T074 [US3] 结果适配：`apps/web/src/features/agent/results/adapters.ts`（工具名 → 结果类型：Toolbox → table，OM `get_entity_details` → table，`get_entity_lineage` → lineage，其他 → unknown）与 `results/ResultTable.tsx`
 - [ ] T075 [US3] 审计同步作业：`services/bff/src/contexture_bff/jobs/audit_sync.py`（登记 Toolbox 为 `mcpService` / `mcpServer`，网关审计 → `mcpExecution`）；`deploy/charts/bff/templates/audit-sync-cronjob.yaml`（每分钟运行）；OM 专用服务账号及仅含 mcpExecution Create、mcpServer Create / Edit 的角色，配置写入 `deploy/components/openmetadata/`
 - [ ] T076 [US3] e2e：`tests/e2e/agent-data.spec.ts`（统计问题出表格、截断提示、无权限提示、写请求被拒）
