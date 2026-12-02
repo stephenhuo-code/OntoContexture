@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contexture.dev/schemas/result-types.json",
+  "title": "织境结果类型（007 草案，实现时移入 contracts/schemas/result-types.json）",
+  "description": "前端由工具输出经适配器得到（research R12）。数据只来自工具真实输出或测试夹具；对象卡片与口径差异在 007 只有夹具（FR-028）。无法识别时使用 unknown 退化显示。",
+  "oneOf": [
+    { "$ref": "#/$defs/table" },
+    { "$ref": "#/$defs/lineage" },
+    { "$ref": "#/$defs/objectCard" },
+    { "$ref": "#/$defs/metricDiff" },
+    { "$ref": "#/$defs/unknown" }
+  ],
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["om_asset", "data_query"] },
+        "fqn": { "type": "string" },
+        "entity_type": { "type": "string" },
+        "display_name": { "type": "string" },
+        "data_source": { "type": "string", "description": "Toolbox 数据源名，如 mock-mes" },
+        "tool": { "type": "string" },
+        "row_count": { "type": "integer", "minimum": 0 },
+        "read_at": { "type": "string", "format": "date-time" },
+        "trace_id": { "type": "string", "description": "审计编号" }
+      }
+    },
+    "table": {
+      "type": "object",
+      "required": ["type", "columns", "rows"],
+      "properties": {
+        "type": { "const": "table" },
+        "title": { "type": "string" },
+        "columns": { "type": "array", "items": { "type": "object", "required": ["key"], "properties": { "key": { "type": "string" }, "label": { "type": "string" }, "data_type": { "type": "string" } } } },
+        "rows": { "type": "array", "maxItems": 1000, "items": { "type": "object" } },
+        "truncated": { "type": "boolean", "default": false },
+        "limit": { "type": "integer", "default": 1000 },
+        "total_hint": { "type": ["integer", "null"], "description": "已知总数（如表的列数），未知为 null" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "lineage": {
+      "type": "object",
+      "required": ["type", "center", "nodes", "edges"],
+      "properties": {
+        "type": { "const": "lineage" },
+        "center": { "type": "string", "description": "中心实体 FQN" },
+        "nodes": { "type": "array", "items": { "type": "object", "required": ["fqn", "entity_type"], "properties": { "fqn": { "type": "string" }, "entity_type": { "type": "string" }, "display_name": { "type": "string" } } } },
+        "edges": { "type": "array", "items": { "type": "object", "required": ["from", "to"], "properties": { "from": { "type": "string" }, "to": { "type": "string" } } } },
+        "upstream_depth": { "type": "integer" },
+        "downstream_depth": { "type": "integer" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "objectCard": {
+      "type": "object",
+      "required": ["type", "object_type", "id", "fields"],
+      "properties": {
+        "type": { "const": "object_card" },
+        "object_type": { "type": "string" },
+        "id": { "type": "string" },
+        "fields": { "type": "array", "items": { "type": "object", "required": ["label", "value"], "properties": { "label": { "type": "string" }, "value": { "type": "string" } } } },
+        "link": { "type": ["string", "null"], "description": "对象详情页（027 交付后提供），007 为 null" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "metricDiff": {
+      "type": "object",
+      "required": ["type", "left_label", "right_label", "items"],
+      "properties": {
+        "type": { "const": "metric_diff" },
+        "left_label": { "type": "string" },
+        "right_label": { "type": "string" },
+        "items": { "type": "array", "items": { "type": "object", "required": ["aspect", "left", "right"], "properties": { "aspect": { "type": "string" }, "left": { "type": "string" }, "right": { "type": "string" }, "differs": { "type": "boolean" } } } },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "unknown": {
+      "type": "object",
+      "required": ["type", "raw"],
+      "properties": { "type": { "const": "unknown" }, "raw": { "type": "string", "maxLength": 20000 }, "tool": { "type": "string" } }
+    }
+  }
+}

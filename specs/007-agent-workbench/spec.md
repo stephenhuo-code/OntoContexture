@@ -21,7 +21,7 @@
   - 锁定 Omnigent v0.18.0 源码（`third_party/omnigent/src`）：工作台布局、入口与嵌入能力的实际边界（见原型说明「依据」表）。
 - **原型确认**：负责人 2026-12-02 认可原型（「不错，用 specify 开始写 spec」）。原型中的待确认事项 D1–D8 按方案 A 落地，见「待决事项落地」。
 - **不在本特性范围**：
-  - 终端、代码执行、定时执行（012 安全沙箱验收后开放）；
+  - 终端、代码执行、定时执行（012 安全沙箱验收后开放）；007 部署的托管沙箱只用于隔离运行 Agent，不开放这些能力，沙箱加固（gVisor / Kata、按人隔离、配额等）仍归 012；
   - 运行持久化与恢复加固、委托令牌续期、完整 OTel 轨迹、AI 网关集成加固（012）；
   - 009 中尚未交付的部分：网关管理界面、外部 Agent 平台（Paperclip 等）经 MCP 授权规范接入、客户数据库接入与压测加固；仍按 009 交付。AI 网关（agentgateway）与 MCP Toolbox 已由 001 部署并验收，007 直接复用；
   - 完整的数据层授权（“人 ∩ Agent ∩ 数据级别”，含列级）与写回业务系统（宪法 IV Phase 1 例外，二期）；本期只做按 Keycloak 角色 / 组的取数授权（FR-034）；
@@ -79,6 +79,7 @@
 - 更正：plan 调研发现，AI 网关（agentgateway v1.6.0）与 MCP Toolbox 1.14.0 已由 001 部署并验收：网关已校验 Keycloak 令牌（受众 `contexture-ai-gateway`）、按 `realm_access.roles` 授权工具、以访问日志记录人 / Agent / 工具 / 参数 / 行数 / trace；001 spike 已验证 Toolbox 可直接连接 Doris 4.1.5。此前“AI 网关尚未交付”的前提有误。
 - Q: 007 的取数链路改成哪种？→ A：用现成网关 + Toolbox。Agent → AI 网关 → Toolbox（Doris、MES、QMS）与 OM 内置 MCP；不使用官方 Doris MCP。
 - Q: 模型调用怎么走？→ A：经现成模型网关，服务商 key 只配置在网关。
+- Q: Agent 的执行宿主（runner）用什么？→ A：使用云端沙箱：Omnigent 官方托管沙箱的 `kubernetes` 提供方，在织境自己的集群中按会话启动隔离的 runner Pod（独立命名空间、受限 Pod 安全级别）；不使用 Modal、E2B 等第三方云沙箱（数据与凭证不出集群）。沙箱只作为 Agent 的执行隔离，终端、代码执行仍关闭。
 
 ---
 
