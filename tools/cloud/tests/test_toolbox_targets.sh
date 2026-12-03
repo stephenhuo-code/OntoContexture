@@ -56,7 +56,7 @@ test_confirmed_mock_data_deploys_sources_then_loads_in_toolbox() {
   assert_contains "$c" "mockfactory load --target local"
   assert_contains "$c" "mockfactory verify-cases --target local"
   assert_contains "$c" "mockfactory provision-005"
-  [[ $(grep -n helmfile <<< "$c" | cut -d: -f1) -lt $(grep -n 'mockfactory load' <<< "$c" | cut -d: -f1) ]] || fail "须先部署模拟库"
+  [[ $(grep -n 'group=mock-sources' <<< "$c" | cut -d: -f1) -lt $(grep -n 'mockfactory load' <<< "$c" | cut -d: -f1) ]] || fail "须先部署模拟库"
 }
 
 test_exit_status_of_toolbox_is_passed_through() {
@@ -105,4 +105,14 @@ test_r1_refuses_every_target_when_pool_closed() {
     assert_contains "$OUTPUT" "make cloud-start"
   done
   assert_eq "" "$(stub_calls)"
+}
+
+# 007（宪法 VIII）：模拟数据与 Agent 只读账号就绪后，叠加测试环境的 Toolbox 数据源与网关规则
+test_mock_data_applies_agent_testenv_layer_last() {
+  CONFIRM=yes ctx_toolbox_main mock-data
+  local c; c=$(stub_calls)
+  assert_contains "$c" "provision-007"
+  assert_contains "$c" "helmfile -l name=mcp-toolbox -l name=ai-gateway sync --skip-needs"
+  [[ $(grep -n 'name=mcp-toolbox' <<< "$c" | cut -d: -f1) -gt $(grep -n 'provision-007' <<< "$c" | cut -d: -f1) ]] ||
+    fail "须在建号之后叠加测试环境配置"
 }

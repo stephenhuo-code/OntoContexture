@@ -1,7 +1,9 @@
-"""MCP Toolbox 的 list_objects 工具（T061、T066，契约 contracts/mcp/list_objects.yaml）。
+"""MCP Toolbox 的 list_objects 工具（001 T061；契约 contracts/mcp/list_objects.yaml）。
+
+007 起为测试环境配置（宪法 VIII）。
 
 针对本地集群的 Doris（make up、make seed 之后）：
-  uv run pytest -m cluster deploy/components/mcp-toolbox
+  uv run pytest -m cluster testdata/tests/cluster/test_list_objects.py（make mock-data 之后）
 """
 
 import base64
