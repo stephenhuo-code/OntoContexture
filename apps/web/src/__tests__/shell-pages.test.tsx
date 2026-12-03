@@ -28,23 +28,25 @@ it("首页保留四项指标、待办及最近资产，无虚构数量和业务�
   ).not.toBeInTheDocument();
   expect(paths).toEqual(["/bff/v1/me"]);
 });
-it.each([
-  ["/agents", "Agent 工作台"],
-  ["/agents/new", "新建对话"],
-  ["/approvals", "审批中心"],
-])("%s 明确未开放并可返回，不请求业务服务", async (path, title) => {
-  const paths = stubIdentity();
-  await openShell(path);
-  expect(
-    screen.getByRole("heading", { name: `${title}尚未开放` }),
-  ).toBeVisible();
-  expect(
-    screen.queryByRole("button", { name: "重试" }),
-  ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "返回首页" }));
-  expect(screen.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
-  expect(paths).toEqual(["/bff/v1/me"]);
-});
+// 007 起「新建对话」「Agent 工作台」已开放（T087，见 agent-workbench / agent-newchat 测试）
+it.each([["/approvals", "审批中心"]])(
+  "%s 明确未开放并可返回，不请求业务服务",
+  async (path, title) => {
+    const paths = stubIdentity();
+    await openShell(path);
+    expect(
+      screen.getByRole("heading", { name: `${title}尚未开放` }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "重试" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "返回首页" }));
+    expect(
+      screen.getByRole("heading", { name: "概览", level: 1 }),
+    ).toBeVisible();
+    expect(paths).toEqual(["/bff/v1/me"]);
+  },
+);
 it("长中文身份保留完整问候和可用账号操作", async () => {
   const name = "非常长的中文账号名称".repeat(30);
   stubIdentity(name);
