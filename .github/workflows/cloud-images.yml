@@ -75,6 +75,17 @@ jobs:
           build server "$REGISTRY/openmetadata-server:$OM"
           build fuseki "$REGISTRY/openmetadata-fuseki:$FUSEKI"
           build airflow "$REGISTRY/openmetadata-ingestion-airflow:$OM"
+      - name: 构建 Omnigent server / host 镜像（007，仓库中已有同版本则跳过）
+        run: |
+          git submodule update --init third_party/omnigent/src
+          version=$(awk '/^image_version:/{print $2}' third_party/omnigent/UPSTREAM.yaml)
+          for t in server host; do
+            ref="$REGISTRY/omnigent-$t:$version"
+            if docker manifest inspect "$ref" >/dev/null 2>&1; then echo "已存在，跳过：$ref"; continue; fi
+            # 与集群内构建相同的 Dockerfile 与锁定的官方基础镜像（third_party/omnigent/build/）
+            OMNIGENT_LOCAL_BUILD=1 CTX_CLOUD_REGISTRY="$REGISTRY" third_party/omnigent/build/build-images.sh "$t"
+            echo -n " $ref" >> built.txt
+          done
       - name: SBOM、许可与漏洞扫描（许可全部阻断；漏洞：自建镜像阻断，OpenMetadata 第三方镜像留档告警）
         # 与 ci.yml 一致：漏洞门禁作用于织境自建镜像（bff、web）。OpenMetadata 相关镜像来自上游基础镜像（如 Airflow 3.3.2
         # 自带的 Python 解释器），不升级上游版本无法清零，扫描结果写入 sbom/ 随产物上传并在摘要告警（030 research R9 实施记录）。

@@ -23885,6 +23885,10 @@ spec:
         ensure: present
         login: true
         passwordSecret: { name: pg-bff }
+      - name: omnigent
+        ensure: present
+        login: true
+        passwordSecret: { name: pg-omnigent }
 ---
 # Source: postgresql-config/templates/cluster.yaml
 apiVersion: postgresql.cnpg.io/v1
@@ -23929,6 +23933,17 @@ spec:
   cluster: { name: pg }
   name: bff
   owner: bff
+---
+# Source: postgresql-config/templates/cluster.yaml
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: omnigent
+  namespace: contexture
+spec:
+  cluster: { name: pg }
+  name: omnigent
+  owner: omnigent
 
 ---
 # Source: doris/templates/configmap-be.yaml
@@ -24617,7 +24632,7 @@ kind: ConfigMap
 metadata:
   name: keycloak-import
 data:
-  contexture.yaml: "# 织境的 Keycloak 配置（keycloak-config-cli 增量导入，参数见 ../import.env）。\n# 与 Paperclip 共用 realm：只声明织境自己的角色与客户端，不改 realm 级设置。\nrealm: digital-workforce\nroles:\n  realm:\n    - name: admin\n      description: 织境管理员：全部配置与工具\n    - name: ai-engineer\n      description: 织境 AI 工程师：构建与测试数字员工、查看轨迹、全部只读工具\n    - name: business-user\n      description: 织境业务用户：在 Paperclip 中使用数字员工，只读的取数与上下文工具\nclients:\n  - clientId: contexture-bff\n    name: 织境 Web 后端\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_BFF_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    # 005：BFF 在 OpenMetadata 中建档用户、同步团队成员的身份（client credentials，research R13）\n    serviceAccountsEnabled: true\n    redirectUris:\n      - $(env:CTX_PUBLIC_URL)/bff/v1/auth/callback\n    webOrigins:\n      - $(env:CTX_PUBLIC_URL)\n    attributes:\n      login_theme: contexture\n      pkce.code.challenge.method: S256\n      standard.token.exchange.enabled: \"true\"\n      post.logout.redirect.uris: $(env:CTX_PUBLIC_URL)/*\n    protocolMappers:\n      # 登录令牌的受众：bff 自己（直接调 bff 时据此校验）与 AI 网关（令牌交换时收窄到网关）\n      - name: aud-contexture-bff\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-bff\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      - name: aud-contexture-ai-gateway\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-ai-gateway\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      # 005：BFF 以用户委托令牌调用 OpenMetadata（令牌交换收窄到 OM，research R5）\n      - name: aud-contexture-openmetadata\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-openmetadata\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n  - clientId: contexture-ai-gateway\n    name: 织境 AI 网关（令牌受众）\n    protocol: openid-connect\n    publicClient: false\n    standardFlowEnabled: false\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n  - clientId: contexture-openmetadata\n    name: 织境 OpenMetadata（内部界面与 API）\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_OM_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n    redirectUris:\n      - $(env:CTX_OM_URL)/callback\n    webOrigins:\n      - $(env:CTX_OM_URL)\n    attributes:\n      post.logout.redirect.uris: $(env:CTX_OM_URL)/*\n"
+  contexture.yaml: "# 织境的 Keycloak 配置（keycloak-config-cli 增量导入，参数见 ../import.env）。\n# 与 Paperclip 共用 realm：只声明织境自己的角色与客户端，不改 realm 级设置。\nrealm: digital-workforce\nroles:\n  realm:\n    - name: admin\n      description: 织境管理员：全部配置与工具\n    - name: ai-engineer\n      description: 织境 AI 工程师：构建与测试数字员工、查看轨迹、全部只读工具\n    - name: business-user\n      description: 织境业务用户：在 Paperclip 中使用数字员工，只读的取数与上下文工具\nclients:\n  - clientId: contexture-bff\n    name: 织境 Web 后端\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_BFF_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    # 005：BFF 在 OpenMetadata 中建档用户、同步团队成员的身份（client credentials，research R13）\n    serviceAccountsEnabled: true\n    redirectUris:\n      - $(env:CTX_PUBLIC_URL)/bff/v1/auth/callback\n    webOrigins:\n      - $(env:CTX_PUBLIC_URL)\n    attributes:\n      login_theme: contexture\n      pkce.code.challenge.method: S256\n      standard.token.exchange.enabled: \"true\"\n      post.logout.redirect.uris: $(env:CTX_PUBLIC_URL)/*\n    protocolMappers:\n      # 登录令牌的受众：bff 自己（直接调 bff 时据此校验）与 AI 网关（令牌交换时收窄到网关）\n      - name: aud-contexture-bff\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-bff\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      - name: aud-contexture-ai-gateway\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-ai-gateway\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      # 005：BFF 以用户委托令牌调用 OpenMetadata（令牌交换收窄到 OM，research R5）\n      - name: aud-contexture-openmetadata\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-openmetadata\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      # 007：BFF 以用户委托令牌调用 Omnigent（research R1）\n      - name: aud-contexture-omnigent\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-omnigent\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      # 007：默认 Agent 以自身客户端交换该令牌（标准令牌交换要求主体令牌的受众含请求方，E4）\n      - name: aud-contexture-agent-default\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-agent-default\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n  - clientId: contexture-ai-gateway\n    name: 织境 AI 网关（令牌受众）\n    protocol: openid-connect\n    publicClient: false\n    standardFlowEnabled: false\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n  # 007：Omnigent server 的令牌受众（只作受众，不发令牌）\n  - clientId: contexture-omnigent\n    name: 织境 Agent 服务（令牌受众）\n    protocol: openid-connect\n    publicClient: false\n    standardFlowEnabled: false\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n  # 007：默认 Agent「Genius」：以自身身份交换用户令牌，得到受众为 AI 网关的委托令牌（sub = 人，azp = Agent，research R6 / R14）\n  - clientId: contexture-agent-default\n    name: 织境默认 Agent（Genius）\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_AGENT_CLIENT_SECRET)\n    standardFlowEnabled: false\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: true\n    attributes:\n      standard.token.exchange.enabled: \"true\"\n    protocolMappers:\n      - name: aud-contexture-ai-gateway\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-ai-gateway\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      - name: aud-contexture-bff\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-bff\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n  - clientId: contexture-openmetadata\n    name: 织境 OpenMetadata（内部界面与 API）\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_OM_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n    redirectUris:\n      - $(env:CTX_OM_URL)/callback\n    webOrigins:\n      - $(env:CTX_OM_URL)\n    attributes:\n      post.logout.redirect.uris: $(env:CTX_OM_URL)/*\n"
   test-users.yaml: "# 测试用户：只在测试与自带 Keycloak 模式下导入，接入客户已有 Keycloak 时不导入。\nrealm: digital-workforce\nusers:\n  - username: admin1\n    enabled: true\n    email: admin1@contexture.local\n    emailVerified: true\n    firstName: Admin\n    lastName: One\n    credentials: [{ type: password, value: admin1, temporary: false }]\n    realmRoles: [admin]\n  - username: engineer1\n    enabled: true\n    email: engineer1@contexture.local\n    emailVerified: true\n    firstName: Engineer\n    lastName: One\n    credentials: [{ type: password, value: engineer1, temporary: false }]\n    realmRoles: [ai-engineer]\n  - username: user1\n    enabled: true\n    email: user1@contexture.local\n    emailVerified: true\n    firstName: User\n    lastName: One\n    credentials: [{ type: password, value: user1, temporary: false }]\n    realmRoles: [business-user]\n"
 ---
 # Source: keycloak/templates/import-job.yaml
@@ -24625,7 +24640,7 @@ data:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: keycloak-import-4e7bccae
+  name: keycloak-import-def31022
   labels: { app.kubernetes.io/name: keycloak-import, app.kubernetes.io/part-of: contexture }
 spec:
   backoffLimit: 6
@@ -24655,6 +24670,8 @@ spec:
             - { name: CTX_OM_URL, value: "http://localhost:8585" }
             - name: CONTEXTURE_OM_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: om-oidc, key: client-secret } }
+            - name: CONTEXTURE_AGENT_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: agent-oidc, key: client-secret } }
             - { name: KEYCLOAK_LOGINREALM, value: "digital-workforce" }
             - { name: KEYCLOAK_GRANTTYPE, value: client_credentials }
             - name: KEYCLOAK_CLIENTID
@@ -28162,7 +28179,7 @@ kind: ConfigMap
 metadata:
   name: mcp-toolbox
 data:
-  tools.yaml: "# MCP Toolbox 的数据源与工具定义（ADR-0013）。对外工具契约见 contracts/mcp/。\n# 数据源使用 Doris 只读账号 ctx_reader；Phase 1 不做数据层授权。\nkind: source\nname: ctx-doris\ntype: mysql\nhost: ${DORIS_HOST}\nport: 9030\ndatabase: ${DORIS_DATABASE}\nuser: ${DORIS_USER}\npassword: ${DORIS_PASSWORD}\nqueryTimeout: 30s\n---\nkind: tool\nname: list_objects\ntype: mysql-sql\nsource: ctx-doris\ndescription: 列出指定对象类型的实例（第一列为业务主键），最多 limit 行。\ntemplateParameters:\n  # 表名与行数以模板参数传入（Doris 不支持 LIMIT 使用预编译占位符）；以枚举与取值范围约束，避免注入\n  - name: type_key\n    type: string\n    description: 对象类型键，如 equipment\n    allowedValues: [equipment]\n  - name: limit\n    type: integer\n    description: 最多返回的行数（1–100）\n    minValue: 1\n    maxValue: 100\nstatement: SELECT * FROM {{.type_key}} ORDER BY 1 LIMIT {{.limit}}\n"
+  tools.yaml: "# MCP Toolbox 的数据源与工具定义（ADR-0013）。对外工具契约见 contracts/mcp/。\n# 平台默认（宪法 VIII）：只含织境 Doris 本体实例库；测试 / 客户环境的数据源与工具以 --configs 叠加\n# （测试环境：testdata/deploy/agent-data/toolbox.yaml，contracts/agent-data-tools.md §0）。\n# 数据源使用 Doris 只读账号 ctx_reader；Phase 1 不做数据层授权。\nkind: source\nname: ctx-doris\ntype: mysql\nhost: ${DORIS_HOST}\nport: 9030\ndatabase: ${DORIS_DATABASE}\nuser: ${DORIS_USER}\npassword: ${DORIS_PASSWORD}\nqueryTimeout: 35s\n# 007 E7：以会话变量设置超时与默认行数上限（查询自带 LIMIT 时按其执行，负责人 2026-12-03 接受）\nqueryParams:\n  query_timeout: \"30\"\n  sql_select_limit: \"1001\"\n---\nkind: tool\nname: doris_ctx_sql\ntype: mysql-execute-sql\nsource: ctx-doris\ndescription: 在织境本体实例库（Doris）上执行单条只读 SQL；30 秒超时；请自行加 LIMIT（不超过 1000 行）。\n"
 ---
 # Source: mcp-toolbox/templates/toolbox.yaml
 apiVersion: v1
@@ -28188,7 +28205,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: mcp-toolbox, app.kubernetes.io/part-of: contexture }
       annotations:
-        checksum/tools: 2323621417c4f0b2160d5b3e55d970c43e4a0e40516d5f966139b45680c5d60d
+        checksum/tools: a27b7da7d922f8b68e517971b5df082f8d9d157c4263468e3c59034eb0b1323b
     spec:
       automountServiceAccountToken: false
       # Toolbox 启动时连接数据源，失败即退出：先等 Doris FE 的查询端口可用（如集群重启后）
@@ -28865,7 +28882,7 @@ kind: ConfigMap
 metadata:
   name: ai-gateway
 data:
-  config.yaml: "# yaml-language-server: $schema=https://agentgateway.dev/schema/config\n# 织境 AI 网关（agentgateway）：MCP 网关 + 模型网关（ADR-0013）。环境变量由 Chart 注入。\nconfig:\n  logging:\n    format: json\n  readinessAddr: 0.0.0.0:15021\n  # 管理界面只监听 Pod 内本机地址，经 make ports 的端口转发访问；只读（UI_READ_ONLY），配置以仓库为准\n  adminAddr: 127.0.0.1:15000\n\nfrontendPolicies:\n  # 审计：每次调用记录人、调用方、工具、参数摘要与 trace（宪法 IV Phase 1：取数入口 MUST 记录每一次调用）\n  accessLog:\n    add:\n      audit.tenant: '\"${CTX_TENANT_ID}\"'\n      audit.sub: jwt.sub\n      audit.user: jwt.preferred_username\n      audit.azp: jwt.azp\n      audit.mcp.method: mcp.methodName\n      audit.mcp.tool: mcp.tool.name\n      audit.mcp.arguments: mcp.tool.arguments\n      # MCP Toolbox 每行返回一个文本块\n      audit.mcp.rows: \"mcp.tool.result.content.size()\"\n      audit.llm.model: llm.requestModel\n  tracing:\n    host: ${OTEL_COLLECTOR_GRPC}\n    randomSampling: true\n    # 关联属性（contracts/otel/attributes.md）\n    attributes:\n      ctx.tenant.id: '\"${CTX_TENANT_ID}\"'\n      ctx.user.id: jwt.sub\n      ctx.agent.id: jwt.azp\n\nbinds:\n  - port: 8080\n    listeners:\n      - routes:\n          # ---------- MCP：数据库与上下文工具 ----------\n          - name: mcp\n            matches:\n              - path: { pathPrefix: /mcp }\n            policies:\n              jwtAuth:\n                mode: strict\n                issuer: ${KEYCLOAK_ISSUER}\n                audiences: [contexture-ai-gateway]\n                jwks:\n                  url: ${KEYCLOAK_ISSUER}/protocol/openid-connect/certs\n              # 按角色授权工具（三个默认角色均可调用只读取数工具）\n              mcpAuthorization:\n                rules:\n                  - >-\n                    mcp.tool.name == \"list_objects\" &&\n                    jwt.realm_access.roles.exists(r, r in [\"admin\", \"ai-engineer\", \"business-user\"])\n            backends:\n              - mcp:\n                  targets:\n                    - name: toolbox\n                      mcp:\n                        host: ${TOOLBOX_MCP_URL}\n          # ---------- 模型网关：OpenAI 兼容入口（服务商地址与 key 只在这里配置） ----------\n          - name: llm\n            matches:\n              - path: { pathPrefix: /v1 }\n            policies:\n              jwtAuth:\n                mode: strict\n                issuer: ${KEYCLOAK_ISSUER}\n                audiences: [contexture-ai-gateway]\n                jwks:\n                  url: ${KEYCLOAK_ISSUER}/protocol/openid-connect/certs\n            backends:\n              - ai:\n                  name: default\n                  hostOverride: ${MODEL_HOST}\n                  provider:\n                    openAI:\n                      model: ${MODEL_NAME}\n                  policies:\n                    # 模型服务商均为 HTTPS（MODEL_HOST 如 api.deepseek.com:443）\n                    backendTLS: {}\n                    backendAuth:\n                      key: ${MODEL_API_KEY}\n"
+  config.yaml: "# yaml-language-server: $schema=https://agentgateway.dev/schema/config\n# 织境 AI 网关（agentgateway）：MCP 网关 + 模型网关（ADR-0013）。环境变量由 Chart 注入。\nconfig:\n  logging:\n    format: json\n  readinessAddr: 0.0.0.0:15021\n  # 管理界面只监听 Pod 内本机地址，经 make ports 的端口转发访问；只读（UI_READ_ONLY），配置以仓库为准\n  adminAddr: 127.0.0.1:15000\n\nfrontendPolicies:\n  # 审计：每次调用记录人、调用方、工具、参数摘要与 trace（宪法 IV Phase 1：取数入口 MUST 记录每一次调用）\n  accessLog:\n    add:\n      audit.tenant: '\"${CTX_TENANT_ID}\"'\n      audit.sub: jwt.sub\n      audit.user: jwt.preferred_username\n      audit.azp: jwt.azp\n      audit.mcp.method: mcp.methodName\n      audit.mcp.tool: mcp.tool.name\n      audit.mcp.target: mcp.tool.target\n      audit.mcp.arguments: mcp.tool.arguments\n      # MCP Toolbox 每行返回一个文本块\n      audit.mcp.rows: \"mcp.tool.result.content.size()\"\n      audit.llm.model: llm.requestModel\n  tracing:\n    host: ${OTEL_COLLECTOR_GRPC}\n    randomSampling: true\n    # 关联属性（contracts/otel/attributes.md）\n    attributes:\n      ctx.tenant.id: '\"${CTX_TENANT_ID}\"'\n      ctx.user.id: jwt.sub\n      ctx.agent.id: jwt.azp\n\nbinds:\n  - port: 8080\n    listeners:\n      - routes:\n          # ---------- MCP：数据库与上下文工具 ----------\n          - name: mcp\n            matches:\n              - path: { pathPrefix: /mcp }\n            policies:\n              jwtAuth:\n                mode: strict\n                issuer: ${KEYCLOAK_ISSUER}\n                audiences: [contexture-ai-gateway]\n                jwks:\n                  url: ${KEYCLOAK_ISSUER}/protocol/openid-connect/certs\n              # 按角色与调用方（azp）授权工具；没有规则放行的工具不出现在 tools/list 中。\n              # 测试环境 / 客户环境的数据源规则在部署时追加到本列表末尾（contracts/agent-data-tools.md §0，宪法 VIII）\n              mcpAuthorization:\n                rules:\n                  # 001：页面取数（BFF）与 Agent 均可列对象实例\n                  - >-\n                    mcp.tool.name == \"list_objects\" &&\n                    jwt.azp in [\"contexture-bff\", \"contexture-agent-default\"] &&\n                    jwt.realm_access.roles.exists(r, r in [\"admin\", \"ai-engineer\", \"business-user\"])\n                  # 007：织境本体实例库只读 SQL，仅默认 Agent，admin / ai-engineer\n                  - >-\n                    mcp.tool.name == \"doris_ctx_sql\" &&\n                    jwt.azp in [\"contexture-agent-default\"] &&\n                    jwt.realm_access.roles.exists(r, r in [\"admin\", \"ai-engineer\"])\n            backends:\n              - mcp:\n                  targets:\n                    - name: toolbox\n                      mcp:\n                        host: ${TOOLBOX_MCP_URL}\n          # ---------- 007：OM 内置 MCP（只在集群内，不挂入口路由） ----------\n          # 独立路由：同一路由挂多个后端时工具名会带后端前缀，会改变 001 的 list_objects 调用名\n          - name: om-mcp\n            matches:\n              - path: { pathPrefix: /om-mcp }\n            policies:\n              jwtAuth:\n                mode: strict\n                issuer: ${KEYCLOAK_ISSUER}\n                audiences: [contexture-ai-gateway]\n                jwks:\n                  url: ${KEYCLOAK_ISSUER}/protocol/openid-connect/certs\n              # 只放行 OM 只读工具；写工具没有规则即拒绝（宪法 Phase 1 只读）\n              mcpAuthorization:\n                rules:\n                  - >-\n                    mcp.tool.name in [\"search_metadata\", \"semantic_search\", \"get_entity_details\",\n                    \"get_entity_lineage\", \"get_user_context\"] &&\n                    jwt.azp in [\"contexture-agent-default\"] &&\n                    jwt.realm_access.roles.exists(r, r in [\"admin\", \"ai-engineer\"])\n            backends:\n              - mcp:\n                  targets:\n                    - name: om\n                      mcp:\n                        host: ${OM_MCP_URL}\n                policies:\n                  # E4 实测：OM 接受受众为网关的委托令牌，并以令牌中的用户执行，透传即可\n                  backendAuth:\n                    passthrough: {}\n          # ---------- 模型网关：OpenAI 兼容入口（服务商地址与 key 只在这里配置） ----------\n          # 007 E5 / research R7：Agent 执行器不持有 Keycloak 令牌，以虚拟 key 认证；元数据区分调用方\n          - name: llm\n            matches:\n              - path: { pathPrefix: /v1 }\n            policies:\n              apiKey:\n                mode: strict\n                keys:\n                  - key: ${CTX_AGENT_LLM_KEY}\n                    metadata:\n                      agent: genius\n            backends:\n              - ai:\n                  name: default\n                  hostOverride: ${MODEL_HOST}\n                  provider:\n                    openAI:\n                      model: ${MODEL_NAME}\n                  policies:\n                    # 模型服务商均为 HTTPS（MODEL_HOST 如 api.deepseek.com:443）\n                    backendTLS: {}\n                    backendAuth:\n                      key: ${MODEL_API_KEY}\n"
 ---
 # Source: ai-gateway/templates/ai-gateway.yaml
 apiVersion: v1
@@ -28902,7 +28919,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: ai-gateway, app.kubernetes.io/part-of: contexture }
       annotations:
-        checksum/config: 630e8afd034f2d8d10e32fbc41b3e02d35c9683a37a805a553681892b0175720
+        checksum/config: 03817bc74badcc21d4316215f767854654f5645dbe3824ed9d3c9127d98e269e
     spec:
       automountServiceAccountToken: false
       containers:
@@ -28913,6 +28930,9 @@ spec:
             - { name: CTX_TENANT_ID, value: "local" }
             - { name: KEYCLOAK_ISSUER, value: "https://sso.127.0.0.1.nip.io/realms/digital-workforce" }
             - { name: TOOLBOX_MCP_URL, value: "http://mcp-toolbox:5000/mcp" }
+            - { name: OM_MCP_URL, value: "http://openmetadata:8585/mcp" }
+            - name: CTX_AGENT_LLM_KEY
+              valueFrom: { secretKeyRef: { name: agent-llm-key, key: key } }
             - { name: OTEL_COLLECTOR_GRPC, value: "otel-collector:4317" }
             - { name: UI_READ_ONLY, value: "true" }
             - name: MODEL_HOST
@@ -28968,6 +28988,29 @@ spec:
           port: 8080
 
 ---
+# Source: bff/templates/networkpolicy.yaml
+# 007：集群内端口（/bff/internal/*，Agent 主体令牌接口）只允许 Omnigent 沙箱命名空间访问；对外端口不受影响
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: contexture-bff
+  labels:
+    app.kubernetes.io/name: bff
+    app.kubernetes.io/part-of: contexture
+    app.kubernetes.io/instance: contexture
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bff
+      app.kubernetes.io/instance: contexture
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8080, protocol: TCP }]
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: "omnigent-sandboxes" }
+      ports: [{ port: 8081, protocol: TCP }]
+---
 # Source: bff/templates/service.yaml
 apiVersion: v1
 kind: Service
@@ -28983,6 +29026,7 @@ spec:
     app.kubernetes.io/instance: contexture
   ports:
     - { name: http, port: 8080, targetPort: http }
+    - { name: internal, port: 8081, targetPort: internal }
 ---
 # Source: bff/templates/deployment.yaml
 apiVersion: apps/v1
@@ -29013,12 +29057,15 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 8080 }
+            # 007：集群内端口，只承载 /bff/internal/*（Agent 主体令牌接口），不挂入口路由
+            - { name: internal, containerPort: 8081 }
           env:
             - { name: CTX_TENANT_ID, value: "local" }
             - { name: CTX_PUBLIC_URL, value: "http://localhost:8080" }
             - { name: CTX_KEYCLOAK_URL, value: "https://sso.127.0.0.1.nip.io" }
             - { name: CTX_KEYCLOAK_REALM, value: "digital-workforce" }
             - { name: CTX_AI_GATEWAY_MCP_URL, value: "http://ai-gateway:8080/mcp" }
+            - { name: CTX_OMNIGENT_URL, value: "http://omnigent" }
             - { name: CTX_OM_URL, value: "http://openmetadata:8585" }
             - { name: CTX_OM_GLOSSARY, value: "quality" }
             - { name: CTX_OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318" }
@@ -29056,6 +29103,65 @@ spec:
           emptyDir: {}
         - name: trusted-ca
           secret: { secretName: ctx-trusted-ca }
+---
+# Source: bff/templates/audit-sync-cronjob.yaml
+# 007 T075：网关审计 → OM mcpExecution（contracts/audit-to-om.md）；每分钟一次，不并发；失败下一轮自动重放
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: contexture-audit-sync
+  labels:
+    app.kubernetes.io/name: bff
+    app.kubernetes.io/part-of: contexture
+    app.kubernetes.io/instance: contexture
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 50
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: bff-audit-sync, app.kubernetes.io/part-of: contexture }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: audit-sync
+              image: "contexture/bff:dev"
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "contexture_bff.jobs.audit_sync"]
+              env:
+                - { name: CTX_OM_URL, value: "http://openmetadata:8585" }
+                - { name: CTX_OPENSEARCH_URL, value: "http://opensearch-cluster-master:9200" }
+                - { name: CTX_TOOLBOX_URL, value: "http://mcp-toolbox:5000" }
+                - { name: CTX_AUDIT_ENVIRONMENT, value: "Testing" }
+                - { name: CTX_OM_TOKEN_FILE, value: /run/secrets/contexture/ctx_om_token }
+              volumeMounts:
+                - { name: secrets, mountPath: /run/secrets/contexture, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+                - { name: trusted-ca, mountPath: /etc/contexture/ca, readOnly: true }
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 10001
+                runAsGroup: 10001
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+                seccompProfile: { type: RuntimeDefault }
+              resources:
+                requests: { cpu: 20m, memory: 96Mi }
+                limits: { memory: 256Mi }
+          volumes:
+            - name: secrets
+              secret: { secretName: bff-secrets }
+            - name: tmp
+              emptyDir: {}
+            - name: trusted-ca
+              secret: { secretName: ctx-trusted-ca }
 ---
 # Source: bff/templates/httproute.yaml
 # 入口路由：/bff/* → bff（Envoy Gateway，T054）
@@ -29113,6 +29219,7 @@ spec:
             - { name: CTX_KEYCLOAK_URL, value: "https://sso.127.0.0.1.nip.io" }
             - { name: CTX_KEYCLOAK_REALM, value: "digital-workforce" }
             - { name: CTX_AI_GATEWAY_MCP_URL, value: "http://ai-gateway:8080/mcp" }
+            - { name: CTX_OMNIGENT_URL, value: "http://omnigent" }
             - { name: CTX_OM_URL, value: "http://openmetadata:8585" }
             - { name: CTX_OM_GLOSSARY, value: "quality" }
             - { name: CTX_OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318" }

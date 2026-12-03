@@ -142,10 +142,11 @@
 | 链路 | 路径 |
 | --- | --- |
 | 用户查询实例 | `web` → `bff`（MCP 客户端，交换令牌）→ AI 网关 → MCP Toolbox → Doris；本体定义经公共库 `ontology` 从 OM 读取 |
-| 页面助手与工作台 | 织境轻量助手 / OmnigentApp → `bff` → Omnigent 官方 API / SDK；同一服务端会话，消息关联发送时的资产上下文，凭证留在服务端（007） |
-| Agent 取上下文 | Agent → AI 网关 → OM 内置 MCP / 资产 AI 上下文（OKF v0.2） |
+| 页面助手与工作台 | 织境轻量助手 → `bff` 助手接口（原始 REST + SSE）→ Omnigent；OmnigentApp → `bff` 代理（HTTP / SSE / WebSocket，共享允许清单 `contracts/agent/`）→ Omnigent；同一服务端会话，消息以文字前缀关联发送时的资产上下文，凭证留在服务端。Omnigent 以织境启动模块识别 Keycloak 令牌并以 ASGI 中间件拒绝未开放能力；每个会话在 `omnigent-sandboxes` 命名空间启动一个托管 runner Pod（007） |
+| Agent 取上下文 | Agent（runner 中的 MCP 请求头提供器：runner 令牌 → `bff` 集群内端口换主体令牌 → Agent 客户端交换）→ AI 网关 `/om-mcp`（只放行 OM 只读工具，委托令牌透传）→ OM 内置 MCP（007） |
 | Agent 查实例与客户数据 | Agent（交换令牌：sub = 人，azp = Agent）→ AI 网关 → MCP Toolbox / 其他数据库 MCP → 数据库 |
-| Agent 调模型 | Omnigent → AI 网关（模型网关）→ 模型 |
+| Agent 调模型 | Omnigent 执行器 → AI 网关 `/v1`（虚拟 key 认证，Secret `agent-llm-key`；只接受 Chat Completions）→ 模型（服务商 key 只在网关，007） |
+| 取数审计 | AI 网关访问日志（正本，OpenSearch）→ `bff` 审计同步 CronJob（每分钟，按 audit_key 幂等）→ OM `mcpExecution`（治理视图，007） |
 | 本体维护 | `web` → `bff` → OM 术语（OM 审批）→ 管线任务生成 Doris 表结构；OM 同步 RDF 到 Fuseki |
 | 数据接入 | Airflow → `pipelines`：OM 元数据采集；源系统按本体映射物化到 Doris（直连写入）；飞书定时同步 |
 | 决策轨迹 | 各服务、AI 网关与外部平台 → OTel Collector → Langfuse；人工修订由飞书同步管线写回 Langfuse；`bff` 读取展示 |
@@ -156,7 +157,7 @@
 | 机制 | 做法 |
 | --- | --- |
 | 通信 | 浏览器经 `bff`（REST + OpenAPI 3.1）；Agent 取数与取上下文经 MCP；无消息中间件；批处理由 Airflow 编排 |
-| 模型接入 | 模型服务（OpenAI、DeepSeek、私有化模型）只在 AI 网关中配置：服务商地址、模型名、key（K8s Secret / KMS）、路由与配额；按人与 Agent 的模型权限和 token 配额用网关自带能力实现（与 LiteLLM 基本对齐，不额外开发）；用量看 Langfuse；Omnigent 以“OpenAI 兼容网关”方式连接 AI 网关，用委托令牌认证，不持有任何厂商 key（ADR-0013） |
+| 模型接入 | 模型服务（OpenAI、DeepSeek、私有化模型）只在 AI 网关中配置：服务商地址、模型名、key（K8s Secret / KMS）、路由与配额；按人与 Agent 的模型权限和 token 配额用网关自带能力实现（与 LiteLLM 基本对齐，不额外开发）；用量看 Langfuse；Omnigent 以“OpenAI 兼容网关”方式连接 AI 网关，以网关虚拟 key 认证（Agent 执行器不持有 Keycloak 令牌，007 E5），不持有任何厂商 key（ADR-0013） |
 | 用户与界面 | 最终用户（业务人员）在 Paperclip 中与数字员工对话；数据处理与治理人员使用织境主应用与轻量助手，完整工作台官方嵌入；Web 仅 admin / ai-engineer 准入；复用企业 IdP 不联动 Paperclip 应用会话，织境退出只结束自身会话（ADR-0003、004 spec） |
 | 数字员工平台 | Phase 1 选定 Paperclip（Keycloak 单点登录）：经 MCP 连接 AI 网关；织境以下发 CLI 把数字员工推送到 Paperclip（011）；默认权限按 Keycloak 角色，工具清单写入 Paperclip 工具策略；完整轨迹经 Paperclip 插件回传 Langfuse（013） |
 | 外部 Agent 接入 | 不绑定外部框架；客户自建平台经标准 MCP 接入 AI 网关（MCP 授权规范，Keycloak 作授权服务器）；身份分三档：A 每个 Agent 一个客户端、B 平台作为一个客户端（平台内 Agent 为声明属性，注明未验证）、C 服务账号；网关侧必记轨迹，平台侧可选回传（ADR-0010） |
@@ -179,7 +180,7 @@
 | --- | --- | --- |
 | 2 | OKF v0.2 补丁是否提交上游 | 待定（ADR-0012） |
 | 3 | Doris 表结构迁移的评审方式 | 管线按本体生成的迁移以 PR 评审还是以 OM 任务审批 |
-| 5 | 需验证 | OM MCP 能否接受交换后的令牌（017）；Omnigent 以委托令牌作网关凭证并续期（012）；资产 AI 上下文是否包含未审批内容 |
+| 5 | 部分已验证 | OM MCP 接受受众为网关的交换令牌并以其中的用户执行（007 E4 已实测）；模型调用改为网关虚拟 key（007 E5）；OM 内置 MCP 在实体修改后 ≥ 5 分钟仍返回旧值（007 实测，待 OM 侧确认）；资产 AI 上下文是否包含未审批内容 |
 | 6 | 二期 | 数据层授权方向；BI 与 Notebook 的原生 SQL 通道 |
 | 7 | 是否多租户 | Phase 1 单租户；是否支持多客户共享实例另行评估，不预设在二期（ADR-0007） |
 | 8 | 方案 B 集成验证 | 架构选择已定；004 的 Vite 宿主实测、007 的签名身份桥接 / SDK 同会话 / MCP 凭证生命周期仍待验证；不将源码接缝当作实测通过 |

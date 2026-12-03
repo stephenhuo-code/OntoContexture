@@ -83,7 +83,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T030 [P] 默认 Agent 定义 `extensions/omnigent-plugins/agents/genius/agent.yaml`（名称 Genius，提示按 research R14；工具只有网关 MCP，URL 来自环境变量；无 `terminals:`，`os_env` 为空；executor 经网关 llm 入口，使用 T012 的方式），以及 `tests/test_agent_yaml.py`（断言无 terminals、无 shell 类工具、MCP 只指向网关）；E4 / E5 实测：`tools.url`、`executor.model` 不展开 `${VAR}`，部署时渲染；`omnigent-creds` 设置 `OMNIGENT_RUNNER_ENV_PASSTHROUGH` 与 `HARNESS_OPENAI_AGENTS_USE_RESPONSES=false`；v0.24.0 实测：`tool_groups` 的 11 个组全部设为 `false`，测试断言加载后只剩网关 MCP 工具
 - [X] T031 新建组件 `deploy/components/omnigent/`：`component.yaml`（版本 v0.24.0-ctx.1、Apache-2.0、customization: extension+patch）、chart（server Deployment 使用自有 launcher、Service、ConfigMap：branding `织境 Agent`、`OMNIGENT_SHARING_MODE=off`、`OMNIGENT_PUBLIC_SHARING=0`、`sandbox: {provider: kubernetes, kubernetes: {namespace: omnigent-sandboxes, secret_name: omnigent-creds, service_account: omnigent-runner, image: <host 镜像>}}`；沙箱命名空间、RBAC、Pod 安全级别 restricted；两个命名空间的 NetworkPolicy（server 只接受 BFF 与 runner；runner 只出站到 server、ai-gateway、keycloak、BFF 内部接口与 DNS））、`values/{base,local,cloud.yaml.gotmpl}`；PostgreSQL 新库 `omnigent` 与账号加入 `deploy/components/postgresql`；在 `deploy/helmfile.yaml.gotmpl` 中注册（needs: postgresql、keycloak、ai-gateway）；E3 实测：runner ServiceAccount 设置 `imagePullSecrets`；NetworkPolicy 放行 server、AI 网关、BFF 主体令牌端口、Keycloak（本期只在云端安装；DOKS 部署与冒烟通过：Genius 已登记，16 个打包内置 Agent 已隐藏）
 - [X] T032 [P] 冒烟测试 `deploy/components/omnigent/tests/smoke.sh`：`/v1/info` 品牌为织境 Agent；未带令牌返回 401；拒绝清单抽样 403；以测试用户新建会话后在 `omnigent-sandboxes` 出现 runner Pod 并回连
-- [ ] T033 [P] CI：`.github/workflows/cloud-images.yml` 增加 omnigent server / host 镜像（`third_party/omnigent/build/build-images.sh`）；`.github/workflows/ci.yml` 增加 `extensions/omnigent-plugins` 的测试与覆盖率、嵌入产物构建（缓存），以及 Syft / Grype / Trivy 扫描覆盖新镜像；`extensions/omnigent-plugins` 是独立 uv 项目（T001 实测），其测试在 `uv sync --project extensions/omnigent-plugins` 的环境中运行，覆盖率报告并入 `make coverage-check`；`make lint` 对 `specs/*/evidence` 不做 ruff 检查（实验证据脚本）
+- [X] T033 [P] CI：`.github/workflows/cloud-images.yml` 增加 omnigent server / host 镜像（`third_party/omnigent/build/build-images.sh`）；`.github/workflows/ci.yml` 增加 `extensions/omnigent-plugins` 的测试与覆盖率、嵌入产物构建（缓存），以及 Syft / Grype / Trivy 扫描覆盖新镜像；`extensions/omnigent-plugins` 是独立 uv 项目（T001 实测），其测试在 `uv sync --project extensions/omnigent-plugins` 的环境中运行，覆盖率报告并入 `make coverage-check`；`make lint` 对 `specs/*/evidence` 不做 ruff 检查（实验证据脚本）（实现：ci.yml 在 Python 任务中以独立环境测试扩展并要求覆盖率 ≥ 80%；cloud-images.yml 以 OMNIGENT_LOCAL_BUILD=1 本机构建两个镜像，参与 SBOM / 许可 / 漏洞扫描后统一推送；render-compare 基线随本特性更新）
 
 ### 委托凭证（最小补丁 + 扩展 + BFF 主体令牌接口）
 
@@ -246,14 +246,14 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T091 [P] [US7] 测试（Red）：`packages/ui` 或 `apps/web` 中对 `result-types.json` 的夹具做 schema 校验（vitest + ajv，若已有 schema 校验工具则复用，不新增依赖）（实现：前端没有 schema 校验工具，按“不新增依赖”放在 BFF 契约测试中用已有的 jsonschema 校验夹具）
 - [X] T092 [US7] 实现 `apps/web/src/features/agent/results/ResultLineage.tsx`、`ResultObjectCard.tsx`、`ResultMetricDiff.tsx`、`ResultUnknown.tsx`，以及 `results/ResultView.tsx` 分发
 - [X] T093 [US7] `/__dev/ui` 样例：`apps/web/src/pages/UiExamplesPage.tsx` 增加结果组件样例区（只用测试夹具，标注样例）；更新 `ui-examples.test.tsx`
-- [ ] T094 [US7] 可行性记录：在 research.md R12 补充工作台内渲染织境组件的评估结论（官方扩展点与限制，FR-029）
+- [X] T094 [US7] 可行性记录：在 research.md R12 补充工作台内渲染织境组件的评估结论（官方扩展点与限制，FR-029）
 
 ---
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T095 [P] 文档：`docs/architecture/platform-architecture.md`（Omnigent 与云端沙箱、BFF 代理、取数链路、审计同步）、`README.md` 组件清单、`third_party/omnigent/UPSTREAM.yaml`（image_version 与 patches）、ADR-0002 / ADR-0003 补充 007 落地说明
-- [ ] T096 [P] 原型同步：按实现中确认的 Agent 名称与角色规则更新 `prototype/index.html` 与 `prototype/README.md` 的示例说明（示例仍标注为示例）
+- [X] T095 [P] 文档：`docs/architecture/platform-architecture.md`（Omnigent 与云端沙箱、BFF 代理、取数链路、审计同步）、`README.md` 组件清单、`third_party/omnigent/UPSTREAM.yaml`（image_version 与 patches）、ADR-0002 / ADR-0003 补充 007 落地说明
+- [X] T096 [P] 原型同步：按实现中确认的 Agent 名称与角色规则更新 `prototype/index.html` 与 `prototype/README.md` 的示例说明（示例仍标注为示例）
 - [ ] T097 `make lint`、`make test`、`pnpm --filter @contexture/web test`、`make coverage-check DIFF_BASE=main`（新增与修改代码行覆盖率 ≥ 80%）、`make components-check`、`make patches-check` 全部通过
 - [ ] T098 云端全量验证：`make cloud-deploy`（用流水线基于指定提交构建的镜像，宪法部署约束）、`make cloud-test`、`make cloud-e2e`、各组件 `smoke.sh` 通过；结果与失败原因如实记录
 - [ ] T099 编写 `specs/007-agent-workbench/acceptance.md`：前置条件与数据准备、预计用时、逐步操作（quickstart 场景 1–12，命令可直接复制）、每步预期、与用户故事和成功标准的对应、开发方自动化验证结果、已知限制（工作台英文界面；上游入口可见但服务端拒绝；工作台内不渲染织境组件；授权只到角色级；Doris 不使用专用资源组；审计同步到 OM 有分钟级延迟；沙箱冷启动时间；对公网开放组件与测试账号的风险）、验收记录表

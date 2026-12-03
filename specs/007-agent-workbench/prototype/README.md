@@ -74,3 +74,16 @@
 ## 流程
 
 原型 → 负责人确认 D1–D8（已完成） → `$speckit-specify` 编写 `../spec.md`（当前步骤） → plan（含定稿前隔离验证与工期复估） → tasks → implement。
+
+## 实现确认（2026-12-03，T096）
+
+原型中的示例内容保持示例标注；以下为实现中确认、与原型示意不同或原型未写明之处（以 `../spec.md` 与实现为准）：
+
+| 项 | 实现 |
+| --- | --- |
+| 默认 Agent | 名称「Genius」（负责人 2026-12-02 确定），助手头部与新建对话页的 Agent 选择只有它 |
+| 角色 → 工具 | ai-engineer：OM 只读工具、Doris（本体实例库、数仓）、MES 只读 SQL；admin 另加 QMS；business-user 不开放 Agent 取数（`testdata/tests/cluster/test_agent_role_matrix.py`） |
+| 工具名 | 工作台与助手中显示的工具名带 MCP 服务器前缀（如 `metadata__get_entity_details`）；助手显示时去掉前缀 |
+| 工作台 | Omnigent v0.24.0 官方嵌入，上游英文界面；上游打包的 16 个内置 Agent 已隐藏，只有 Genius |
+| 行数上限 | 不用包装模板工具：未写 LIMIT 时由会话变量兜底，超过 1000 行时只显示前 1000 行并提示（负责人 2026-12-03） |
+| 无权限 | 网关不向该角色列出工具，Agent 无法调用（原型中的「网关拒绝」提示在实际中多表现为 Agent 说明没有可用工具） |

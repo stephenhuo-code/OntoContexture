@@ -215,6 +215,11 @@
 - 契约：[contracts/schemas/result-types.json](../../contracts/schemas/result-types.json)。
 - 无法识别的输出退化为原文显示（FR-027）。
 - 工作台内按上游默认显示（D5）。可行性评估结论：上游 `web/src/extensions` 的 UI 扩展与 `blocks/BlockRenderer.tsx` 没有按工具注册渲染器的公开扩展点，本期不做，记为限制。
+- **T094 复核（v0.24.0，2026-12-03）**：
+  - 嵌入接口 `OmnigentApp` 只接受 `fetcher`、`resolveWebSocketUrl`、`basename` 等宿主配置，没有让宿主为某个工具注入渲染组件的参数；工作台内的工具输出仍由上游按原文 / Markdown 显示。
+  - v0.24.0 新增的 gadgets（`sys_gadget_*` 工具组与服务端 gadgets 功能）可由 Agent 生成可交互小程序，但内容由模型生成、在上游界面中渲染，不是宿主组件注册机制；本期 Genius 已关闭全部工具组（含 gadgets），未评估将其作为织境组件的载体。
+  - 上游 `web/src/extensions`（`ExtensionPageHost`、`ExtensionViewHost`）支持服务端扩展包增加独立页面与视图，可作为后续在工作台内放织境视图的候选接缝，但它不是消息内按工具渲染。
+  - 结论不变：织境结果组件只在页面助手与业务页面交付（FR-029）；在工作台内渲染织境组件需要上游提供按工具注册渲染器的扩展点，作为上游提议候选，归后续特性。
 
 ### R13 前端
 

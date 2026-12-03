@@ -83,8 +83,9 @@ make cloud-uninstall              # 卸载（须确认，删除全部数据）
 | `services/bff` | 织境 Web 的后端（BFF） |
 | `packages/py-core` | 公共库 `contexture-core`（鉴权、追踪、错误、MCP、本体） |
 | `packages/ts-api` | 前端 API 客户端（由契约生成） |
-| `contracts/` | 接口契约（OpenAPI、MCP 工具、JSON Schema、OTel 属性） |
+| `contracts/` | 接口契约（OpenAPI、MCP 工具、JSON Schema、OTel 属性；`agent/` 为 Omnigent 代理策略与真实路由表） |
 | `deploy/` | 部署：`helmfile.yaml.gotmpl`、各开源组件（`components/`）、自建服务 Chart（`charts/`）、kind、离线包 |
+| `extensions/` | 第三方官方扩展点实现（`omnigent-plugins`：Keycloak 身份、能力拦截、启动模块、默认 Agent、MCP 委托请求头；007） |
 | `third_party/` | 织境维护的上游仓库（OpenMetadata、Omnigent）与补丁登记 |
 | `tools/` | 部署、示例数据、组件 / 补丁 / 许可检查脚本 |
 | `tests/` | 端到端测试与共用测试支持代码 |

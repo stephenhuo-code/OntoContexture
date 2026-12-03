@@ -33,6 +33,12 @@ jobs:
         with:
           name: coverage-python
           path: coverage.json
+      # 007 T033：Omnigent 扩展是独立 uv 项目（omnigent 要求 mcp 1.x，不并入根 workspace），在自己的环境中测试
+      - name: Omnigent 扩展测试与覆盖率（≥ 80%）
+        working-directory: extensions/omnigent-plugins
+        run: |
+          uv sync --frozen
+          uv run pytest --cov=contexture_omnigent --cov-report=term-missing --cov-fail-under=80
       - run: make components-check
 
   web:
