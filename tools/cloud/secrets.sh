@@ -26,6 +26,12 @@ ctx_secret_value() {  # ctx_secret_value <namespace> <名称> <键>
 }
 
 # 007：Omnigent server 的数据库与 runner 令牌密钥；runner 环境（Secret omnigent-creds，托管沙箱注入为环境变量）
+# Omnigent 镜像标签：与部署（values/cloud.yaml.gotmpl）一致，默认取 UPSTREAM.yaml 锁定的版本
+ctx_omnigent_tag() {
+  if [[ -n ${CTX_CLOUD_OMNIGENT_TAG:-} ]]; then echo "$CTX_CLOUD_OMNIGENT_TAG"; return; fi
+  awk '/^image_version:/{print $2}' "$CTX_REPO_ROOT/third_party/omnigent/UPSTREAM.yaml"
+}
+
 ctx_omnigent_secrets() {  # ctx_omnigent_secrets <平台 namespace>
   local ns=$1 svc="svc.cluster.local"
   ctx_secret_ensure "$ns" omnigent-runner-token generic omnigent-runner-token --from-literal=secret="$(ctx_rand 32)"
@@ -117,7 +123,8 @@ ctx_ensure_secrets() {
     --from-literal=CTX_CLOUD_NAMESPACE="$ns" \
     --from-literal=CONTEXTURE_AGENT_CLIENT_SECRET="$(ctx_secret_value "$ns" agent-oidc client-secret)" \
     --from-literal=CTX_AGENT_LLM_KEY="$(ctx_secret_value "$ns" agent-llm-key key)" \
-    --from-literal=CTX_TENANT_ID=local
+    --from-literal=CTX_TENANT_ID=local \
+    --from-literal=CTX_OMNIGENT_SERVER_IMAGE="${CTX_CLOUD_REGISTRY}/omnigent-server:$(ctx_omnigent_tag)"
 
   ctx_omnigent_secrets "$ns"
 

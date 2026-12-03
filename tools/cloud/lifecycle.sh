@@ -97,11 +97,21 @@ ctx_lc_blockers() {  # 仍在弹性池节点上、不属于 DaemonSet 的 Pod
 }
 
 # 弹性池节点上不属于织境、也不属于 kube-system 的非 DaemonSet Pod：有则不能关闭弹性池（R1，FR-040）
-CTX_LC_OWN_NS=(kube-system cnpg-system cert-manager doris-system envoy-gateway-system)
+# omnigent-sandboxes：007 Omnigent 托管 runner 与回收作业（runner 在停止时删除，见 ctx_lc_stop_runners）
+CTX_LC_OWN_NS=(kube-system cnpg-system cert-manager doris-system envoy-gateway-system omnigent-sandboxes)
 ctx_lc_foreign_blockers() {
   local own
   own="^($(IFS='|'; echo "${CTX_LC_OWN_NS[*]}|${CTX_LC_WORKLOAD_NS[*]}"))	"
   ctx_lc_blockers | grep -vE "$own" | grep . || true
+}
+
+# 007：Omnigent 每个会话常驻一个 runner Job，且令牌 Secret 不随 Job 删除（L12）。server 已随织境工作负载停止，
+# 删除后不会被重新启动；会话下一条消息时重新冷启动 runner
+CTX_LC_RUNNER_NS=omnigent-sandboxes
+CTX_LC_RUNNER_SELECTOR=app.kubernetes.io/managed-by=omnigent,omnigent.ai/role=sandbox-host
+ctx_lc_stop_runners() {
+  ctx_kubectl -n "$CTX_LC_RUNNER_NS" delete job -l "$CTX_LC_RUNNER_SELECTOR" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  ctx_kubectl -n "$CTX_LC_RUNNER_NS" delete secret -l "$CTX_LC_RUNNER_SELECTOR" --ignore-not-found --wait=false >/dev/null 2>&1 || true
 }
 
 ctx_lc_busy() {  # 正在运行的集群内测试或构建（FR-038）
@@ -128,6 +138,8 @@ ctx_lc_stop() {
   local ns
   for ns in "${CTX_LC_WORKLOAD_NS[@]}"; do ctx_lc_stop_ns "$ns"; done
   ctx_lc_stop_ns envoy-gateway-system '' '^envoy-gateway$'
+  ctx_log "删除 Omnigent 托管 runner（会话数据在数据库中保留）"
+  ctx_lc_stop_runners
   ctx_log "PostgreSQL 休眠（保留数据卷）"
   ctx_lc_cnpg on
   ctx_lc_wait_pg_down
