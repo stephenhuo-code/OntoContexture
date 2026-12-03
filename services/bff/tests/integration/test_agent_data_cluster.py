@@ -8,6 +8,7 @@ MES / QMS / Doris 的只读查询以表格结果返回。
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -20,7 +21,7 @@ from support.cluster import browser_session  # noqa: E402
 pytestmark = pytest.mark.cluster
 
 
-def ask(user: str, text: str) -> list[dict]:
+def ask(user: str, text: str) -> list[dict[str, Any]]:
     app = browser_session(user, user)
     sid = app.post(
         BASE, json={"title": "取数", "first_message": {"text": text, "context": None}}

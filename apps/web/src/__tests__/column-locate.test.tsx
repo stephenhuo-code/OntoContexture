@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AssetsWorkspace } from "../features/assets/AssetsWorkspace";
@@ -69,7 +69,8 @@ it("由列结果进入时滚动到该列并高亮，地址中不出现列名（Q
   const table = await screen.findByRole("table", { name: "字段元数据" });
   const row = within(table).getByRole("row", { name: /line_code/ });
   expect(row).toHaveAttribute("aria-current", "true");
-  expect(scroll).toHaveBeenCalled();
+  // 滚动在渲染后的副作用中发生；高负载（覆盖率统计）下可能晚于表格出现
+  await waitFor(() => expect(scroll).toHaveBeenCalled());
   expect(within(table).getByRole("row", { name: /wo_no/ })).not.toHaveAttribute(
     "aria-current",
   );

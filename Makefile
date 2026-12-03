@@ -12,10 +12,13 @@ endef
 test:
 	$(call require_uv,test)
 	uv run pytest --cov --cov-report=term-missing --cov-report=json:coverage.json
+	# 007：Omnigent 扩展是独立 uv 项目（omnigent 要求 mcp 1.x），在自己的环境中测试，覆盖率以 Cobertura 并入门禁
+	cd extensions/omnigent-plugins && uv sync --frozen >/dev/null && uv run pytest --cov=contexture_omnigent \
+	  --cov-report=term-missing --cov-report=xml:../../coverage/omnigent/cobertura.xml
 
 DIFF_BASE ?= HEAD
 coverage-check:
-	uv run python -m tools.coverage_gate --base $(DIFF_BASE) --python coverage.json --lcov apps/web/coverage/lcov.info --lcov packages/ui/coverage/lcov.info$(if $(wildcard coverage/bash/cobertura.xml), --cobertura coverage/bash/cobertura.xml)
+	uv run python -m tools.coverage_gate --base $(DIFF_BASE) --python coverage.json --lcov apps/web/coverage/lcov.info --lcov packages/ui/coverage/lcov.info$(if $(wildcard coverage/bash/cobertura.xml), --cobertura coverage/bash/cobertura.xml)$(if $(wildcard coverage/omnigent/cobertura.xml), --cobertura coverage/omnigent/cobertura.xml)
 
 lint:
 	$(call require_uv,lint)

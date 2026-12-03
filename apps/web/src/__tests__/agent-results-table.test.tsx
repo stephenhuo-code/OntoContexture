@@ -1,5 +1,5 @@
 // T069：Toolbox 输出适配为表格结果（FR-036、FR-039）；截断提示；失败显示真实错误
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { adaptResult } from "../features/agent/results/adapters";
 import { ResultView } from "../features/agent/results/ResultView";
@@ -38,9 +38,9 @@ it("1001 行时只显示前 1000 行并提示已达行数上限", () => {
   const result = adaptResult(call({ output }));
   render(<ResultView result={result} />);
   expect(screen.getByText("已达行数上限：只显示前 1000 行")).toBeVisible();
-  const table = screen.getByRole("table");
-  expect(within(table).getAllByRole("row")).toHaveLength(1001); // 表头 + 1000 行
-});
+  // 直接数行：1000 行上按角色查询在覆盖率统计下超过默认 5 秒
+  expect(screen.getByRole("table").querySelectorAll("tr")).toHaveLength(1001); // 表头 + 1000 行
+}, 20_000);
 
 it("来源显示数据源、行数与查询时间", () => {
   render(<ResultView result={adaptResult(call({}))} />);
