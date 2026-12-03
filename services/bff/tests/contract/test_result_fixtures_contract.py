@@ -1,4 +1,7 @@
-"""007 T091：前端结果组件的测试夹具符合 contracts/schemas/result-types.json（复用 jsonschema，不新增依赖）。"""
+"""007 T091：前端结果组件的测试夹具符合 contracts/schemas/result-types.json。
+
+复用已有的 jsonschema，不新增依赖。
+"""
 
 import json
 from pathlib import Path

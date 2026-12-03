@@ -147,7 +147,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 - [X] T057 [P] [US2] 测试（Red）：`services/bff/tests/unit/test_agent_proxy.py`——按 `contracts/agent/omnigent-proxy-policy.yaml` 数据驱动：白名单通过并注入交换后的令牌；拒绝清单与未列出的路径返回 403 `agent.capability_not_enabled`；剥离 `Authorization`、`Cookie`、`X-Forwarded-*` 等头；会话创建请求体只保留 `agent_id` / `title` 并强制托管沙箱；`events` 只允许 message / interrupt；SSE 流式透传与取消；WebSocket 握手校验 Origin 与会话，令牌不进 URL；E3 / E6 实测补充：剥离 `X-Omnigent-Host-Token`；`GET /v1/agents` 响应只保留默认 Agent
 - [X] T058 [P] [US2] 测试（Red）：`apps/web/src/__tests__/agent-workbench.test.tsx`——`/agents/workbench` 懒加载挂载 `OmnigentApp`（`basename`、`fetcher` 与 `resolveWebSocketUrl` 指向 `/bff/v1/agent/omnigent`）；织境二级栏收起（D1）；助手「在工作台继续」跳到 `/agents/workbench/c/{id}`；「历史会话」列出自己的会话并切换；「新会话」创建后工作台可见；从工作台点一级导航「资产」返回后搜索词、筛选与选中项保留（FR-002、FR-009、FR-013）
-- [ ] T059 [P] [US2] 集成测试（cluster，Red）：`services/bff/tests/integration/test_same_session_cluster.py`——助手发送 2 条消息后，经代理读取同一会话 items 条数与内容一致；经代理在工作台追问后，助手 items 包含该消息且无重复（往返 10 次，SC-003）；工作台中用户消息带 `[页面上下文]` 前缀（FR-012）
+- [X] T059 [P] [US2] 集成测试（cluster，Red）：`services/bff/tests/integration/test_same_session_cluster.py`——助手发送 2 条消息后，经代理读取同一会话 items 条数与内容一致；经代理在工作台追问后，助手 items 包含该消息且无重复（往返 10 次，SC-003）；工作台中用户消息带 `[页面上下文]` 前缀（FR-012）
 
 ### Implementation for User Story 2
 
@@ -174,7 +174,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T067 [P] [US3] 测试（Red）：`testdata/tests/cluster/test_agent_readonly_accounts.py`——MES / QMS 只读查询账号只有 SELECT，限制设置生效（`max_execution_time`、`statement_timeout`、`default_transaction_read_only`）；Doris 账号 `query_timeout=30`、`sql_select_limit=1001`
 - [X] T068 [P] [US3] 测试（Red）：`services/bff/tests/unit/test_audit_sync.py`——按 `contracts/audit-to-om.md` §2 把网关审计行映射为 `mcpExecution`（必填 `server`、`serverId`、`timestamp`、`status`；`executedBy` 格式；SQL 截断到 2000 字符；`metadata.audit_key = <trace_id>:<序号>`）；只同步 toolbox 后端；按 audit_key 幂等；日志后端或 OM 不可用时以非零退出并输出告警日志
 - [X] T069 [P] [US3] 测试（Red）：`apps/web/src/__tests__/agent-results-table.test.tsx`——Toolbox 输出（每行一个 JSON 文本块）适配为 `result-types` 的 table；1001 行时只显示前 1000 行并提示「已达行数上限」；来源区显示数据源、表、行数、查询时间与审计编号（trace_id）；查询失败（超时、只读拒绝、无权限）显示真实错误，不显示部分结果（FR-039）
-- [ ] T070 [US3] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_data_cluster.py`——engineer1 与 admin1 各提一个 MES 统计、一个 QMS 问题、一个 Doris 明细；结果与直接查询一致；按规则无权的一方被拒且无数据；2 分钟内在 OM `GET /api/v1/mcpExecutions` 按 trace_id 查到记录（SC-010、SC-011）
+- [X] T070 [US3] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_data_cluster.py`——engineer1 与 admin1 各提一个 MES 统计、一个 QMS 问题、一个 Doris 明细；结果与直接查询一致；按规则无权的一方被拒且无数据；2 分钟内在 OM `GET /api/v1/mcpExecutions` 按 trace_id 查到记录（SC-010、SC-011）
 
 ### Implementation for User Story 3
 
@@ -217,7 +217,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 **Independent Test**：spec US5；quickstart 场景 10；SC-004、SC-008。
 
 - [X] T082 [P] [US5] 测试（Red）：`apps/web/src/__tests__/agent-recovery.test.tsx`——停止后保留已生成内容并标注「已停止生成」，进行中工具标为已取消；断线时显示「连接中断，正在重连」并禁止发送；恢复时先订阅流再读快照，按条目 ID 去重，同一消息只显示一次；`agent.unavailable` 显示错误码、请求编号与「重试」；工具失败时不显示基于该资产的回答（FR-010、FR-014、FR-025）
-- [ ] T083 [P] [US5] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_recovery_cluster.py`——生成中 interrupt 后服务端会话停止该轮；在两个连接中对同一会话发送消息后，另一连接经快照恢复且不重复（spec US5 场景 5）；停掉 Omnigent 时助手接口返回 502 `agent.unavailable`
+- [X] T083 [P] [US5] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_recovery_cluster.py`——生成中 interrupt 后服务端会话停止该轮；在两个连接中对同一会话发送消息后，另一连接经快照恢复且不重复（spec US5 场景 5）；停掉 Omnigent 时助手接口返回 502 `agent.unavailable`
 - [X] T084 [US5] 实现 `apps/web/src/features/agent/useSessionStream.ts`（订阅、快照、去重、重连退避）、停止按钮与错误状态组件 `AgentErrorBanner.tsx`；BFF `POST …/interrupt` 在 `api/assistant.py` 中实现（实现在 useAgentSession.ts：流事件触发重读快照，断线显示重连并禁止发送，恢复后补齐；未另建 useSessionStream.ts）
 - [ ] T085 [US5] 性能测量：在 `tests/e2e/agent-assistant.spec.ts` 中加入计时断言（发送后 2 秒内出现处理中反馈；单资产元数据提问 30 秒内完成；断网恢复 30 秒内补齐），首个会话的沙箱冷启动按 E3 结论单独记录（SC-002、SC-004）
 
