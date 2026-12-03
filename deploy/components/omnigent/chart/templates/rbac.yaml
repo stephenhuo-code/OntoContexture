@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: omnigent-server
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+---
+# runner：不挂 Kubernetes 令牌；拉取私有仓库镜像经 imagePullSecrets（提供方不支持配置拉取凭证，E3）
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: omnigent-runner
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+automountServiceAccountToken: false
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets: {{- toYaml . | nindent 2 }}
+{{- end }}
+---
+# 官方 overlays/sandbox-runners 的最小权限：只在沙箱命名空间内管理 runner Job / Pod 与一次性 Secret
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: omnigent-sandbox-manager
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+rules:
+  - { apiGroups: ["batch"], resources: ["jobs"], verbs: ["create", "get", "delete"] }
+  - { apiGroups: [""], resources: ["pods"], verbs: ["create", "list", "get", "delete"] }
+  - { apiGroups: [""], resources: ["pods/log"], verbs: ["get"] }
+  - { apiGroups: [""], resources: ["secrets"], verbs: ["create", "delete"] }
+  - { apiGroups: [""], resources: ["events"], verbs: ["list"] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: omnigent-sandbox-manager
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: omnigent-sandbox-manager }
+subjects:
+  - { kind: ServiceAccount, name: omnigent-server, namespace: {{ .Release.Namespace }} }

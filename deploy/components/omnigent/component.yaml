@@ -1,0 +1,14 @@
+name: omnigent
+version: v0.24.0-ctx.1
+image:
+  source: self-built
+  # 基于官方镜像（按摘要锁定，third_party/omnigent/build/build-images.sh）叠加发布分支源码与织境扩展
+  refs:
+    - contexture/omnigent-server:v0.24.0-ctx.1
+    - contexture/omnigent-host:v0.24.0-ctx.1
+license: Apache-2.0
+# 定制最高到补丁级：官方扩展点在 extensions/omnigent-plugins，最小补丁登记在 third_party/omnigent/PATCHES.md
+customization: patch
+upstream: https://github.com/omnigent-ai/omnigent
+owner: "@stephenhuo-code"
+smoke_test: tests/smoke.sh

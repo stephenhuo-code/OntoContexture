@@ -1,0 +1,15 @@
+# 云端（030）：镜像来自 DOCR（third_party/omnigent/build/build-images.sh 构建）；Keycloak 为集群内自带
+image:
+  server: {{ .Values.registry }}/omnigent-server:{{ env "CTX_CLOUD_OMNIGENT_TAG" | default "v0.24.0-ctx.1" }}
+  host: {{ .Values.registry }}/omnigent-host:{{ env "CTX_CLOUD_OMNIGENT_TAG" | default "v0.24.0-ctx.1" }}
+imagePullSecrets:
+  - name: docr-pull
+keycloak:
+  issuer: https://sso.{{ .Values.domain }}/realms/digital-workforce
+  jwks: http://keycloak-keycloak.{{ .Values.namespace }}.svc.cluster.local:8080/realms/digital-workforce/protocol/openid-connect/certs
+gateway:
+  url: http://ai-gateway.{{ .Values.namespace }}.svc.cluster.local:8080
+artifacts:
+  storageClass: {{ .Values.storageClass }}
+nodeSelector:
+  {{ .Values.nodeLabel }}: {{ .Values.nodePool | quote }}

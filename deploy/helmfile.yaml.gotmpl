@@ -317,6 +317,23 @@ releases:
       - components/opensearch-dashboards/values/base.yaml
       - components/opensearch-dashboards/values/{{ $envValues }}
 
+  # ---------- 007：Agent 服务（Omnigent server + 云端托管沙箱）----------
+  # 镜像由 third_party/omnigent/build 在集群内构建，本期只在云端安装；本地与离线环境中页面助手返回 agent.unavailable
+  - name: omnigent
+    namespace: contexture
+    chart: components/omnigent/chart
+    labels: { component: omnigent }
+    needs: [contexture/postgresql, contexture/keycloak, contexture/ai-gateway]
+    installed: {{ $cloud }}
+    values:
+      - components/omnigent/values/base.yaml
+      - components/omnigent/values/{{ $envValues }}
+    set:
+      - name: agentYaml
+        file: ../extensions/omnigent-plugins/agents/genius/agent.yaml
+      - name: policy
+        file: ../contracts/agent/omnigent-proxy-policy.yaml
+
   # ---------- 自建服务 ----------
   - name: contexture
     namespace: contexture
@@ -327,6 +344,7 @@ releases:
       - config:
           otelEndpoint: http://otel-collector:4318
           aiGatewayMcpUrl: http://ai-gateway:8080/mcp
+          omnigentUrl: http://omnigent
 {{- if $cloud }}
       - charts/bff/values-cloud.yaml.gotmpl
 {{- end }}

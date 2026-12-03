@@ -2,7 +2,7 @@
 instances: 1
 storage: 5Gi
 memory: 512Mi
-databases: [openmetadata, langfuse, airflow, bff, keycloak]
+databases: [openmetadata, langfuse, airflow, bff, keycloak, omnigent]
 storageClass: {{ .Values.storageClass }}
 nodeSelector:
   {{ .Values.nodeLabel }}: {{ .Values.nodePool | quote }}

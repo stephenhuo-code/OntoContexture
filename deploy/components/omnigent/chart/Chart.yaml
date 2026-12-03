@@ -1,0 +1,5 @@
+apiVersion: v2
+name: omnigent
+description: 织境 Agent 服务（Omnigent server + 云端托管沙箱 kubernetes 提供方，007）
+version: 0.1.0
+appVersion: v0.24.0-ctx.1

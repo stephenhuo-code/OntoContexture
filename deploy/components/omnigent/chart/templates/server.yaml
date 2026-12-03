@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: omnigent-artifacts
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.artifacts.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests: { storage: {{ .Values.artifacts.size }} }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omnigent
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # 单副本：避免新旧 Pod 同时执行数据库迁移（E3 实测）
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "omnigent.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "omnigent.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: omnigent-server
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: omnigent
+          image: {{ .Values.image.server | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # 织境启动模块：复用官方入口，替换用户识别并包裹能力拦截中间件（extensions/omnigent-plugins）
+          command: ["python", "-m", "contexture_omnigent.launcher"]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.database }}, key: url } }
+            - { name: ARTIFACT_DIR, value: /data/artifacts }
+            - { name: OMNIGENT_CONFIG, value: /etc/omnigent/config.yaml }
+            - { name: OMNIGENT_SHARING_MODE, value: "off" }
+            - { name: OMNIGENT_PUBLIC_SHARING, value: "0" }
+            - { name: OMNIGENT_DEFAULT_PUBLIC_SESSIONS, value: "0" }
+            - { name: OMNIGENT_BUILTIN_AGENT_DIRS, value: /etc/omnigent/genius.yaml }
+            # 上游打包的内置 Agent 不出现在 Agent 列表（v0.24.0 官方配置；会话创建另有请求体检查）
+            - { name: OMNIGENT_SEEDED_AGENTS, value: "" }
+            - { name: CTX_AGENT_POLICY, value: /etc/omnigent/omnigent-proxy-policy.yaml }
+            - { name: CTX_KEYCLOAK_ISSUER, value: {{ .Values.keycloak.issuer | quote }} }
+            - { name: CTX_KEYCLOAK_JWKS, value: {{ .Values.keycloak.jwks | quote }} }
+            - { name: CTX_OMNIGENT_AUDIENCE, value: contexture-omnigent }
+            - name: CTX_RUNNER_TOKEN_SECRET
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.runnerToken }}, key: secret } }
+            # 会话创建时 server 校验 Agent 定义 executor.auth 中的 ${VAR}（E5 实测）；runner 从 omnigent-creds 解析
+            - { name: CTX_GATEWAY_LLM_URL, value: {{ printf "%s/v1" (include "omnigent.gatewayUrl" .) | quote }} }
+            - name: CTX_GATEWAY_LLM_KEY
+              valueFrom: { secretKeyRef: { name: {{ .Values.secrets.agentLlmKey }}, key: key } }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 30
+            failureThreshold: 6
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /etc/omnigent, readOnly: true }
+            - { name: artifacts, mountPath: /data/artifacts }
+      volumes:
+        - name: config
+          configMap: { name: omnigent }
+        - name: artifacts
+          persistentVolumeClaim: { claimName: omnigent-artifacts }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: omnigent
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "omnigent.selector" . | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }

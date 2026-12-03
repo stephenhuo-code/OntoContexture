@@ -12,6 +12,8 @@ config:
   keycloakUrl: https://sso.127.0.0.1.nip.io
   keycloakRealm: digital-workforce
   aiGatewayMcpUrl: ""
+  # 007：Omnigent server（集群内 Service）；为空时页面助手与工作台返回 agent.unavailable
+  omnigentUrl: ""
   omUrl: http://openmetadata:8585
   omGlossary: quality
   otelEndpoint: ""

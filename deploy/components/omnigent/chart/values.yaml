@@ -1,0 +1,40 @@
+# 织境 Omnigent（007 T031；契约 specs/007-agent-workbench/contracts/omnigent-proxy.md §4）
+image:
+  server: omnigent-server:v0.24.0-ctx.1
+  host: omnigent-host:v0.24.0-ctx.1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+# 托管 runner 所在命名空间（受限 Pod 安全级别，由部署脚本创建并打标签）
+sandboxNamespace: omnigent-sandboxes
+keycloak:
+  issuer: https://sso.127.0.0.1.nip.io/realms/digital-workforce
+  jwks: http://keycloak-keycloak:8080/realms/digital-workforce/protocol/openid-connect/certs
+gateway:
+  # runner 在沙箱命名空间中解析：为空时使用平台命名空间的完整服务名
+  url: ""
+  modelName: deepseek-chat
+branding:
+  appName: 织境 Agent
+# 已有 Secret：omnigent-db（键 url）、omnigent-runner-token（键 secret）、agent-llm-key（键 key）；由部署脚本生成
+secrets:
+  database: omnigent-db
+  runnerToken: omnigent-runner-token
+  agentLlmKey: agent-llm-key
+# 由 helmfile 以文件注入：Agent 定义（extensions/omnigent-plugins/agents/genius/agent.yaml）与代理策略
+agentYaml: ""
+policy: ""
+sandbox:
+  podReadyTimeoutSeconds: 300
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "1", memory: 2Gi }
+# BFF 所在的 Pod 标签（server 只接受 BFF 与 runner 的连接）
+bffPodLabels: { app.kubernetes.io/name: bff }
+networkPolicy: true
+artifacts:
+  size: 2Gi
+  storageClass: ""
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { memory: 2Gi }
+nodeSelector: {}

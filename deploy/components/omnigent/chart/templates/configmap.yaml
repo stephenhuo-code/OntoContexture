@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: omnigent
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+data:
+  # 云端托管沙箱：每个会话一个 runner Job（kubernetes 提供方，research R8，E3）
+  config.yaml: |
+    branding:
+      app_name: {{ .Values.branding.appName | quote }}
+    sandbox:
+      provider: kubernetes
+      server_url: {{ include "omnigent.serverUrl" . }}
+      kubernetes:
+        namespace: {{ .Values.sandboxNamespace }}
+        secret_name: omnigent-creds
+        service_account: omnigent-runner
+        image: {{ .Values.image.host | quote }}
+        pod_ready_timeout_s: {{ .Values.sandbox.podReadyTimeoutSeconds }}
+        resources: {{- toYaml .Values.sandbox.resources | nindent 10 }}
+  # tools.url 与 executor.model 中的 ${VAR} 不展开（E4 / E5），部署时渲染
+  genius.yaml: |
+{{ required "agentYaml 未注入" .Values.agentYaml
+   | replace "@@CTX_GATEWAY_MCP_URL@@" (printf "%s/mcp" (include "omnigent.gatewayUrl" .))
+   | replace "@@CTX_GATEWAY_OM_MCP_URL@@" (printf "%s/om-mcp" (include "omnigent.gatewayUrl" .))
+   | replace "@@CTX_MODEL_NAME@@" .Values.gateway.modelName
+   | indent 4 }}
+  omnigent-proxy-policy.yaml: |
+{{ required "policy 未注入" .Values.policy | indent 4 }}

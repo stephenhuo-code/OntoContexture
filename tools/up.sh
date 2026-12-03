@@ -53,7 +53,7 @@ apply_secret() {  # 来自 .env.local 的凭证：每次以最新值覆盖
   local name=$1; shift
   kubectl -n "$NS" create secret generic "$name" "$@" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 }
-for db in openmetadata langfuse airflow bff; do
+for db in openmetadata langfuse airflow bff omnigent; do
   ensure "pg-$db" --type=kubernetes.io/basic-auth --from-literal=username="$db" --from-literal=password="$(rand)"
 done
 pg_password() { kubectl -n "$NS" get secret "pg-$1" -o jsonpath='{.data.password}' | base64 -d; }

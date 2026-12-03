@@ -25,14 +25,39 @@ ctx_secret_value() {  # ctx_secret_value <namespace> <名称> <键>
   ctx_kubectl -n "$1" get secret "$2" -o jsonpath="{.data.$3}" | base64 -d
 }
 
+# 007：Omnigent server 的数据库与 runner 令牌密钥；runner 环境（Secret omnigent-creds，托管沙箱注入为环境变量）
+ctx_omnigent_secrets() {  # ctx_omnigent_secrets <平台 namespace>
+  local ns=$1 svc="svc.cluster.local"
+  ctx_secret_ensure "$ns" omnigent-runner-token generic omnigent-runner-token --from-literal=secret="$(ctx_rand 32)"
+  ctx_secret_apply "$ns" generic omnigent-db \
+    --from-literal=url="postgresql+psycopg://omnigent:$(ctx_secret_value "$ns" pg-omnigent password)@pg-rw.$ns.$svc:5432/omnigent"
+  ctx_secret_apply omnigent-sandboxes generic omnigent-creds \
+    --from-literal=OMNIGENT_RUNNER_ENV_PASSTHROUGH="$OMNIGENT_RUNNER_PASSTHROUGH" \
+    --from-literal=HARNESS_OPENAI_AGENTS_USE_RESPONSES=false \
+    --from-literal=CTX_GATEWAY_URL="http://ai-gateway.$ns.$svc:8080" \
+    --from-literal=CTX_GATEWAY_LLM_URL="http://ai-gateway.$ns.$svc:8080/v1" \
+    --from-literal=CTX_GATEWAY_LLM_KEY="$(ctx_secret_value "$ns" agent-llm-key key)" \
+    --from-literal=CTX_SUBJECT_TOKEN_URL="http://contexture-bff.$ns.$svc:8081/bff/internal/v1/agent-subject-token" \
+    --from-literal=CTX_TOKEN_URL="http://keycloak-keycloak.$ns.$svc:8080/realms/digital-workforce/protocol/openid-connect/token" \
+    --from-literal=CTX_AGENT_CLIENT_ID=contexture-agent-default \
+    --from-literal=CTX_AGENT_CLIENT_SECRET="$(ctx_secret_value "$ns" agent-oidc client-secret)"
+}
+
+# runner 进程只接收这些环境变量（Agent 定义中的 ${VAR} 与 MCP 委托请求头提供器所需，E3 / E5）
+OMNIGENT_RUNNER_PASSTHROUGH=HARNESS_OPENAI_AGENTS_USE_RESPONSES,CTX_GATEWAY_URL,CTX_GATEWAY_LLM_URL,CTX_GATEWAY_LLM_KEY,CTX_SUBJECT_TOKEN_URL,CTX_TOKEN_URL,CTX_AGENT_CLIENT_ID,CTX_AGENT_CLIENT_SECRET
+
 ctx_ensure_secrets() {
   local ns=$CTX_CLOUD_NAMESPACE db registry_host
   # mock-sources：ci-toolbox 在其中创建 cloud-mock-data 所需的授权，须先于 helmfile 同步存在（T052 实测）
-  for n in "$ns" contexture-ci contexture-build mock-sources; do
+  for n in "$ns" contexture-ci contexture-build mock-sources omnigent-sandboxes; do
     ctx_kubectl get namespace "$n" >/dev/null 2>&1 || ctx_kubectl create namespace "$n" >/dev/null
   done
+  # 007：Omnigent runner 的沙箱命名空间按受限 Pod 安全级别执行（E3）
+  ctx_kubectl label namespace omnigent-sandboxes --overwrite app.kubernetes.io/part-of=contexture \
+    pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/enforce-version=latest \
+    pod-security.kubernetes.io/warn=restricted pod-security.kubernetes.io/audit=restricted >/dev/null
 
-  for db in openmetadata langfuse airflow bff keycloak; do
+  for db in openmetadata langfuse airflow bff keycloak omnigent; do
     ctx_secret_ensure "$ns" "pg-$db" generic "pg-$db" --type=kubernetes.io/basic-auth \
       --from-literal=username="$db" --from-literal=password="$(ctx_rand)"
   done
@@ -94,9 +119,11 @@ ctx_ensure_secrets() {
     --from-literal=CTX_AGENT_LLM_KEY="$(ctx_secret_value "$ns" agent-llm-key key)" \
     --from-literal=CTX_TENANT_ID=local
 
-  # 镜像仓库：拉取用只读令牌（平台与工具箱），推送用读写令牌（集群内构建）；每次刷新
+  ctx_omnigent_secrets "$ns"
+
+  # 镜像仓库：拉取用只读令牌（平台、工具箱与 Omnigent runner），推送用读写令牌（集群内构建）；每次刷新
   registry_host=${CTX_CLOUD_REGISTRY%%/*}
-  for n in "$ns" contexture-ci; do
+  for n in "$ns" contexture-ci omnigent-sandboxes; do
     ctx_secret_apply "$n" docker-registry docr-pull --docker-server="$registry_host" \
       --docker-username=contexture --docker-password="$CTX_CLOUD_REGISTRY_READ_TOKEN"
   done
