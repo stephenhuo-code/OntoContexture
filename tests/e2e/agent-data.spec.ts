@@ -25,5 +25,6 @@ test("US3：写请求被拒，回答如实说明", async ({ page }) => {
   // 写请求不会执行：Agent 依工具说明拒绝发出写语句，或数据库只读账号拒绝执行（工具块显示「失败」）；
   // 服务端拒绝另由 test_agent_data_cluster.py 与 E7 覆盖
   await expect(panel.getByText(/只读|失败|read-only/i).first()).toBeVisible();
-  await expect(panel.getByText("完成").filter({ hasText: "qms_sql" })).toHaveCount(0);
+  // 没有任何完成的工具调用执行过写语句
+  await expect(panel.locator("details.agent-tool--completed").filter({ hasText: /DELETE/i })).toHaveCount(0);
 });
