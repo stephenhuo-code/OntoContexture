@@ -8,7 +8,7 @@
 | 消息 Message | Omnigent 会话条目（items） | DTO `SessionItem`（原样透传 + 解析） | 条目 ID 稳定，作为去重键（R4） |
 | 页面上下文 Page Context | 写在用户消息正文的前缀里（Omnigent） | DTO `PageContext`；由 BFF 拼装、BFF 与前端解析 | 不单独持久化（R5） |
 | 来源引用 Source Reference | 由工具调用条目推导（`function_call` 的参数 + `function_call_output`） | 结果类型 `source` | 只列 Agent 实际调用过的资产与数据源 |
-| 结果 Result | 工具输出文本（Omnigent） | `result-types.schema.json` | 前端适配，不持久化（R12） |
+| 结果 Result | 工具输出文本（Omnigent） | `contracts/schemas/result-types.json` | 前端适配，不持久化（R12） |
 | Agent | Omnigent 预登记的 Agent YAML（仓库配置）+ Keycloak 客户端 | — | `genius` / `contexture-agent-default`（R14） |
 | 委托身份 | Keycloak 签发的短期令牌 | 只在内存中 | 不落盘（R6） |
 | 数据源 / 角色规则 | 平台默认：Toolbox `tools.yaml`、网关 `config.yaml`（只含平台工具）；业务库：环境配置（测试环境在 `testdata/deploy/agent-data/`） | — | 配置即代码（FR-034 / FR-040）；分层见 contracts/agent-data-tools.md §0（宪法 VIII） |

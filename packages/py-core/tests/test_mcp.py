@@ -152,7 +152,7 @@ async def test_exchange_refreshes_after_expiry(monkeypatch: pytest.MonkeyPatch) 
     kc = FakeKeycloak()
     ex = make_exchanger(kc)
     now = [1000.0]
-    monkeypatch.setattr("contexture_core.mcp.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("contexture_core.token_exchange.time.monotonic", lambda: now[0])
     await ex.exchange("user-token", "aud")
     now[0] += 300  # 超过 expires_in 减去提前量
     await ex.exchange("user-token", "aud")

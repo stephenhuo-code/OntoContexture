@@ -1,0 +1,969 @@
+{
+  "omnigent_version": "0.24.0",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/.well-known/omnigent.json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/version"
+    },
+    {
+      "method": "GET",
+      "path": "/docs"
+    },
+    {
+      "method": "GET",
+      "path": "/docs/oauth2-redirect"
+    },
+    {
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "method": "GET",
+      "path": "/openapi.json"
+    },
+    {
+      "method": "GET",
+      "path": "/redoc"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agents"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/agents"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/agents/{agent_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agents/{agent_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/agents/{agent_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/agents/{agent_id}/config"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/branding/logo/{variant}"
+    },
+    {
+      "method": "WS",
+      "path": "/v1/dictation/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/extensions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/extensions/diagnostics"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/extensions/{extension_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/extensions/{extension_id}/assets/{digest}/{asset_name}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/harnesses"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/credentials/detected"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/credentials/{provider}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/directories"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/filesystem"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/filesystem/{path:path}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/harnesses/accounts/refresh"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/harnesses/refresh"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/credential"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/install"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/login"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/login/{login_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/login/{login_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/logout"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/model-options"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/skills/{name:path}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/harnesses/{harness}/startup"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/mcp-servers"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/hosts/{host_id}/mcp-servers/enabled"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/mcp-servers/tools"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/plugins"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/repositories/clone"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/hosts/{host_id}/runners"
+    },
+    {
+      "method": "WS",
+      "path": "/v1/hosts/{host_id}/tunnel"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/hosts/{host_id}/worktrees"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/imports"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/imports/local"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/imports/local/stream"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/info"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mcp/{service_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/me"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/memory/entries"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/memory/entry"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/memory/entry"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/memory/entry"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/memory/search"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/policies"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/policies"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/policies/{policy_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/policies/{policy_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/policies/{policy_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/policy-registry"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/projects"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/order"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/projects/order"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/projects/{project_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/projects/{project_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/projects/{project_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runners"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/runners/{runner_id}/status"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/runners/{runner_id}/token"
+    },
+    {
+      "method": "WS",
+      "path": "/v1/runners/{runner_id}/tunnel"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sandbox-profiles"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sandbox-providers/{provider}/harnesses/{harness}/model-options"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/scheduled-tasks"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/scheduled-tasks/default-timezone"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/inbox"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/shared"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/clone"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/permissions"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/permissions"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/permissions/{target_user_id:path}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/run"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/run-pull-requests"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/run-steps"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/scheduled-tasks/{scheduled_task_id}/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/orchestrated"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/orchestrated/host"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/projects"
+    },
+    {
+      "method": "WS",
+      "path": "/v1/sessions/updates"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/sessions/{session_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/agent"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sessions/{session_id}/agent"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/agent-title"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/agent/contents"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/agent/mcp-servers"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/agent/mcp-servers"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/agent/mcp-servers/{server_name}"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sessions/{session_id}/agent/mcp-servers/{server_name}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/agent_costs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/auto-title"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/browser/action_claim/{action_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/browser/action_request"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/browser/action_result/{action_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/child_sessions"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/codex_goal"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/codex_goal"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sessions/{session_id}/codex_goal"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/sessions/{session_id}/codex_goal/status"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/comments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/comments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/comments/send"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/comments/{comment_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/sessions/{session_id}/comments/{comment_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/elicitations/{elicitation_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/elicitations/{elicitation_id}/resolve"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/events"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/antigravity-elicitation-request"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/codex-elicitation-request"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/cursor-permission-request"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/native-permission-request"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/permission-request"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/pi-extension-ui"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/route-subagent"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/hooks/route-turn"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/items"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/journal"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/journal"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/journal/input-requests"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/labels"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/live-mcp-servers"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/live-mcp-servers/reconnect"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/managed-host"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/mcp"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/model-override/reset"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/owner"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/permissions"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sessions/{session_id}/permissions"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/permissions/{target_user_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/policies"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/policies"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/policies/evaluate"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/policies/{policy_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/policies/{policy_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/sessions/{session_id}/policies/{policy_id}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/pull-requests"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/pull-requests"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sessions/{session_id}/read-state"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/recovery/admit"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/changes"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/content-search"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/diff/{relative_path:path}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/filesystem"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/filesystem/{relative_path:path}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/filesystem/{relative_path:path}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/filesystem/{relative_path:path}"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/filesystem/{relative_path:path}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/search"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/search/{path:path}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/environments/{environment_id}/shell"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/files"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/files"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/resources/files/{file_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/files/{file_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/files/{file_id}/content"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/files:copy"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/attachments"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/changes"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/comments"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/commit-diff"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/commits"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/compare-diff"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/details"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/diff"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/diff/{relative_path:path}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/disable-auto-merge"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/labels"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/labels"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/merge"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/merge-as"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/merge-options"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/preferences"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/prs"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/prs/orchestrated"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/review-threads"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/review-threads"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/review-threads/{thread_id}/comments"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/review-threads/{thread_id}/replies"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/github/reviewers"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/github/reviewers"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/repository-branches"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/terminals"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/terminals"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/resources/terminals/{terminal_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/terminals/{terminal_id}"
+    },
+    {
+      "method": "WS",
+      "path": "/v1/sessions/{session_id}/resources/terminals/{terminal_id}/attach"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/terminals/{terminal_id}/shell"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/resources/terminals/{terminal_id}/transfer"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/resources/{resource_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/rewind"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/side_chats"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/sign-in-link"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sessions/{session_id}/stream"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/switch-agent"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/timers"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/sessions/{session_id}/timers/{timer_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/ui/open-file"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/workspace/direct-access"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{session_id}/workspace/{service}/{method}"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/sessions/{source_id}/fork"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/settings/session-title-instructions"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/settings/session-title-instructions"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/sharing"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/sharing"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/skills"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/usage"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workflows"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows/shared"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/workflows/{workflow_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows/{workflow_id}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/workflows/{workflow_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows/{workflow_id}/permissions"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workflows/{workflow_id}/permissions"
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/workflows/{workflow_id}/permissions/{target_user_id:path}"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows/{workflow_id}/runs"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workflows/{workflow_id}/runs/{run_id}/descendant_runs"
+    }
+  ]
+}

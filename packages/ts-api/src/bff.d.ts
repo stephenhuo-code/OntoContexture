@@ -489,6 +489,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/assistant/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前用户自己的会话（来自 Omnigent，visibility=mine，按更新时间倒序） */
+        get: operations["listAssistantSessions"];
+        put?: never;
+        /** 以默认 Agent 新建会话（新建对话页与助手共用；工作台列表中可见） */
+        post: operations["createAssistantSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/assistant/sessions/{sessionId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** 会话快照（Omnigent /items 透传并附解析出的页面上下文；用于首次加载与断线恢复去重） */
+        get: operations["listAssistantItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/assistant/sessions/{sessionId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发送消息；BFF 按 data-model「页面上下文前缀」拼装正文后写入 Omnigent（type=message） */
+        post: operations["sendAssistantMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/assistant/sessions/{sessionId}/interrupt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 停止当前轮（Omnigent type=interrupt） */
+        post: operations["interruptAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/assistant/sessions/{sessionId}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /** SSE 透传 Omnigent 实时事件（不回放；客户端先订阅再读快照，按条目 ID 去重，research R4） */
+        get: operations["streamAssistant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/agent/omnigent/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Omnigent 路径（可含 /） */
+                path: string;
+            };
+            cookie?: never;
+        };
+        /** 嵌入工作台的 HTTP / SSE / WebSocket 代理；同一路径也接受 POST / PATCH / PUT，按方法与路径套用白名单（contracts/agent/omnigent-proxy-policy.yaml），其余 403 agent.capability_not_enabled */
+        get: operations["omnigentProxyGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/internal/v1/agent-subject-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 仅供集群内 Agent 凭证提供器调用；不经入口路由，不对浏览器开放
+         * @description 调用方以 runner 令牌认证（Authorization: Bearer，Omnigent 为会话所有者签发，iss = contexture-omnigent-runner）。
+         *     BFF 以该令牌调用 Omnigent GET /v1/me 核验，得到会话所有者（Keycloak sub），只返回该用户的主体令牌；不接受调用方指定用户。
+         *     按 sub 查找该用户仍有效的织境会话，必要时刷新，返回其访问令牌，供 Agent 以自身客户端做标准令牌交换；
+         *     无有效会话或核验失败返回 401 auth.session_expired；带浏览器 Cookie 的调用返回 403。不持久化、不记录令牌内容；每次调用写审计日志。
+         */
+        post: operations["issueAgentSubjectToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -963,6 +1100,45 @@ export interface components {
             reviewers?: components["schemas"]["Ref"][];
             domains?: components["schemas"]["Ref"][];
             deprecated?: boolean;
+        };
+        /** @description 发送时附带的页面上下文；本特性只有资产 */
+        PageContext: {
+            /** @constant */
+            kind: "asset";
+            entity_type: components["schemas"]["EntityType"];
+            fqn: string;
+            display_name: string;
+        };
+        MessageInput: {
+            text: string;
+            context?: components["schemas"]["PageContext"] | null;
+        };
+        MessageAccepted: {
+            /** @description Omnigent 排队编号；条目 ID 待 runner 消费后产生 */
+            pending_id: string;
+        };
+        AssistantSession: {
+            session_id: string;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Omnigent 会话状态原值 */
+            status: string;
+            /** @description 工作台内该会话的前端路径，如 /agents/workbench/c/{id} */
+            workbench_path?: string;
+        };
+        /** @description Omnigent 条目原样透传，并附 BFF 解析结果 */
+        SessionItem: {
+            /** @description Omnigent 条目稳定 ID（去重键） */
+            id: string;
+            /** @description message / function_call / function_call_output / native_tool / error … */
+            type: string;
+            /** @description Omnigent 原始条目 */
+            raw: Record<string, never>;
+            /** @description 从用户消息前缀解析 */
+            page_context?: components["schemas"]["PageContext"] | null;
+            /** @description 去掉前缀后的用户文字 */
+            user_text?: string | null;
         };
         /** ErrorEnvelope */
         error: {
@@ -1859,6 +2035,223 @@ export interface operations {
             /** @description catalog.not_found */
             404: components["responses"]["Error"];
             502: components["responses"]["Unavailable"];
+        };
+    };
+    listAssistantSessions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AssistantSession"][];
+                        next_cursor?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Error"];
+        };
+    };
+    createAssistantSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    first_message?: components["schemas"]["MessageInput"];
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    listAssistantItems: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SessionItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    sendAssistantMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageInput"];
+            };
+        };
+        responses: {
+            /** @description 已排队；条目 ID 在 runner 消费后出现在流与快照中（Omnigent v0.24.0） */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAccepted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    interruptAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已请求停止 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    streamAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 事件流 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    omnigentProxyGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Omnigent 路径（可含 /） */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 透传 Omnigent 响应 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    issueAgentSubjectToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        subject_token: string;
+                        expires_in: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
 }

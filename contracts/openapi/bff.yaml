@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 织境 bff 接口
-  version: 0.3.0
+  version: 0.4.0
   description: |
     织境 Web 的后端（BFF 模式，ADR-0003）。
     取数不经自建 REST 服务：bff 经 AI 网关以 MCP 调用 MCP Toolbox 的工具（ADR-0013），契约在 contracts/mcp/。
@@ -14,6 +14,9 @@ info:
     006 资产搜索与摘要错误码：search.invalid_criteria（422）、search.window_exceeded（422）、search.index_missing（503）、
     search.timeout（504）；沿用 upstream.unavailable、catalog.not_found、auth.om_forbidden。浏览器只提交结构化条件，
     BFF 生成并校验 OM 查询；数据全部来自 OpenMetadata，不返回示例数据。
+    007 Agent 工作台与页面助手错误码：agent.unavailable（502，Omnigent 不可用）、agent.capability_not_enabled（403，
+    未交付的执行能力）、agent.session_not_found（404）、agent.invalid_context（422）、auth.session_expired（401，委托身份失效，
+    需重新登录）；沿用 upstream.unavailable。会话与条目全部来自 Omnigent，不返回示例数据。
 servers:
   - url: /
 security:
@@ -822,6 +825,177 @@ paths:
             $ref: "#/components/responses/Error",
           }
         "502": { $ref: "#/components/responses/Unavailable" }
+
+  # ---------- 007 Agent 工作台与页面助手（会话来自 Omnigent，research R2–R6） ----------
+  /bff/v1/assistant/sessions:
+    get:
+      operationId: listAssistantSessions
+      summary: 当前用户自己的会话（来自 Omnigent，visibility=mine，按更新时间倒序）
+      parameters:
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 50, default: 20 },
+          }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    {
+                      type: array,
+                      items: { $ref: "#/components/schemas/AssistantSession" },
+                    }
+                  next_cursor: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createAssistantSession
+      summary: 以默认 Agent 新建会话（新建对话页与助手共用；工作台列表中可见）
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 200 }
+                first_message: { $ref: "#/components/schemas/MessageInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantSession" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /bff/v1/assistant/sessions/{sessionId}/items:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listAssistantItems
+      summary: 会话快照（Omnigent /items 透传并附解析出的页面上下文；用于首次加载与断线恢复去重）
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200, default: 100 },
+          }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    {
+                      type: array,
+                      items: { $ref: "#/components/schemas/SessionItem" },
+                    }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /bff/v1/assistant/sessions/{sessionId}/messages:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: sendAssistantMessage
+      summary: 发送消息；BFF 按 data-model「页面上下文前缀」拼装正文后写入 Omnigent（type=message）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageInput" }
+      responses:
+        "202":
+          description: 已排队；条目 ID 在 runner 消费后出现在流与快照中（Omnigent v0.24.0）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessageAccepted" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /bff/v1/assistant/sessions/{sessionId}/interrupt:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: interruptAssistant
+      summary: 停止当前轮（Omnigent type=interrupt）
+      responses:
+        "202": { description: 已请求停止 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /bff/v1/assistant/sessions/{sessionId}/stream:
+    parameters:
+      - { name: sessionId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: streamAssistant
+      summary: SSE 透传 Omnigent 实时事件（不回放；客户端先订阅再读快照，按条目 ID 去重，research R4）
+      responses:
+        "200":
+          description: 事件流
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /bff/v1/agent/omnigent/{path}:
+    parameters:
+      - {
+          name: path,
+          in: path,
+          required: true,
+          schema: { type: string },
+          description: Omnigent 路径（可含 /）,
+        }
+    get:
+      operationId: omnigentProxyGet
+      summary: 嵌入工作台的 HTTP / SSE / WebSocket 代理；同一路径也接受 POST / PATCH / PUT，按方法与路径套用白名单（contracts/agent/omnigent-proxy-policy.yaml），其余 403 agent.capability_not_enabled
+      responses:
+        "200": { description: 透传 Omnigent 响应 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /bff/internal/v1/agent-subject-token:
+    post:
+      operationId: issueAgentSubjectToken
+      summary: 仅供集群内 Agent 凭证提供器调用；不经入口路由，不对浏览器开放
+      description: |
+        调用方以 runner 令牌认证（Authorization: Bearer，Omnigent 为会话所有者签发，iss = contexture-omnigent-runner）。
+        BFF 以该令牌调用 Omnigent GET /v1/me 核验，得到会话所有者（Keycloak sub），只返回该用户的主体令牌；不接受调用方指定用户。
+        按 sub 查找该用户仍有效的织境会话，必要时刷新，返回其访问令牌，供 Agent 以自身客户端做标准令牌交换；
+        无有效会话或核验失败返回 401 auth.session_expired；带浏览器 Cookie 的调用返回 403。不持久化、不记录令牌内容；每次调用写审计日志。
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [subject_token, expires_in]
+                properties:
+                  subject_token: { type: string }
+                  expires_in: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
 
 components:
   parameters:
@@ -1670,3 +1844,63 @@ components:
         reviewers: { type: array, items: { $ref: "#/components/schemas/Ref" } }
         domains: { type: array, items: { $ref: "#/components/schemas/Ref" } }
         deprecated: { type: boolean }
+    PageContext:
+      type: object
+      description: 发送时附带的页面上下文；本特性只有资产
+      additionalProperties: false
+      required: [kind, entity_type, fqn, display_name]
+      properties:
+        kind: { const: asset }
+        entity_type: { $ref: "#/components/schemas/EntityType" }
+        fqn: { type: string, minLength: 1, maxLength: 1024 }
+        display_name: { type: string, minLength: 1, maxLength: 256 }
+    MessageInput:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 8000 }
+        context:
+          {
+            oneOf:
+              [{ $ref: "#/components/schemas/PageContext" }, { type: "null" }],
+          }
+    MessageAccepted:
+      type: object
+      required: [pending_id]
+      properties:
+        pending_id:
+          {
+            type: string,
+            description: Omnigent 排队编号；条目 ID 待 runner 消费后产生,
+          }
+    AssistantSession:
+      type: object
+      required: [session_id, title, updated_at, status]
+      properties:
+        session_id: { type: string }
+        title: { type: string }
+        updated_at: { type: string, format: date-time }
+        status: { type: string, description: Omnigent 会话状态原值 }
+        workbench_path:
+          {
+            type: string,
+            description: "工作台内该会话的前端路径，如 /agents/workbench/c/{id}",
+          }
+    SessionItem:
+      type: object
+      description: Omnigent 条目原样透传，并附 BFF 解析结果
+      required: [id, type, raw]
+      properties:
+        id: { type: string, description: Omnigent 条目稳定 ID（去重键） }
+        type:
+          {
+            type: string,
+            description: message / function_call / function_call_output / native_tool / error …,
+          }
+        raw: { type: object, description: Omnigent 原始条目 }
+        page_context:
+          oneOf:
+            [{ $ref: "#/components/schemas/PageContext" }, { type: "null" }]
+          description: 从用户消息前缀解析
+        user_text: { type: [string, "null"], description: 去掉前缀后的用户文字 }

@@ -139,7 +139,7 @@ specs/007-agent-workbench/
 ├── quickstart.md         # Phase 1：验证指南
 ├── contracts/
 │   ├── bff-agent.yaml               # BFF 新增接口（合并进 contracts/openapi/bff.yaml）
-│   ├── result-types.schema.json     # 织境结果类型（移入 contracts/schemas/）
+│   ├── （result-types 已移入 contracts/schemas/result-types.json，T019）
 │   ├── omnigent-proxy.md            # 代理白名单与服务端拒绝清单
 │   ├── agent-data-tools.md          # Toolbox 工具、角色规则、限制
 │   └── audit-to-om.md               # 审计同步与 Toolbox 登记

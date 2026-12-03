@@ -12,6 +12,8 @@
 
 ## 2. 白名单（只有这些可以通过）
 
+机器可读版本：`contracts/agent/omnigent-proxy-policy.yaml`（BFF 与中间件共用，T020）；真实路由表 `contracts/agent/omnigent-routes.json`（T021 由 v0.24.0 应用导出）。
+
 | 方法 | 路径（Omnigent） | 用途 |
 | --- | --- | --- |
 | GET | `/v1/info`、`/v1/me`、`/v1/branding/logo/{variant}` | 工作台启动、品牌 |
@@ -22,7 +24,7 @@
 | POST | `/v1/sessions/{id}/events` | `type ∈ {message, interrupt}`，其他类型拒绝 |
 | GET | `/v1/sessions/{id}/stream` | SSE |
 | PUT | `/v1/sessions/{id}/read-state` | 已读状态 |
-| GET、POST、PATCH | `/v1/projects`、`/v1/projects/{id}`、`/v1/projects/order`、`/v1/sessions/projects` | 按项目组织会话 |
+| GET、POST / GET、PATCH / PUT / GET | `/v1/projects` / `/v1/projects/{id}` / `/v1/projects/order` / `/v1/sessions/projects` | 按项目组织会话（方法以 v0.24.0 真实路由为准，T021） |
 | WS | `/v1/sessions/updates` | 侧栏实时更新 |
 
 白名单之外的请求都返回 `403 {"code":"agent.capability_not_enabled"}`，并写一条结构化日志。BFF 转发前剥离浏览器请求中的 `Authorization`、`Cookie`、`X-Forwarded-*` 与 `X-Omnigent-Host-Token`（E3 实测：后者是托管主机的启动令牌头）。
@@ -73,6 +75,8 @@ BFF 层同样裁剪，两层独立生效。
 - `OMNIGENT_LOCAL_SINGLE_USER` 不设置；`admins:` 为空
 - `branding: {app_name: 织境 Agent, logo: …}`
 - `OMNIGENT_BUILTIN_AGENT_DIRS` 指向默认 Agent 定义（`genius`）
+- `OMNIGENT_SEEDED_AGENTS=""`（v0.24.0 官方配置）：上游打包的内置 Agent 不在 `GET /v1/agents` 中出现；它们仍被写入数据库，会话创建的请求体检查与 BFF 列表过滤继续生效
+- 认证来源固定为织境启动模块（`OMNIGENT_AUTH_PROVIDER=contexture-keycloak`）：官方入口在未指定认证来源时会设置 `OMNIGENT_LOCAL_SINGLE_USER=1`，启动模块阻止这种情况
 - 默认 Agent 定义的 `tool_groups` 全部设为 `false`（v0.24.0：browser、scheduled_tasks、comments、policies、agent_discovery、journal、projects、user_inbox、memory、gadgets 默认开启，files 默认关闭）
 - runner 侧（`omnigent-creds`，E3 / E5 实测）：Agent 定义中 `${VAR}` 用到的变量与凭证提供器所需变量列入 `OMNIGENT_RUNNER_ENV_PASSTHROUGH`；`HARNESS_OPENAI_AGENTS_USE_RESPONSES=false`（网关只接受 Chat Completions）
 - runner 的 ServiceAccount 设置 `imagePullSecrets`（kubernetes 提供方不支持配置拉取凭证）
@@ -84,7 +88,7 @@ BFF 层同样裁剪，两层独立生效。
   - BFF 单元测试：每条拒绝路径返回 403；
   - 集成测试：直接请求 Omnigent 时，每条拒绝路径返回 403；
   - 回调放行测试。
-- 升级 Omnigent 版本时，必须比对 `openapi.json` 的路由差异；新增路由默认按拒绝处理，评审后才加入白名单。
+- 升级 Omnigent 版本时，用 `extensions/omnigent-plugins/scripts/dump_routes.py` 重新导出 `contracts/agent/omnigent-routes.json` 并评审差异（上游仓库根目录的 `openapi.json` 已过期，不含 WebSocket 等路由，不作依据）；新增路由默认按拒绝处理，评审后才加入白名单。契约测试断言策略中的每条路径都对应真实路由。
 
 ## 6. runner 令牌（E3 实测，`AuthProvider.mint_runner_token` 官方扩展点）
 

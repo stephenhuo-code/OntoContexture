@@ -212,7 +212,7 @@
   - OM `get_entity_lineage` → 血缘子图；
   - OM `get_entity_details` → 表格（字段清单）。
 - 对象卡片与口径差异只有契约与测试夹具（FR-028）。
-- 契约：[contracts/result-types.schema.json](contracts/result-types.schema.json)。
+- 契约：[contracts/schemas/result-types.json](../../contracts/schemas/result-types.json)。
 - 无法识别的输出退化为原文显示（FR-027）。
 - 工作台内按上游默认显示（D5）。可行性评估结论：上游 `web/src/extensions` 的 UI 扩展与 `blocks/BlockRenderer.tsx` 没有按工具注册渲染器的公开扩展点，本期不做，记为限制。
 

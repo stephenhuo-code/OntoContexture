@@ -1,0 +1,107 @@
+# BFF → Omnigent 代理与 Omnigent 服务端中间件共用的策略（007 T020；说明见 specs/007-agent-workbench/contracts/omnigent-proxy.md）。
+# 路径模板：{name} 匹配一段，{name:path} 匹配其余全部；路径均为 Omnigent 路径（不含 BFF 前缀 /bff/v1/agent/omnigent）。
+# 允许清单之外一律 403 agent.capability_not_enabled。升级 Omnigent 时先重新生成 omnigent-routes.json 并评审差异，
+# 新增路由默认拒绝（omnigent-proxy.md §5）。
+version: 1
+omnigent_version: v0.24.0
+deny_code: agent.capability_not_enabled
+
+# 浏览器（经 BFF）与带 Keycloak 用户令牌的请求只放行这些（omnigent-proxy.md §2）
+user_allow:
+  - { methods: [GET], path: /health }
+  - { methods: [GET], path: /api/version }
+  - { methods: [GET], path: /.well-known/omnigent.json }
+  - { methods: [GET], path: /v1/info }
+  - { methods: [GET], path: /v1/me }
+  - { methods: [GET], path: "/v1/branding/logo/{variant}" }
+  - { methods: [GET], path: /v1/agents, response_filter: agents }
+  - { methods: [GET], path: /v1/sessions }
+  - { methods: [POST], path: /v1/sessions, body_rule: session_create }
+  - { methods: [GET], path: /v1/sessions/projects }
+  - { methods: [WS], path: /v1/sessions/updates }
+  - { methods: [GET], path: "/v1/sessions/{session_id}" }
+  - {
+      methods: [PATCH],
+      path: "/v1/sessions/{session_id}",
+      body_rule: session_patch,
+    }
+  - { methods: [GET], path: "/v1/sessions/{session_id}/items" }
+  - { methods: [GET], path: "/v1/sessions/{session_id}/stream" }
+  - {
+      methods: [POST],
+      path: "/v1/sessions/{session_id}/events",
+      body_rule: events,
+    }
+  - { methods: [PUT], path: "/v1/sessions/{session_id}/read-state" }
+  - { methods: [GET, POST], path: /v1/projects }
+  - { methods: [PUT], path: /v1/projects/order }
+  - { methods: [GET, PATCH], path: "/v1/projects/{project_id}" }
+
+body_rules:
+  # E6 实测：上游内置 Agent 无法关闭，只允许默认 Agent 与托管沙箱；空值视为未提供
+  session_create:
+    allowed_fields:
+      [agent_id, title, host_type, sandbox_provider, project_id, labels]
+    agent_names: [genius] # 由调用方解析为 Omnigent agent_id
+    host_type: managed
+    sandbox_providers: [null, kubernetes]
+  session_patch:
+    allowed_fields: [title, archived, labels]
+  events:
+    allowed_types: [message, interrupt]
+    forbidden_fields: [tools, model_override, created_by]
+
+response_filters:
+  # GET /v1/agents 只保留已登记的默认 Agent（按名称）
+  agents:
+    agent_names: [genius]
+
+# 只在 Omnigent 服务端中间件使用：runner / 托管主机的回调（omnigent-proxy.md §3 例外；
+# 路径来自 v0.24.0 实测清单 evidence/spike.md「v0.24.0 回归」）。BFF 一律不放行这些。
+callbacks:
+  # 以一次性绑定令牌认证、由 Omnigent 校验的路径（不带用户令牌）
+  runner_binding:
+    - { methods: [WS], path: "/v1/runners/{runner_id}/tunnel" }
+    - { methods: [POST], path: "/v1/runners/{runner_id}/token" }
+    - { methods: [POST], path: "/v1/sessions/{session_id}/hooks/{hook:path}" }
+  # 带 X-Omnigent-Host-Token 头的托管主机请求
+  host_token_header: x-omnigent-host-token
+  host_token:
+    - { methods: [WS], path: "/v1/hosts/{host_id}/tunnel" }
+    - { methods: [GET], path: "/v1/hosts/{host_id}/credentials/{provider}" }
+    - { methods: [GET], path: /v1/info }
+    - { methods: [GET], path: /v1/me }
+  # 带 runner 令牌（iss = contexture-omnigent-runner）的请求
+  runner_token_issuer: contexture-omnigent-runner
+  runner_token:
+    - { methods: [GET], path: /v1/info }
+    - { methods: [GET], path: /v1/me }
+    - { methods: [GET, PATCH], path: "/v1/sessions/{session_id}" }
+    - { methods: [GET], path: "/v1/sessions/{session_id}/agent/contents" }
+    - { methods: [GET], path: "/v1/sessions/{session_id}/child_sessions" }
+    - { methods: [GET], path: "/v1/sessions/{session_id}/items" }
+    - { methods: [POST], path: "/v1/sessions/{session_id}/events" }
+    - { methods: [POST], path: "/v1/sessions/{session_id}/mcp" }
+    - { methods: [POST], path: "/v1/sessions/{session_id}/policies/evaluate" }
+
+# BFF 转发前删除的浏览器请求头（omnigent-proxy.md §1 / §2）；另删除所有 x-auth-request-* 与 x-forwarded-*
+strip_request_headers: [authorization, cookie, x-omnigent-host-token]
+strip_request_header_prefixes: [x-auth-request-, x-forwarded-]
+
+# 测试用例：这些具体请求（带用户令牌）在 BFF 与中间件都必须 403（v0.18.0 拒绝清单 + E6 用例），每条都须对应真实路由；
+# runner 回调由 Omnigent 自行校验，不列入
+deny_examples:
+  - { method: GET, path: /v1/sessions/s1/resources/terminals }
+  - { method: WS, path: /v1/sessions/s1/resources/terminals/t1/attach }
+  - { method: GET, path: /v1/sessions/s1/resources/environments }
+  - { method: GET, path: /v1/sessions/s1/resources/files }
+  - { method: GET, path: /v1/scheduled-tasks }
+  - { method: GET, path: /v1/hosts }
+  - { method: GET, path: /v1/hosts/h1/mcp-servers }
+  - { method: GET, path: /v1/sessions/s1/permissions }
+  - { method: GET, path: /v1/sessions/s1/owner }
+  - { method: PUT, path: /v1/sessions/s1/agent }
+  - { method: POST, path: /v1/sessions/s1/mcp }
+  - { method: POST, path: /v1/sessions/s1/fork }
+  - { method: POST, path: /v1/agents }
+  - { method: WS, path: /v1/hosts/h1/tunnel }

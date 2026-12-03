@@ -1,4 +1,4 @@
-# 007 新增的 BFF 接口（草案）。实现阶段合并进 contracts/openapi/bff.yaml，版本 0.3.0 → 0.4.0，只增不改。
+# 007 新增的 BFF 接口（草案，T018 已合并进 contracts/openapi/bff.yaml 0.4.0，以那里为准）。原注：实现阶段合并进 contracts/openapi/bff.yaml，版本 0.3.0 → 0.4.0，只增不改。
 # 依据：research R2–R6、R10；spec FR-004～FR-025。
 # 错误码：agent.unavailable（502，Omnigent 不可用）、agent.capability_not_enabled（403）、agent.session_not_found（404）、
 #   auth.session_expired（401，委托身份失效，需重新登录）、agent.invalid_context（422）；沿用 upstream.unavailable。
