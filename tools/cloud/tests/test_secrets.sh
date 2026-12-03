@@ -129,3 +129,14 @@ test_runner_passthrough_lists_every_runner_variable() {
     [[ ",$OMNIGENT_RUNNER_PASSTHROUGH," == *",$v,"* ]] || fail "放行清单缺少 $v"
   done
 }
+
+# 007 T028：Omnigent 镜像容器测试在工具箱中运行，镜像引用与部署一致
+test_toolbox_env_provides_omnigent_server_image() {
+  ctx_ensure_secrets >/dev/null
+  local line; line=$(stub_calls | grep "create secret generic toolbox-env")
+  assert_contains "$line" "--from-literal=CTX_OMNIGENT_SERVER_IMAGE=registry.example.com/ctx/omnigent-server:v0.24.0-ctx.1"
+}
+
+test_omnigent_tag_override() {
+  assert_eq "v9" "$(CTX_CLOUD_OMNIGENT_TAG=v9 ctx_omnigent_tag)"
+}

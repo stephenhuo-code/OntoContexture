@@ -138,3 +138,11 @@ test_manifest_keeps_toolbox_off_the_airflow_node() {
 test_manifest_uses_short_termination_grace_period() {
   assert_eq "2" "$(jq -r '.spec.terminationGracePeriodSeconds' <<< "$(ctx_toolbox_manifest)")"
 }
+
+# 007 T028：Testcontainers 从私有仓库拉取 omnigent-server，Docker 客户端读取只读拉取凭证
+test_toolbox_container_reads_registry_pull_credentials() {
+  local m; m=$(ctx_toolbox_manifest)
+  assert_eq "/docker-config" "$(jq -r '.spec.containers[] | select(.name == "toolbox") | .env[] | select(.name == "DOCKER_CONFIG") | .value' <<< "$m")"
+  assert_eq "docr-pull" "$(jq -r '.spec.volumes[] | select(.name == "registry") | .secret.secretName' <<< "$m")"
+  assert_eq "true" "$(jq -r '.spec.containers[] | select(.name == "toolbox") | .volumeMounts[] | select(.name == "registry") | .readOnly' <<< "$m")"
+}

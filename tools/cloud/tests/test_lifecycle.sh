@@ -264,3 +264,21 @@ test_r1_status_shows_pool_limit_when_driver_configured() {
   POOL_MAX=6
   assert_contains "$(ctx_lc_status)" "弹性池上限：6（已开放）"
 }
+
+# 007：Omnigent 托管 runner 在 omnigent-sandboxes 中（每个会话一个 Job，无空闲回收）。DOKS 实测：
+# 停止时 runner Pod 被当作外部工作负载，弹性池不能关闭。停止须删除 runner Job 与其令牌 Secret，并把该 namespace 视为织境的
+test_stop_deletes_omnigent_runners_and_their_token_secrets() {
+  ctx_lc_stop >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" "-n omnigent-sandboxes delete job -l app.kubernetes.io/managed-by=omnigent,omnigent.ai/role=sandbox-host"
+  assert_contains "$c" "-n omnigent-sandboxes delete secret -l app.kubernetes.io/managed-by=omnigent,omnigent.ai/role=sandbox-host"
+  [[ $(line_of "scale -n contexture deployment/contexture-bff") -lt $(line_of "omnigent-sandboxes delete job") ]] \
+    || fail "先停 Omnigent server（随织境工作负载），再删 runner，否则 server 会立即重新启动 runner"
+}
+
+test_r1_stop_treats_omnigent_sandboxes_as_contexture() {
+  use_pool_driver
+  NODES=1 BLOCKERS=$'omnigent-sandboxes\tomnigent-managed-abc-x\nomnigent-sandboxes\tomnigent-runner-reaper-1\n' CTX_LC_POLL=1 CTX_LC_TIMEOUT=3
+  ctx_lc_stop >/dev/null
+  assert_contains "$(stub_calls)" "pool-close"
+}
