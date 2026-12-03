@@ -9,6 +9,11 @@ import {
   type PageStateKind,
 } from "@contexture/ui";
 import { zh } from "../i18n/zh-CN";
+import { ResultView } from "../features/agent/results/ResultView";
+import type { Result } from "../features/agent/results/adapters";
+import lineage from "../features/agent/results/fixtures/lineage.json";
+import objectCard from "../features/agent/results/fixtures/object-card.json";
+import metricDiff from "../features/agent/results/fixtures/metric-diff.json";
 const t = zh.examples;
 const kinds = ["loading", "empty", "error", "forbidden", "not_open"] as const;
 function SampleContent() {
@@ -126,6 +131,13 @@ export default function UiExamplesPage() {
         )}
       </Panel>
       <SampleContent />
+      {/* 007 T093：结果组件样例（只用测试夹具，数据均标注样例，不进入业务页面） */}
+      <Panel title="结果组件样例" aria-label="结果组件样例">
+        <p>以下内容均为测试夹具样例，不是真实数据。</p>
+        {[lineage, objectCard, metricDiff].map((r, i) => (
+          <ResultView key={i} result={r as Result} />
+        ))}
+      </Panel>
     </div>
   );
 }

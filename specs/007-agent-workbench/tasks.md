@@ -242,10 +242,10 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 **Independent Test**：spec US7；quickstart 场景 12；SC-007。
 
-- [ ] T090 [P] [US7] 测试（Red）：`apps/web/src/__tests__/agent-results.test.tsx`——用测试夹具按 `contracts/schemas/result-types.json` 渲染 lineage（以中心实体为中心，节点可跳转资产页）、object_card、metric_diff（差异高亮），以及空结果与 unknown（原文显示且不报错）；夹具渲染时显示「组件样例 · 非实际查询结果」（FR-026～FR-028）
-- [ ] T091 [P] [US7] 测试（Red）：`packages/ui` 或 `apps/web` 中对 `result-types.json` 的夹具做 schema 校验（vitest + ajv，若已有 schema 校验工具则复用，不新增依赖）
-- [ ] T092 [US7] 实现 `apps/web/src/features/agent/results/ResultLineage.tsx`、`ResultObjectCard.tsx`、`ResultMetricDiff.tsx`、`ResultUnknown.tsx`，以及 `results/ResultView.tsx` 分发
-- [ ] T093 [US7] `/__dev/ui` 样例：`apps/web/src/pages/UiExamplesPage.tsx` 增加结果组件样例区（只用测试夹具，标注样例）；更新 `ui-examples.test.tsx`
+- [X] T090 [P] [US7] 测试（Red）：`apps/web/src/__tests__/agent-results.test.tsx`——用测试夹具按 `contracts/schemas/result-types.json` 渲染 lineage（以中心实体为中心，节点可跳转资产页）、object_card、metric_diff（差异高亮），以及空结果与 unknown（原文显示且不报错）；夹具渲染时显示「组件样例 · 非实际查询结果」（FR-026～FR-028）
+- [X] T091 [P] [US7] 测试（Red）：`packages/ui` 或 `apps/web` 中对 `result-types.json` 的夹具做 schema 校验（vitest + ajv，若已有 schema 校验工具则复用，不新增依赖）（实现：前端没有 schema 校验工具，按“不新增依赖”放在 BFF 契约测试中用已有的 jsonschema 校验夹具）
+- [X] T092 [US7] 实现 `apps/web/src/features/agent/results/ResultLineage.tsx`、`ResultObjectCard.tsx`、`ResultMetricDiff.tsx`、`ResultUnknown.tsx`，以及 `results/ResultView.tsx` 分发
+- [X] T093 [US7] `/__dev/ui` 样例：`apps/web/src/pages/UiExamplesPage.tsx` 增加结果组件样例区（只用测试夹具，标注样例）；更新 `ui-examples.test.tsx`
 - [ ] T094 [US7] 可行性记录：在 research.md R12 补充工作台内渲染织境组件的评估结论（官方扩展点与限制，FR-029）
 
 ---
