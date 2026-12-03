@@ -3,6 +3,8 @@ import { PrimaryNav } from "./PrimaryNav";
 import { SecondaryNav } from "./SecondaryNav";
 import { PageHeader } from "./PageHeader";
 import { routePresentation } from "./navigation";
+import { WorkbenchPage } from "../pages/WorkbenchPage";
+import { WORKBENCH_BASE } from "../features/agent/omnigent-embed";
 import { AssetsRail } from "../features/assets/AssetsRail";
 import { AssetsCriteriaProvider } from "../features/assets/criteria";
 import { SearchBar } from "../features/assets/SearchBar";
@@ -39,7 +41,9 @@ export function AppShell({
             center={assets ? <SearchBar /> : undefined}
           />
           <main className="page-content">
-            <Outlet />
+            {/* 007：官方嵌入的工作台以绝对路径（basename 下）声明自身路由，须在根路由层级渲染，
+                否则嵌套 Routes 只匹配剩余路径、页面空白（DOKS e2e 实测） */}
+            {pathname.startsWith(WORKBENCH_BASE) ? <WorkbenchPage /> : <Outlet />}
           </main>
         </div>
       </div>

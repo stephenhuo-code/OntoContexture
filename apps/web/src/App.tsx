@@ -12,7 +12,6 @@ import { AssistantProvider } from "./features/agent/AssistantContext";
 import { LegacySourcesRedirect } from "./features/assets/LegacySourcesRedirect";
 import { NotOpenPage } from "./pages/NotOpenPage";
 import { NewChatPage } from "./pages/NewChatPage";
-import { WorkbenchPage } from "./pages/WorkbenchPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { lazy, Suspense, useState } from "react";
 import { PageState } from "@contexture/ui";
@@ -53,7 +52,8 @@ export function App() {
           path="/agents"
           element={<Navigate to="/agents/workbench" replace />}
         />
-        <Route path="/agents/workbench/*" element={<WorkbenchPage />} />
+        {/* 工作台由外壳在根路由层级渲染（AppShell），此处只声明路径 */}
+        <Route path="/agents/workbench/*" element={null} />
         <Route path="/agents/new" element={<NewChatPage />} />
         <Route path="/approvals" element={<NotOpenPage />} />
         <Route path="/objects/:typeKey" element={<ObjectsPage />} />
