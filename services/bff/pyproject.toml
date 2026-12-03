@@ -11,6 +11,8 @@ dependencies = [
     "fastapi>=0.115",
     "sqlalchemy[asyncio]>=2.0",
     "uvicorn>=0.34",
+    # 007：工作台 WebSocket 代理（uvicorn 服务端 WebSocket 支持与上游客户端）
+    "websockets>=15.0",
 ]
 
 [build-system]

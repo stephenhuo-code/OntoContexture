@@ -28,6 +28,8 @@ class BffSettings(CoreSettings):
     omnigent_agent_name: str = "genius"
     # 集群内端口：只承载 /bff/internal/*（Agent 主体令牌接口），不挂入口路由（research R6）
     internal_port: int = 8081
+    # 代理策略文件（contracts/agent/omnigent-proxy-policy.yaml）；为空时用仓库内的契约文件
+    agent_policy_path: str = ""
 
     @property
     def redirect_uri(self) -> str:

@@ -56,7 +56,7 @@ def _error(status: int) -> ContextureError:
     )
 
 
-def _unavailable() -> ContextureError:
+def upstream_unavailable() -> ContextureError:
     return _error(502)
 
 
@@ -110,7 +110,7 @@ class OmnigentClient:
                 method, f"{self.base_url}{path}", headers=headers, **kwargs
             )
         except httpx.HTTPError as exc:
-            raise _unavailable() from exc
+            raise upstream_unavailable() from exc
         if resp.status_code >= 400:
             raise _error(resp.status_code)
         return resp
@@ -122,11 +122,11 @@ class OmnigentClient:
                 f"{self.base_url}/v1/me", headers={"Authorization": f"Bearer {bearer}"}
             )
         except httpx.HTTPError as exc:
-            raise _unavailable() from exc
+            raise upstream_unavailable() from exc
         if resp.status_code in (401, 403, 404):
             return None
         if resp.status_code != 200:
-            raise _unavailable()
+            raise upstream_unavailable()
         user_id = resp.json().get("user_id")
         return str(user_id) if isinstance(user_id, str) and user_id else None
 
@@ -207,7 +207,7 @@ class OmnigentClient:
         try:
             resp = await self.http.send(request, stream=True)
         except httpx.HTTPError as exc:
-            raise _unavailable() from exc
+            raise upstream_unavailable() from exc
         if resp.status_code != 200:
             await resp.aclose()
             raise _error(resp.status_code)
@@ -228,6 +228,14 @@ class OmnigentClient:
     ) -> AsyncIterator[bytes]:
         async for chunk in await self.open_stream(ctx, session_id, last_event_id=last_event_id):
             yield chunk
+
+    def connect_ws(self, path: str, query: str, headers: dict[str, str]) -> Any:
+        """连接 Omnigent 的 WebSocket（工作台侧栏实时更新）；返回异步上下文管理器。"""
+        from websockets.asyncio.client import connect
+
+        scheme_url = "ws" + self.base_url[4:] if self.base_url.startswith("http") else self.base_url
+        url = f"{scheme_url}{path}" + (f"?{query}" if query else "")
+        return connect(url, additional_headers=headers, max_size=None, open_timeout=30)
 
     async def aclose(self) -> None:
         await self.http.aclose()

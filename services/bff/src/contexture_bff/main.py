@@ -23,6 +23,7 @@ from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.omnigent import OmnigentClient
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
 from contexture_bff.api import (
+    agent_proxy,
     assets,
     assistant,
     auth,
@@ -198,6 +199,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(catalog.router)
     app.include_router(assets.router)
     app.include_router(assistant.router)
+    app.include_router(agent_proxy.router)
     app.include_router(internal_tokens.router)
     return app
 
