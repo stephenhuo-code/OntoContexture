@@ -87,7 +87,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### 委托凭证（最小补丁 + 扩展 + BFF 主体令牌接口）
 
-- [ ] T034 向上游 Omnigent 提 issue：请求 MCP HTTP 请求头提供器扩展点（附用例），在 `third_party/omnigent/PATCHES.md` 登记 issue 链接（针对 v0.24.0）
+- [ ] T034 向上游 Omnigent 提 issue：请求 MCP HTTP 请求头提供器扩展点（附用例），在 `third_party/omnigent/PATCHES.md` 登记 issue 链接（针对 v0.24.0）（负责人 2026-12-03 决定暂不提，记入 acceptance.md L10）
 - [X] T035 测试（Red）：在镜像仓库 `ctx/v0.24.0` 分支 `tests/` 中为扩展点补丁写测试——注册 entry point `omnigent.mcp_header_providers` 后，`_resolve_http_headers` 合并提供器返回的头；未注册时行为与上游一致；补丁已在实验中原样应用到 v0.24.0（`24d9228`）
 - [X] T036 实现补丁（`omnigent/tools/mcp.py`，只加扩展缝隙），提交到 `stephenhuo-code/contexture-omnigent` 的 `ctx/v0.24.0` 分支；更新子模块指针；`third_party/omnigent/PATCHES.md` 登记（提交、目的、上游 issue、状态、能否随上游升级删除、删除条件）；`make patches-check` 通过（本地 `ctx/v0.24.0`：测试 `5c9ede5531` 先于补丁 `ac4075c7ea`；上游 MCP 测试 119 通过，去掉补丁时新增 3 项失败；推送到镜像仓库待负责人确认）
 - [X] T037 [P] 测试（Red）：`services/bff/tests/unit/test_internal_tokens.py` 与 `services/bff/tests/contract/test_internal_tokens_contract.py`——调用方令牌必须是受众 `contexture-bff`、`azp ∈ {contexture-agent-default}` 的 client credentials 令牌；按 `user_sub` 找到有效会话时返回刷新后的访问令牌；无会话或会话已退出时返回 401 `auth.session_expired`；浏览器 Cookie 调用返回 403；每次调用写审计日志且不记录令牌；E4 实测修订：调用方改为 runner 令牌，BFF 经 Omnigent `GET /v1/me` 核验得到会话所有者，不接受调用方指定 `user_sub`（contracts/bff-agent.yaml）
