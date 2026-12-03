@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import { PageState } from "@contexture/ui";
+import "../features/agent/agent.css";
 import {
   hostConfig,
   loadEmbed,
