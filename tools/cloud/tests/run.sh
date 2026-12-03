@@ -33,7 +33,9 @@ if [[ -n ${CTX_KCOV:-} ]]; then
   fd_limit=$(ulimit -n); [[ $fd_limit == unlimited || $fd_limit -gt 1024 ]] && ulimit -n 1024
   out="$ROOT/coverage/bash"; rm -rf "$out"; mkdir -p "$out"
   for file in "${files[@]}"; do
-    kcov --include-path="$ROOT/tools/cloud" --exclude-path="$ROOT/tools/cloud/tests" \
+    # 007：本地 kind 脚本 up.sh / keycloak_import.sh 也由本目录的桩测试覆盖
+    kcov --include-path="$ROOT/tools/cloud,$ROOT/tools/up.sh,$ROOT/tools/keycloak_import.sh" \
+      --exclude-path="$ROOT/tools/cloud/tests" \
       "$out/$(basename "$file" .sh)" "$HERE/run.sh" --single "$file" || status=1   # 直接执行脚本：kcov 据 shebang 启用 bash 覆盖率
   done
   kcov --merge "$out/merged" "$out"/test_* >/dev/null
