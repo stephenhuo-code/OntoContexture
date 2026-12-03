@@ -221,7 +221,7 @@
 
 ## 其他发现
 
-- **平台默认配置中有一处针对测试数据的内容**：`deploy/components/mcp-toolbox/config/tools.yaml` 中，已有工具 `list_objects` 的 `allowedValues: [equipment]` 写的是本体实例的具体类型名，与宪法 VIII 冲突。建议在 007 中移到测试环境配置，或改为通用写法，请负责人确认。
+- **平台默认配置中有一处针对测试数据的内容**：`deploy/components/mcp-toolbox/config/tools.yaml` 中，已有工具 `list_objects` 的 `allowedValues: [equipment]` 写的是本体实例的具体类型名，与宪法 VIII 冲突。负责人 2026-12-03 决定移到测试环境配置（tasks T072）。
 - **镜像体积**：host 镜像 1.75 GB，含官方 harness CLI。首个会话冷启动受镜像拉取影响。可选用官方 warm-pool，或精简 host 镜像（012）。
 
 ## v0.24.0 回归（2026-12-03，负责人决定升级）

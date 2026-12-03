@@ -7,7 +7,7 @@
 - 原型：`prototype/index.html`（负责人 2026-12-02 确认，D1–D8 = A）
 - 调研：[research.md](research.md)，依据 Omnigent v0.18.0（2026-12-03 升级到 v0.24.0 并重跑实验）、OM 2.0.3 源码与仓库现状
 
-**状态**：**实验已完成（2026-12-03），待负责人确认后定稿**。research §3 的 E1–E8 已在 DOKS 实测：E5 部分通过（无模型 key），其余通过；偏差与处理见 [evidence/spike.md](evidence/spike.md)。复估工期约 5 周（research §3），确认前不开始 T018 及以后的生产实现。
+**状态**：**定稿（负责人 2026-12-03 确认）**。research §3 的 E1–E8 已在 DOKS 实测：E5 部分通过（无模型 key），其余通过；偏差与处理见 [evidence/spike.md](evidence/spike.md)。复估工期约 5 周（research §3），负责人 2026-12-03 确认，可开始 T018 及以后的生产实现。
 
 ## Summary
 
@@ -185,7 +185,7 @@ contracts/openapi/bff.yaml（0.4.0）、contracts/schemas/result-types.json
 deploy/components/
 ├── omnigent/               # 新增：chart、values、config（branding、sharing off、agents、sandbox: kubernetes）、沙箱命名空间 / RBAC / NetworkPolicy、tests/smoke.sh
 ├── ai-gateway/config/config.yaml   # 平台默认：OM 后端、平台工具角色规则、llm apiKey
-├── mcp-toolbox/config/tools.yaml   # 平台默认：ctx-doris（list_objects、doris_ctx_sql）
+├── mcp-toolbox/config/tools.yaml   # 平台默认：ctx-doris（doris_ctx_sql）；list_objects 移入 testdata/deploy/agent-data/
 └── keycloak/config/        # contexture-omnigent、contexture-agent-default 客户端与受众映射
 deploy/charts/bff/          # audit-sync CronJob、内部接口 Service（不挂入口路由）
 testdata/deploy/            # MES / QMS 只读查询账号与限制

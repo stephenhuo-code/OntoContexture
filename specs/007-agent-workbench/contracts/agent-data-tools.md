@@ -6,8 +6,8 @@
 
 | 层 | 位置 | 内容 | 是否随产品交付 |
 | --- | --- | --- | --- |
-| 平台默认 | `deploy/components/mcp-toolbox/config/tools.yaml`、`deploy/components/ai-gateway/config/config.yaml` | `ctx-doris` 数据源，`list_objects`、`doris_ctx_sql`；OM 后端及其只读工具放行与写工具拒绝；`azp` / 受众校验；平台工具的角色规则 | 是 |
-| 测试环境 | `testdata/deploy/agent-data/`（新增；由 `make mock-data` / `make cloud-mock-data` 下发） | `ctx-doris-dw`、`mock-mes`、`mock-qms` 数据源，`doris_dw_sql`、`mes_sql`、`qms_sql`，以及这三个工具的角色规则 | 否 |
+| 平台默认 | `deploy/components/mcp-toolbox/config/tools.yaml`、`deploy/components/ai-gateway/config/config.yaml` | `ctx-doris` 数据源，`doris_ctx_sql`；OM 后端及其只读工具放行与写工具拒绝；`azp` / 受众校验；平台工具的角色规则 | 是 |
+| 测试环境 | `testdata/deploy/agent-data/`（新增；由 `make mock-data` / `make cloud-mock-data` 下发） | `ctx-doris-dw`、`mock-mes`、`mock-qms` 数据源，`doris_dw_sql`、`mes_sql`、`qms_sql`，以及这三个工具的角色规则；`list_objects` 工具定义（其 `type_key` 的 `allowedValues: [equipment]` 是测试数据的对象类型，负责人 2026-12-03 决定移入） | 否 |
 | 客户环境 | 客户部署时提供，与测试环境同一格式 | 客户业务库的数据源、工具与角色规则 | 由客户配置 |
 
 - 平台默认配置 MUST NOT 出现测试库的名称、地址、账号或表名；契约测试断言这一点。
@@ -31,25 +31,26 @@
   - QMS：`statement_timeout=30000`、`default_transaction_read_only=on`；
   - Doris：`query_timeout=30`。
   - 实测都在 30 秒取消，写操作全部失败。
-- **行数**：数据库会话变量不可靠，`sql_select_limit` 会被 Agent 自己写的 LIMIT 绕过，PostgreSQL 也没有对应变量。改由工具语句包装保证（第 2 节，待负责人确认）。
+- **行数**（负责人 2026-12-03 决定，不用包装模板工具）：见第 2 节“行数上限”。
 - **QMS 服务名**：`mock-qms-ro` 没有端点（单实例集群），使用 `mock-qms-rw` 加只读事务。
 
 ## 2. 工具（全部为只读 SQL，负责人 2026-12-02 决定不做预定义查询）
 
 | 工具名 | 类型 | 数据源 | 参数 | 说明 |
 | --- | --- | --- | --- | --- |
-| `list_objects` | mysql-sql（已有） | ctx-doris | type_key、limit | 001 已有，保留 |
+| `list_objects` | mysql-sql（已有） | ctx-doris | type_key、limit | 001 已有；工具定义移入测试环境配置（`allowedValues` 是测试数据的对象类型，宪法 VIII），平台默认不含 |
 | `doris_ctx_sql` | mysql-execute-sql | ctx-doris | `sql`（单条只读语句） | 可见范围：`ctx_<tenant>` |
 | `doris_dw_sql` | mysql-execute-sql | ctx-doris-dw | `sql` | 可见范围：`mock_dw` |
 | `mes_sql` | mysql-execute-sql | mock-mes | `sql` | 可见范围：MES 业务表（`mes_agent_ro` 的 SELECT 授权） |
 | `qms_sql` | postgres-execute-sql | mock-qms | `sql` | 可见范围：QMS 业务表（`qms_agent_ro` 的 SELECT 授权） |
 
 - 所有工具的说明中都写明：只读、30 秒、1000 行、单条语句。
-- **行数上限（E7 实测，建议方案，待负责人确认）**：
-  - 各 `*_sql` 工具改为 Toolbox 模板工具（`mysql-sql` / `postgres-sql`）：参数 `sql` 是一条 SELECT 语句，语句为 `SELECT * FROM ({{.sql}}) AS ctx_q LIMIT 1001`。
-  - 实测结果：三类库在有无 LIMIT、ORDER BY 时都严格返回 1001 行；非 SELECT、SHOW 和 `) ; DROP …` 形式的注入全部失败。
-  - 代价：Agent 不能执行 `SHOW` / `DESCRIBE`，表结构改经 `information_schema` 查询；工具语义从“只读 SQL”收窄为“只读 SELECT”。
-  - 不采用的方案：只用数据库会话变量限行，会被绕过；只读视图包装，需逐表维护，违反宪法 VIII；改 Toolbox 源码，属于补丁。
+- **行数上限（负责人 2026-12-03 决定）**：
+  - 各 `*_sql` 工具保持 `*-execute-sql`，不改为子查询包装模板工具；Agent 可执行 `SHOW` / `DESCRIBE`。
+  - 查询没写 LIMIT 时，MySQL / Doris 由会话变量 `sql_select_limit=1001` 兜底；Agent 自己写了 LIMIT 时按其 LIMIT 执行（E7 实测会绕过会话变量，负责人接受）。
+  - PostgreSQL 没有对应会话变量；工具说明要求 Agent 写 LIMIT（不超过 1000）。
+  - 结果超过 1000 行时，结果组件只显示前 1000 行并标记“已达行数上限”（FR-036）。
+  - 不采用的方案：子查询包装模板工具（E7 实测可严格限行，但不能执行 `SHOW` / `DESCRIBE`，负责人不采用）；只读视图包装，需逐表维护，违反宪法 VIII；改 Toolbox 源码，属于补丁。
 - 预定义查询（参数化、按列裁剪）留给后续 OM 治理特性。
 
 ## 3. OM 内置 MCP（网关第二后端 `om`）

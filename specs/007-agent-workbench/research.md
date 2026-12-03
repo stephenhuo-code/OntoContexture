@@ -247,19 +247,19 @@
 | E4 | MCP 与委托凭证 | MCP 请求头扩展点的最小补丁可行；提供器取得主体令牌并以 Agent 客户端交换；网关校验通过；OM MCP 接受透传令牌；令牌不落盘；用户退出后调用失败 | 补丁不可行时报负责人，并评估“BFF 侧代调工具”等替代 | pass：补丁 21 行；主体令牌改为以 runner 令牌换取并经 Omnigent `/v1/me` 核验；OM 接受透传令牌；退出后新连接失败 |
 | E5 | 模型调用 | 网关 llm 路由的 `apiKey` 认证可被 Omnigent 执行器使用，审计带调用方标识 | 退回 R7 的方案 b，或给 Omnigent 配预设 key（需报负责人） | 部分通过：虚拟 key 认证与执行器链路通过（服务商以占位 key 拒绝）；真实回答 not_run（无模型 key，负责人决定）；须关闭 Responses API |
 | E6 | 执行与分享边界 | 终端、定时任务、主机、分享、会话级 MCP 增删的直接请求在 BFF 与 Omnigent 两层都返回 403；runner 回调不受影响 | 无 | pass（Omnigent 层 32/32）：补上会话创建请求体检查（只允许 genius、托管沙箱、不得指定主机 / 工作区）；BFF 层归 T057 |
-| E7 | 取数限制与配置分层 | 测试环境配置（`testdata/deploy/agent-data/`）能叠加到平台默认的 Toolbox 与网关配置上，且默认配置单独部署时不含测试库工具；Doris 与 MySQL 的超时和 `sql_select_limit` 在 Toolbox 连接上生效；PostgreSQL 的 `statement_timeout` 与只读事务生效，并核实 `postgres-execute-sql` 有无行数上限；DML / DDL 在四个工具上全部失败；网关按角色规则拒绝 | PostgreSQL 无法限行时，在 Toolbox 扩展 / 补丁与只读视图包装之间选择，报负责人 | pass：分层可行（Toolbox `--configs`、网关规则部署时追加）；超时与只读生效；会话变量限行不可靠，改用子查询包装模板工具（待负责人确认） |
+| E7 | 取数限制与配置分层 | 测试环境配置（`testdata/deploy/agent-data/`）能叠加到平台默认的 Toolbox 与网关配置上，且默认配置单独部署时不含测试库工具；Doris 与 MySQL 的超时和 `sql_select_limit` 在 Toolbox 连接上生效；PostgreSQL 的 `statement_timeout` 与只读事务生效，并核实 `postgres-execute-sql` 有无行数上限；DML / DDL 在四个工具上全部失败；网关按角色规则拒绝 | PostgreSQL 无法限行时，在 Toolbox 扩展 / 补丁与只读视图包装之间选择，报负责人 | pass：分层可行（Toolbox `--configs`、网关规则部署时追加）；超时与只读生效；会话变量限行会被查询自带的 LIMIT 绕过，负责人 2026-12-03 接受，不用包装模板工具（contracts/agent-data-tools.md §2） |
 | E8 | 审计同步 | 从日志后端取得网关审计行，并按 trace 幂等写入 OM `mcpExecution`；Toolbox 登记为 `mcpServer` | 退为只登记 Toolbox，写入改由网关日志导出（报负责人） | pass：6/6；映射按 OM 实际 schema 修正，日志 `body` 需解析 |
 
-**工期复估（实验后，2026-12-03，待负责人确认）**：
+**工期复估（实验后，2026-12-03，负责人 2026-12-03 确认）**：
 
 | 工作项 | 复估 | 与暂估相比 |
 | --- | --- | --- |
 | 实验 E1–E8 | 已完成（约 1 天） | 少 2–3 天 |
 | Omnigent 部署（托管沙箱、NetworkPolicy、两个镜像）、启动模块（含 runner 令牌）、中间件（含会话创建请求体检查、主机回调放行）、提供器与补丁 | 6–7 天 | 多 1 天 |
 | BFF 代理（含 Agent 列表过滤、剥离主机令牌头）、助手门面、主体令牌接口（改为 runner 令牌加 `/v1/me` 核验）、审计同步作业 | 5 天 | 持平到多 1 天 |
-| Toolbox 包装模板工具与分层部署、网关规则（含 OM 令牌透传）、Keycloak 客户端 | 2–3 天 | 多 0.5 天 |
+| Toolbox 分层部署（含 `list_objects` 移入测试环境配置）、网关规则（含 OM 令牌透传）、Keycloak 客户端 | 2–3 天 | 多 0.5 天 |
 | 前端：助手、工作台、新建对话、结果组件 | 5–6 天 | 持平 |
 | 模型接入实测（有 key 后补 E5） | 1 天 | 新增 |
 | 端到端测试与验收文档 | 2–3 天 | 持平 |
 
-合计约 **5 周**（落在原暂估 4.5–5 周的上沿），替代原 1.5 周暂估。前提：负责人确认 E7 的限行方式，并提供模型 key。
+合计约 **5 周**（落在原暂估 4.5–5 周的上沿），替代原 1.5 周暂估。限行方式已定（不用包装模板工具）；模型 key 由负责人提供后补测 E5。
