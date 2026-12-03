@@ -197,7 +197,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T077 [P] [US4] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_security_cluster.py`——engineer1 的会话 ID 由 admin1 经代理与助手接口访问（列表、读取、发送、流）全部拒绝；伪造 `X-Forwarded-Email` 无效；直接请求 Omnigent 的拒绝清单与分享接口返回 403；退出后旧 Cookie 的请求返回 401，进行中的 MCP 调用因主体令牌接口返回 401 而失败；在 Keycloak 中移除 engineer1 的某角色后，新委托令牌生效时网关按新角色拒绝（spec 边界情况「角色变更」）（FR-018、FR-021、FR-022、FR-023）
+- [X] T077 [P] [US4] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_security_cluster.py`——engineer1 的会话 ID 由 admin1 经代理与助手接口访问（列表、读取、发送、流）全部拒绝；伪造 `X-Forwarded-Email` 无效；直接请求 Omnigent 的拒绝清单与分享接口返回 403；退出后旧 Cookie 的请求返回 401，进行中的 MCP 调用因主体令牌接口返回 401 而失败；在 Keycloak 中移除 engineer1 的某角色后，新委托令牌生效时网关按新角色拒绝（spec 边界情况「角色变更」）（FR-018、FR-021、FR-022、FR-023）（DOKS 实测 7 项通过；首次运行发现 BFF 镜像缺少策略文件导致代理 500，已修复并加镜像内容测试）
 - [ ] T078 [P] [US4] 测试（Red）：`apps/web/src/__tests__/agent-auth-states.test.tsx`——收到 `auth.session_expired` 时显示「登录已过期」与「重新登录」，会话与消息保留；切换账号或退出时清空 agent 相关 react-query 缓存与助手状态（FR-015、FR-020）
 - [X] T079 [P] [US4] 测试（Red）：`services/bff/tests/integration/test_agent_audit_cluster.py`——每次 OM MCP 与 Toolbox 调用在网关访问日志中可按人、Agent、trace_id 查到（SC-006、FR-024）
 

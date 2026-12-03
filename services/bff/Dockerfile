@@ -30,8 +30,10 @@ RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app 
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY services/bff/migrations /app/migrations
+# 007：BFF 代理与 Omnigent 中间件共用的策略文件（contracts/agent/，安装后的包内没有仓库路径）
+COPY contracts/agent/omnigent-proxy-policy.yaml /app/contracts/agent/omnigent-proxy-policy.yaml
 ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    CTX_BFF_MIGRATIONS=/app/migrations
+    CTX_BFF_MIGRATIONS=/app/migrations CTX_AGENT_POLICY_PATH=/app/contracts/agent/omnigent-proxy-policy.yaml
 USER 10001:10001
 EXPOSE 8080
 CMD ["python", "-c", "from contexture_bff.main import run; run()"]
