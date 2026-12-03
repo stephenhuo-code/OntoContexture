@@ -9,7 +9,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/build/**",
       "third_party/**",
-      ".venv/**",
+      "**/.venv/**",
       "specs/**",
       ".specify/**",
       ".claude/**",

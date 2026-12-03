@@ -86,7 +86,10 @@ def _config_dir(temporary: Path) -> Path:
 @pytest.fixture(scope="module")
 def stack() -> Iterator[tuple[KeycloakEnv, Admin, str]]:
     if not IMAGE:
-        pytest.skip("未提供 CTX_OMNIGENT_SERVER_IMAGE（私有仓库镜像，由 make cloud-test 在集群工具箱中运行）")
+        pytest.skip(
+            "未提供 CTX_OMNIGENT_SERVER_IMAGE（私有仓库镜像，"
+            "由 make cloud-test 在集群工具箱中运行）"
+        )
     with keycloak() as env, TemporaryDirectory(prefix="ctx-omnigent-") as temporary:
         admin = Admin(env.base_url)
         admin.create_realm()
@@ -100,8 +103,9 @@ def stack() -> Iterator[tuple[KeycloakEnv, Admin, str]]:
             .with_env("POSTGRES_PASSWORD", "omnigent")
             .with_env("POSTGRES_DB", "omnigent")
             .waiting_for(
-                LogMessageWaitStrategy("database system is ready to accept connections")
-                .with_startup_timeout(120)
+                LogMessageWaitStrategy(
+                    "database system is ready to accept connections"
+                ).with_startup_timeout(120)
             )
         )
         with pg:
@@ -115,7 +119,7 @@ def stack() -> Iterator[tuple[KeycloakEnv, Admin, str]]:
             )
             for key, value in {
                 "DATABASE_URL": "postgresql+psycopg://omnigent:omnigent@pg:5432/omnigent",
-                "ARTIFACT_DIR": "/tmp/artifacts",
+                "ARTIFACT_DIR": "/tmp/artifacts",  # noqa: S108 - 容器内的临时工件目录
                 "OMNIGENT_CONFIG": "/etc/omnigent/config.yaml",
                 "OMNIGENT_SHARING_MODE": "off",
                 "OMNIGENT_PUBLIC_SHARING": "0",
@@ -274,9 +278,11 @@ def test_guard_denies_capabilities_not_enabled(stack: tuple[KeycloakEnv, Admin, 
     assert other.status_code == 403, other.text
     # WebSocket：拒绝清单中的隧道在握手阶段被拒
     ws_url = base.replace("http://", "ws://") + "/v1/hosts/h1/tunnel"
-    with pytest.raises(InvalidStatus) as denied:
-        with connect(ws_url, additional_headers={"Authorization": f"Bearer {token}"}):
-            pass
+    with (
+        pytest.raises(InvalidStatus) as denied,
+        connect(ws_url, additional_headers={"Authorization": f"Bearer {token}"}),
+    ):
+        pass
     assert denied.value.response.status_code == 403
 
 
@@ -287,7 +293,7 @@ def runner_token(sub: str, *, secret: str = RUNNER_SECRET) -> str:
 
 
 def test_runner_token_only_on_callback_paths(stack: tuple[KeycloakEnv, Admin, str]) -> None:
-    env, admin, base = stack
+    _, admin, base = stack
     sub = admin.user_id("user1")
     # 用户路径：runner 令牌不在回调清单内，中间件拒绝
     assert client(base, runner_token(sub)).get("/v1/hosts").status_code == 403
@@ -313,4 +319,3 @@ def test_single_user_mode_is_refused_at_startup(stack: tuple[KeycloakEnv, Admin,
         logs = wrapped.logs().decode(errors="replace")
     assert result["StatusCode"] != 0, logs
     assert "OMNIGENT_LOCAL_SINGLE_USER" in logs
-

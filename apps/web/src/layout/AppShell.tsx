@@ -43,7 +43,11 @@ export function AppShell({
           <main className="page-content">
             {/* 007：官方嵌入的工作台以绝对路径（basename 下）声明自身路由，须在根路由层级渲染，
                 否则嵌套 Routes 只匹配剩余路径、页面空白（DOKS e2e 实测） */}
-            {pathname.startsWith(WORKBENCH_BASE) ? <WorkbenchPage /> : <Outlet />}
+            {pathname.startsWith(WORKBENCH_BASE) ? (
+              <WorkbenchPage />
+            ) : (
+              <Outlet />
+            )}
           </main>
         </div>
       </div>
