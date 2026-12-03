@@ -75,13 +75,9 @@ make cloud-build TARGET=all            # bff / web 用当前工作区构建（we
 
 ## 5. 浏览器 e2e
 
-`tests/e2e/agent-*.spec.ts`（8 项）已编写。DOKS 运行中发现并修复了 3 个真实缺陷：
-工作台容器高度为 0（官方嵌入不可见）、工作台在嵌套路由下页面空白（嵌入以绝对路径声明路由）、服务端本轮失败时助手一直「处理中」。
-修复后最后一次运行受 L12 阻塞（集群容量耗尽，新会话无法启动），**e2e 尚未全部通过**；清理 runner 后须重跑：
-
-```bash
-pnpm exec playwright test -c tests/e2e/playwright.config.ts tests/e2e/agent-*.spec.ts
-```
+`tests/e2e/agent-*.spec.ts` 共 8 项在 DOKS 真实环境（真实模型）全部通过：新建对话 → 工作台；US1 资产提问（1280 / 768 / 390 px）；
+T085 计时（发送后 2 秒内出现处理中，runner 就绪后单资产提问 30 秒内完成）；US3 统计出表格与写请求不执行；US2 在工作台继续后返回资产页状态保留。
+运行中发现并修复的真实缺陷：工作台容器高度为 0、工作台在嵌套路由下空白、服务端本轮失败时助手一直「处理中」、runner 不回收（L12）。
 
 ## 6. 费用与收尾（T100）
 

@@ -24,11 +24,14 @@ test("US2：在工作台继续同一会话，返回后资产页状态保留", as
   await expect(workbench.getByText("[页面上下文] 数据表", { exact: false })).toBeVisible({ timeout: 3 * 60_000 });
   await workbench.getByRole("textbox").last().fill("请再列出字段名");
   await workbench.getByRole("textbox").last().press("Enter");
-  await page.goBack();
-  await page.goBack();
+  // 经一级导航返回资产页（工作台内的会话导航会增加历史记录）
+  await page.getByRole("navigation", { name: "一级导航" }).getByRole("link", { name: "资产" }).click();
   await expect(page.getByRole("searchbox", { name: "搜索数据资产" })).toHaveValue("work_order");
-  await page.getByRole("button", { name: "页面助手" }).click();
+  // 助手打开状态随页面状态保留；未打开时再打开
+  const assistant = page.getByRole("complementary", { name: "页面助手" });
+  if (!(await assistant.isVisible()))
+    await page.getByRole("button", { name: "页面助手", exact: true }).click();
   await expect(
-    page.getByRole("complementary", { name: "页面助手" }).getByText("请再列出字段名"),
+    assistant.getByText("请再列出字段名"),
   ).toBeVisible({ timeout: 3 * 60_000 });
 });

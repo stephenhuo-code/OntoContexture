@@ -131,7 +131,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T053 [US1] 实现 `apps/web/src/features/agent/AssistantPanel.tsx`、`ContextAttach.tsx`、`MessageList.tsx`、`ToolCallBlock.tsx`、`SourceList.tsx`、`agent.css`（样式沿用 `@contexture/ui` 与生产外壳，不复用原型代码）
 - [X] T054 [US1] 修改资产页：`apps/web/src/features/assets/SummaryPanel.tsx` 增加「就此资产提问」，页头增加「页面助手」开关，`AssetsWorkspace.tsx` 中助手与摘要面板互斥布局
 - [X] T055 [US1] 选中项提升：`apps/web/src/features/assets/criteria.tsx` 增加 `selected`（实体类型 + FQN），`ExploreView.tsx` 改用它（为 US2 的返回保留状态打基础）；补充 `assets-criteria.test.tsx` 断言（条件与选中项提升到受保护外壳内，去工作台再返回时保留；已选中且仍在结果中的不重置）
-- [ ] T056 [US1] e2e：`tests/e2e/agent-assistant.spec.ts`（engineer1 登录 → 选中表 → 就此资产提问 → 回答出现且来源 FQN 正确；1280 / 768 / 390 视口）（已编写；DOKS 运行受阻：测试会话的 runner Pod 不回收导致集群容量耗尽，新会话沙箱 300 秒内无法启动，待负责人决定清理方式后重跑）
+- [X] T056 [US1] e2e：`tests/e2e/agent-assistant.spec.ts`（engineer1 登录 → 选中表 → 就此资产提问 → 回答出现且来源 FQN 正确；1280 / 768 / 390 视口）（DOKS 真实环境通过）
 
 **Checkpoint**：联动演示门槛的前半段（资产 → 带上下文提问 → 真实回答与来源）可独立演示。
 
@@ -155,7 +155,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T061 [US2] 嵌入产物接入：`apps/web/vite.config.ts` 与 `apps/web/src/features/agent/omnigent-embed.ts`（动态 import `vendor/omnigent-embed/`，共享 React 18.3.1 / Router 7.18.2，依据 004 evidence）；`deploy/charts/web` 镜像构建前执行 `third_party/omnigent/build/build-embed.sh`；v0.24.0 的嵌入产物依赖 React Router 7.18.4，宿主由 7.18.2 对齐（实现：Web 镜像 omnigent-embed 阶段从锁定源码构建，含上游 pnpm patches；DOKS 部署后 bundle 含官方嵌入分块，未走缺失替身）
 - [X] T062 [US2] 实现 `apps/web/src/pages/WorkbenchPage.tsx` 与路由（`apps/web/src/App.tsx`：`/agents`、`/agents/workbench/*`），`layout/navigation.ts` 中「Agent 工作台」改为开放，工作台页收起二级栏
 - [X] T063 [US2] 助手头部「新会话」「历史会话」「在工作台继续」：`apps/web/src/features/agent/AssistantHeader.tsx`、`SessionHistory.tsx`
-- [ ] T064 [US2] e2e：`tests/e2e/agent-workbench.spec.ts`（助手 → 在工作台继续 → 追问 → 返回资产页 → 状态保留 → 打开助手看到追问）（已编写；DOKS 运行受阻：测试会话的 runner Pod 不回收导致集群容量耗尽，新会话沙箱 300 秒内无法启动，待负责人决定清理方式后重跑）
+- [X] T064 [US2] e2e：`tests/e2e/agent-workbench.spec.ts`（助手 → 在工作台继续 → 追问 → 返回资产页 → 状态保留 → 打开助手看到追问）（DOKS 真实环境通过）
 
 **Checkpoint**：联动演示门槛完整可演示（SC-001）。
 
@@ -183,7 +183,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T073 [US3] 网关规则：T005 确认的规则分两层写入——平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则写入 `deploy/components/ai-gateway/config/config.yaml`；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则写入 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵测试放在 `testdata/tests/cluster/`；E7 实测：规则用 `mcp.tool.target` 与 `mcp.tool.name` 判断，OM 后端配置 `backendAuth: passthrough`
 - [X] T074 [US3] 结果适配：`apps/web/src/features/agent/results/adapters.ts`（工具名 → 结果类型：Toolbox → table，OM `get_entity_details` → table，`get_entity_lineage` → lineage，其他 → unknown）与 `results/ResultTable.tsx`
 - [X] T075 [US3] 审计同步作业：`services/bff/src/contexture_bff/jobs/audit_sync.py`（登记 Toolbox 为 `mcpService` / `mcpServer`，网关审计 → `mcpExecution`）；`deploy/charts/bff/templates/audit-sync-cronjob.yaml`（每分钟运行）；OM 专用服务账号及仅含 mcpExecution Create、mcpServer Create / Edit 的角色，配置写入 `deploy/components/openmetadata/`；E8 实测：先解析 OpenSearch 中的 `body`；映射按 contracts/audit-to-om.md §2 修订后的 OM 实际 schema（DOKS 实测：一次 Agent 取数约 90 秒内按 trace 写入 OM 且只有 1 条；偏差：以 OM 机器人令牌写入，专用最小权限账号待后续，记入 acceptance.md）
-- [ ] T076 [US3] e2e：`tests/e2e/agent-data.spec.ts`（统计问题出表格、截断提示、无权限提示、写请求被拒）（已编写；DOKS 运行受阻：测试会话的 runner Pod 不回收导致集群容量耗尽，新会话沙箱 300 秒内无法启动，待负责人决定清理方式后重跑）
+- [X] T076 [US3] e2e：`tests/e2e/agent-data.spec.ts`（统计问题出表格、截断提示、无权限提示、写请求被拒）（DOKS 真实环境通过）
 
 **Checkpoint**：Agent 可按角色查数，审计在网关与 OM 都能查到。
 
@@ -219,7 +219,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T082 [P] [US5] 测试（Red）：`apps/web/src/__tests__/agent-recovery.test.tsx`——停止后保留已生成内容并标注「已停止生成」，进行中工具标为已取消；断线时显示「连接中断，正在重连」并禁止发送；恢复时先订阅流再读快照，按条目 ID 去重，同一消息只显示一次；`agent.unavailable` 显示错误码、请求编号与「重试」；工具失败时不显示基于该资产的回答（FR-010、FR-014、FR-025）
 - [X] T083 [P] [US5] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_recovery_cluster.py`——生成中 interrupt 后服务端会话停止该轮；在两个连接中对同一会话发送消息后，另一连接经快照恢复且不重复（spec US5 场景 5）；停掉 Omnigent 时助手接口返回 502 `agent.unavailable`
 - [X] T084 [US5] 实现 `apps/web/src/features/agent/useSessionStream.ts`（订阅、快照、去重、重连退避）、停止按钮与错误状态组件 `AgentErrorBanner.tsx`；BFF `POST …/interrupt` 在 `api/assistant.py` 中实现（实现在 useAgentSession.ts：流事件触发重读快照，断线显示重连并禁止发送，恢复后补齐；未另建 useSessionStream.ts）
-- [ ] T085 [US5] 性能测量：在 `tests/e2e/agent-assistant.spec.ts` 中加入计时断言（发送后 2 秒内出现处理中反馈；单资产元数据提问 30 秒内完成；断网恢复 30 秒内补齐），首个会话的沙箱冷启动按 E3 结论单独记录（SC-002、SC-004）（已编写；DOKS 运行受阻：测试会话的 runner Pod 不回收导致集群容量耗尽，新会话沙箱 300 秒内无法启动，待负责人决定清理方式后重跑）
+- [X] T085 [US5] 性能测量：在 `tests/e2e/agent-assistant.spec.ts` 中加入计时断言（发送后 2 秒内出现处理中反馈；单资产元数据提问 30 秒内完成；断网恢复 30 秒内补齐），首个会话的沙箱冷启动按 E3 结论单独记录（SC-002、SC-004）（DOKS 真实环境通过）
 
 ---
 
@@ -232,7 +232,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T086 [P] [US6] 测试（Red）：`apps/web/src/__tests__/agent-newchat.test.tsx`——「新建对话」页有问题输入、Agent 选择（只有默认 Agent，D2）、「开始对话」；开始后跳转 `/agents/workbench/c/{id}` 且首条消息为输入内容；最近对话按更新时间列出自己的会话；加载中、空状态、失败（错误码、请求编号、重试）（FR-003）
 - [X] T087 [P] [US6] 更新 `apps/web/src/__tests__/navigation.test.tsx` 与 `shell-pages.test.tsx`：「新建对话」「Agent 工作台」不再是未开放状态
 - [X] T088 [US6] 实现 `apps/web/src/pages/NewChatPage.tsx` 与路由 `/agents/new`；`layout/navigation.ts` 中「新建对话」改为开放
-- [ ] T089 [US6] e2e：`tests/e2e/agent-newchat.spec.ts`（发起 → 工作台打开；工作台中新建项目并把会话归入项目）（已编写；DOKS 运行受阻：测试会话的 runner Pod 不回收导致集群容量耗尽，新会话沙箱 300 秒内无法启动，待负责人决定清理方式后重跑）
+- [X] T089 [US6] e2e：`tests/e2e/agent-newchat.spec.ts`（发起 → 工作台打开；工作台中新建项目并把会话归入项目）（DOKS 真实环境通过）
 
 ---
 
