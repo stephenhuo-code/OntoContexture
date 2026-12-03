@@ -146,14 +146,14 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 ### Tests for User Story 2 ⚠️
 
 - [X] T057 [P] [US2] 测试（Red）：`services/bff/tests/unit/test_agent_proxy.py`——按 `contracts/agent/omnigent-proxy-policy.yaml` 数据驱动：白名单通过并注入交换后的令牌；拒绝清单与未列出的路径返回 403 `agent.capability_not_enabled`；剥离 `Authorization`、`Cookie`、`X-Forwarded-*` 等头；会话创建请求体只保留 `agent_id` / `title` 并强制托管沙箱；`events` 只允许 message / interrupt；SSE 流式透传与取消；WebSocket 握手校验 Origin 与会话，令牌不进 URL；E3 / E6 实测补充：剥离 `X-Omnigent-Host-Token`；`GET /v1/agents` 响应只保留默认 Agent
-- [ ] T058 [P] [US2] 测试（Red）：`apps/web/src/__tests__/agent-workbench.test.tsx`——`/agents/workbench` 懒加载挂载 `OmnigentApp`（`basename`、`fetcher` 与 `resolveWebSocketUrl` 指向 `/bff/v1/agent/omnigent`）；织境二级栏收起（D1）；助手「在工作台继续」跳到 `/agents/workbench/c/{id}`；「历史会话」列出自己的会话并切换；「新会话」创建后工作台可见；从工作台点一级导航「资产」返回后搜索词、筛选与选中项保留（FR-002、FR-009、FR-013）
+- [X] T058 [P] [US2] 测试（Red）：`apps/web/src/__tests__/agent-workbench.test.tsx`——`/agents/workbench` 懒加载挂载 `OmnigentApp`（`basename`、`fetcher` 与 `resolveWebSocketUrl` 指向 `/bff/v1/agent/omnigent`）；织境二级栏收起（D1）；助手「在工作台继续」跳到 `/agents/workbench/c/{id}`；「历史会话」列出自己的会话并切换；「新会话」创建后工作台可见；从工作台点一级导航「资产」返回后搜索词、筛选与选中项保留（FR-002、FR-009、FR-013）
 - [ ] T059 [P] [US2] 集成测试（cluster，Red）：`services/bff/tests/integration/test_same_session_cluster.py`——助手发送 2 条消息后，经代理读取同一会话 items 条数与内容一致；经代理在工作台追问后，助手 items 包含该消息且无重复（往返 10 次，SC-003）；工作台中用户消息带 `[页面上下文]` 前缀（FR-012）
 
 ### Implementation for User Story 2
 
 - [X] T060 [US2] 实现 `services/bff/src/contexture_bff/proxy_policy.py`（读取共享策略文件）与 `services/bff/src/contexture_bff/api/agent_proxy.py`（HTTP / SSE / WebSocket 反向代理、请求体裁剪、头剥离、令牌注入、traceparent），在 `main.py` 注册；`deploy/charts/bff` 的 HTTPRoute 允许 WebSocket 升级
 - [ ] T061 [US2] 嵌入产物接入：`apps/web/vite.config.ts` 与 `apps/web/src/features/agent/omnigent-embed.ts`（动态 import `vendor/omnigent-embed/`，共享 React 18.3.1 / Router 7.18.2，依据 004 evidence）；`deploy/charts/web` 镜像构建前执行 `third_party/omnigent/build/build-embed.sh`；v0.24.0 的嵌入产物依赖 React Router 7.18.4，宿主由 7.18.2 对齐
-- [ ] T062 [US2] 实现 `apps/web/src/pages/WorkbenchPage.tsx` 与路由（`apps/web/src/App.tsx`：`/agents`、`/agents/workbench/*`），`layout/navigation.ts` 中「Agent 工作台」改为开放，工作台页收起二级栏
+- [X] T062 [US2] 实现 `apps/web/src/pages/WorkbenchPage.tsx` 与路由（`apps/web/src/App.tsx`：`/agents`、`/agents/workbench/*`），`layout/navigation.ts` 中「Agent 工作台」改为开放，工作台页收起二级栏
 - [ ] T063 [US2] 助手头部「新会话」「历史会话」「在工作台继续」：`apps/web/src/features/agent/AssistantHeader.tsx`、`SessionHistory.tsx`
 - [ ] T064 [US2] e2e：`tests/e2e/agent-workbench.spec.ts`（助手 → 在工作台继续 → 追问 → 返回资产页 → 状态保留 → 打开助手看到追问）
 
@@ -229,9 +229,9 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 **Independent Test**：spec US6；quickstart 场景 11。
 
-- [ ] T086 [P] [US6] 测试（Red）：`apps/web/src/__tests__/agent-newchat.test.tsx`——「新建对话」页有问题输入、Agent 选择（只有默认 Agent，D2）、「开始对话」；开始后跳转 `/agents/workbench/c/{id}` 且首条消息为输入内容；最近对话按更新时间列出自己的会话；加载中、空状态、失败（错误码、请求编号、重试）（FR-003）
-- [ ] T087 [P] [US6] 更新 `apps/web/src/__tests__/navigation.test.tsx` 与 `shell-pages.test.tsx`：「新建对话」「Agent 工作台」不再是未开放状态
-- [ ] T088 [US6] 实现 `apps/web/src/pages/NewChatPage.tsx` 与路由 `/agents/new`；`layout/navigation.ts` 中「新建对话」改为开放
+- [X] T086 [P] [US6] 测试（Red）：`apps/web/src/__tests__/agent-newchat.test.tsx`——「新建对话」页有问题输入、Agent 选择（只有默认 Agent，D2）、「开始对话」；开始后跳转 `/agents/workbench/c/{id}` 且首条消息为输入内容；最近对话按更新时间列出自己的会话；加载中、空状态、失败（错误码、请求编号、重试）（FR-003）
+- [X] T087 [P] [US6] 更新 `apps/web/src/__tests__/navigation.test.tsx` 与 `shell-pages.test.tsx`：「新建对话」「Agent 工作台」不再是未开放状态
+- [X] T088 [US6] 实现 `apps/web/src/pages/NewChatPage.tsx` 与路由 `/agents/new`；`layout/navigation.ts` 中「新建对话」改为开放
 - [ ] T089 [US6] e2e：`tests/e2e/agent-newchat.spec.ts`（发起 → 工作台打开；工作台中新建项目并把会话归入项目）
 
 ---

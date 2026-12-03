@@ -5,6 +5,11 @@
 **/.pytest_cache
 .ruff_cache
 third_party
+# 007：Web 镜像从锁定源码构建 Omnigent 官方嵌入产物（apps/web/Dockerfile 的 omnigent-embed 阶段）
+!third_party/omnigent/src/package.json
+!third_party/omnigent/src/pnpm-lock.yaml
+!third_party/omnigent/src/pnpm-workspace.yaml
+!third_party/omnigent/src/web
 docs
 specs
 .env.local

@@ -11,6 +11,8 @@ import { AssetsCriteriaProvider } from "./features/assets/criteria";
 import { AssistantProvider } from "./features/agent/AssistantContext";
 import { LegacySourcesRedirect } from "./features/assets/LegacySourcesRedirect";
 import { NotOpenPage } from "./pages/NotOpenPage";
+import { NewChatPage } from "./pages/NewChatPage";
+import { WorkbenchPage } from "./pages/WorkbenchPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { lazy, Suspense, useState } from "react";
 import { PageState } from "@contexture/ui";
@@ -46,9 +48,14 @@ export function App() {
         <Route path="/home" element={<HomePage />} />
         <Route path="/assets/*" element={<AssetsWorkspace />} />
         <Route path="/sources/*" element={<LegacySourcesRedirect />} />
-        {["/agents", "/agents/new", "/approvals"].map((path) => (
-          <Route key={path} path={path} element={<NotOpenPage />} />
-        ))}
+        {/* 007：Agent 工作台（官方嵌入）与新建对话（FR-001～FR-003） */}
+        <Route
+          path="/agents"
+          element={<Navigate to="/agents/workbench" replace />}
+        />
+        <Route path="/agents/workbench/*" element={<WorkbenchPage />} />
+        <Route path="/agents/new" element={<NewChatPage />} />
+        <Route path="/approvals" element={<NotOpenPage />} />
         <Route path="/objects/:typeKey" element={<ObjectsPage />} />
         {UiExamplesPage && (
           <Route

@@ -35,7 +35,7 @@ export const primaryRoutes: readonly RouteEntry[] = [
     path: "/agents/new",
     module: "agent",
     secondaryItems: [],
-    availability: "not_open",
+    availability: "shell",
     isAction: true,
   },
   {
@@ -63,7 +63,7 @@ export const primaryRoutes: readonly RouteEntry[] = [
     path: "/agents",
     module: "agent",
     secondaryItems: [],
-    availability: "not_open",
+    availability: "shell",
     isAction: false,
   },
 ];
@@ -75,7 +75,12 @@ export function routePresentation(
 ) {
   path = path.replace(/\/+$/, "") || "/";
   // 006：/assets 下的探索、数据源管理与资产详情同属「数据资产」页面
-  const base = path.startsWith("/assets/") ? "/assets" : path;
+  const base = path.startsWith("/assets/")
+    ? "/assets"
+    : // 007：工作台内的会话与设置路径同属「Agent 工作台」
+      path.startsWith("/agents/workbench")
+      ? "/agents"
+      : path;
   const primary = primaryRoutes.find(
     (r) => r.path === base || r.secondaryItems.some((s) => s.path === base),
   );

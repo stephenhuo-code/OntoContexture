@@ -21,10 +21,21 @@ COPY apps/web apps/web
 EXPOSE 8080
 CMD ["pnpm", "--filter", "@contexture/web", "exec", "vite", "--host", "0.0.0.0", "--port", "8080", "--strictPort"]
 
+# 007 T061：Omnigent 官方嵌入产物（OmnigentApp），从锁定的发布分支源码构建（third_party/omnigent/build/build-embed.sh 同步）
+FROM node:22.23.4-alpine AS omnigent-embed
+RUN apk upgrade --no-cache && corepack enable
+WORKDIR /omni
+COPY third_party/omnigent/src/package.json third_party/omnigent/src/pnpm-lock.yaml third_party/omnigent/src/pnpm-workspace.yaml ./
+COPY third_party/omnigent/src/web/package.json web/package.json
+RUN pnpm install --frozen-lockfile --filter web
+COPY third_party/omnigent/src/web web
+RUN pnpm --dir web build:embed
+
 FROM frontend-dependencies AS build
 COPY packages/ts-api packages/ts-api
 COPY packages/ui packages/ui
 COPY apps/web apps/web
+COPY --from=omnigent-embed /omni/web/dist-embed apps/web/vendor/omnigent-embed
 RUN pnpm --filter @contexture/web build
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine
