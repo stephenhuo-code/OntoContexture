@@ -1,0 +1,19 @@
+{
+  "type": "metric_diff",
+  "left_label": "MES 口径（样例）",
+  "right_label": "数仓口径（样例）",
+  "items": [
+    {
+      "aspect": "统计对象",
+      "left": "已报工工序",
+      "right": "已入库工单",
+      "differs": true
+    },
+    {
+      "aspect": "时间",
+      "left": "报工时间",
+      "right": "报工时间",
+      "differs": false
+    }
+  ]
+}

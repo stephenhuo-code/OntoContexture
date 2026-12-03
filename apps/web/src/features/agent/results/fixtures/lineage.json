@@ -1,0 +1,33 @@
+{
+  "type": "lineage",
+  "center": "devtest-mes.default.mes.work_order",
+  "nodes": [
+    {
+      "fqn": "devtest-mes.default.mes.work_order",
+      "entity_type": "table",
+      "display_name": "生产工单（样例）"
+    },
+    {
+      "fqn": "devtest-mes.default.mes.operation_report",
+      "entity_type": "table",
+      "display_name": "工序报工（样例）"
+    },
+    {
+      "fqn": "devtest-dw.default.mock_dw.dws_wo_daily",
+      "entity_type": "table",
+      "display_name": "工单日汇总（样例）"
+    }
+  ],
+  "edges": [
+    {
+      "from": "devtest-mes.default.mes.operation_report",
+      "to": "devtest-mes.default.mes.work_order"
+    },
+    {
+      "from": "devtest-mes.default.mes.work_order",
+      "to": "devtest-dw.default.mock_dw.dws_wo_daily"
+    }
+  ],
+  "upstream_depth": 1,
+  "downstream_depth": 1
+}

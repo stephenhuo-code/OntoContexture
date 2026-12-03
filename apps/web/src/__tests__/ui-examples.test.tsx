@@ -92,3 +92,16 @@ it("开发示例仍然要求真实身份边界", async () => {
     screen.queryByText("演示数据，仅用于开发验收"),
   ).not.toBeInTheDocument();
 });
+
+it("007：结果组件样例只用夹具并标注样例", async () => {
+  stubIdentity();
+  await openShell("/__dev/ui");
+  const region = within(
+    await screen.findByRole("region", { name: "结果组件样例" }),
+  );
+  expect(
+    region.getByText("以下内容均为测试夹具样例，不是真实数据。"),
+  ).toBeVisible();
+  expect(region.getByRole("figure", { name: "血缘" })).toBeVisible();
+  expect(region.getByRole("figure", { name: "口径差异" })).toBeVisible();
+});

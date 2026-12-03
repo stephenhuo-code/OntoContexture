@@ -1,0 +1,10 @@
+{
+  "type": "object_card",
+  "object_type": "设备（样例）",
+  "id": "CNC-01",
+  "fields": [
+    { "label": "名称", "value": "数控车床 1 号（样例）" },
+    { "label": "所在产线", "value": "L1（样例）" }
+  ],
+  "link": null
+}
