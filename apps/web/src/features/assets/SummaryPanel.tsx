@@ -77,9 +77,12 @@ function Columns({ columns }: { columns: SummaryColumn[] }) {
 export function SummaryPanel({
   hit,
   onClose,
+  onAsk,
 }: {
   hit: SearchHit;
   onClose: () => void;
+  /** 007：「就此资产提问」——打开页面助手并附带该资产（FR-001） */
+  onAsk?: () => void;
 }) {
   const summary = useSummary(hit.ref.entityType, hit.ref.fqn);
   const [tab, setTab] = useState<"overview" | "schema">("overview");
@@ -115,14 +118,21 @@ export function SummaryPanel({
           </h3>
           <small className="asset-summary__fqn">{hit.ref.fqn}</small>
         </div>
-        <button
-          type="button"
-          className="link-button"
-          aria-label="关闭摘要"
-          onClick={onClose}
-        >
-          ✕
-        </button>
+        <div className="asset-summary__actions">
+          {onAsk && (
+            <button type="button" className="link-button" onClick={onAsk}>
+              就此资产提问
+            </button>
+          )}
+          <button
+            type="button"
+            className="link-button"
+            aria-label="关闭摘要"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
       </header>
       <div role="tablist" className="asset-summary__tabs">
         <button

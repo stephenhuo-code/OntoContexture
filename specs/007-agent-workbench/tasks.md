@@ -120,17 +120,17 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 ### Tests for User Story 1 ⚠️
 
 - [X] T047 [P] [US1] 测试（Red）：`services/bff/tests/unit/test_assistant_api.py`——`POST /bff/v1/assistant/sessions`、`POST …/messages`（带 / 不带 context，按 T044 拼装正文）、`GET …/items`（返回 `page_context` 与 `user_text`）、`GET …/stream`；未登录返回 401；`require_web_context` 生效（FR-004、FR-006、FR-007）
-- [ ] T048 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-assistant.test.tsx`——顶栏「页面助手」开关与摘要面板「就此资产提问」打开侧栏，助手打开时替代摘要面板位置；输入区「发送时附带：〈类型〉〈名称〉〈FQN〉」可移除和恢复；未选中资产时提示不附带；用户消息显示发送时上下文；切换资产后历史消息不变；Enter 发送、Shift+Enter 换行（spec 界面基线第 2–3 条、FR-001、FR-006、FR-007）
-- [ ] T049 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-tool-sources.test.tsx`——工具调用块显示名称、状态（进行中 / 完成 / 失败 / 已取消）、参数与调用身份；来源区按工具调用推导资产名、FQN、读取时间，点击跳转 `/assets` 并选中（FR-008）
+- [X] T048 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-assistant.test.tsx`——顶栏「页面助手」开关与摘要面板「就此资产提问」打开侧栏，助手打开时替代摘要面板位置；输入区「发送时附带：〈类型〉〈名称〉〈FQN〉」可移除和恢复；未选中资产时提示不附带；用户消息显示发送时上下文；切换资产后历史消息不变；Enter 发送、Shift+Enter 换行（spec 界面基线第 2–3 条、FR-001、FR-006、FR-007）
+- [X] T049 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-tool-sources.test.tsx`——工具调用块显示名称、状态（进行中 / 完成 / 失败 / 已取消）、参数与调用身份；来源区按工具调用推导资产名、FQN、读取时间，点击跳转 `/assets` 并选中（FR-008）
 - [X] T050 [P] [US1] 集成测试（cluster，Red）：`services/bff/tests/integration/test_assistant_om_cluster.py`——以 engineer1 就一张 OM 表提问，回答中的字段与 OM `GET /api/v1/tables/name/{fqn}` 一致，items 中有 OM MCP `get_entity_details` 调用且参数为该 FQN；修改该表描述后再问，回答随之变化（SC-001）；就一个在 OM 中有血缘的资产提问，items 中有 `get_entity_lineage` 调用，结果适配为血缘子图且节点与 OM `GET /api/v1/lineage/{entity}/name/{fqn}` 一致（SC-007）（DOKS 实测：字段回答与 OM 一致通过；「修改描述后回答随之变化」失败——OM 2.0.3 内置 MCP 修改后 ≥5 分钟仍返回旧值，标为 xfail(strict) 并记入已知限制；环境中无带血缘的表，血缘用例跳过）
 
 ### Implementation for User Story 1
 
 - [X] T051 [US1] 实现 `services/bff/src/contexture_bff/api/assistant.py`（会话创建 / 列表 / items / messages / stream），在 `main.py` 注册路由
-- [ ] T052 [P] [US1] 实现 API 层 `apps/web/src/features/agent/api.ts` 与 `queries.ts`（基于 `packages/ts-api`，SSE 用 `EventSource` 走同源 Cookie）
-- [ ] T053 [US1] 实现 `apps/web/src/features/agent/AssistantPanel.tsx`、`ContextAttach.tsx`、`MessageList.tsx`、`ToolCallBlock.tsx`、`SourceList.tsx`、`agent.css`（样式沿用 `@contexture/ui` 与生产外壳，不复用原型代码）
-- [ ] T054 [US1] 修改资产页：`apps/web/src/features/assets/SummaryPanel.tsx` 增加「就此资产提问」，页头增加「页面助手」开关，`AssetsWorkspace.tsx` 中助手与摘要面板互斥布局
-- [ ] T055 [US1] 选中项提升：`apps/web/src/features/assets/criteria.tsx` 增加 `selected`（实体类型 + FQN），`ExploreView.tsx` 改用它（为 US2 的返回保留状态打基础）；补充 `assets-criteria.test.tsx` 断言
+- [X] T052 [P] [US1] 实现 API 层 `apps/web/src/features/agent/api.ts` 与 `queries.ts`（基于 `packages/ts-api`，SSE 用 `EventSource` 走同源 Cookie）（实现：SSE 事件只用来触发重读快照，按条目 ID 天然去重；生成中以轮询兜底）
+- [X] T053 [US1] 实现 `apps/web/src/features/agent/AssistantPanel.tsx`、`ContextAttach.tsx`、`MessageList.tsx`、`ToolCallBlock.tsx`、`SourceList.tsx`、`agent.css`（样式沿用 `@contexture/ui` 与生产外壳，不复用原型代码）
+- [X] T054 [US1] 修改资产页：`apps/web/src/features/assets/SummaryPanel.tsx` 增加「就此资产提问」，页头增加「页面助手」开关，`AssetsWorkspace.tsx` 中助手与摘要面板互斥布局
+- [X] T055 [US1] 选中项提升：`apps/web/src/features/assets/criteria.tsx` 增加 `selected`（实体类型 + FQN），`ExploreView.tsx` 改用它（为 US2 的返回保留状态打基础）；补充 `assets-criteria.test.tsx` 断言（条件与选中项提升到受保护外壳内，去工作台再返回时保留；已选中且仍在结果中的不重置）
 - [ ] T056 [US1] e2e：`tests/e2e/agent-assistant.spec.ts`（engineer1 登录 → 选中表 → 就此资产提问 → 回答出现且来源 FQN 正确；1280 / 768 / 390 视口）
 
 **Checkpoint**：联动演示门槛的前半段（资产 → 带上下文提问 → 真实回答与来源）可独立演示。

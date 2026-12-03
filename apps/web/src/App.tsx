@@ -7,6 +7,8 @@ import { HomePage } from "./pages/HomePage";
 import { LoginFailurePage } from "./pages/LoginFailurePage";
 import { ObjectsPage } from "./pages/ObjectsPage";
 import { AssetsWorkspace } from "./features/assets/AssetsWorkspace";
+import { AssetsCriteriaProvider } from "./features/assets/criteria";
+import { AssistantProvider } from "./features/agent/AssistantContext";
 import { LegacySourcesRedirect } from "./features/assets/LegacySourcesRedirect";
 import { NotOpenPage } from "./pages/NotOpenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -22,10 +24,15 @@ function ProtectedShell() {
   return (
     <SessionProvider>
       <SessionBoundary>
-        <AppShell
-          secondaryOpen={secondaryOpen}
-          toggleSecondary={() => setSecondaryOpen((open) => !open)}
-        />
+        {/* 007：资产页条件与页面助手状态放在外壳内，跨页面保留、随登录用户重建（FR-013、FR-015） */}
+        <AssetsCriteriaProvider>
+          <AssistantProvider>
+            <AppShell
+              secondaryOpen={secondaryOpen}
+              toggleSecondary={() => setSecondaryOpen((open) => !open)}
+            />
+          </AssistantProvider>
+        </AssetsCriteriaProvider>
       </SessionBoundary>
     </SessionProvider>
   );

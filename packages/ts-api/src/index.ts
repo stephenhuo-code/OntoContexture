@@ -49,6 +49,13 @@ export type AssetSummary = components["schemas"]["AssetSummary"];
 export type GlossaryTermDetail = components["schemas"]["GlossaryTermDetail"];
 export type TagDetail = components["schemas"]["TagDetail"];
 
+// 007 Agent 工作台与页面助手
+export type PageContext = components["schemas"]["PageContext"];
+export type MessageInput = components["schemas"]["MessageInput"];
+export type MessageAccepted = components["schemas"]["MessageAccepted"];
+export type AssistantSession = components["schemas"]["AssistantSession"];
+export type SessionItem = components["schemas"]["SessionItem"];
+
 /** 统一错误格式（contracts/schemas/error.json） */
 export interface ApiError {
   code: string;

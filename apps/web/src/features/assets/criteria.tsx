@@ -3,6 +3,7 @@ import {
   useContext,
   useMemo,
   useReducer,
+  useState,
   type Dispatch,
   type ReactNode,
 } from "react";
@@ -11,6 +12,7 @@ import type {
   EntityType,
   FacetDimension,
   SearchCriteria,
+  SearchHit,
 } from "@contexture/ts-api";
 
 /**
@@ -181,6 +183,9 @@ export function toRequest(c: Criteria): SearchCriteria {
 const Ctx = createContext<{
   criteria: Criteria;
   dispatch: Dispatch<CriteriaAction>;
+  /** 007 T055：选中资产与搜索条件一起保留（去工作台后返回仍在，FR-013） */
+  selected: SearchHit | null;
+  setSelected: (hit: SearchHit | null) => void;
 } | null>(null);
 
 export function AssetsCriteriaProvider({ children }: { children: ReactNode }) {
@@ -191,7 +196,11 @@ export function AssetsCriteriaProvider({ children }: { children: ReactNode }) {
 
 function Provider({ children }: { children: ReactNode }) {
   const [criteria, dispatch] = useReducer(criteriaReducer, initialCriteria);
-  const value = useMemo(() => ({ criteria, dispatch }), [criteria]);
+  const [selected, setSelected] = useState<SearchHit | null>(null);
+  const value = useMemo(
+    () => ({ criteria, dispatch, selected, setSelected }),
+    [criteria, selected],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

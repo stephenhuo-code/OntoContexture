@@ -1,0 +1,133 @@
+/* 007 页面助手：沿用 @contexture/ui 与生产外壳的变量，不复用原型样式 */
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  max-width: 420px;
+  border-left: 1px solid var(--ctx-border, #e5e7eb);
+  background: var(--ctx-surface, #fff);
+}
+.agent-panel__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--ctx-border, #e5e7eb);
+}
+.agent-panel__head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.agent-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+.agent-panel__body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px;
+}
+.agent-panel__input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-top: 1px solid var(--ctx-border, #e5e7eb);
+}
+.agent-panel__input textarea {
+  width: 100%;
+  resize: vertical;
+}
+.agent-panel__note {
+  color: var(--ctx-muted, #6b7280);
+}
+.agent-banner {
+  margin: 0;
+  padding: 8px 12px;
+}
+.agent-banner--error {
+  background: var(--ctx-danger-bg, #fef2f2);
+  color: var(--ctx-danger, #b91c1c);
+}
+.agent-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agent-msg {
+  padding: 8px 10px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+.agent-msg--user {
+  background: var(--ctx-accent-bg, #eff6ff);
+}
+.agent-msg--user p {
+  margin: 4px 0 0;
+}
+.agent-msg--error {
+  background: var(--ctx-danger-bg, #fef2f2);
+}
+.agent-msg__context {
+  color: var(--ctx-muted, #6b7280);
+}
+.agent-tool {
+  margin: 6px 0;
+  border: 1px solid var(--ctx-border, #e5e7eb);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.agent-tool summary {
+  display: flex;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.agent-tool pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.agent-tool--failed .agent-tool__status {
+  color: var(--ctx-danger, #b91c1c);
+}
+.agent-tool--cancelled .agent-tool__status {
+  color: var(--ctx-muted, #6b7280);
+}
+.agent-sources {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.agent-sources h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.agent-sources ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.agent-attach {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ctx-muted, #6b7280);
+}
+.agent-history {
+  list-style: none;
+  padding: 12px;
+  margin: 0;
+  flex: 1;
+  overflow: auto;
+}
+.agent-progress {
+  color: var(--ctx-muted, #6b7280);
+}
+@media (max-width: 850px) {
+  .agent-panel {
+    max-width: none;
+    min-width: 0;
+  }
+}
