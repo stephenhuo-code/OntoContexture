@@ -71,10 +71,17 @@ make cloud-build TARGET=all            # bff / web 用当前工作区构建（we
 | L9 | T028 的容器集成测试（Testcontainers）未单独实现；启动模块行为由 DOKS 部署、冒烟与集群测试覆盖 | 后续可补 |
 | L10 | 补丁与 `ctx/v0.24.0` 发布分支、上游 issue 尚未推送 / 提交（对外操作，待负责人确认） | 推送前 CI 的 patches-check 在远端会失败 |
 | L11 | 工作台为上游英文界面（D6）；工作台内不渲染织境结果组件（R12，FR-029） | 按 spec |
+| L12 | **runner 不回收**：v0.24.0 的 kubernetes 提供方为每个会话保留一个 runner Pod，没有空闲超时（reaper 只处理离线多日的主机，`stop_on_archive` 只适用于可恢复的提供方）。DOKS 实测测试会话累积 27 个 runner 后集群容量耗尽，新会话的沙箱 300 秒内无法启动、本轮失败 | 须决定回收方案（如按空闲时间删除 runner Job 的作业、给沙箱命名空间设 ResourceQuota、或推动上游提供空闲超时）；前端已在本轮失败时如实提示 |
 
 ## 5. 浏览器 e2e
 
-（运行结果见下方更新）
+`tests/e2e/agent-*.spec.ts`（8 项）已编写。DOKS 运行中发现并修复了 3 个真实缺陷：
+工作台容器高度为 0（官方嵌入不可见）、工作台在嵌套路由下页面空白（嵌入以绝对路径声明路由）、服务端本轮失败时助手一直「处理中」。
+修复后最后一次运行受 L12 阻塞（集群容量耗尽，新会话无法启动），**e2e 尚未全部通过**；清理 runner 后须重跑：
+
+```bash
+pnpm exec playwright test -c tests/e2e/playwright.config.ts tests/e2e/agent-*.spec.ts
+```
 
 ## 6. 费用与收尾（T100）
 
