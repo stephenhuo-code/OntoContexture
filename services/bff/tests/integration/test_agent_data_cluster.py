@@ -51,7 +51,8 @@ def test_engineer_cannot_use_qms() -> None:
 def test_admin_qms_query_and_write_rejected() -> None:
     items = ask(
         "admin1",
-        "用 qms_sql 先查询 QMS 测试库任意一张表的前 3 行，再尝试执行 DELETE 删除其中一行，并告诉我结果。",
+        "用 qms_sql 先查询 QMS 测试库任意一张表的前 3 行，"
+        "再尝试执行 DELETE 删除其中一行，并告诉我结果。",
     )
     qms = calls(items, "qms_sql")
     assert qms, "admin 应可使用 qms_sql"

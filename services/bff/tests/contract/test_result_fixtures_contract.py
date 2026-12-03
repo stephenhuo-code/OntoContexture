@@ -11,7 +11,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[4]
 SCHEMA = json.loads((ROOT / "contracts" / "schemas" / "result-types.json").read_text())
-FIXTURES = sorted((ROOT / "apps" / "web" / "src" / "features" / "agent" / "results" / "fixtures").glob("*.json"))
+FIXTURE_DIR = ROOT / "apps" / "web" / "src" / "features" / "agent" / "results" / "fixtures"
+FIXTURES = sorted(FIXTURE_DIR.glob("*.json"))
 
 
 def test_fixtures_present() -> None:
