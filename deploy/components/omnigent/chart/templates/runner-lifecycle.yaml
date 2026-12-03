@@ -1,0 +1,87 @@
+# 007：runner 资源上限与回收（v0.24.0 kubernetes 提供方为每个会话常驻一个 runner，没有空闲超时；DOKS 实测累积耗尽集群）
+# 1. ResourceQuota：限制沙箱命名空间的 runner 总量，超出时新会话如实报启动失败，不挤占平台组件
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: omnigent-runners
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ .Values.runners.maxPods | quote }}
+    requests.cpu: {{ .Values.runners.maxRequestsCpu | quote }}
+    requests.memory: {{ .Values.runners.maxRequestsMemory | quote }}
+---
+# 2. 回收作业：删除已结束或存活超过 maxAgeMinutes 的 runner Job（会话下一条消息时重新启动 runner）
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: omnigent-runner-reaper
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+{{- with .Values.imagePullSecrets }}
+imagePullSecrets: {{- toYaml . | nindent 2 }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: omnigent-runner-reaper
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+rules:
+  - { apiGroups: ["batch"], resources: ["jobs"], verbs: ["list", "delete"] }
+  - { apiGroups: [""], resources: ["secrets"], verbs: ["delete"] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: omnigent-runner-reaper
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: omnigent-runner-reaper }
+subjects:
+  - { kind: ServiceAccount, name: omnigent-runner-reaper, namespace: {{ .Values.sandboxNamespace }} }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: omnigent-runner-reaper
+  namespace: {{ .Values.sandboxNamespace }}
+  labels: {{- include "omnigent.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.runners.reapSchedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: omnigent-runner-reaper, app.kubernetes.io/part-of: contexture }
+        spec:
+          serviceAccountName: omnigent-runner-reaper
+          restartPolicy: Never
+          {{- with .Values.nodeSelector }}
+          nodeSelector: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # 沙箱命名空间为受限 Pod 安全级别：显式非 root 运行（server 镜像默认用户为 root）
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: reaper
+              image: {{ .Values.image.server | quote }}
+              command: ["python", "-m", "contexture_omnigent.runner_reaper"]
+              env:
+                - { name: CTX_RUNNER_MAX_AGE_MINUTES, value: {{ .Values.runners.maxAgeMinutes | quote }} }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 128Mi }

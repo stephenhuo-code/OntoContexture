@@ -71,7 +71,7 @@ make cloud-build TARGET=all            # bff / web 用当前工作区构建（we
 | L9 | T028 的容器集成测试（Testcontainers）未单独实现；启动模块行为由 DOKS 部署、冒烟与集群测试覆盖 | 后续可补 |
 | L10 | 补丁与 `ctx/v0.24.0` 发布分支、上游 issue 尚未推送 / 提交（对外操作，待负责人确认） | 推送前 CI 的 patches-check 在远端会失败 |
 | L11 | 工作台为上游英文界面（D6）；工作台内不渲染织境结果组件（R12，FR-029） | 按 spec |
-| L12 | **runner 不回收**：v0.24.0 的 kubernetes 提供方为每个会话保留一个 runner Pod，没有空闲超时（reaper 只处理离线多日的主机，`stop_on_archive` 只适用于可恢复的提供方）。DOKS 实测测试会话累积 27 个 runner 后集群容量耗尽，新会话的沙箱 300 秒内无法启动、本轮失败 | 须决定回收方案（如按空闲时间删除 runner Job 的作业、给沙箱命名空间设 ResourceQuota、或推动上游提供空闲超时）；前端已在本轮失败时如实提示 |
+| L12 | **runner 不回收（已处理）**：v0.24.0 的 kubernetes 提供方为每个会话保留一个 runner Pod，没有空闲超时；DOKS 实测测试会话累积 27 个 runner 后集群容量耗尽、新会话无法启动 | 已按负责人 2026-12-03 决定处理：沙箱命名空间 ResourceQuota（10 个 Pod / 2.5 CPU / 5 Gi）+ 回收作业每 10 分钟删除存活超过 120 分钟或已结束的 runner Job 及其令牌 Secret（runner 不带会话标识，只能按存活时长）；实测删除后会话下一条消息自动重新启动 runner（冷启动）。上游提供空闲超时后改用官方机制 |
 
 ## 5. 浏览器 e2e
 

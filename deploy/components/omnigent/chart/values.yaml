@@ -38,3 +38,10 @@ resources:
   requests: { cpu: 250m, memory: 512Mi }
   limits: { memory: 2Gi }
 nodeSelector: {}
+# 007：runner 资源上限与回收（DOKS 实测 v0.24.0 runner 不回收）
+runners:
+  maxPods: 10
+  maxRequestsCpu: "2500m"
+  maxRequestsMemory: 5Gi
+  maxAgeMinutes: 120
+  reapSchedule: "*/10 * * * *"

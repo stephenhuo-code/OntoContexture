@@ -2,6 +2,8 @@
 image:
   server: {{ .Values.registry }}/omnigent-server:{{ env "CTX_CLOUD_OMNIGENT_TAG" | default "v0.24.0-ctx.1" }}
   host: {{ .Values.registry }}/omnigent-host:{{ env "CTX_CLOUD_OMNIGENT_TAG" | default "v0.24.0-ctx.1" }}
+  # 开发环境中扩展代码更新后沿用同一版本标签重建镜像，须每次拉取
+  pullPolicy: Always
 imagePullSecrets:
   - name: docr-pull
 keycloak:

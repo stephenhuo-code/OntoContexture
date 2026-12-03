@@ -25,7 +25,9 @@ metadata:
   namespace: {{ .Values.sandboxNamespace }}
   labels: {{- include "omnigent.labels" . | nindent 4 }}
 spec:
-  podSelector: {}
+  # 只约束 runner Pod（Omnigent 打的 managed-by 标签）；同命名空间的回收作业须访问 Kubernetes API
+  podSelector:
+    matchLabels: { app.kubernetes.io/managed-by: omnigent }
   policyTypes: [Ingress, Egress]
   ingress: []
   egress:
