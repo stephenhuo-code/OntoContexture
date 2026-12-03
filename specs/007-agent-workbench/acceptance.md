@@ -39,13 +39,13 @@ make cloud-build TARGET=all            # bff / web 用当前工作区构建（we
 
 | 范围 | 命令 / 测试 | 结果 |
 | --- | --- | --- |
-| Omnigent 扩展（身份、拦截、启动、Genius、委托请求头） | `extensions/omnigent-plugins`：`uv run pytest --cov` | 68 通过，覆盖率 97% |
+| Omnigent 扩展（身份、拦截、启动、Genius、委托请求头） | `extensions/omnigent-plugins`：`uv run pytest --cov`（已并入 `make test`，覆盖率以 Cobertura 进入门禁） | 73 通过 |
 | 补丁（MCP 请求头扩展点） | 上游 `tests/tools/test_mcp.py`（打补丁的源码） | 119 通过；去掉补丁时新增 3 项失败（测试先行） |
 | 契约 | 策略 × 真实路由表（241 条）、助手契约、Schemathesis、结果夹具 schema | 通过 |
 | BFF 单元 | `services/bff/tests/unit` | 全部通过 |
 | py-core | `packages/py-core/tests` | 通过（与 BFF 同进程运行时 3 个遥测测试失败，为既有的顺序问题，007 前即存在） |
 | Keycloak（Testcontainers） | `deploy/components/keycloak/tests/test_realm.py` | 14 通过（含 Agent 令牌交换只能换网关受众） |
-| 前端 | `pnpm --filter @contexture/web test` | 32 个文件 178 项通过（006 的 column-locate 在高负载下偶发超时，单独重跑通过） |
+| 前端 | `pnpm --filter @contexture/web test:coverage` | 32 个文件 179 项通过（千行表格测试与 006 column-locate 的等待已修正，不再偶发超时） |
 | 云端脚本 | `make cloud-unit`、`render-compare.sh` | 通过（基线按本特性的渲染变化更新） |
 | 集群：网关 | `deploy/components/ai-gateway/tests`（-m cluster） | 10 通过（OM 只读工具、azp、虚拟 key 调通真实模型） |
 | 集群：取数分层 | Toolbox 平台工具、角色 × 工具矩阵、只读账号与超时、list_objects | 31 通过 |
@@ -71,7 +71,8 @@ make cloud-build TARGET=all            # bff / web 用当前工作区构建（we
 | L9 | T028 的容器集成测试（Testcontainers）未单独实现；启动模块行为由 DOKS 部署、冒烟与集群测试覆盖 | 后续可补 |
 | L10 | 补丁（MCP 请求头扩展点）已推送镜像仓库 `ctx/v0.24.0`；**向上游 Omnigent 提 issue（T034）负责人 2026-12-03 决定暂不提**。草稿保留，内容为请求头提供器扩展点与 runner 服务端令牌的公开接口 | 每次升级 Omnigent 须继续维护该补丁并回归 E4；上游提供等价扩展点后删除补丁 |
 | L11 | 工作台为上游英文界面（D6）；工作台内不渲染织境结果组件（R12，FR-029） | 按 spec |
-| L12 | **runner 不回收（已处理）**：v0.24.0 的 kubernetes 提供方为每个会话保留一个 runner Pod，没有空闲超时；DOKS 实测测试会话累积 27 个 runner 后集群容量耗尽、新会话无法启动 | 已按负责人 2026-12-03 决定处理：沙箱命名空间 ResourceQuota（10 个 Pod / 2.5 CPU / 5 Gi）+ 回收作业每 10 分钟删除存活超过 120 分钟或已结束的 runner Job 及其令牌 Secret（runner 不带会话标识，只能按存活时长）；实测删除后会话下一条消息自动重新启动 runner（冷启动）。上游提供空闲超时后改用官方机制 |
+| L12 | **runner 不回收（已处理）**：v0.24.0 的 kubernetes 提供方为每个会话保留一个 runner Pod，没有空闲超时；DOKS 实测测试会话累积 27 个 runner 后集群容量耗尽、新会话无法启动 | 已按负责人 2026-12-03 决定处理：沙箱命名空间 ResourceQuota（10 个 Pod / 2.5 CPU / 5 Gi）+ 回收作业每 10 分钟删除存活超过 120 分钟或已结束的 runner Job 及其令牌 Secret（runner 不带会话标识，只能按存活时长）；实测删除后会话下一条消息自动重新启动 runner（冷启动）。`make cloud-stop` 同时删除全部 runner 及其令牌 Secret（会话数据保留在数据库），避免 runner 阻止弹性池缩到 0。上游提供空闲超时后改用官方机制 |
+| L13 | **环境阻塞（2026-12-03）**：DigitalOcean 全局事件“Managed Kubernetes Worker Node Connectivity”（13:03 UTC 起，调查中）导致新建工作节点之间网络不通（Cilium 健康检查 1/5 可达，跨节点 Pod 流量与 DNS 失败，同 VPC 的开发机也无法连通节点）。集群每次启动都新建节点，因此无法启动 | T028 容器测试、T097 集群内完整门禁、T098 集群回归在事件结束后执行；在此之前集群保持 0 节点 |
 
 ## 5. 浏览器 e2e
 
@@ -81,5 +82,5 @@ T085 计时（发送后 2 秒内出现处理中，runner 就绪后单资产提�
 
 ## 6. 费用与收尾（T100）
 
-- 本特性新增的常驻云资源：`omnigent` server（1 Pod，2 Gi 工件卷）、审计同步 CronJob（每分钟一个短任务）；每个活跃会话一个 runner Pod（requests 250m / 512Mi，limits 1 CPU / 2 Gi），空闲后由 Omnigent 回收。
+- 本特性新增的常驻云资源：`omnigent` server（1 Pod，2 Gi 工件卷）、审计同步 CronJob（每分钟一个短任务）；每个活跃会话一个 runner Pod（requests 250m / 512Mi，limits 1 CPU / 2 Gi）。Omnigent 不回收 runner；由沙箱命名空间配额（最多 10 个 Pod）、回收作业（存活超过 120 分钟即删除）和 `make cloud-stop`（全部删除）限制费用，见 L12。
 - 验收结束后执行 `make cloud-stop CONFIRM=yes`，并确认 DigitalOcean 与 Kubernetes 两侧都是 0 个节点。
