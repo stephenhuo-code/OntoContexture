@@ -21,6 +21,11 @@ class BffSettings(CoreSettings):
     # 005 research R13：登录与会话刷新时在 OM 建档用户并同步团队（OM 不可用则登录失败）。
     # 仅不涉及 OM 的身份集成测试关闭
     om_user_sync: bool = True
+    # 007：Omnigent（Agent 工作台与页面助手），以用户委托令牌调用；
+    # 为空时助手接口返回 agent.unavailable
+    omnigent_url: str = ""
+    omnigent_audience: str = "contexture-omnigent"
+    omnigent_agent_name: str = "genius"
 
     @property
     def redirect_uri(self) -> str:

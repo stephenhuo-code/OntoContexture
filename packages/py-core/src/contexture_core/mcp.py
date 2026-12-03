@@ -4,12 +4,9 @@
 用 MCP SDK 的 Streamable HTTP 客户端调用工具，请求带 Bearer 令牌、traceparent 与 Baggage。
 """
 
-import hashlib
 import json
-import time
 from typing import Any
 
-import httpx
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
@@ -19,68 +16,14 @@ from pydantic import BaseModel
 
 from contexture_core import telemetry
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError, InvalidToken, UpstreamUnavailable
+from contexture_core.errors import ContextureError, UpstreamUnavailable
+from contexture_core.token_exchange import TokenExchanger
 
-TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange"  # noqa: S105
-ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token"  # noqa: S105
+__all__ = ["MAX_LIMIT", "McpClient", "Rows", "TokenExchanger"]
+
 MAX_LIMIT = 100
 
 tracer = trace.get_tracer(__name__)
-
-
-class TokenExchanger:
-    """标准令牌交换（RFC 8693），结果缓存到过期前 ``skew_seconds``。"""
-
-    def __init__(
-        self,
-        *,
-        token_url: str,
-        client_id: str,
-        client_secret: str,
-        http: httpx.AsyncClient | None = None,
-        skew_seconds: int = 30,
-    ) -> None:
-        self.token_url = token_url
-        self.client_id = client_id
-        self.client_secret = client_secret
-        self.http = http or telemetry.traced_client(timeout=10)
-        self.skew = skew_seconds
-        self._cache: dict[tuple[str, str], tuple[str, float]] = {}
-
-    async def exchange(self, subject_token: str, audience: str) -> str:
-        key = (hashlib.sha256(subject_token.encode()).hexdigest(), audience)
-        cached = self._cache.get(key)
-        now = time.monotonic()
-        if cached and cached[1] > now:
-            return cached[0]
-        try:
-            resp = await self.http.post(
-                self.token_url,
-                data={
-                    "grant_type": TOKEN_EXCHANGE,
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "subject_token": subject_token,
-                    "subject_token_type": ACCESS_TOKEN_TYPE,
-                    "audience": audience,
-                },
-            )
-        except httpx.HTTPError as exc:
-            raise UpstreamUnavailable("Keycloak 不可用", details={"upstream": "keycloak"}) from exc
-        if resp.status_code >= 500:
-            raise UpstreamUnavailable("Keycloak 不可用", details={"upstream": "keycloak"})
-        if resp.status_code != 200:
-            raise InvalidToken("令牌交换被拒绝")
-        body = resp.json()
-        token = str(body["access_token"])
-        ttl = float(body.get("expires_in", 60)) - self.skew
-        self._cache[key] = (token, now + max(ttl, 0))
-        self._evict(now)
-        return token
-
-    def _evict(self, now: float) -> None:
-        if len(self._cache) > 10_000:
-            self._cache = {k: v for k, v in self._cache.items() if v[1] > now}
 
 
 class Rows(BaseModel):

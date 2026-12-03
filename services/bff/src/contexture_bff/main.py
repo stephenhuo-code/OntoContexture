@@ -18,6 +18,7 @@ from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_search import SearchService
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
+from contexture_bff.adapters.omnigent import OmnigentClient
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
 from contexture_bff.api import assets, auth, catalog, deps, me, objects, sources
 from contexture_bff.settings import BffSettings
@@ -44,6 +45,8 @@ class Services:
     # 006：资产搜索与只读摘要（同样经用户委托令牌调用 OM）
     assets: SearchService | None = None
     asset_reader: AssetReader | None = None
+    # 007：Agent 工作台与页面助手（经用户委托令牌调用 Omnigent）
+    omnigent: OmnigentClient | None = None
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -111,6 +114,14 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
             sources=SourcesService(om_client),
             assets=SearchService(om_client),
             asset_reader=AssetReader(om_client),
+            omnigent=OmnigentClient(
+                base_url=cfg.omnigent_url,
+                exchanger=exchanger,
+                audience=cfg.omnigent_audience,
+                agent_name=cfg.omnigent_agent_name,
+            )
+            if cfg.omnigent_url
+            else None,
         )
         cleanup = asyncio.create_task(_cleanup_loop(store, cfg.session_cleanup_interval_seconds))
         try:
