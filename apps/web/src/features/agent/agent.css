@@ -131,3 +131,24 @@
     min-width: 0;
   }
 }
+.agent-result {
+  margin: 6px 0;
+}
+.agent-result__scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+.agent-result table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.agent-result th,
+.agent-result td {
+  border: 1px solid var(--ctx-border, #e5e7eb);
+  padding: 2px 6px;
+  text-align: left;
+}
+.agent-result__notice {
+  margin: 0 0 4px;
+  color: var(--ctx-warning, #b45309);
+}

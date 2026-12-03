@@ -26,6 +26,7 @@ FROM node:22.23.4-alpine AS omnigent-embed
 RUN apk upgrade --no-cache && corepack enable
 WORKDIR /omni
 COPY third_party/omnigent/src/package.json third_party/omnigent/src/pnpm-lock.yaml third_party/omnigent/src/pnpm-workspace.yaml ./
+COPY third_party/omnigent/src/patches patches
 COPY third_party/omnigent/src/web/package.json web/package.json
 RUN pnpm install --frozen-lockfile --filter web
 COPY third_party/omnigent/src/web web

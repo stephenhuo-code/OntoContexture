@@ -3,6 +3,8 @@ import { typeLabel } from "../assets/labels";
 import type { Turn } from "./model";
 import { SourceList } from "./SourceList";
 import { ToolCallBlock } from "./ToolCallBlock";
+import { adaptResult } from "./results/adapters";
+import { ResultView } from "./results/ResultView";
 
 export function contextLine(c: PageContext) {
   return `${typeLabel(c.entity_type)} ${c.display_name} · ${c.fqn}`;
@@ -26,7 +28,10 @@ export function MessageList({ turns, who }: { turns: Turn[]; who: string }) {
           )}
           {turn.entries.map((e) =>
             e.kind === "tool" ? (
-              <ToolCallBlock key={e.id} call={e.call} who={who} />
+              <div key={e.id}>
+                <ToolCallBlock call={e.call} who={who} />
+                <ResultView result={adaptResult(e.call)} />
+              </div>
             ) : e.kind === "error" ? (
               <p key={e.id} role="alert" className="agent-msg agent-msg--error">
                 {e.text}

@@ -10,6 +10,7 @@ third_party
 !third_party/omnigent/src/pnpm-lock.yaml
 !third_party/omnigent/src/pnpm-workspace.yaml
 !third_party/omnigent/src/web
+!third_party/omnigent/src/patches
 docs
 specs
 .env.local
