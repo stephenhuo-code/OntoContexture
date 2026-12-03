@@ -13,6 +13,7 @@ from assets_helpers import reader, search_service
 from bff_fakes import FakeObjectData, FakeObjectTypes, FakeOidc, FakeSessions
 from hypothesis import HealthCheck, settings
 from om_fake import FakeOM
+from omnigent_fake import FakeOmnigent
 from schemathesis.specs.openapi.checks import positive_data_acceptance
 from sources_helpers import service as sources_service
 from support.jwt import ISSUER, JWKS_URL, LocalIssuer
@@ -59,10 +60,13 @@ app = create_app(
         # 006：搜索与摘要同样经内存 OM 夹具运行真实翻译与投影代码
         assets=search_service(_om),
         asset_reader=reader(_om),
+        # 007：内存 Omnigent 夹具，运行真实的 BFF 客户端与页面上下文代码
+        omnigent=FakeOmnigent().client(),
     ),
 )
 
-schema = schemathesis.openapi.from_dict(load_contract())
+# 007：集群内主体令牌接口只在 internal_port 可达，由 test_internal_tokens*.py 覆盖
+schema = schemathesis.openapi.from_dict(load_contract()).exclude(path_regex="^/bff/internal/")
 schema.app = app
 
 
@@ -97,6 +101,9 @@ def test_bff_matches_contract(case: schemathesis.Case) -> None:
         case.path.startswith("/bff/v1/sources")
         or (case.method == "PATCH" and case.path.startswith("/bff/v1/catalog"))
         or (case.method == "POST" and case.path.startswith("/bff/v1/assets"))
+        # 007：页面上下文的 FQN / 显示名不得含换行，返回 422 agent.invalid_context
+        # （test_agent_context.py 覆盖）
+        or (case.method == "POST" and case.path.startswith("/bff/v1/assistant"))
     )
     excluded = [positive_data_acceptance] if business_rules else []
     case.call_and_validate(allow_redirects=False, excluded_checks=excluded)

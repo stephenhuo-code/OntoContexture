@@ -29,6 +29,7 @@ COMPONENT_DIR = Path(__file__).resolve().parents[2] / "deploy" / "components" / 
 CONFIG_DIR = COMPONENT_DIR / "config"
 REALM = "digital-workforce"
 BFF_SECRET = "test-bff-secret"
+AGENT_SECRET = "test-agent-secret"
 
 
 @dataclass
@@ -142,6 +143,7 @@ def import_config(env: KeycloakEnv, public_url: str) -> None:
         .with_env("CONTEXTURE_BFF_CLIENT_SECRET", BFF_SECRET)
         .with_env("CTX_PUBLIC_URL", public_url)
         .with_env("CONTEXTURE_OM_CLIENT_SECRET", "test-om-secret")
+        .with_env("CONTEXTURE_AGENT_CLIENT_SECRET", AGENT_SECRET)
         .with_env("CTX_OM_URL", "http://localhost:8585")
     )
     for key, value in import_env().items():

@@ -13,7 +13,7 @@ from contexture_omnigent.mcp_headers import DelegatedHeaders, SessionExpired
 
 from contexture_core.token_exchange import SyncTokenExchanger
 
-GATEWAY = "http://ai-gateway.example.svc:8080/mcp"
+GATEWAY = "http://ai-gateway.example.svc:8080"
 SUBJECT_URL = "http://bff.example.svc:8081/bff/internal/v1/agent-subject-token"
 TOKEN_URL = "https://idp.example.com/realms/test/protocol/openid-connect/token"
 
@@ -72,13 +72,14 @@ def headers(world: World) -> DelegatedHeaders:
 
 def test_non_gateway_server_untouched(headers: DelegatedHeaders, world: World) -> None:
     assert headers(Cfg(url="http://other.example.com/mcp")) is None
+    assert headers(Cfg(url=GATEWAY + "evil.example.com/mcp")) is None
     assert headers(Cfg(url=None)) is None
     assert headers(object()) is None
     assert world.subject_calls == []
 
 
 def test_gateway_gets_delegated_token(headers: DelegatedHeaders, world: World) -> None:
-    result = headers(Cfg(url=GATEWAY))
+    result = headers(Cfg(url=GATEWAY + "/mcp"))
     assert result == {"Authorization": "Bearer gw-subject-1"}
     assert world.subject_calls == ["Bearer runner-token"]
     form = world.exchange_calls[0]
@@ -88,8 +89,8 @@ def test_gateway_gets_delegated_token(headers: DelegatedHeaders, world: World) -
 
 
 def test_cached_until_expiry(headers: DelegatedHeaders, world: World) -> None:
-    headers(Cfg(url=GATEWAY))
-    headers(Cfg(url=GATEWAY + "/"))
+    headers(Cfg(url=GATEWAY + "/mcp"))
+    headers(Cfg(url=GATEWAY + "/om-mcp"))
     assert len(world.subject_calls) == 1
     assert len(world.exchange_calls) == 1
 
@@ -99,32 +100,32 @@ def test_subject_expiry_respected(
 ) -> None:
     now = [1000.0]
     monkeypatch.setattr(mcp_headers.time, "monotonic", lambda: now[0])
-    headers(Cfg(url=GATEWAY))
+    headers(Cfg(url=GATEWAY + "/mcp"))
     now[0] += 400
-    headers(Cfg(url=GATEWAY))
+    headers(Cfg(url=GATEWAY + "/mcp"))
     assert len(world.subject_calls) == 2
 
 
 def test_subject_401_raises_session_expired_and_clears(
     headers: DelegatedHeaders, world: World
 ) -> None:
-    headers(Cfg(url=GATEWAY))
+    headers(Cfg(url=GATEWAY + "/mcp"))
     world.subject_status = 401
     headers.invalidate()
     with pytest.raises(SessionExpired) as info:
-        headers(Cfg(url=GATEWAY))
+        headers(Cfg(url=GATEWAY + "/mcp"))
     assert info.value.code == "auth.session_expired"
     world.subject_status = 200
-    headers(Cfg(url=GATEWAY))
+    headers(Cfg(url=GATEWAY + "/mcp"))
     assert len(world.subject_calls) == 3
 
 
 def test_exchange_rejected_clears_and_raises(headers: DelegatedHeaders, world: World) -> None:
     world.exchange_status = 400
     with pytest.raises(SessionExpired):
-        headers(Cfg(url=GATEWAY))
+        headers(Cfg(url=GATEWAY + "/mcp"))
     world.exchange_status = 200
-    assert headers(Cfg(url=GATEWAY)) == {"Authorization": "Bearer gw-subject-2"}
+    assert headers(Cfg(url=GATEWAY + "/mcp")) == {"Authorization": "Bearer gw-subject-2"}
 
 
 def test_missing_runner_token(world: World) -> None:
@@ -139,33 +140,33 @@ def test_missing_runner_token(world: World) -> None:
         http=http,
     )
     with pytest.raises(SessionExpired):
-        h(Cfg(url=GATEWAY))
+        h(Cfg(url=GATEWAY + "/mcp"))
 
 
 def test_tokens_not_logged(
     headers: DelegatedHeaders, world: World, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    headers(Cfg(url=GATEWAY))
+    headers(Cfg(url=GATEWAY + "/mcp"))
     world.subject_status = 401
     headers.invalidate()
     with pytest.raises(SessionExpired):
-        headers(Cfg(url=GATEWAY))
+        headers(Cfg(url=GATEWAY + "/mcp"))
     text = caplog.text
     for secret in ("runner-token", "subject-1", "gw-subject-1"):
         assert secret not in text
 
 
 def test_module_provider_disabled_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("CTX_GATEWAY_MCP_URL", raising=False)
+    monkeypatch.delenv("CTX_GATEWAY_URL", raising=False)
     monkeypatch.setattr(mcp_headers, "_instance", None)
-    assert mcp_headers.provider(Cfg(url=GATEWAY)) is None
+    assert mcp_headers.provider(Cfg(url=GATEWAY + "/mcp")) is None
 
 
 def test_module_provider_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     built: list[Any] = []
     for k, v in {
-        "CTX_GATEWAY_MCP_URL": GATEWAY,
+        "CTX_GATEWAY_URL": GATEWAY,
         "CTX_SUBJECT_TOKEN_URL": SUBJECT_URL,
         "CTX_TOKEN_URL": TOKEN_URL,
         "CTX_AGENT_CLIENT_ID": "contexture-agent-default",
@@ -176,7 +177,7 @@ def test_module_provider_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         DelegatedHeaders, "__call__", lambda self, cfg: built.append(self) or {"X": "1"}
     )
-    assert mcp_headers.provider(Cfg(url=GATEWAY)) == {"X": "1"}
-    assert mcp_headers.provider(Cfg(url=GATEWAY)) == {"X": "1"}
+    assert mcp_headers.provider(Cfg(url=GATEWAY + "/mcp")) == {"X": "1"}
+    assert mcp_headers.provider(Cfg(url=GATEWAY + "/mcp")) == {"X": "1"}
     assert built[0] is built[1]
     assert built[0].gateway_url == GATEWAY

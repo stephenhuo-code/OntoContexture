@@ -150,6 +150,43 @@ def exchange(subject_token: str, audience: str = "contexture-ai-gateway") -> str
     return str(resp.json()["access_token"])
 
 
+def _cluster_secret(name: str, key: str) -> str:
+    """部署时生成的密钥（007）：工具箱由 toolbox-env 注入，本地从集群 Secret 读取。"""
+    out = subprocess.run(
+        ["kubectl", "-n", NS, "get", "secret", name, "-o", f"jsonpath={{.data.{key}}}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return base64.b64decode(out).decode()
+
+
+def agent_exchange(subject_token: str, audience: str = "contexture-ai-gateway") -> str:
+    """007：默认 Agent（contexture-agent-default）以自身客户端交换用户令牌。"""
+    secret = env().get("CONTEXTURE_AGENT_CLIENT_SECRET") or _cluster_secret(
+        "agent-oidc", "client-secret"
+    )
+    resp = httpx.post(
+        f"{issuer()}/protocol/openid-connect/token",
+        data={
+            "grant_type": TOKEN_EXCHANGE,
+            "client_id": "contexture-agent-default",
+            "client_secret": secret,
+            "subject_token": subject_token,
+            "subject_token_type": ACCESS_TOKEN,
+            "audience": audience,
+        },
+        verify=trusted_ca(),
+    )
+    resp.raise_for_status()
+    return str(resp.json()["access_token"])
+
+
+def agent_llm_key() -> str:
+    """007：默认 Agent 访问网关模型入口的虚拟 key（Secret agent-llm-key）。"""
+    return env().get("CTX_AGENT_LLM_KEY") or _cluster_secret("agent-llm-key", "key")
+
+
 @contextlib.contextmanager
 def port_forward(target: str, remote_port: int) -> Iterator[str]:
     """kubectl port-forward 到本机随机端口，返回 http://127.0.0.1:<端口>。"""

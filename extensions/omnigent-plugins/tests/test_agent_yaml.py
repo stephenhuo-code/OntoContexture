@@ -29,7 +29,10 @@ def test_no_execution_surface(spec: dict[str, Any]) -> None:
 
 
 def test_only_gateway_mcp(spec: dict[str, Any]) -> None:
-    assert spec["tools"] == {"gateway": {"type": "mcp", "url": "@@CTX_GATEWAY_MCP_URL@@"}}
+    assert spec["tools"] == {
+        "data": {"type": "mcp", "url": "@@CTX_GATEWAY_MCP_URL@@"},
+        "metadata": {"type": "mcp", "url": "@@CTX_GATEWAY_OM_MCP_URL@@"},
+    }
 
 
 def test_every_tool_group_disabled(spec: dict[str, Any]) -> None:
@@ -52,7 +55,7 @@ def test_executor_through_gateway(spec: dict[str, Any]) -> None:
 
 def test_placeholders_documented(spec: dict[str, Any]) -> None:
     text = AGENT.read_text(encoding="utf-8")
-    for token in ("@@CTX_GATEWAY_MCP_URL@@", "@@CTX_MODEL_NAME@@"):
+    for token in ("@@CTX_GATEWAY_MCP_URL@@", "@@CTX_GATEWAY_OM_MCP_URL@@", "@@CTX_MODEL_NAME@@"):
         assert text.count(token) >= 2  # 注释说明 + 使用处
 
 
@@ -62,6 +65,7 @@ def test_loads_with_omnigent_loader(tmp_path: Path) -> None:
     rendered = (
         AGENT.read_text(encoding="utf-8")
         .replace("@@CTX_GATEWAY_MCP_URL@@", "http://ai-gateway.example.svc:8080/mcp")
+        .replace("@@CTX_GATEWAY_OM_MCP_URL@@", "http://ai-gateway.example.svc:8080/om-mcp")
         .replace("@@CTX_MODEL_NAME@@", "test-model")
     )
     path = tmp_path / "genius.yaml"
@@ -70,6 +74,9 @@ def test_loads_with_omnigent_loader(tmp_path: Path) -> None:
     assert spec.name == "genius"
     assert not spec.terminals
     assert not any(getattr(spec.tool_groups, f.name) for f in dataclasses.fields(ToolGroupsConfig))
-    assert [s.url for s in spec.mcp_servers] == ["http://ai-gateway.example.svc:8080/mcp"]
+    assert sorted(s.url for s in spec.mcp_servers) == [
+        "http://ai-gateway.example.svc:8080/mcp",
+        "http://ai-gateway.example.svc:8080/om-mcp",
+    ]
     assert not spec.local_tools and not spec.tools.builtins and not spec.sub_agents
     assert spec.os_env is None and not spec.spawn

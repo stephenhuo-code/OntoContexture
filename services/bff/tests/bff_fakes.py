@@ -71,6 +71,18 @@ class FakeSessions:
     async def delete_session(self, session_id: str) -> None:
         self.sessions.pop(session_id, None)
 
+    async def find_active_by_user(self, user_id: str) -> tuple[str, SessionRecord] | None:
+        now = datetime.now(UTC)
+        active = [
+            (sid, r)
+            for sid, r in self.sessions.items()
+            if r.user_id == user_id and r.expires_at > now
+        ]
+        return max(active, key=lambda item: item[1].expires_at) if active else None
+
+    async def update_session_by_key(self, key: str, record: SessionRecord) -> None:
+        self.sessions[key] = record
+
     async def cleanup(self) -> int:
         return 0
 

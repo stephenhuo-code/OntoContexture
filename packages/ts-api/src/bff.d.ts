@@ -2063,6 +2063,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Error"];
             502: components["responses"]["Error"];
         };
     };
@@ -2076,8 +2077,8 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    title?: string;
-                    first_message?: components["schemas"]["MessageInput"];
+                    title?: string | null;
+                    first_message?: components["schemas"]["MessageInput"] | null;
                 };
             };
         };
@@ -2091,6 +2092,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantSession"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Error"];
@@ -2123,7 +2125,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             502: components["responses"]["Error"];
         };
     };
@@ -2151,7 +2155,9 @@ export interface operations {
                     "application/json": components["schemas"]["MessageAccepted"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
             502: components["responses"]["Error"];
@@ -2175,8 +2181,11 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             502: components["responses"]["Error"];
         };
     };
@@ -2201,7 +2210,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             502: components["responses"]["Error"];
         };
     };

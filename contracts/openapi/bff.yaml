@@ -854,6 +854,7 @@ paths:
                     }
                   next_cursor: { type: [string, "null"] }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "502": { $ref: "#/components/responses/Error" }
     post:
@@ -866,14 +867,20 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                title: { type: string, maxLength: 200 }
-                first_message: { $ref: "#/components/schemas/MessageInput" }
+                title: { type: [string, "null"], maxLength: 200 }
+                first_message:
+                  oneOf:
+                    [
+                      { $ref: "#/components/schemas/MessageInput" },
+                      { type: "null" },
+                    ]
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AssistantSession" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/Error" }
@@ -906,6 +913,8 @@ paths:
                       items: { $ref: "#/components/schemas/SessionItem" },
                     }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
   /bff/v1/assistant/sessions/{sessionId}/messages:
@@ -925,7 +934,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MessageAccepted" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
@@ -937,7 +948,10 @@ paths:
       summary: 停止当前轮（Omnigent type=interrupt）
       responses:
         "202": { description: 已请求停止 }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
   /bff/v1/assistant/sessions/{sessionId}/stream:
@@ -953,6 +967,8 @@ paths:
             text/event-stream:
               schema: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
   /bff/v1/agent/omnigent/{path}:

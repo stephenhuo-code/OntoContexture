@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from support.keycloak import (
+    AGENT_SECRET,
     BFF_SECRET,
     REALM,
     Admin,
@@ -181,3 +182,74 @@ def test_bff_service_account_token(
     assert claims["preferred_username"] == "service-account-contexture-bff"
     assert claims["azp"] == "contexture-bff"
     assert OM_AUDIENCE in audiences(claims)
+
+
+# ---------- 007：Omnigent 受众与默认 Agent 客户端（research R1、R6、R14；E1 / E4） ----------
+OMNIGENT_AUDIENCE = "contexture-omnigent"
+AGENT_CLIENT = "contexture-agent-default"
+
+
+def agent_exchange(env: KeycloakEnv, subject_token: str, audience: str) -> httpx.Response:
+    return httpx.post(
+        f"{env.oidc}/token",
+        data={
+            "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+            "client_id": AGENT_CLIENT,
+            "client_secret": AGENT_SECRET,
+            "subject_token": subject_token,
+            "subject_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "audience": audience,
+        },
+    )
+
+
+def test_agent_clients_created(imported: tuple[KeycloakEnv, Admin, dict[str, Any]]) -> None:
+    _, admin, _ = imported
+    omni = admin.client(OMNIGENT_AUDIENCE)
+    assert omni["standardFlowEnabled"] is False
+    assert omni["directAccessGrantsEnabled"] is False
+    assert omni["serviceAccountsEnabled"] is False
+    agent = admin.client(AGENT_CLIENT)
+    assert agent["publicClient"] is False
+    assert agent["serviceAccountsEnabled"] is True
+    assert agent["standardFlowEnabled"] is False
+    assert agent["directAccessGrantsEnabled"] is False
+    assert agent["attributes"].get("standard.token.exchange.enabled") == "true"
+
+
+def test_login_token_has_omnigent_and_agent_audiences(
+    imported: tuple[KeycloakEnv, Admin, dict[str, Any]],
+) -> None:
+    env, _, _ = imported
+    assert {OMNIGENT_AUDIENCE, AGENT_CLIENT} <= set(audiences(jwt_claims(user1_token(env))))
+
+
+def test_bff_exchange_for_omnigent(imported: tuple[KeycloakEnv, Admin, dict[str, Any]]) -> None:
+    env, admin, _ = imported
+    resp = exchange(env, user1_token(env), OMNIGENT_AUDIENCE)
+    assert resp.status_code == 200, resp.text
+    claims = jwt_claims(resp.json()["access_token"])
+    assert claims["sub"] == admin.user_id("user1")
+    assert claims["preferred_username"] == "user1"
+    assert audiences(claims) == [OMNIGENT_AUDIENCE]
+
+
+def test_agent_exchange_for_gateway(imported: tuple[KeycloakEnv, Admin, dict[str, Any]]) -> None:
+    """E4：Agent 以自身客户端交换用户令牌，得到 sub = 人、azp = Agent、受众为网关的委托令牌。"""
+    env, admin, _ = imported
+    resp = agent_exchange(env, user1_token(env), "contexture-ai-gateway")
+    assert resp.status_code == 200, resp.text
+    claims = jwt_claims(resp.json()["access_token"])
+    assert claims["sub"] == admin.user_id("user1")
+    assert claims["azp"] == AGENT_CLIENT
+    assert claims["preferred_username"] == "user1"
+    assert audiences(claims) == ["contexture-ai-gateway"]
+    assert "business-user" in claims["realm_access"]["roles"]
+
+
+def test_agent_cannot_exchange_for_other_audiences(
+    imported: tuple[KeycloakEnv, Admin, dict[str, Any]],
+) -> None:
+    env, _, _ = imported
+    for audience in (OM_AUDIENCE, OMNIGENT_AUDIENCE, "paperclip"):
+        assert agent_exchange(env, user1_token(env), audience).status_code >= 400, audience

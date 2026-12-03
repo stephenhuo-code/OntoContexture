@@ -10,7 +10,15 @@ from typing import Any
 
 import httpx
 import pytest
-from support.cluster import claims, exchange, logs, port_forward, user_token
+from support.cluster import (
+    agent_exchange,
+    agent_llm_key,
+    claims,
+    exchange,
+    logs,
+    port_forward,
+    user_token,
+)
 from support.keycloak import audiences
 
 pytestmark = pytest.mark.cluster
@@ -111,3 +119,115 @@ def test_audit_records_who_called_what(gateway: str, gateway_token: str) -> None
     assert last["audit.mcp.arguments"] == {"type_key": "equipment", "limit": 2}
     assert last["audit.mcp.rows"] == 2
     assert last.get("trace.id") or last.get("trace_id"), last
+
+
+# ---------- 007（T041，E4 / E5）：OM 内置 MCP、Agent 身份校验、模型入口虚拟 key ----------
+OM_READ_TOOLS = {
+    "search_metadata",
+    "semantic_search",
+    "get_entity_details",
+    "get_entity_lineage",
+    "get_user_context",
+}
+
+
+def om_rpc(
+    gateway: str, token: str | None, body: dict[str, Any], session: str | None = None
+) -> httpx.Response:
+    headers = dict(HEADERS)
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    if session:
+        headers["Mcp-Session-Id"] = session
+    return httpx.post(f"{gateway}/om-mcp", json=body, headers=headers, timeout=60)
+
+
+def om_session(gateway: str, token: str) -> str | None:
+    init = om_rpc(gateway, token, INIT)
+    assert init.status_code == 200, init.text
+    session = init.headers.get("mcp-session-id")
+    om_rpc(gateway, token, {"jsonrpc": "2.0", "method": "notifications/initialized"}, session)
+    return session
+
+
+@pytest.fixture(scope="module")
+def agent_token() -> str:
+    """engineer1 的委托令牌：Agent 以自身客户端交换（sub = 人，azp = contexture-agent-default）。"""
+    return agent_exchange(user_token("engineer1", "engineer1"))
+
+
+def test_agent_sees_only_om_read_tools(gateway: str, agent_token: str) -> None:
+    session = om_session(gateway, agent_token)
+    listed = payload(
+        om_rpc(gateway, agent_token, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session)
+    )
+    names = {t["name"] for t in listed["result"]["tools"]}
+    assert names == OM_READ_TOOLS, names
+
+
+def test_om_tool_runs_as_the_user(gateway: str, agent_token: str) -> None:
+    session = om_session(gateway, agent_token)
+    body = {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {"name": "get_user_context", "arguments": {}},
+    }
+    result = payload(om_rpc(gateway, agent_token, body, session))
+    assert "error" not in result, result
+    assert "engineer1" in json.dumps(result, ensure_ascii=False)
+
+
+def test_om_write_tool_denied(gateway: str, agent_token: str) -> None:
+    session = om_session(gateway, agent_token)
+    body = {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+            "name": "patch_entity",
+            "arguments": {"entityType": "table", "entityFqn": "x", "patch": "[]"},
+        },
+    }
+    result = payload(om_rpc(gateway, agent_token, body, session))
+    assert "error" in result or result.get("result", {}).get("isError"), result
+
+
+def test_non_agent_azp_denied_om_tools(gateway: str, gateway_token: str) -> None:
+    """BFF 交换的令牌（azp = contexture-bff）不能使用 Agent 工具。"""
+    session = om_session(gateway, gateway_token)
+    listed = payload(
+        om_rpc(gateway, gateway_token, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session)
+    )
+    assert listed["result"]["tools"] == []
+
+
+def test_om_route_requires_token(gateway: str) -> None:
+    assert om_rpc(gateway, None, INIT).status_code == 401
+
+
+def test_llm_route_requires_virtual_key(gateway: str, agent_token: str) -> None:
+    body = {"model": "any", "messages": [{"role": "user", "content": "ping"}], "max_tokens": 1}
+    assert httpx.post(f"{gateway}/v1/chat/completions", json=body, timeout=60).status_code == 401
+    wrong = httpx.post(
+        f"{gateway}/v1/chat/completions",
+        json=body,
+        headers={"Authorization": "Bearer nope"},
+        timeout=60,
+    )
+    assert wrong.status_code == 401
+    # Keycloak 令牌不是虚拟 key
+    jwt_call = httpx.post(
+        f"{gateway}/v1/chat/completions",
+        json=body,
+        headers={"Authorization": f"Bearer {agent_token}"},
+        timeout=60,
+    )
+    assert jwt_call.status_code == 401
+    ok = httpx.post(
+        f"{gateway}/v1/chat/completions",
+        json=body,
+        headers={"Authorization": f"Bearer {agent_llm_key()}"},
+        timeout=120,
+    )
+    assert ok.status_code == 200, ok.text[:300]

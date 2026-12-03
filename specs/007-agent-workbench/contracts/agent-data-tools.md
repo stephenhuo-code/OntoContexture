@@ -53,14 +53,14 @@
   - 不采用的方案：子查询包装模板工具（E7 实测可严格限行，但不能执行 `SHOW` / `DESCRIBE`，负责人不采用）；只读视图包装，需逐表维护，违反宪法 VIII；改 Toolbox 源码，属于补丁。
 - 预定义查询（参数化、按列裁剪）留给后续 OM 治理特性。
 
-## 3. OM 内置 MCP（网关第二后端 `om`）
+## 3. OM 内置 MCP（网关独立路由 `/om-mcp`，T042 实现）
 
-- 后端地址：`http://openmetadata.contexture:8585/mcp`。
-- E4 / E7 实测：OM 接受受众为 `contexture-ai-gateway` 的委托令牌，并以其中的用户执行。网关 MCP 后端配置 `backendAuth: {passthrough: {}}` 透传令牌即可，不需要换受众。
-- 网关有多个后端时，工具名带后端前缀（`om_search_metadata`、`toolbox_mes_sql`）。规则用 `mcp.tool.target` 加 `mcp.tool.name` 判断。
+- 后端地址：`http://openmetadata:8585/mcp`（chart 值 `omMcpUrl`）；路由只在集群内，不挂入口。
+- E4 / E7 实测：OM 接受受众为 `contexture-ai-gateway` 的委托令牌，并以其中的用户执行。后端配置 `backendAuth: {passthrough: {}}` 透传令牌即可，不需要换受众。
+- **实现调整（2026-12-03）**：不与 Toolbox 挂在同一路由。同一路由挂多个后端时工具名带后端前缀（`om_search_metadata`、`toolbox_list_objects`），会改变 001 页面取数调用的 `list_objects` 名称；改为两条路由，工具名保持原样，规则按路由分开写。Agent 定义因此声明两个 MCP 服务器（`/mcp` 与 `/om-mcp`）。
 - 没有规则放行的工具不会出现在 `tools/list` 中，调用时返回 “Unknown tool”。
-- 网关只放行这些工具：`search_metadata`、`semantic_search`、`get_entity_details`、`get_entity_lineage`、`get_user_context`。
-- 以下工具一律拒绝，不论角色：`create_entity`、`patch_entity`、`create_lineage`、`create_test_case`、`describe_entity_type`、`root_cause_analysis`、`get_test_definitions`、`company_context`、`find_context`、`get_persona_context`。
+- 所有规则同时校验 `jwt.azp`：Agent 工具只允许 `contexture-agent-default`；`list_objects` 另允许 `contexture-bff`（001 页面取数）。
+- 模型入口 `/v1` 改为虚拟 key 认证（`apiKey`，Secret `agent-llm-key`），Agent 执行器不持有 Keycloak 令牌（E5、research R7）。
 
 ## 4. 网关 `mcpAuthorization`（角色 → 工具，负责人 2026-12-02 确认；测试环境的完整规则）
 
