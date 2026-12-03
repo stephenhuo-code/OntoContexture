@@ -112,3 +112,39 @@ it("连接中断时提示正在重连并禁止发送；恢复后可发送", asyn
   expect(within(panel).queryByText("连接中断，正在重连…")).toBeNull();
   expect(within(panel).getByRole("button", { name: "发送" })).toBeEnabled();
 });
+
+it("服务端本轮失败（如沙箱未能启动）时结束「处理中」并如实提示", async () => {
+  stubAssets([
+    {
+      path: "/bff/v1/assistant/sessions",
+      body: { items: [{ ...SESSION, status: "failed" }] },
+    },
+    {
+      path: `/bff/v1/assistant/sessions/${SESSION.session_id}/items`,
+      body: { items: [userItem("u1", "长问题")] },
+    },
+    { method: "POST", path: "/bff/v1/assets/search", body: page([hit()]) },
+    {
+      method: "POST",
+      path: "/bff/v1/assets/type-counts",
+      body: { counts: [] },
+    },
+    {
+      path: /\/bff\/v1\/assets\/summary\//,
+      body: {
+        ref: hit().ref,
+        name: "work_order",
+        description: "",
+        governance: hit().governance,
+        columns: [],
+      },
+    },
+  ]);
+  const panel = await openSession();
+  expect(
+    await within(panel).findByText(
+      "本轮运行失败，请重试；如持续失败请联系管理员",
+    ),
+  ).toBeVisible();
+  expect(within(panel).queryByText("正在处理…")).toBeNull();
+});
