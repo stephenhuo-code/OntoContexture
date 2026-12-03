@@ -1,5 +1,5 @@
 // 007 会话读取：先订阅实时流，再读快照；流中的事件只用来触发重读快照，同一条目按 ID 只显示一次（research R4）。
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listItems, listSessions, streamUrl } from "./api";
 import { asApiError } from "../sources/useLoad";
@@ -27,7 +27,10 @@ export function useItems(sessionId: string | null, poll: boolean) {
     refetchInterval: poll ? 2000 : false,
     ...options,
   });
+  // 连接状态（FR-014）：EventSource 断开时自动重连；恢复后重读快照补齐
+  const [connection, setConnection] = useState<"open" | "reconnecting">("open");
   useEffect(() => {
+    setConnection("open");
     if (!sessionId || typeof EventSource === "undefined") return;
     const source = new EventSource(streamUrl(sessionId), {
       withCredentials: true,
@@ -38,7 +41,16 @@ export function useItems(sessionId: string | null, poll: boolean) {
       });
     source.onmessage = refresh;
     source.addEventListener("message", refresh);
+    source.onerror = () => setConnection("reconnecting");
+    source.onopen = () => {
+      setConnection("open");
+      void refresh();
+    };
     return () => source.close();
   }, [sessionId, client]);
-  return { ...q, apiError: q.isError ? asApiError(q.error) : null };
+  return {
+    ...q,
+    connection,
+    apiError: q.isError ? asApiError(q.error) : null,
+  };
 }

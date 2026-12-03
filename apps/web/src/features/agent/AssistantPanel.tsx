@@ -8,7 +8,7 @@ import { createSession, interruptSession, sendMessage } from "./api";
 import { useAssistant } from "./AssistantContext";
 import { ContextAttach } from "./ContextAttach";
 import { MessageList } from "./MessageList";
-import { buildTurns } from "./model";
+import { buildTurns, sessionExpired } from "./model";
 import { AGENT_KEY, useItems, useSessions } from "./useAgentSession";
 import "./agent.css";
 
@@ -35,6 +35,7 @@ export function AssistantPanel() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [history, setHistory] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const sent = useRef<string | null>(null);
   const sessions = useSessions(true, generating);
   const current = sessions.data?.find((s) => s.session_id === a.sessionId);
@@ -44,6 +45,19 @@ export function AssistantPanel() {
     () => buildTurns(items.data ?? [], running),
     [items.data, running],
   );
+  const reconnecting = items.connection === "reconnecting";
+  const delegationExpired = turns.some((t) =>
+    t.entries.some(
+      (e) =>
+        e.kind === "tool" &&
+        e.call.status === "failed" &&
+        sessionExpired(e.call.output),
+    ),
+  );
+  const expired = delegationExpired || error?.code === "auth.session_expired";
+  const relogin = `/bff/v1/auth/login?return_to=${encodeURIComponent(
+    `${window.location.pathname}${window.location.search}`,
+  )}`;
 
   // 本轮完成：服务端会话已不在运行，且最后一轮（本次发送）已有回答或错误
   useEffect(() => {
@@ -58,9 +72,10 @@ export function AssistantPanel() {
 
   const send = async () => {
     const body = text.trim();
-    if (!body || generating) return;
+    if (!body || generating || reconnecting) return;
     const input = { text: body, context: a.attach ? a.asset : null };
     setError(null);
+    setStopped(false);
     setGenerating(true);
     sent.current = body;
     try {
@@ -85,6 +100,9 @@ export function AssistantPanel() {
     if (!a.sessionId) return;
     try {
       await interruptSession(a.sessionId);
+      setStopped(true);
+      setGenerating(false);
+      await client.invalidateQueries({ queryKey: [...AGENT_KEY] });
     } catch (e) {
       setError(failure(e));
     }
@@ -144,13 +162,21 @@ export function AssistantPanel() {
           </button>
         </div>
       </header>
-      {error && (
+      {expired && (
         <p role="alert" className="agent-banner agent-banner--error">
-          {error.code === "auth.session_expired"
-            ? "登录已过期，请重新登录后继续"
-            : error.code === "agent.unavailable"
-              ? "Agent 服务暂时不可用，请稍后重试"
-              : error.message}
+          登录已过期，会话与消息已保留。 <a href={relogin}>重新登录</a>
+        </p>
+      )}
+      {reconnecting && (
+        <p role="status" className="agent-banner">
+          连接中断，正在重连…
+        </p>
+      )}
+      {error && !expired && (
+        <p role="alert" className="agent-banner agent-banner--error">
+          {error.code === "agent.unavailable"
+            ? "Agent 服务暂时不可用，请稍后重试"
+            : error.message}
           {error.trace_id && <small> · 追踪编号 {error.trace_id}</small>}
         </p>
       )}
@@ -188,6 +214,9 @@ export function AssistantPanel() {
           )}
           <MessageList turns={turns} who={who} />
           {generating && <p className="agent-progress">正在处理…</p>}
+          {stopped && !generating && (
+            <p className="agent-progress">已停止生成</p>
+          )}
         </div>
       )}
       <footer className="agent-panel__input">
@@ -208,7 +237,7 @@ export function AssistantPanel() {
             }
           }}
         />
-        {generating ? (
+        {running && !stopped ? (
           <button
             type="button"
             className="ctx-button ctx-button--secondary"
@@ -220,7 +249,7 @@ export function AssistantPanel() {
           <button
             type="button"
             className="ctx-button ctx-button--primary"
-            disabled={!text.trim()}
+            disabled={!text.trim() || reconnecting}
             onClick={() => void send()}
           >
             发送

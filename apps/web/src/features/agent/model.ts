@@ -49,6 +49,10 @@ const DATA_TOOLS: Record<string, string> = {
 
 export const toolName = (raw: string) => raw.split("__").pop() ?? raw;
 
+/** Agent 的委托身份失效（MCP 请求头提供器抛出 SessionExpired，FR-021） */
+export const sessionExpired = (output: string | null) =>
+  !!output && /auth\.session_expired|织境登录已过期/.test(output);
+
 function parseArgs(raw: unknown): Record<string, unknown> {
   if (raw && typeof raw === "object") return raw as Record<string, unknown>;
   if (typeof raw !== "string") return {};

@@ -198,13 +198,13 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 ### Tests for User Story 4 ⚠️
 
 - [X] T077 [P] [US4] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_security_cluster.py`——engineer1 的会话 ID 由 admin1 经代理与助手接口访问（列表、读取、发送、流）全部拒绝；伪造 `X-Forwarded-Email` 无效；直接请求 Omnigent 的拒绝清单与分享接口返回 403；退出后旧 Cookie 的请求返回 401，进行中的 MCP 调用因主体令牌接口返回 401 而失败；在 Keycloak 中移除 engineer1 的某角色后，新委托令牌生效时网关按新角色拒绝（spec 边界情况「角色变更」）（FR-018、FR-021、FR-022、FR-023）（DOKS 实测 7 项通过；首次运行发现 BFF 镜像缺少策略文件导致代理 500，已修复并加镜像内容测试）
-- [ ] T078 [P] [US4] 测试（Red）：`apps/web/src/__tests__/agent-auth-states.test.tsx`——收到 `auth.session_expired` 时显示「登录已过期」与「重新登录」，会话与消息保留；切换账号或退出时清空 agent 相关 react-query 缓存与助手状态（FR-015、FR-020）
+- [X] T078 [P] [US4] 测试（Red）：`apps/web/src/__tests__/agent-auth-states.test.tsx`——收到 `auth.session_expired` 时显示「登录已过期」与「重新登录」，会话与消息保留；切换账号或退出时清空 agent 相关 react-query 缓存与助手状态（FR-015、FR-020）
 - [X] T079 [P] [US4] 测试（Red）：`services/bff/tests/integration/test_agent_audit_cluster.py`——每次 OM MCP 与 Toolbox 调用在网关访问日志中可按人、Agent、trace_id 查到（SC-006、FR-024）
 
 ### Implementation for User Story 4
 
-- [ ] T080 [US4] 助手与工作台的登录过期处理：`apps/web/src/features/agent/AuthExpiredBanner.tsx`，并在 `apps/web/src/auth/` 的会话结束钩子中清理 agent 缓存
-- [ ] T081 [US4] Omnigent 工具错误映射：`extensions/omnigent-plugins/src/contexture_omnigent/mcp_headers.py` 的“登录已过期”错误以可识别的错误条目返回给会话；BFF `api/assistant.py` 将其映射为 `auth.session_expired`
+- [X] T080 [US4] 助手与工作台的登录过期处理：`apps/web/src/features/agent/AuthExpiredBanner.tsx`，并在 `apps/web/src/auth/` 的会话结束钩子中清理 agent 缓存
+- [X] T081 [US4] Omnigent 工具错误映射：`extensions/omnigent-plugins/src/contexture_omnigent/mcp_headers.py` 的“登录已过期”错误以可识别的错误条目返回给会话；BFF `api/assistant.py` 将其映射为 `auth.session_expired`（实现：提供器的 SessionExpired 消息带「织境登录已过期」，工具输出原样经 BFF 透传，前端识别后显示登录过期并保留会话；BFF 不需另做映射）
 
 **Checkpoint**：SC-005 的越权与执行边界测试全部拒绝。
 
@@ -216,9 +216,9 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 **Independent Test**：spec US5；quickstart 场景 10；SC-004、SC-008。
 
-- [ ] T082 [P] [US5] 测试（Red）：`apps/web/src/__tests__/agent-recovery.test.tsx`——停止后保留已生成内容并标注「已停止生成」，进行中工具标为已取消；断线时显示「连接中断，正在重连」并禁止发送；恢复时先订阅流再读快照，按条目 ID 去重，同一消息只显示一次；`agent.unavailable` 显示错误码、请求编号与「重试」；工具失败时不显示基于该资产的回答（FR-010、FR-014、FR-025）
+- [X] T082 [P] [US5] 测试（Red）：`apps/web/src/__tests__/agent-recovery.test.tsx`——停止后保留已生成内容并标注「已停止生成」，进行中工具标为已取消；断线时显示「连接中断，正在重连」并禁止发送；恢复时先订阅流再读快照，按条目 ID 去重，同一消息只显示一次；`agent.unavailable` 显示错误码、请求编号与「重试」；工具失败时不显示基于该资产的回答（FR-010、FR-014、FR-025）
 - [ ] T083 [P] [US5] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_recovery_cluster.py`——生成中 interrupt 后服务端会话停止该轮；在两个连接中对同一会话发送消息后，另一连接经快照恢复且不重复（spec US5 场景 5）；停掉 Omnigent 时助手接口返回 502 `agent.unavailable`
-- [ ] T084 [US5] 实现 `apps/web/src/features/agent/useSessionStream.ts`（订阅、快照、去重、重连退避）、停止按钮与错误状态组件 `AgentErrorBanner.tsx`；BFF `POST …/interrupt` 在 `api/assistant.py` 中实现
+- [X] T084 [US5] 实现 `apps/web/src/features/agent/useSessionStream.ts`（订阅、快照、去重、重连退避）、停止按钮与错误状态组件 `AgentErrorBanner.tsx`；BFF `POST …/interrupt` 在 `api/assistant.py` 中实现（实现在 useAgentSession.ts：流事件触发重读快照，断线显示重连并禁止发送，恢复后补齐；未另建 useSessionStream.ts）
 - [ ] T085 [US5] 性能测量：在 `tests/e2e/agent-assistant.spec.ts` 中加入计时断言（发送后 2 秒内出现处理中反馈；单资产元数据提问 30 秒内完成；断网恢复 30 秒内补齐），首个会话的沙箱冷启动按 E3 结论单独记录（SC-002、SC-004）
 
 ---
