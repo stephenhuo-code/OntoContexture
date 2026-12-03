@@ -96,19 +96,13 @@ paths:
   /bff/internal/v1/agent-subject-token:
     post:
       operationId: issueAgentSubjectToken
-      summary: 仅供集群内 Agent 凭证提供器调用（research R6）；不经 Envoy 入口路由，不对浏览器开放
+      summary: 仅供集群内 Agent 凭证提供器调用（research R6，E4 实测修订）；不经 Envoy 入口路由，不对浏览器开放
       description: |
-        调用方以 Agent 的 client credentials 令牌认证（受众 contexture-bff，azp ∈ 已登记 Agent 客户端）。
-        按 user_sub 查找该用户仍有效的织境会话，必要时刷新，返回其访问令牌供 Agent 以自身客户端做标准令牌交换；
-        无有效会话返回 401 auth.session_expired。不持久化，不记录令牌内容；每次调用写审计日志（人、Agent、会话、trace）。
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [user_sub, omnigent_session_id]
-              properties: { user_sub: { type: string }, omnigent_session_id: { type: string } }
+        调用方以 runner 令牌认证（Authorization: Bearer，Omnigent 为会话所有者签发，iss = contexture-omnigent-runner）。
+        BFF 以该令牌调用 Omnigent GET /v1/me 核验，得到会话所有者 user_id（Keycloak sub），只返回该用户的主体令牌；
+        不接受调用方指定用户（E4：原 client credentials + user_sub 方案可为任意用户换取令牌，已废弃）。
+        按 sub 查找该用户仍有效的织境会话，必要时刷新，返回其访问令牌，供 Agent 以自身客户端做标准令牌交换；
+        无有效会话或核验失败返回 401 auth.session_expired。不持久化、不记录令牌内容；每次调用写审计日志（人、Agent、trace）。
       responses:
         "200":
           description: OK

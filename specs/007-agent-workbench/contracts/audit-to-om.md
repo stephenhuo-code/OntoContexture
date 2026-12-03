@@ -12,18 +12,22 @@
 
 ## 2. 审计行 → `mcpExecution`
 
-| 网关访问日志字段 | `mcpExecution` 字段 |
+网关日志在 OpenSearch `ctx-logs` 中是 `body` 里的 JSON 字符串，作业先解析 `body`，再按 `mcp.method.name = tools/call` 与 `mcp.target = toolbox` 过滤（E8 实测）。
+
+| 网关访问日志字段 | `mcpExecution` 字段（OM 2.0.3 实际 schema，E8 实测） |
 | --- | --- |
-| 日志时间 | `timestamp`（毫秒） |
-| `audit.mcp.tool` | `toolCalls[0].toolName` |
-| `audit.mcp.arguments` | `toolCalls[0].parameters`；SQL 原文截断到 2000 字符 |
-| 响应状态 / 错误 | `status`（Success、Failed、Timeout），`errorMessage` |
+| `time` | `timestamp`（毫秒）；`toolCalls[0].timestamp` |
+| `gen_ai.tool.name` / `audit.mcp.tool` | `toolCalls[0].parameters.toolName`（`toolCalls[].tool` 是实体引用，工具不是实体，不填） |
+| `audit.mcp.arguments` | `toolCalls[0].parameters.arguments`；SQL 原文截断到 2000 字符 |
+| `http.status` / `error` | `status`（Success、Failed、Timeout），`errorMessage`；`toolCalls[0].success` |
 | `audit.mcp.rows` | `dataAccessed[0].recordCount`，`accessType: Read` |
 | `audit.user` + `audit.sub` + `audit.azp` | `executedBy`：`"<user>（<sub>）/ <azp>"` |
-| `audit.tenant` | `environment` |
-| trace id | `sessionId` 与 `metadata.trace_id` |
+| `audit.tenant` | `metadata.tenant`（`environment` 是枚举 Development / Testing / Staging / Production，按部署环境填写） |
+| `trace.id` | `sessionId` 与 `metadata.trace_id` |
 | 调用序号 | `metadata.audit_key = <trace_id>:<序号>`（幂等键） |
 | — | `server` / `serverId`：`mcp-toolbox` 的引用 |
+
+查重方式：`GET /api/v1/mcpExecutions?serverId=…&startTs=…&endTs=…`，在客户端比对 `metadata.audit_key`。
 
 - 只同步发往 `toolbox` 后端的调用，OM 后端的调用不同步。
 - 同步作业以专用服务账号调用 OM。该账号只被授予 `mcpExecution` 的 Create 与 `mcpServer` 的 Create / Edit 权限。

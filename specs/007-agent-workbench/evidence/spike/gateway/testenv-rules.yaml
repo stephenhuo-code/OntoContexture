@@ -1,0 +1,7 @@
+# 测试环境（宪法 VIII）：测试库工具的角色规则，部署时追加到平台默认规则之后
+- >-
+  mcp.tool.target == "toolbox" && mcp.tool.name in ["doris_dw_sql", "mes_sql", "doris_dw_sql_wrapped", "mes_sql_wrapped"] &&
+  jwt.realm_access.roles.exists(r, r in ["admin", "ai-engineer"]) && jwt.azp in ["spike-007-agent"]
+- >-
+  mcp.tool.target == "toolbox" && mcp.tool.name in ["qms_sql", "qms_sql_wrapped"] &&
+  jwt.realm_access.roles.exists(r, r == "admin") && jwt.azp in ["spike-007-agent"]

@@ -11,7 +11,9 @@
 | 客户环境 | 客户部署时提供，与测试环境同一格式 | 客户业务库的数据源、工具与角色规则 | 由客户配置 |
 
 - 平台默认配置 MUST NOT 出现测试库的名称、地址、账号或表名；契约测试断言这一点。
-- 叠加方式在 E7 核实：Toolbox 是否支持多个工具配置文件合并加载；网关的数据源工具规则如何与默认规则合并（helmfile 环境值，或网关多配置）。核实结论写回本节。
+- 叠加方式（E7 实测）：
+  - Toolbox 1.14.0 用 `--configs <默认>,<环境>` 原生合并加载；只给默认文件时只有平台工具。
+  - agentgateway 只读一个配置文件，环境规则在部署时追加到 `mcpAuthorization.rules` 列表末尾（规则之间是“任一满足即放行”）。
 
 ## 1. 数据源（MCP Toolbox `sources`）
 
@@ -20,13 +22,17 @@
 | `ctx-doris` | mysql（Doris FE 9030） | `doris-fe-service.contexture` | `ctx_reader`（已有） | `ctx_<tenant>`（平台默认） |
 | `ctx-doris-dw` | mysql（Doris FE 9030） | 同上 | `mock-dw-reader`（已有 Secret） | `mock_dw`（测试环境） |
 | `mock-mes` | mysql | `mock-mes.mock-sources:3306` | 新建只读查询账号 `mes_agent_ro`（只授 SELECT） | MES 业务库（测试环境） |
-| `mock-qms` | postgres | `mock-qms-rw.mock-sources:5432`（E7 核实服务名） | 新建只读账号 `qms_agent_ro` | QMS 业务库（测试环境） |
+| `mock-qms` | postgres | `mock-qms-rw.mock-sources:5432`（E7 已核实） | 新建只读账号 `qms_agent_ro` | QMS 业务库（测试环境） |
 
-各账号的限制（30 秒 / 1000 行，research R9）：
+限制（E7 实测）：
 
-- **MES**：`max_execution_time=30000`；
-- **QMS**：`statement_timeout='30s'`、`default_transaction_read_only=on`；
-- **Doris**：用户属性 `query_timeout=30`、`sql_select_limit=1001`。
+- **超时与只读**：以数据源的 `queryParams` 设为会话变量，不改数据库账号。
+  - MES：`max_execution_time=30000`；
+  - QMS：`statement_timeout=30000`、`default_transaction_read_only=on`；
+  - Doris：`query_timeout=30`。
+  - 实测都在 30 秒取消，写操作全部失败。
+- **行数**：数据库会话变量不可靠，`sql_select_limit` 会被 Agent 自己写的 LIMIT 绕过，PostgreSQL 也没有对应变量。改由工具语句包装保证（第 2 节，待负责人确认）。
+- **QMS 服务名**：`mock-qms-ro` 没有端点（单实例集群），使用 `mock-qms-rw` 加只读事务。
 
 ## 2. 工具（全部为只读 SQL，负责人 2026-12-02 决定不做预定义查询）
 
@@ -39,14 +45,19 @@
 | `qms_sql` | postgres-execute-sql | mock-qms | `sql` | 可见范围：QMS 业务表（`qms_agent_ro` 的 SELECT 授权） |
 
 - 所有工具的说明中都写明：只读、30 秒、1000 行、单条语句。
-- **行数上限**：
-  - MySQL 与 Doris 用会话变量 `sql_select_limit=1001`；
-  - PostgreSQL 没有对应变量，需在 E7 核实 Toolbox `postgres-execute-sql` 有无行数上限；没有时报负责人，在扩展或补丁、只读视图包装之间选择。
+- **行数上限（E7 实测，建议方案，待负责人确认）**：
+  - 各 `*_sql` 工具改为 Toolbox 模板工具（`mysql-sql` / `postgres-sql`）：参数 `sql` 是一条 SELECT 语句，语句为 `SELECT * FROM ({{.sql}}) AS ctx_q LIMIT 1001`。
+  - 实测结果：三类库在有无 LIMIT、ORDER BY 时都严格返回 1001 行；非 SELECT、SHOW 和 `) ; DROP …` 形式的注入全部失败。
+  - 代价：Agent 不能执行 `SHOW` / `DESCRIBE`，表结构改经 `information_schema` 查询；工具语义从“只读 SQL”收窄为“只读 SELECT”。
+  - 不采用的方案：只用数据库会话变量限行，会被绕过；只读视图包装，需逐表维护，违反宪法 VIII；改 Toolbox 源码，属于补丁。
 - 预定义查询（参数化、按列裁剪）留给后续 OM 治理特性。
 
 ## 3. OM 内置 MCP（网关第二后端 `om`）
 
-- 后端地址：`http://openmetadata.contexture:8585/mcp`。E4 实测令牌是否需要换成 OM 受众。
+- 后端地址：`http://openmetadata.contexture:8585/mcp`。
+- E4 / E7 实测：OM 接受受众为 `contexture-ai-gateway` 的委托令牌，并以其中的用户执行。网关 MCP 后端配置 `backendAuth: {passthrough: {}}` 透传令牌即可，不需要换受众。
+- 网关有多个后端时，工具名带后端前缀（`om_search_metadata`、`toolbox_mes_sql`）。规则用 `mcp.tool.target` 加 `mcp.tool.name` 判断。
+- 没有规则放行的工具不会出现在 `tools/list` 中，调用时返回 “Unknown tool”。
 - 网关只放行这些工具：`search_metadata`、`semantic_search`、`get_entity_details`、`get_entity_lineage`、`get_user_context`。
 - 以下工具一律拒绝，不论角色：`create_entity`、`patch_entity`、`create_lineage`、`create_test_case`、`describe_entity_type`、`root_cause_analysis`、`get_test_definitions`、`company_context`、`find_context`、`get_persona_context`。
 

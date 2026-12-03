@@ -1,0 +1,12 @@
+[project]
+name = "ctx-spike-mcp"
+version = "0.0.1"
+description = "007 实验原型：MCP 请求头提供器（非生产代码）"
+requires-python = ">=3.12"
+
+[project.entry-points."omnigent.mcp_header_providers"]
+contexture = "ctx_spike_mcp.provider:headers"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

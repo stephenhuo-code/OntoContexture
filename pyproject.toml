@@ -36,7 +36,7 @@ dev = [
 target-version = "py312"
 line-length = 100
 # docs/ 下的脚本为文档素材（如架构图生成脚本），不做代码检查
-extend-exclude = ["third_party", "docs", ".specify"]  # .specify：Spec Kit 工具脚本（第三方）
+extend-exclude = ["third_party", "docs", ".specify", "specs/*/evidence"]  # .specify：Spec Kit 工具脚本（第三方）；specs/*/evidence：实验证据脚本（不进入生产，宪法：原型代码不复用）
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]

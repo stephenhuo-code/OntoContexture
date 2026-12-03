@@ -1,0 +1,8 @@
+# 007 实验层（E4）：在补丁版 host 镜像上安装原型 MCP 请求头提供器。非生产镜像，T017 删除。
+ARG BASE
+FROM ${BASE} AS spike
+USER root
+COPY ctx_spike_mcp/ /tmp/ctx_spike_mcp/
+RUN /opt/venv/bin/python -m pip install --no-cache-dir --no-deps /tmp/ctx_spike_mcp \
+ && /opt/venv/bin/python -c "from importlib.metadata import entry_points; print(list(entry_points(group='omnigent.mcp_header_providers')))" \
+ && rm -rf /tmp/ctx_spike_mcp

@@ -1,0 +1,19 @@
+# 平台默认（宪法 VIII）：只含织境 Doris 本体实例库的工具；限制以连接参数设置为会话变量（E7 验证）
+kind: source
+name: ctx-doris
+type: mysql
+host: doris-fe-service.contexture.svc.cluster.local
+port: 9030
+database: ctx_local
+user: ${DORIS_USER}
+password: ${DORIS_PASSWORD}
+queryTimeout: 35s
+queryParams:
+  query_timeout: "30"
+  sql_select_limit: "1001"
+---
+kind: tool
+name: doris_ctx_sql
+type: mysql-execute-sql
+source: ctx-doris
+description: 在织境 Doris 本体实例库上执行单条只读 SQL（30 秒、最多 1000 行）。

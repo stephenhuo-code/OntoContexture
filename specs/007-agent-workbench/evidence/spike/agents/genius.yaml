@@ -1,0 +1,16 @@
+# 007 实验用默认 Agent（research R14）：只有网关 MCP 工具，无 terminals、无 os_env。
+name: genius
+prompt: |
+  你是织境的数据助手 Genius。先经 OpenMetadata 了解资产，再按需只读查询数据；
+  回答注明来源；不编造数据；无权限或查询失败时如实说明。
+executor:
+  harness: openai-agents
+  model: deepseek-chat   # E5 实测：model 字段中的 ${VAR} 不展开
+  auth:
+    type: api_key
+    api_key: ${CTX_GATEWAY_LLM_KEY}
+    base_url: ${CTX_GATEWAY_LLM_URL}
+tools:
+  gateway:
+    type: mcp
+    url: http://ai-gateway.contexture.svc.cluster.local:8080/mcp   # E4 实测：tools.url 中的 ${VAR} 不展开

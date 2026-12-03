@@ -1,0 +1,230 @@
+# 007 实验环境（E1–E8，T008 起）：Omnigent server + 云端托管沙箱（kubernetes 提供方）。只用于实验，T017 删除。
+# 依据：third_party/omnigent/src/deploy/kubernetes/overlays/sandbox-runners（命名空间改为 agent-spike*）。
+# 占位符 __SERVER_IMAGE__ / __HOST_IMAGE__ / __ISSUER__ 由 up.sh 替换；不含任何凭证。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-spike
+  labels: { app.kubernetes.io/part-of: agent-spike }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-spike-sandboxes
+  labels:
+    app.kubernetes.io/part-of: agent-spike
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: omnigent-server, namespace: agent-spike }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: omnigent-runner, namespace: agent-spike-sandboxes }
+automountServiceAccountToken: false
+# 提供方不支持配置镜像拉取凭证（v0.18.0）：经 ServiceAccount 的 imagePullSecrets 拉取织境私有仓库镜像（E3 实测）
+imagePullSecrets: [{ name: docr-pull }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: omnigent-sandbox-manager, namespace: agent-spike-sandboxes }
+rules:
+  - { apiGroups: ["batch"], resources: ["jobs"], verbs: ["create", "get", "delete"] }
+  - { apiGroups: [""], resources: ["pods"], verbs: ["create", "list", "get", "delete"] }
+  - { apiGroups: [""], resources: ["pods/log"], verbs: ["get"] }
+  - { apiGroups: [""], resources: ["secrets"], verbs: ["create", "delete"] }
+  - { apiGroups: [""], resources: ["events"], verbs: ["list"] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: omnigent-sandbox-manager, namespace: agent-spike-sandboxes }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: omnigent-sandbox-manager }
+subjects:
+  - { kind: ServiceAccount, name: omnigent-server, namespace: agent-spike }
+---
+# 实验用 PostgreSQL（emptyDir，实验结束即丢弃）
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: spike-postgres, namespace: agent-spike }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: spike-postgres } }
+  template:
+    metadata: { labels: { app: spike-postgres } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_DB, value: omnigent }
+            - { name: POSTGRES_USER, value: omnigent }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: spike-db, key: password } }
+          ports: [{ containerPort: 5432 }]
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: spike-postgres, namespace: agent-spike }
+spec:
+  selector: { app: spike-postgres }
+  ports: [{ port: 5432 }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: omnigent-config, namespace: agent-spike }
+data:
+  config.yaml: |
+    sandbox:
+      provider: kubernetes
+      server_url: http://omnigent.agent-spike.svc.cluster.local
+      kubernetes:
+        namespace: agent-spike-sandboxes
+        secret_name: omnigent-creds
+        service_account: omnigent-runner
+        image: __HOST_IMAGE__
+        pod_ready_timeout_s: 300
+        resources:
+          requests: { cpu: "250m", memory: "512Mi" }
+          limits: { cpu: "1", memory: "2Gi" }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: omnigent, namespace: agent-spike }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # 单副本，避免新旧 Pod 同时执行数据库迁移
+  selector: { matchLabels: { app: omnigent } }
+  template:
+    metadata: { labels: { app: omnigent } }
+    spec:
+      serviceAccountName: omnigent-server
+      imagePullSecrets: [{ name: docr-pull }]
+      containers:
+        - name: omnigent
+          image: __SERVER_IMAGE__
+          command: ["python", "/spike/ctx_spike_launcher.py"]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: spike-db, key: url } }
+            - { name: OMNIGENT_CONFIG, value: /etc/omnigent/config.yaml }
+            - { name: OMNIGENT_SHARING_MODE, value: "off" }
+            - { name: OMNIGENT_PUBLIC_SHARING, value: "0" }
+            - { name: OMNIGENT_BUILTIN_AGENT_DIRS, value: /agents/genius.yaml }
+            - { name: CTX_KEYCLOAK_ISSUER, value: __ISSUER__ }
+            - { name: CTX_KEYCLOAK_JWKS, value: http://keycloak-keycloak.contexture.svc.cluster.local:8080/realms/digital-workforce/protocol/openid-connect/certs }
+            - { name: CTX_GATEWAY_MCP_URL, value: http://ai-gateway.contexture.svc.cluster.local:8080/mcp }
+            - { name: CTX_GATEWAY_LLM_URL, value: http://ai-gateway.contexture.svc.cluster.local:8080/v1 }
+            # 无模型 key（负责人 2026-12-03 决定实验先不用模型）：占位值，模型调用预期失败
+            - { name: CTX_MODEL_NAME, value: no-model }
+            - name: CTX_RUNNER_TOKEN_SECRET
+              valueFrom: { secretKeyRef: { name: spike-db, key: runner-secret } }
+            - { name: CTX_GATEWAY_LLM_KEY, value: no-model-key }
+          ports: [{ containerPort: 8000 }]
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 2Gi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/omnigent, readOnly: true }
+            - { name: spike, mountPath: /spike, readOnly: true }
+            - { name: agents, mountPath: /agents, readOnly: true }
+            - { name: artifacts, mountPath: /data/artifacts }
+      volumes:
+        - { name: config, configMap: { name: omnigent-config } }
+        - { name: spike, configMap: { name: spike-proto } }
+        - { name: agents, configMap: { name: spike-agents } }
+        - { name: artifacts, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: omnigent, namespace: agent-spike }
+spec:
+  selector: { app: omnigent }
+  ports: [{ port: 80, targetPort: 8000 }]
+---
+# runner 只能访问：DNS、Omnigent server、AI 网关（E3 验证；集群网络插件为 Cilium）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: runner-egress, namespace: agent-spike-sandboxes }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: agent-spike } }
+          podSelector: { matchLabels: { app: omnigent } }
+      ports: [{ port: 8000 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: contexture } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: ai-gateway } }
+      ports: [{ port: 8080 }]
+    # E5：实验网关的模型入口
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: agent-spike } }
+          podSelector: { matchLabels: { app: spike-gateway } }
+      ports: [{ port: 8080 }]
+    # E4：BFF 主体令牌接口（实验桩）与 Keycloak 令牌交换
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: agent-spike } }
+          podSelector: { matchLabels: { app: spike-bff-stub } }
+      ports: [{ port: 8000 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: contexture } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: keycloak } }
+      ports: [{ port: 8080 }]
+---
+# 实验脚本的运行容器（同一 server 镜像，内含 httpx / pyjwt）
+apiVersion: v1
+kind: Pod
+metadata: { name: spike-tester, namespace: agent-spike, labels: { app: spike-tester } }
+spec:
+  imagePullSecrets: [{ name: docr-pull }]
+  containers:
+    - name: tester
+      image: __SERVER_IMAGE__
+      command: ["sleep", "infinity"]
+      envFrom: [{ secretRef: { name: spike-test, optional: true } }]
+      env:
+        - { name: ISSUER, value: __ISSUER__ }
+        - { name: TOKEN_URL, value: http://keycloak-keycloak.contexture.svc.cluster.local:8080/realms/digital-workforce/protocol/openid-connect/token }
+        - { name: OMNI, value: http://omnigent.agent-spike.svc.cluster.local }
+        - { name: GATEWAY, value: http://ai-gateway.contexture.svc.cluster.local:8080 }
+      resources: { requests: { cpu: 50m, memory: 128Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: spike-bff-stub, namespace: agent-spike }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: spike-bff-stub } }
+  template:
+    metadata: { labels: { app: spike-bff-stub } }
+    spec:
+      imagePullSecrets: [{ name: docr-pull }]
+      containers:
+        - name: stub
+          image: __SERVER_IMAGE__
+          command: ["python", "-m", "uvicorn", "--app-dir", "/spike", "bff_stub:app", "--host", "0.0.0.0", "--port", "8000"]
+          envFrom: [{ secretRef: { name: spike-test } }]
+          env:
+            - { name: OMNI, value: http://omnigent.agent-spike.svc.cluster.local }
+            - { name: TOKEN_URL, value: http://keycloak-keycloak.contexture.svc.cluster.local:8080/realms/digital-workforce/protocol/openid-connect/token }
+          ports: [{ containerPort: 8000 }]
+          resources: { requests: { cpu: 50m, memory: 128Mi } }
+          volumeMounts: [{ name: spike, mountPath: /spike, readOnly: true }]
+      volumes: [{ name: spike, configMap: { name: spike-proto } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: spike-bff-stub, namespace: agent-spike }
+spec:
+  selector: { app: spike-bff-stub }
+  ports: [{ port: 8000 }]

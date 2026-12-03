@@ -1,0 +1,85 @@
+# 测试环境（宪法 VIII，不进入交付物）：模拟数仓 mock_dw 与 003 的 MES / QMS 测试库
+kind: source
+name: ctx-doris-dw
+type: mysql
+host: doris-fe-service.contexture.svc.cluster.local
+port: 9030
+database: mock_dw
+user: mock_dw_reader
+password: ${DW_PASSWORD}
+queryTimeout: 35s
+queryParams:
+  query_timeout: "30"
+  sql_select_limit: "1001"
+---
+kind: source
+name: mock-mes
+type: mysql
+host: mock-mes.mock-sources.svc.cluster.local
+port: 3306
+database: mes
+user: mes_meta_ro
+password: ${MES_PASSWORD}
+queryTimeout: 35s
+queryParams:
+  max_execution_time: "30000"
+  sql_select_limit: "1001"
+---
+kind: source
+name: mock-qms
+type: postgres
+host: mock-qms-rw.mock-sources.svc.cluster.local   # E7 实测：mock-qms-ro 无端点（单实例集群）
+port: 5432
+database: qms
+user: qms_meta_ro
+password: ${QMS_PASSWORD}
+queryParams:
+  sslmode: require
+  statement_timeout: "30000"
+  default_transaction_read_only: "on"
+---
+kind: tool
+name: doris_dw_sql
+type: mysql-execute-sql
+source: ctx-doris-dw
+description: 在模拟数仓 mock_dw 上执行单条只读 SQL（30 秒、最多 1000 行）。
+---
+kind: tool
+name: mes_sql
+type: mysql-execute-sql
+source: mock-mes
+description: 在 MES 测试库上执行单条只读 SQL（30 秒、最多 1000 行）。
+---
+kind: tool
+name: qms_sql
+type: postgres-execute-sql
+source: mock-qms
+description: 在 QMS 测试库上执行单条只读 SQL（30 秒、最多 1000 行）。
+---
+# E7 备选：以模板参数把 Agent 的 SQL 包成子查询并加 LIMIT 1001（只用配置，不改 Toolbox）
+kind: tool
+name: mes_sql_wrapped
+type: mysql-sql
+source: mock-mes
+description: 在 MES 测试库上执行单条只读 SELECT（30 秒、最多 1000 行）。
+templateParameters:
+  - { name: sql, type: string, description: 单条 SELECT 语句（不带分号） }
+statement: SELECT * FROM ({{.sql}}) AS ctx_q LIMIT 1001
+---
+kind: tool
+name: doris_dw_sql_wrapped
+type: mysql-sql
+source: ctx-doris-dw
+description: 在模拟数仓上执行单条只读 SELECT（30 秒、最多 1000 行）。
+templateParameters:
+  - { name: sql, type: string, description: 单条 SELECT 语句（不带分号） }
+statement: SELECT * FROM ({{.sql}}) AS ctx_q LIMIT 1001
+---
+kind: tool
+name: qms_sql_wrapped
+type: postgres-sql
+source: mock-qms
+description: 在 QMS 测试库上执行单条只读 SELECT（30 秒、最多 1000 行）。
+templateParameters:
+  - { name: sql, type: string, description: 单条 SELECT 语句（不带分号） }
+statement: SELECT * FROM ({{.sql}}) AS ctx_q LIMIT 1001

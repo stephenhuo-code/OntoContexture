@@ -7,7 +7,7 @@
 - 原型：`prototype/index.html`（负责人 2026-12-02 确认，D1–D8 = A）
 - 调研：[research.md](research.md)，依据 Omnigent v0.18.0、OM 2.0.3 源码与仓库现状
 
-**状态**：**草案，待隔离实验定稿**。research §3 的 E1–E8 全部为 not_run。spec FR-030 / SC-009 要求先在 DOKS 上实测，再定稿 plan 与工期（暂估 4.5–5 周，替代原 1.5 周）。tasks 的第一阶段就是这些实验，实验失败的项先报负责人。
+**状态**：**实验已完成（2026-12-03），待负责人确认后定稿**。research §3 的 E1–E8 已在 DOKS 实测：E5 部分通过（无模型 key），其余通过；偏差与处理见 [evidence/spike.md](evidence/spike.md)。复估工期约 5 周（research §3），确认前不开始 T018 及以后的生产实现。
 
 ## Summary
 

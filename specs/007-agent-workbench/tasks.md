@@ -30,10 +30,10 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ## Phase 1: Setup（脚手架与实验环境）
 
-- [ ] T001 新建 Python 包 `extensions/omnigent-plugins/`（`pyproject.toml`，包名 `contexture-omnigent`，模块 `src/contexture_omnigent/__init__.py`，依赖 `omnigent==0.18.0` 仅作开发与测试依赖，运行时由镜像提供），加入根 `pyproject.toml` 的 uv workspace 与 `tools/coverage_gate.py` 的覆盖目录；`uv sync --all-packages` 通过
-- [ ] T002 [P] 新建 `third_party/omnigent/build/` 构建脚本：`build-images.sh`（从 `ctx/v0.18.0` 用上游 `deploy/docker/Dockerfile` 构建 server 与 host 两个镜像，再叠加 `extensions/omnigent-plugins`，标签 `v0.18.0-ctx.0`）与 `build-embed.sh`（`pnpm --dir web build:embed`，产物输出到 `apps/web/vendor/omnigent-embed/`，该目录加入 `.gitignore`）；更新 `third_party/omnigent/build/README.md`
-- [ ] T003 [P] 新建实验命名空间与记录模板：`specs/007-agent-workbench/evidence/spike.md`（E1–E8 各一节，字段为输入、命令、输出、结论 pass / fail / not_run、责任特性）；实验清单使用的 Kubernetes 清单放在 `specs/007-agent-workbench/evidence/spike/`（命名空间 `agent-spike`，完成后删除）
-- [ ] T004 [P] 在 `.gitignore` 与 `.dockerignore` 中排除 Omnigent 嵌入产物和实验临时文件；确认 `third_party/omnigent/src` 子模块固定在 `a8676d23`
+- [X] T001 新建 Python 包 `extensions/omnigent-plugins/`（`pyproject.toml`，包名 `contexture-omnigent`，模块 `src/contexture_omnigent/__init__.py`，依赖 `omnigent==0.18.0` 仅作开发与测试依赖，运行时由镜像提供），加入 `tools/coverage_gate.py` 的覆盖目录。实测修订：作为独立 uv 项目（自带 `uv.lock`），不加入根 workspace——omnigent 0.18.0 要求 mcp 1.x，并入会把全仓 mcp 从 2.3.0 降到 1.30.0；独立项目 `uv sync` 与根 `uv sync --all-packages` 均通过
+- [X] T002 [P] 新建 `third_party/omnigent/build/` 构建脚本：`build-images.sh`（从 `ctx/v0.18.0` 用上游 `deploy/docker/Dockerfile` 构建 server 与 host 两个镜像，再叠加 `extensions/omnigent-plugins`，标签 `v0.18.0-ctx.0`）与 `build-embed.sh`（`pnpm --dir web build:embed`，产物输出到 `apps/web/vendor/omnigent-embed/`，该目录加入 `.gitignore`）；更新 `third_party/omnigent/build/README.md`
+- [X] T003 [P] 新建实验命名空间与记录模板：`specs/007-agent-workbench/evidence/spike.md`（E1–E8 各一节，字段为输入、命令、输出、结论 pass / fail / not_run、责任特性）；实验清单使用的 Kubernetes 清单放在 `specs/007-agent-workbench/evidence/spike/`（命名空间 `agent-spike`，完成后删除）
+- [X] T004 [P] 在 `.gitignore` 与 `.dockerignore` 中排除 Omnigent 嵌入产物和实验临时文件；确认 `third_party/omnigent/src` 子模块固定在 `a8676d23`
 
 ---
 
@@ -49,16 +49,16 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### 定稿前隔离实验（结论回写 research.md）
 
-- [ ] T008 E3 部署与云端沙箱：在 `agent-spike` 中部署 Omnigent server（PostgreSQL、工件卷）与 `sandbox: {provider: kubernetes}`（独立 `agent-spike-sandboxes` 命名空间、官方 RBAC、受限 Pod 安全级别），预登记一个只有 MCP 工具、没有 `terminals:` 的 Agent；验证：会话自动启动 runner Pod 并回连；Pod 符合 restricted；NetworkPolicy 只放行服务端 / 网关 / Keycloak / BFF 时仍能工作；所选 harness 没有 shell 或代码执行工具；记录冷启动时间、空闲回收行为与单会话资源占用
-- [ ] T009 E1 身份与授权：在实验 server 上用自有启动模块注入原型版 `KeycloakAuthProvider`（`create_app(auth_provider=…)`）；验证：Keycloak 交换后的令牌（受众 `contexture-omnigent`）识别为正确用户；两个用户的会话互不可见（404 / 403）；无效签名、受众不符、过期令牌返回 401；`OMNIGENT_LOCAL_SINGLE_USER` 未开启；ASGI 中间件对拒绝清单（HTTP + WebSocket）返回 403，runner 回调不受影响
-- [ ] T010 E2 同会话与恢复：用 httpx 按原始 REST 创建会话、发消息、读 SSE 与 `/items`、发送 interrupt；用 004 的嵌入 spike（`specs/004-web-shell/evidence/embed-spike/`）经代理打开同一会话并继续；验证“先订阅流、再读快照、按条目 ID 去重”的恢复方式；切换用户后缓存清空
-- [ ] T011 E4 委托凭证：在实验分支实现 MCP 请求头扩展点的最小补丁（`omnigent/tools/mcp.py` 的 `_resolve_http_headers` 按 entry point 加载提供器），提供器从桩接口取主体令牌，以 `contexture-agent-default` 客户端做标准令牌交换；验证：网关 `jwtAuth` 通过且访问日志 `azp` 正确；网关透传到 OM 内置 MCP 时 OM 接受（否则验证网关侧改写或再次交换）；令牌不写入 Agent 包或磁盘；主体令牌接口返回 401 时调用失败
-- [ ] T012 E5 模型调用：网关 llm 路由增加 agentgateway `apiKey` 认证（虚拟 key），Omnigent 执行器以 `auth: {type: api_key, base_url: <网关>/v1}` 调用；验证调用成功且访问日志能区分调用方；失败时按 research R7 方案 b 评估
-- [ ] T013 E6 执行与分享边界：对 `contracts/omnigent-proxy.md` §3 的每条路径分别直接请求 Omnigent 与经实验版 BFF 代理请求，全部 403；`OMNIGENT_SHARING_MODE=off` 后分享接口被拒；会话创建时传入 `host_id` / `workspace` 被忽略或拒绝
-- [ ] T014 E7 取数限制：在 Doris 为 `ctx_reader` 与 mock_dw 只读账号设置 `query_timeout=30`、`sql_select_limit=1001`，确认在 Toolbox `mysql` 连接上生效；MySQL `max_execution_time` 与 `sql_select_limit`、PostgreSQL `statement_timeout` 与 `default_transaction_read_only` 生效；核实 `postgres-execute-sql` 有无行数上限（没有则报负责人选择扩展 / 补丁或只读视图）；四个 `*_sql` 工具对 DML / DDL 失败；网关按角色规则拒绝；核实 `mock-qms` 集群内服务名；核实配置分层的叠加方式（Toolbox 多个工具配置文件、网关规则合并），确认只部署平台默认配置时不出现测试库工具（宪法 VIII）
-- [ ] T015 E8 审计同步：从日志后端（OpenSearch `ctx-logs*`）查到网关审计行；以专用 OM 服务账号 `POST /api/v1/mcpExecutions` 写入一条映射记录并按 `metadata.audit_key` 查重；`PUT /api/v1/services/mcpServices` 与 `PUT /api/v1/mcpServers` 登记 Toolbox 及其工具清单
-- [ ] T016 汇总实验结论：更新 research.md（E1–E8 状态与偏差）、plan.md（去掉“草案”、写入复估工期）、spec 中受影响的需求（如有），以及 Phase 1 计划文档的 007 工期与后续日期；报负责人确认后才进入 T018
-- [ ] T017 清理实验资源（删除 `agent-spike*` 命名空间与临时镜像标签），`make cloud-stop CONFIRM=yes` 后确认集群 0 节点
+- [X] T008 E3 部署与云端沙箱：在 `agent-spike` 中部署 Omnigent server（PostgreSQL、工件卷）与 `sandbox: {provider: kubernetes}`（独立 `agent-spike-sandboxes` 命名空间、官方 RBAC、受限 Pod 安全级别），预登记一个只有 MCP 工具、没有 `terminals:` 的 Agent；验证：会话自动启动 runner Pod 并回连；Pod 符合 restricted；NetworkPolicy 只放行服务端 / 网关 / Keycloak / BFF 时仍能工作；所选 harness 没有 shell 或代码执行工具；记录冷启动时间、空闲回收行为与单会话资源占用
+- [X] T009 E1 身份与授权：在实验 server 上用自有启动模块注入原型版 `KeycloakAuthProvider`（`create_app(auth_provider=…)`）；验证：Keycloak 交换后的令牌（受众 `contexture-omnigent`）识别为正确用户；两个用户的会话互不可见（404 / 403）；无效签名、受众不符、过期令牌返回 401；`OMNIGENT_LOCAL_SINGLE_USER` 未开启；ASGI 中间件对拒绝清单（HTTP + WebSocket）返回 403，runner 回调不受影响
+- [X] T010 E2 同会话与恢复：用 httpx 按原始 REST 创建会话、发消息、读 SSE 与 `/items`、发送 interrupt；用 004 的嵌入 spike（`specs/004-web-shell/evidence/embed-spike/`）经代理打开同一会话并继续；验证“先订阅流、再读快照、按条目 ID 去重”的恢复方式；切换用户后缓存清空
+- [X] T011 E4 委托凭证：在实验分支实现 MCP 请求头扩展点的最小补丁（`omnigent/tools/mcp.py` 的 `_resolve_http_headers` 按 entry point 加载提供器），提供器从桩接口取主体令牌，以 `contexture-agent-default` 客户端做标准令牌交换；验证：网关 `jwtAuth` 通过且访问日志 `azp` 正确；网关透传到 OM 内置 MCP 时 OM 接受（否则验证网关侧改写或再次交换）；令牌不写入 Agent 包或磁盘；主体令牌接口返回 401 时调用失败
+- [X] T012 E5 模型调用（部分通过：无模型 key，真实回答待补测）：网关 llm 路由增加 agentgateway `apiKey` 认证（虚拟 key），Omnigent 执行器以 `auth: {type: api_key, base_url: <网关>/v1}` 调用；验证调用成功且访问日志能区分调用方；失败时按 research R7 方案 b 评估
+- [X] T013 E6 执行与分享边界：对 `contracts/omnigent-proxy.md` §3 的每条路径分别直接请求 Omnigent 与经实验版 BFF 代理请求，全部 403；`OMNIGENT_SHARING_MODE=off` 后分享接口被拒；会话创建时传入 `host_id` / `workspace` 被忽略或拒绝
+- [X] T014 E7 取数限制：在 Doris 为 `ctx_reader` 与 mock_dw 只读账号设置 `query_timeout=30`、`sql_select_limit=1001`，确认在 Toolbox `mysql` 连接上生效；MySQL `max_execution_time` 与 `sql_select_limit`、PostgreSQL `statement_timeout` 与 `default_transaction_read_only` 生效；核实 `postgres-execute-sql` 有无行数上限（没有则报负责人选择扩展 / 补丁或只读视图）；四个 `*_sql` 工具对 DML / DDL 失败；网关按角色规则拒绝；核实 `mock-qms` 集群内服务名；核实配置分层的叠加方式（Toolbox 多个工具配置文件、网关规则合并），确认只部署平台默认配置时不出现测试库工具（宪法 VIII）
+- [X] T015 E8 审计同步：从日志后端（OpenSearch `ctx-logs*`）查到网关审计行；以专用 OM 服务账号 `POST /api/v1/mcpExecutions` 写入一条映射记录并按 `metadata.audit_key` 查重；`PUT /api/v1/services/mcpServices` 与 `PUT /api/v1/mcpServers` 登记 Toolbox 及其工具清单
+- [X] T016 汇总实验结论：更新 research.md（E1–E8 状态与偏差）、plan.md（去掉“草案”、写入复估工期）、spec 中受影响的需求（如有），以及 Phase 1 计划文档的 007 工期与后续日期；报负责人确认后才进入 T018
+- [X] T017 清理实验资源（删除 `agent-spike*` 命名空间与临时镜像标签），`make cloud-stop CONFIRM=yes` 后确认集群 0 节点
 
 ### 契约（Red 先于实现）
 
@@ -74,24 +74,24 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### Omnigent 部署与扩展（官方扩展点）
 
-- [ ] T024 [P] 测试（Red）：`extensions/omnigent-plugins/tests/test_auth.py`——`KeycloakAuthProvider.get_user_id` 对有效令牌返回 `sub`，对签名无效、受众不是 `contexture-omnigent`、过期、无令牌返回 None；对 HTTP 与 WebSocket 连接都适用；忽略 `X-Forwarded-Email` 等头
-- [ ] T025 实现 `extensions/omnigent-plugins/src/contexture_omnigent/auth.py`（复用 `contexture_core.auth.TokenVerifier`，JWKS 来自 Keycloak）
-- [ ] T026 [P] 测试（Red）：`extensions/omnigent-plugins/tests/test_guard.py`——按 `contracts/agent/omnigent-proxy-policy.yaml` 的拒绝清单，HTTP 与 WebSocket scope 返回 403 `agent.capability_not_enabled`；`/v1/runners*`、`/v1/sessions/{id}/hooks/*` 放行；支持 base-path 前缀
+- [ ] T024 [P] 测试（Red）：`extensions/omnigent-plugins/tests/test_auth.py`——`KeycloakAuthProvider.get_user_id` 对有效令牌返回 `sub`，对签名无效、受众不是 `contexture-omnigent`、过期、无令牌返回 None；对 HTTP 与 WebSocket 连接都适用；忽略 `X-Forwarded-Email` 等头；E1 / E3 实测：同时校验 runner 令牌（`iss = aud = contexture-omnigent-runner`，HS256，按未验证的 `iss` 选择校验方式，禁止算法混用）
+- [ ] T025 实现 `extensions/omnigent-plugins/src/contexture_omnigent/auth.py`（复用 `contexture_core.auth.TokenVerifier`，JWKS 来自 Keycloak）；实现 `mint_runner_token`（E3 实测：不实现时 runner 回调全部 401，contracts/omnigent-proxy.md §6）
+- [ ] T026 [P] 测试（Red）：`extensions/omnigent-plugins/tests/test_guard.py`——按 `contracts/agent/omnigent-proxy-policy.yaml` 的拒绝清单，HTTP 与 WebSocket scope 返回 403 `agent.capability_not_enabled`；`/v1/runners*`、`/v1/sessions/{id}/hooks/*` 放行；支持 base-path 前缀；E3 / E6 实测补充：带 `X-Omnigent-Host-Token` 的 `/v1/hosts/{id}/tunnel`、`/v1/hosts/{id}/credentials/{provider}` 放行；runner 令牌访问 `/v1/sessions/{id}/mcp` 放行；`POST /v1/sessions` 请求体只允许 `genius`、`host_type: managed`，不得带 `host_id`、`workspace(s)`、`git`、`agent_bundle`、`initial_items`
 - [ ] T027 实现 `extensions/omnigent-plugins/src/contexture_omnigent/guard.py`（ASGI 中间件，读取共享策略文件）
 - [ ] T028 测试（Red）：`extensions/omnigent-plugins/tests/test_launcher.py`——启动模块用 `create_app(auth_provider=KeycloakAuthProvider, …)` 装配，permission_store 已装配，`admins` 为空，`OMNIGENT_LOCAL_SINGLE_USER` 设置时拒绝启动；集成测试 `extensions/omnigent-plugins/tests/integration/test_launcher_container.py` 用同版本镜像（Testcontainers + Keycloak 26.8.0 + postgres:17）验证 E1 的全部行为
 - [ ] T029 实现 `extensions/omnigent-plugins/src/contexture_omnigent/launcher.py`（复刻 `deploy/docker/entrypoint.py` 的装配，替换 auth provider 并包裹 guard）
-- [ ] T030 [P] 默认 Agent 定义 `extensions/omnigent-plugins/agents/genius/agent.yaml`（名称 Genius，提示按 research R14；工具只有网关 MCP，URL 来自环境变量；无 `terminals:`，`os_env` 为空；executor 经网关 llm 入口，使用 T012 的方式），以及 `tests/test_agent_yaml.py`（断言无 terminals、无 shell 类工具、MCP 只指向网关）
-- [ ] T031 新建组件 `deploy/components/omnigent/`：`component.yaml`（版本 v0.18.0-ctx.0、Apache-2.0、customization: extension+patch）、chart（server Deployment 使用自有 launcher、Service、ConfigMap：branding `织境 Agent`、`OMNIGENT_SHARING_MODE=off`、`OMNIGENT_PUBLIC_SHARING=0`、`sandbox: {provider: kubernetes, kubernetes: {namespace: omnigent-sandboxes, secret_name: omnigent-creds, service_account: omnigent-runner, image: <host 镜像>}}`；沙箱命名空间、RBAC、Pod 安全级别 restricted；两个命名空间的 NetworkPolicy（server 只接受 BFF 与 runner；runner 只出站到 server、ai-gateway、keycloak、BFF 内部接口与 DNS））、`values/{base,local,cloud.yaml.gotmpl}`；PostgreSQL 新库 `omnigent` 与账号加入 `deploy/components/postgresql`；在 `deploy/helmfile.yaml.gotmpl` 中注册（needs: postgresql、keycloak、ai-gateway）
+- [ ] T030 [P] 默认 Agent 定义 `extensions/omnigent-plugins/agents/genius/agent.yaml`（名称 Genius，提示按 research R14；工具只有网关 MCP，URL 来自环境变量；无 `terminals:`，`os_env` 为空；executor 经网关 llm 入口，使用 T012 的方式），以及 `tests/test_agent_yaml.py`（断言无 terminals、无 shell 类工具、MCP 只指向网关）；E4 / E5 实测：`tools.url`、`executor.model` 不展开 `${VAR}`，部署时渲染；`omnigent-creds` 设置 `OMNIGENT_RUNNER_ENV_PASSTHROUGH` 与 `HARNESS_OPENAI_AGENTS_USE_RESPONSES=false`
+- [ ] T031 新建组件 `deploy/components/omnigent/`：`component.yaml`（版本 v0.18.0-ctx.0、Apache-2.0、customization: extension+patch）、chart（server Deployment 使用自有 launcher、Service、ConfigMap：branding `织境 Agent`、`OMNIGENT_SHARING_MODE=off`、`OMNIGENT_PUBLIC_SHARING=0`、`sandbox: {provider: kubernetes, kubernetes: {namespace: omnigent-sandboxes, secret_name: omnigent-creds, service_account: omnigent-runner, image: <host 镜像>}}`；沙箱命名空间、RBAC、Pod 安全级别 restricted；两个命名空间的 NetworkPolicy（server 只接受 BFF 与 runner；runner 只出站到 server、ai-gateway、keycloak、BFF 内部接口与 DNS））、`values/{base,local,cloud.yaml.gotmpl}`；PostgreSQL 新库 `omnigent` 与账号加入 `deploy/components/postgresql`；在 `deploy/helmfile.yaml.gotmpl` 中注册（needs: postgresql、keycloak、ai-gateway）；E3 实测：runner ServiceAccount 设置 `imagePullSecrets`；NetworkPolicy 放行 server、AI 网关、BFF 主体令牌端口、Keycloak
 - [ ] T032 [P] 冒烟测试 `deploy/components/omnigent/tests/smoke.sh`：`/v1/info` 品牌为织境 Agent；未带令牌返回 401；拒绝清单抽样 403；以测试用户新建会话后在 `omnigent-sandboxes` 出现 runner Pod 并回连
-- [ ] T033 [P] CI：`.github/workflows/cloud-images.yml` 增加 omnigent server / host 镜像（`third_party/omnigent/build/build-images.sh`）；`.github/workflows/ci.yml` 增加 `extensions/omnigent-plugins` 的测试与覆盖率、嵌入产物构建（缓存），以及 Syft / Grype / Trivy 扫描覆盖新镜像
+- [ ] T033 [P] CI：`.github/workflows/cloud-images.yml` 增加 omnigent server / host 镜像（`third_party/omnigent/build/build-images.sh`）；`.github/workflows/ci.yml` 增加 `extensions/omnigent-plugins` 的测试与覆盖率、嵌入产物构建（缓存），以及 Syft / Grype / Trivy 扫描覆盖新镜像；`extensions/omnigent-plugins` 是独立 uv 项目（T001 实测），其测试在 `uv sync --project extensions/omnigent-plugins` 的环境中运行，覆盖率报告并入 `make coverage-check`；`make lint` 对 `specs/*/evidence` 不做 ruff 检查（实验证据脚本）
 
 ### 委托凭证（最小补丁 + 扩展 + BFF 主体令牌接口）
 
 - [ ] T034 向上游 Omnigent 提 issue：请求 MCP HTTP 请求头提供器扩展点（附用例），在 `third_party/omnigent/PATCHES.md` 登记 issue 链接
 - [ ] T035 测试（Red）：在镜像仓库 `ctx/v0.18.0` 分支 `tests/` 中为扩展点补丁写测试——注册 entry point `omnigent.mcp_header_providers` 后，`_resolve_http_headers` 合并提供器返回的头；未注册时行为与上游一致
 - [ ] T036 实现补丁（`omnigent/tools/mcp.py`，只加扩展缝隙），提交到 `stephenhuo-code/contexture-omnigent` 的 `ctx/v0.18.0` 分支；更新子模块指针；`third_party/omnigent/PATCHES.md` 登记（提交、目的、上游 issue、状态、能否随上游升级删除、删除条件）；`make patches-check` 通过
-- [ ] T037 [P] 测试（Red）：`services/bff/tests/unit/test_internal_tokens.py` 与 `services/bff/tests/contract/test_internal_tokens_contract.py`——调用方令牌必须是受众 `contexture-bff`、`azp ∈ {contexture-agent-default}` 的 client credentials 令牌；按 `user_sub` 找到有效会话时返回刷新后的访问令牌；无会话或会话已退出时返回 401 `auth.session_expired`；浏览器 Cookie 调用返回 403；每次调用写审计日志且不记录令牌
-- [ ] T038 实现 `services/bff/src/contexture_bff/api/internal_tokens.py`（`POST /bff/internal/v1/agent-subject-token`），在 `adapters/sessions.py` 增加按 `sub` 查找有效会话的查询（不新增表或列）；`deploy/charts/bff` 新增只在集群内可达的 Service 端口，不挂入口路由
+- [ ] T037 [P] 测试（Red）：`services/bff/tests/unit/test_internal_tokens.py` 与 `services/bff/tests/contract/test_internal_tokens_contract.py`——调用方令牌必须是受众 `contexture-bff`、`azp ∈ {contexture-agent-default}` 的 client credentials 令牌；按 `user_sub` 找到有效会话时返回刷新后的访问令牌；无会话或会话已退出时返回 401 `auth.session_expired`；浏览器 Cookie 调用返回 403；每次调用写审计日志且不记录令牌；E4 实测修订：调用方改为 runner 令牌，BFF 经 Omnigent `GET /v1/me` 核验得到会话所有者，不接受调用方指定 `user_sub`（contracts/bff-agent.yaml）
+- [ ] T038 实现 `services/bff/src/contexture_bff/api/internal_tokens.py`（`POST /bff/internal/v1/agent-subject-token`），在 `adapters/sessions.py` 增加按 `sub` 查找有效会话的查询（不新增表或列）；`deploy/charts/bff` 新增只在集群内可达的 Service 端口，不挂入口路由（按 T037 修订后的认证方式）
 - [ ] T039 [P] 测试（Red）：`extensions/omnigent-plugins/tests/test_mcp_headers.py`——提供器取主体令牌后以 Agent 客户端交换（受众 `contexture-ai-gateway`），设置 Authorization；按（sub、受众）缓存在内存且不超过 exp；主体令牌接口返回 401 时清缓存并抛出可识别的“登录已过期”错误；不向磁盘或日志写令牌
 - [ ] T040 实现 `extensions/omnigent-plugins/src/contexture_omnigent/mcp_headers.py`（复用 `contexture_core.mcp.TokenExchanger`），在包的 entry points 中注册
 
@@ -145,7 +145,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T057 [P] [US2] 测试（Red）：`services/bff/tests/unit/test_agent_proxy.py`——按 `contracts/agent/omnigent-proxy-policy.yaml` 数据驱动：白名单通过并注入交换后的令牌；拒绝清单与未列出的路径返回 403 `agent.capability_not_enabled`；剥离 `Authorization`、`Cookie`、`X-Forwarded-*` 等头；会话创建请求体只保留 `agent_id` / `title` 并强制托管沙箱；`events` 只允许 message / interrupt；SSE 流式透传与取消；WebSocket 握手校验 Origin 与会话，令牌不进 URL
+- [ ] T057 [P] [US2] 测试（Red）：`services/bff/tests/unit/test_agent_proxy.py`——按 `contracts/agent/omnigent-proxy-policy.yaml` 数据驱动：白名单通过并注入交换后的令牌；拒绝清单与未列出的路径返回 403 `agent.capability_not_enabled`；剥离 `Authorization`、`Cookie`、`X-Forwarded-*` 等头；会话创建请求体只保留 `agent_id` / `title` 并强制托管沙箱；`events` 只允许 message / interrupt；SSE 流式透传与取消；WebSocket 握手校验 Origin 与会话，令牌不进 URL；E3 / E6 实测补充：剥离 `X-Omnigent-Host-Token`；`GET /v1/agents` 响应只保留默认 Agent
 - [ ] T058 [P] [US2] 测试（Red）：`apps/web/src/__tests__/agent-workbench.test.tsx`——`/agents/workbench` 懒加载挂载 `OmnigentApp`（`basename`、`fetcher` 与 `resolveWebSocketUrl` 指向 `/bff/v1/agent/omnigent`）；织境二级栏收起（D1）；助手「在工作台继续」跳到 `/agents/workbench/c/{id}`；「历史会话」列出自己的会话并切换；「新会话」创建后工作台可见；从工作台点一级导航「资产」返回后搜索词、筛选与选中项保留（FR-002、FR-009、FR-013）
 - [ ] T059 [P] [US2] 集成测试（cluster，Red）：`services/bff/tests/integration/test_same_session_cluster.py`——助手发送 2 条消息后，经代理读取同一会话 items 条数与内容一致；经代理在工作台追问后，助手 items 包含该消息且无重复（往返 10 次，SC-003）；工作台中用户消息带 `[页面上下文]` 前缀（FR-012）
 
@@ -179,10 +179,10 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 ### Implementation for User Story 3
 
 - [ ] T071 [US3] 数据库账号与限制：`testdata/deploy/mes`、`testdata/deploy/qms` 新建只读查询账号与限制，凭证加入 `testdata/deploy/secrets.sh` 与云端 values；`deploy/components/doris/config/templates/_script.tpl` 为 `ctx_reader` 与 mock_dw 只读账号设置用户属性
-- [ ] T072 [US3] Toolbox 配置（按 contracts/agent-data-tools.md §0 分层，宪法 VIII）：平台默认 `deploy/components/mcp-toolbox/config/tools.yaml` 只增加 `doris_ctx_sql`；测试环境 `testdata/deploy/agent-data/` 新增数据源 `ctx-doris-dw`、`mock-mes`、`mock-qms` 与工具 `doris_dw_sql`、`mes_sql`、`qms_sql`，由 `make mock-data` / `make cloud-mock-data` 按 E7 结论叠加部署（描述均写明只读、30 秒、1000 行、单条语句）；`deploy/components/mcp-toolbox/tests/` 增加断言：默认配置不含测试库的名称、地址或账号；chart 注入新 Secret；`--telemetry-otlp` 指向 otel-collector；更新 `contracts/mcp/` 中的工具契约
-- [ ] T073 [US3] 网关规则：T005 确认的规则分两层写入——平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则写入 `deploy/components/ai-gateway/config/config.yaml`；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则写入 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵测试放在 `testdata/tests/cluster/`
+- [ ] T072 [US3] Toolbox 配置（按 contracts/agent-data-tools.md §0 分层，宪法 VIII）：平台默认 `deploy/components/mcp-toolbox/config/tools.yaml` 只增加 `doris_ctx_sql`；测试环境 `testdata/deploy/agent-data/` 新增数据源 `ctx-doris-dw`、`mock-mes`、`mock-qms` 与工具 `doris_dw_sql`、`mes_sql`、`qms_sql`，由 `make mock-data` / `make cloud-mock-data` 按 E7 结论叠加部署（描述均写明只读、30 秒、1000 行、单条语句）；`deploy/components/mcp-toolbox/tests/` 增加断言：默认配置不含测试库的名称、地址或账号；chart 注入新 Secret；`--telemetry-otlp` 指向 otel-collector；更新 `contracts/mcp/` 中的工具契约；E7 实测：限制以数据源 `queryParams` 设置；行数上限改用子查询包装模板工具（待负责人确认，contracts/agent-data-tools.md §2）；QMS 用 `mock-qms-rw`
+- [ ] T073 [US3] 网关规则：T005 确认的规则分两层写入——平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则写入 `deploy/components/ai-gateway/config/config.yaml`；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则写入 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵测试放在 `testdata/tests/cluster/`；E7 实测：规则用 `mcp.tool.target` 与 `mcp.tool.name` 判断，OM 后端配置 `backendAuth: passthrough`
 - [ ] T074 [US3] 结果适配：`apps/web/src/features/agent/results/adapters.ts`（工具名 → 结果类型：Toolbox → table，OM `get_entity_details` → table，`get_entity_lineage` → lineage，其他 → unknown）与 `results/ResultTable.tsx`
-- [ ] T075 [US3] 审计同步作业：`services/bff/src/contexture_bff/jobs/audit_sync.py`（登记 Toolbox 为 `mcpService` / `mcpServer`，网关审计 → `mcpExecution`）；`deploy/charts/bff/templates/audit-sync-cronjob.yaml`（每分钟运行）；OM 专用服务账号及仅含 mcpExecution Create、mcpServer Create / Edit 的角色，配置写入 `deploy/components/openmetadata/`
+- [ ] T075 [US3] 审计同步作业：`services/bff/src/contexture_bff/jobs/audit_sync.py`（登记 Toolbox 为 `mcpService` / `mcpServer`，网关审计 → `mcpExecution`）；`deploy/charts/bff/templates/audit-sync-cronjob.yaml`（每分钟运行）；OM 专用服务账号及仅含 mcpExecution Create、mcpServer Create / Edit 的角色，配置写入 `deploy/components/openmetadata/`；E8 实测：先解析 OpenSearch 中的 `body`；映射按 contracts/audit-to-om.md §2 修订后的 OM 实际 schema
 - [ ] T076 [US3] e2e：`tests/e2e/agent-data.spec.ts`（统计问题出表格、截断提示、无权限提示、写请求被拒）
 
 **Checkpoint**：Agent 可按角色查数，审计在网关与 OM 都能查到。
