@@ -174,7 +174,7 @@ Omnigent（Apache 2.0，工程化完整）、OmniAgent（GPL-3.0，排除）、M
 
 ## 修订（2026-12-03）：升级到 v0.24.0（负责人决定）
 
-- **锁定版本**：v0.24.0（上游提交 `0814a5599d516862ab6e1bfd5e5c09a31f76c559`，2026-12-01 发布，Apache-2.0）。发布分支改为 `ctx/v0.24.0`，起点为上游 `v0.24.0`；镜像版本 `v0.24.0-ctx.0`。2026-10-16 修订中 v0.18.0 的锁定被本条取代。
+- **锁定版本**：v0.24.0（上游提交 `0814a5599d516862ab6e1bfd5e5c09a31f76c559`，2026-12-01 发布，Apache-2.0）。发布分支改为 `ctx/v0.24.0`，起点为上游 `v0.24.0`；镜像版本 `v0.24.0-ctx.0`（007 补丁 MCP 请求头扩展点合入后为 `v0.24.0-ctx.1`）。2026-10-16 修订中 v0.18.0 的锁定被本条取代。
 - **依据**：007 定稿前实验（E1–E8）在 v0.24.0 上全部重跑通过，记录见 [007 evidence/spike.md](../../specs/007-agent-workbench/evidence/spike.md)「v0.24.0 回归」。007 依赖的接缝不变：`AuthProvider` / `mint_runner_token`、`create_app(auth_provider=…)`；MCP 请求头仍无扩展点，原补丁可原样应用。
 - **升级带来的变化**：
   - 上游新增约 97 个接口（gadgets、memory、workflows、proactive agent、inbox 等）。Omnigent 侧的服务端拦截由拒绝清单改为允许清单。

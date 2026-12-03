@@ -118,7 +118,7 @@
 
 | 组件 | 版本 | 许可 | 用途 | 部署单元 | 可替换方案 |
 | --- | --- | --- | --- | --- | --- |
-| Omnigent（server + 托管沙箱 runner + embed） | v0.24.0（`v0.24.0-ctx.0`） | Apache-2.0 | Agent 会话、在 Kubernetes 托管沙箱中执行、完整工作台 | `omnigent`、`omnigent-sandboxes`（新增） | LangGraph Platform、自建运行时 |
+| Omnigent（server + 托管沙箱 runner + embed） | v0.24.0（`v0.24.0-ctx.1`，含 MCP 请求头扩展点补丁） | Apache-2.0 | Agent 会话、在 Kubernetes 托管沙箱中执行、完整工作台 | `omnigent`、`omnigent-sandboxes`（新增） | LangGraph Platform、自建运行时 |
 | agentgateway | v1.6.0 | Apache-2.0 | MCP 网关 + 模型网关、按角色授权、审计 | `ai-gateway` | Agent Router |
 | MCP Toolbox for Databases | 1.14.0 | Apache-2.0 | 只读取数工具（Doris、MySQL、PostgreSQL） | `mcp-toolbox` | Apache Doris MCP、厂商 MCP |
 | OpenMetadata Server / 内置 MCP | 2.0.3 | Apache-2.0 / CCL 1.0（ADR-0012 例外） | 元数据、MCP 治理与执行记录 / 元数据工具 | `openmetadata` | DataHub |
