@@ -60,6 +60,7 @@ binds:
                     mcp.tool.name == "doris_ctx_sql" &&
                     jwt.azp in ["contexture-agent-default"] &&
                     jwt.realm_access.roles.exists(r, r in ["admin", "ai-engineer"])
+                  # @@TESTENV_RULES@@（部署时替换为测试 / 客户环境的规则；无则删除本行）
             backends:
               - mcp:
                   targets:

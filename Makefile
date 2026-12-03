@@ -60,6 +60,10 @@ mock-data:
 	uv run python -m mockfactory load --target local --months $(MONTHS) --seed $(SEED)
 	uv run python -m mockfactory verify-cases --target local
 	uv run python -m mockfactory provision-005
+	uv run python -m mockfactory provision-007
+	# 007（宪法 VIII）：叠加测试环境的 Agent 取数配置（Toolbox 数据源与网关规则）
+	CTX_AGENT_TESTENV=1 helmfile --kube-context kind-contexture -f deploy/helmfile.yaml.gotmpl -e $(ENV) \
+	  -l name=mcp-toolbox -l name=ai-gateway sync --skip-deps
 
 # 端到端（需 make up、make seed）：集群测试（Toolbox、AI 网关、追踪与审计）+ 浏览器演示
 KUBE_CONTEXT ?= kind-contexture

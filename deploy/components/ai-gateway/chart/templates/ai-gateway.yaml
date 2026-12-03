@@ -6,6 +6,10 @@ data:
   {{- $config := required "config 未注入" .Values.config }}
   {{- /* 云端（030 FR-020）：管理界面改为监听 Pod 地址，经 adminService 与子域名路由访问 */}}
   {{- with .Values.adminAddr }}{{ $config = replace "127.0.0.1:15000" . $config }}{{ end }}
+  {{- /* 007（宪法 VIII）：测试 / 客户环境的工具规则追加到 /mcp 路由规则之后；没有时删除占位行 */}}
+  {{- $rules := "" }}
+  {{- with .Values.testenvRules }}{{ $rules = printf "%s\n" (indent 18 (trimSuffix "\n" .)) }}{{ end }}
+  {{- $config = regexReplaceAll "(?m)^ *# @@TESTENV_RULES@@[^\n]*\n" $config $rules }}
   config.yaml: {{ $config | quote }}
 ---
 apiVersion: apps/v1
@@ -21,7 +25,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: ai-gateway, app.kubernetes.io/part-of: contexture }
       annotations:
-        checksum/config: {{ .Values.config | sha256sum }}
+        checksum/config: {{ printf "%s%s" .Values.config .Values.testenvRules | sha256sum }}
     spec:
       {{- with .Values.nodeSelector }}
       nodeSelector: {{- toYaml . | nindent 8 }}

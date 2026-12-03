@@ -26,6 +26,8 @@ environments:
 {{- /* 离线安装：CTX_OFFLINE_CHARTS 指向离线包的 charts/（按 Chart 名组织），远程 Chart 改用本地目录，且不添加仓库 */}}
 {{- $offline := env "CTX_OFFLINE_CHARTS" }}
 {{- $cloud := eq .Environment.Name "cloud" }}
+{{- /* 007（宪法 VIII）：测试环境的 Agent 取数配置只在模拟源系统已部署时叠加（部署脚本检测后设置 CTX_AGENT_TESTENV=1） */}}
+{{- $agentTestenv := and (not $offline) (eq (env "CTX_AGENT_TESTENV") "1") }}
 {{- /* 各组件的环境参数文件：本地为 values/<环境>.yaml；云端为 values/cloud.yaml.gotmpl（可引用环境值，030） */}}
 {{- $envValues := printf "%s.yaml" .Environment.Name }}
 {{- if $cloud }}{{ $envValues = "cloud.yaml.gotmpl" }}{{ end }}
@@ -215,6 +217,10 @@ releases:
     set:
       - name: tools
         file: components/mcp-toolbox/config/tools.yaml
+{{- if $agentTestenv }}
+      - name: testenvTools
+        file: ../testdata/deploy/agent-data/toolbox.yaml
+{{- end }}
 
   - name: clickhouse
     namespace: contexture
@@ -277,6 +283,10 @@ releases:
     set:
       - name: config
         file: components/ai-gateway/config/config.yaml
+{{- if $agentTestenv }}
+      - name: testenvRules
+        file: ../testdata/deploy/agent-data/gateway-rules.yaml
+{{- end }}
 
   # ---------- 可观测后端（D10 ③） ----------
   - name: jaeger

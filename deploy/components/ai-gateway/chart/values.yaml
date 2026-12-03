@@ -13,6 +13,8 @@ modelSecret: ai-gateway-model
 agentLlmKeySecret: agent-llm-key
 # 由 helmfile 以文件注入（deploy/components/ai-gateway/config/config.yaml）
 config: ""
+# 007：测试环境规则（helmfile 在模拟源系统已部署时以文件注入 testdata/deploy/agent-data/gateway-rules.yaml）
+testenvRules: ""
 route:
   enabled: true
   gateway: contexture

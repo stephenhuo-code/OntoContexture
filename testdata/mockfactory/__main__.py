@@ -54,6 +54,9 @@ def _parser() -> argparse.ArgumentParser:
         s.add_argument("--months", type=int, default=DEFAULT_MONTHS)
         s.add_argument("--seed", type=int, default=DEFAULT_SEED)
     sub.add_parser("provision-005", help="005：只读元数据账号与 viewlab 视图测试库（本地集群）")
+    sub.add_parser(
+        "provision-007", help="007：Agent 只读查询账号 mes_agent_ro / qms_agent_ro（本地集群）"
+    )
     docs = sub.add_parser("docs", help="重新生成 testdata/数据说明.md")
     docs.add_argument("--out", type=Path, default=DOC_PATH)
     om = sub.add_parser("om-import", help="006：把 003 表定义导入 OM 作为开发态测试元数据")
@@ -174,6 +177,24 @@ def provision_005() -> int:
     return 0
 
 
+def provision_007() -> int:
+    """在本地集群的 mock-mes / mock-qms 实例内建 Agent 只读查询账号。
+
+    007，contracts/agent-data-tools.md §1。
+    """
+    from mockfactory import agent_accounts
+
+    passwords = agent_accounts.local_passwords()
+    with local_targets() as t:
+        check_ready(t, 0)
+        if t.mes is None or t.qms is None:
+            raise SystemExit("provision-007 需要本地集群中的 mock-mes 与 mock-qms")
+        agent_accounts.provision_mysql(t.mes, passwords)
+        agent_accounts.provision_postgres(t.qms, passwords)
+    print("provision-007: mes_agent_ro、qms_agent_ro 就绪")
+    return 0
+
+
 def _om_token() -> str:
     """凭证只读环境变量：OM_TOKEN，或 provisioner 客户端凭证（同 make seed）；不写盘、不打印。"""
     token = os.environ.get("OM_TOKEN")
@@ -233,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
             return verify_cases(args)
         if args.command == "provision-005":
             return provision_005()
+        if args.command == "provision-007":
+            return provision_007()
         if args.command == "om-import":
             return om_import(args)
         if args.command == "docs":

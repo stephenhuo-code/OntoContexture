@@ -133,6 +133,8 @@ fi
 
 # ---------- 5. 部署 ----------
 log "helmfile sync（环境：$ENV）"
+# 007（宪法 VIII）：模拟源系统已部署（make mock-data 之后）时叠加测试环境的 Agent 取数配置
+kubectl -n mock-sources get statefulset mock-mes >/dev/null 2>&1 && export CTX_AGENT_TESTENV=1
 # 模拟源系统（003）不随 make up 部署，由 make mock-data 按需部署；这里排除而非设为不安装，以免卸载已有的模拟库
 if [[ -n $OFFLINE ]]; then
   helmfile -f deploy/helmfile.yaml.gotmpl -e "$ENV" -l 'group!=mock-sources' sync --skip-deps

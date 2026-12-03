@@ -107,8 +107,11 @@ ctx_helm() {
 }
 # helmfile 不传 --namespace：各 release 在 helmfile 中自带 namespace
 ctx_helmfile() {
-  KUBECONFIG=$CTX_CLOUD_KUBECONFIG helmfile --kube-context "$CTX_CLOUD_CONTEXT" \
-    -f "$CTX_REPO_ROOT/deploy/helmfile.yaml.gotmpl" -e cloud "$@"
+  # 007（宪法 VIII）：模拟源系统已部署时叠加测试环境的 Agent 取数配置（Toolbox 数据源与网关规则）
+  local testenv=0
+  ctx_kubectl -n mock-sources get statefulset mock-mes >/dev/null 2>&1 && testenv=1
+  CTX_AGENT_TESTENV=${CTX_AGENT_TESTENV:-$testenv} KUBECONFIG=$CTX_CLOUD_KUBECONFIG helmfile \
+    --kube-context "$CTX_CLOUD_CONTEXT" -f "$CTX_REPO_ROOT/deploy/helmfile.yaml.gotmpl" -e cloud "$@"
 }
 
 # 确认：交互式终端输入 yes；非交互时需 CONFIRM=yes；否则退出码 3

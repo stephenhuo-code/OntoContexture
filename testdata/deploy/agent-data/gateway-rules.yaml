@@ -1,0 +1,10 @@
+# 测试环境的网关规则（007，宪法 VIII：不进入客户交付物）：部署时追加到 AI 网关 /mcp 路由的 mcpAuthorization 规则之后。
+# 角色 → 工具（负责人 2026-12-02 确认，contracts/agent-data-tools.md §4）：ai-engineer 可用 MES 与 Doris 数仓，admin 另加 QMS。
+- >-
+  mcp.tool.name in ["doris_dw_sql", "mes_sql"] &&
+  jwt.azp in ["contexture-agent-default"] &&
+  jwt.realm_access.roles.exists(r, r in ["admin", "ai-engineer"])
+- >-
+  mcp.tool.name == "qms_sql" &&
+  jwt.azp in ["contexture-agent-default"] &&
+  jwt.realm_access.roles.exists(r, r == "admin")

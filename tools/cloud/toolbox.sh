@@ -14,7 +14,8 @@ CTX_PREPARE="git config --global --add safe.directory /workspace && uv sync --al
 CTX_IN_CLUSTER="export CTX_KUBE_CONTEXT=; "
 
 ctx_mock_secrets() {
-  KUBECONFIG=$CTX_CLOUD_KUBECONFIG KUBE_CONTEXT=$CTX_CLOUD_CONTEXT "$CTX_REPO_ROOT/testdata/deploy/secrets.sh"
+  KUBECONFIG=$CTX_CLOUD_KUBECONFIG KUBE_CONTEXT=$CTX_CLOUD_CONTEXT CTX_PLATFORM_NAMESPACE=$CTX_CLOUD_NAMESPACE \
+    "$CTX_REPO_ROOT/testdata/deploy/secrets.sh"
 }
 ctx_mock_smoke() {
   local kube t; kube=$(mktemp); chmod 600 "$kube"
@@ -51,7 +52,10 @@ ctx_toolbox_main() {
       ctx_mock_smoke || exit "$CTX_EXIT_FAILED"
       ctx_toolbox_run "$CTX_PREPARE && ${CTX_IN_CLUSTER}\
         uv run python -m mockfactory load --target local --months ${MONTHS:-12} --seed ${SEED:-20261001} && \
-        uv run python -m mockfactory verify-cases --target local && uv run python -m mockfactory provision-005" ;;
+        uv run python -m mockfactory verify-cases --target local && uv run python -m mockfactory provision-005 && \
+        uv run python -m mockfactory provision-007"
+      # 007（宪法 VIII）：模拟源系统与账号就绪后，叠加测试环境的 Agent 取数配置（Toolbox 数据源与网关规则）
+      CTX_AGENT_TESTENV=1 ctx_helmfile -l name=mcp-toolbox -l name=ai-gateway sync --skip-needs || exit "$CTX_EXIT_FAILED" ;;
     *) ctx_die "$CTX_EXIT_CONFIG" "用法：tools/cloud/toolbox.sh <lint|test|e2e|seed|mock-data|dev-metadata|dev-metadata-remove>" ;;
   esac
 }

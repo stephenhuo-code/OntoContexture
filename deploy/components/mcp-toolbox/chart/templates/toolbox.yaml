@@ -4,6 +4,10 @@ metadata:
   name: mcp-toolbox
 data:
   tools.yaml: {{ required "tools 未注入" .Values.tools | quote }}
+  {{- if .Values.testenvTools }}
+  # 测试环境叠加配置（007，宪法 VIII；只在模拟源系统已部署时注入）
+  testenv.yaml: {{ .Values.testenvTools | quote }}
+  {{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -18,7 +22,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: mcp-toolbox, app.kubernetes.io/part-of: contexture }
       annotations:
-        checksum/tools: {{ .Values.tools | sha256sum }}
+        checksum/tools: {{ printf "%s%s" .Values.tools .Values.testenvTools | sha256sum }}
     spec:
       {{- with .Values.nodeSelector }}
       nodeSelector: {{- toYaml . | nindent 8 }}
@@ -41,7 +45,11 @@ spec:
         - name: toolbox
           image: {{ .Values.image }}
           args:
+            {{- if .Values.testenvTools }}
+            - --configs=/config/tools.yaml,/config/testenv.yaml
+            {{- else }}
             - --config=/config/tools.yaml
+            {{- end }}
             - --address=0.0.0.0
             - --port=5000
             - --disable-version-check
@@ -63,6 +71,11 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ .Values.doris.secret }}, key: username } }
             - name: DORIS_PASSWORD
               valueFrom: { secretKeyRef: { name: {{ .Values.doris.secret }}, key: password } }
+          {{- if .Values.testenvTools }}
+          # 测试环境数据源的凭证（键 DW_PASSWORD、MES_PASSWORD、QMS_PASSWORD）
+          envFrom:
+            - secretRef: { name: {{ .Values.testenvSecret }} }
+          {{- end }}
           ports:
             - { name: http, containerPort: 5000 }
           readinessProbe:
