@@ -106,3 +106,26 @@ test_toolbox_env_provides_bff_client_secret_for_e2e() {
   local line; line=$(stub_calls | grep "create secret generic toolbox-env")
   assert_contains "$line" "--from-literal=CONTEXTURE_BFF_CLIENT_SECRET=pw"
 }
+
+# 007：Omnigent server 数据库、runner 令牌密钥、Agent 客户端与模型虚拟 key、runner 环境（omnigent-creds）
+test_creates_omnigent_secrets() {
+  ctx_ensure_secrets
+  local name
+  for name in pg-omnigent omnigent-runner-token agent-oidc agent-llm-key; do
+    [[ -n $(created "$name") ]] || fail "未创建 $name"
+  done
+  stub_calls | grep -q "label namespace omnigent-sandboxes --overwrite .*pod-security.kubernetes.io/enforce=restricted" ||
+    fail "沙箱命名空间未设置受限 Pod 安全级别"
+  stub_calls | grep -q "kubectl -n omnigent-sandboxes" || fail "omnigent-creds 未写入沙箱命名空间"
+  grep -q "omnigent-creds" "$STUB_LOG" || fail "未生成 omnigent-creds"
+  grep -q "CTX_SUBJECT_TOKEN_URL" "$STUB_LOG" || fail "omnigent-creds 缺少主体令牌接口地址"
+  grep -q "OMNIGENT_RUNNER_ENV_PASSTHROUGH" "$STUB_LOG" || fail "omnigent-creds 缺少环境变量放行清单"
+}
+
+test_runner_passthrough_lists_every_runner_variable() {
+  local v
+  for v in HARNESS_OPENAI_AGENTS_USE_RESPONSES CTX_GATEWAY_URL CTX_GATEWAY_LLM_URL CTX_GATEWAY_LLM_KEY \
+    CTX_SUBJECT_TOKEN_URL CTX_TOKEN_URL CTX_AGENT_CLIENT_ID CTX_AGENT_CLIENT_SECRET; do
+    [[ ",$OMNIGENT_RUNNER_PASSTHROUGH," == *",$v,"* ]] || fail "放行清单缺少 $v"
+  done
+}
