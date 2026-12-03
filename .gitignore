@@ -41,3 +41,7 @@ playwright-report/
 # 云端开发（030）：DevSpace 本地状态、bash 覆盖率报告
 .devspace/
 coverage/bash/
+
+# 007：Omnigent 官方嵌入产物（third_party/omnigent/build/build-embed.sh 生成）与实验临时文件
+apps/web/vendor/omnigent-embed/
+specs/007-agent-workbench/evidence/spike/tmp*

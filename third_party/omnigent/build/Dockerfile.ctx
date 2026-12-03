@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+# 织境 Omnigent 镜像（007 T002）：在同一上游版本的官方镜像上叠加
+#   1. 发布分支 ctx/v0.18.0 的 omnigent 源码（含 PATCHES.md 登记的补丁；无补丁时与上游一致）；
+#   2. 织境扩展 contexture-omnigent 与其依赖 contexture-core。
+# 官方镜像按摘要锁定（见 build-images.sh）。不重新构建 harness CLI 与 SPA，只替换 Python 包内容。
+# 构建上下文为本目录生成的临时目录：omnigent/（ctx 源码）、py-core/、omnigent-plugins/。
+ARG BASE
+FROM ${BASE} AS server
+USER root
+# server 镜像以可编辑方式安装在 /build：覆盖 Python 源码即生效；static/web-ui 由官方构建产出，不在源码中，保持不变
+COPY omnigent/omnigent/ /build/omnigent/
+COPY py-core/ /tmp/ctx/py-core/
+COPY omnigent-plugins/ /tmp/ctx/omnigent-plugins/
+# 以现有环境为约束安装织境包，不升级官方镜像中已锁定的依赖
+RUN /opt/venv/bin/python -m pip freeze --exclude-editable > /tmp/ctx/constraints.txt \
+ && /opt/venv/bin/python -m pip install --no-cache-dir -c /tmp/ctx/constraints.txt \
+      /tmp/ctx/py-core /tmp/ctx/omnigent-plugins \
+ && /opt/venv/bin/python -c "import omnigent, contexture_omnigent, contexture_core" \
+ && rm -rf /tmp/ctx
+
+FROM ${BASE} AS host
+USER root
+# host 镜像为非可编辑安装：以 ctx 源码中的 .py 文件覆盖已安装的 omnigent 包（资源目录含指向包外的符号链接，不覆盖）
+COPY omnigent/omnigent/ /tmp/ctx/omnigent-src/
+RUN cd /tmp/ctx/omnigent-src && find . -name '*.py' -exec cp --parents {} /opt/venv/lib/python3.12/site-packages/omnigent/ \;
+COPY py-core/ /tmp/ctx/py-core/
+COPY omnigent-plugins/ /tmp/ctx/omnigent-plugins/
+RUN /opt/venv/bin/python -m pip freeze --exclude-editable > /tmp/ctx/constraints.txt \
+ && /opt/venv/bin/python -m pip install --no-cache-dir -c /tmp/ctx/constraints.txt \
+      /tmp/ctx/py-core /tmp/ctx/omnigent-plugins \
+ && /opt/venv/bin/python -c "import omnigent, contexture_omnigent, contexture_core" \
+ && rm -rf /tmp/ctx

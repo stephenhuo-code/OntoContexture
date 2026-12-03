@@ -1,0 +1,27 @@
+[project]
+name = "contexture-omnigent"
+version = "0.1.0"
+description = "织境对 Omnigent 的官方扩展点实现：Keycloak 身份、能力拒绝中间件、MCP 请求头提供器、自有启动模块（007）"
+requires-python = ">=3.12,<3.13"
+# 运行时由 Omnigent 镜像提供 omnigent 本体（v0.18.0），本包不在运行时依赖中重复声明。
+dependencies = [
+    "contexture-core",
+]
+
+[dependency-groups]
+# omnigent 只作开发与测试依赖：版本与 third_party/omnigent/UPSTREAM.yaml 锁定一致
+dev = [
+    "omnigent==0.18.0",
+]
+
+# 独立 uv 项目，不加入根 workspace（007 T001 实测）：omnigent 0.18.0 要求 mcp 1.x、cachetools 6.x，
+# 并入根 workspace 会把全仓的 mcp 从 2.3.0 降到 1.30.0。本包运行在 Omnigent 镜像的环境中，按该环境单独锁定。
+[tool.uv.sources]
+contexture-core = { path = "../../packages/py-core", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/contexture_omnigent"]

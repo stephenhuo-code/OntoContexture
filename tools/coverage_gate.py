@@ -20,6 +20,7 @@ SOURCE_PREFIXES = (
     "tools/",
     "testdata/mockfactory/",
     "extensions/keycloak/",
+    "extensions/omnigent-plugins/src/",
 )
 
 
