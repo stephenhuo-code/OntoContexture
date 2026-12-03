@@ -38,6 +38,9 @@ spec:
             - { name: CTX_TENANT_ID, value: {{ .Values.tenantId | quote }} }
             - { name: KEYCLOAK_ISSUER, value: {{ .Values.keycloakIssuer | quote }} }
             - { name: TOOLBOX_MCP_URL, value: {{ .Values.toolboxMcpUrl | quote }} }
+            - { name: OM_MCP_URL, value: {{ .Values.omMcpUrl | quote }} }
+            - name: CTX_AGENT_LLM_KEY
+              valueFrom: { secretKeyRef: { name: {{ .Values.agentLlmKeySecret }}, key: key } }
             - { name: OTEL_COLLECTOR_GRPC, value: {{ .Values.otelCollectorGrpc | quote }} }
             - { name: UI_READ_ONLY, value: "true" }
             - name: MODEL_HOST

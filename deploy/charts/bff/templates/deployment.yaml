@@ -24,6 +24,8 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - { name: http, containerPort: 8080 }
+            # 007：集群内端口，只承载 /bff/internal/*（Agent 主体令牌接口），不挂入口路由
+            - { name: internal, containerPort: 8081 }
           env: {{- include "bff.env" . | nindent 12 }}
           volumeMounts: {{- include "bff.volumeMounts" . | nindent 12 }}
           securityContext: {{- include "bff.securityContext" . | nindent 12 }}

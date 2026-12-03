@@ -3,10 +3,12 @@
 import asyncio
 import contextlib
 import logging
+import socket
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import create_async_engine
 from starlette.routing import Match
 
@@ -20,16 +22,27 @@ from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.omnigent import OmnigentClient
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
-from contexture_bff.api import assets, auth, catalog, deps, me, objects, sources
+from contexture_bff.api import (
+    assets,
+    assistant,
+    auth,
+    catalog,
+    deps,
+    internal_tokens,
+    me,
+    objects,
+    sources,
+)
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, TokenVerifier
 from contexture_core.config import load_settings
-from contexture_core.errors import install_error_handlers
+from contexture_core.errors import current_trace_id, install_error_handlers
 from contexture_core.mcp import McpClient, TokenExchanger
 from contexture_core.ontology import OntologyClient
 from contexture_core.telemetry import configure_logging, setup_telemetry
 
 logger = logging.getLogger(__name__)
+INTERNAL_PREFIX = "/bff/internal/"
 
 
 @dataclass
@@ -159,6 +172,24 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
                 response.headers["Allow"] = ", ".join(methods)
         return response
 
+    @app.middleware("http")
+    async def internal_port_partition(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """集群内端口只承载 /bff/internal/*，对外端口不承载（007 research R6）。"""
+        server = request.scope.get("server")
+        on_internal = bool(server) and server[1] == cfg.internal_port
+        if on_internal != request.url.path.startswith(INTERNAL_PREFIX):
+            return JSONResponse(
+                {
+                    "code": "request.not_found",
+                    "message": "接口不存在",
+                    "trace_id": current_trace_id(),
+                },
+                status_code=404,
+            )
+        return await call_next(request)
+
     setup_telemetry(cfg, app)
     app.include_router(auth.router)
     app.include_router(me.router)
@@ -166,12 +197,26 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(sources.router)
     app.include_router(catalog.router)
     app.include_router(assets.router)
+    app.include_router(assistant.router)
+    app.include_router(internal_tokens.router)
     return app
 
 
+def _listen(port: int) -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("0.0.0.0", port))  # noqa: S104
+    sock.listen(2048)
+    sock.set_inheritable(True)
+    return sock
+
+
 def run() -> None:
-    """容器入口：结构化日志 + uvicorn。"""
+    """容器入口：结构化日志 + uvicorn；同一应用监听对外端口 8080 与集群内端口（internal_port）。"""
     import uvicorn
 
     configure_logging()
-    uvicorn.run(create_app(), host="0.0.0.0", port=8080, log_config=None)  # noqa: S104
+    app = create_app()
+    cfg: BffSettings = app.state.settings
+    server = uvicorn.Server(uvicorn.Config(app, log_config=None))
+    server.run(sockets=[_listen(8080), _listen(cfg.internal_port)])

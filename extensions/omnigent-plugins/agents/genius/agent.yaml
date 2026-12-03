@@ -1,6 +1,7 @@
 # 织境默认 Agent「Genius」（007 T030，research R14）。只有 AI 网关的 MCP 工具：无 terminals、无 os_env、内置工具组全部关闭。
 # 部署时由 deploy/components/omnigent 渲染两个占位符（E4 / E5 实测：tools.url 与 executor.model 中的 ${VAR} 不展开）：
-#   @@CTX_GATEWAY_MCP_URL@@  AI 网关 MCP 入口；@@CTX_MODEL_NAME@@  网关 llm 路由上的模型名。
+#   @@CTX_GATEWAY_MCP_URL@@     AI 网关数据工具入口（/mcp）；@@CTX_GATEWAY_OM_MCP_URL@@  OM 元数据工具入口（/om-mcp）；
+#   @@CTX_MODEL_NAME@@          网关 llm 路由上的模型名。
 # executor.auth 中的 ${VAR} 由 runner 从 omnigent-creds 解析（经 OMNIGENT_RUNNER_ENV_PASSTHROUGH 放行）。
 name: genius
 description: 织境数据助手
@@ -18,9 +19,12 @@ executor:
     api_key: ${CTX_GATEWAY_LLM_KEY}
     base_url: ${CTX_GATEWAY_LLM_URL}
 tools:
-  gateway:
+  data:
     type: mcp
     url: "@@CTX_GATEWAY_MCP_URL@@"
+  metadata:
+    type: mcp
+    url: "@@CTX_GATEWAY_OM_MCP_URL@@"
 # v0.24.0：内置工具组除 files 外默认开启，Agent 经 runner 令牌调用，服务端中间件拦不住；本期全部关闭
 tool_groups:
   browser: false

@@ -2,11 +2,15 @@ image: ghcr.io/agentgateway/agentgateway:v1.6.0
 tenantId: local
 keycloakIssuer: https://sso.127.0.0.1.nip.io/realms/digital-workforce
 toolboxMcpUrl: http://mcp-toolbox:5000/mcp
+# 007：OM 内置 MCP（Agent 只读元数据工具，委托令牌透传）
+omMcpUrl: http://openmetadata:8585/mcp
 otelCollectorGrpc: otel-collector:4317
 # 受信 CA（Keycloak 证书），Secret 键 ca.crt；为空时用系统 CA
 trustedCaSecret: ctx-trusted-ca
 # 模型服务：键 host（如 api.deepseek.com:443）、model、api-key；由负责人配置，Secret 不存在时模型路由不可用
 modelSecret: ai-gateway-model
+# 007：默认 Agent 访问模型入口的虚拟 key（键 key），部署时生成；Omnigent runner 引用同一 Secret
+agentLlmKeySecret: agent-llm-key
 # 由 helmfile 以文件注入（deploy/components/ai-gateway/config/config.yaml）
 config: ""
 route:

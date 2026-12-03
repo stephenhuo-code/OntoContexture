@@ -62,6 +62,8 @@ apply_secret keycloak-provisioner --from-literal=client-id="$KEYCLOAK_PROVISIONE
 apply_secret bff-oidc --from-literal=client-secret="$CONTEXTURE_BFF_CLIENT_SECRET"
 apply_secret om-oidc --from-literal=client-id=contexture-openmetadata \
   --from-literal=client-secret="$CONTEXTURE_OM_CLIENT_SECRET"
+# 007：默认 Agent 客户端密钥，部署时生成（Keycloak 导入与 Omnigent runner 共用）
+ensure agent-oidc --from-literal=client-id=contexture-agent-default --from-literal=client-secret="$(rand)"
 ensure om-secrets --from-literal=fernet-key="$(fernet)" --from-literal=airflow-password="$(rand 12)"
 ensure fuseki-auth --from-literal=admin-password="$(rand 12)" --from-literal=openmetadata-password="$(rand 12)"
 ensure doris-root --from-literal=username=root --from-literal=password="$(rand 12)"
@@ -79,6 +81,8 @@ apply_secret airflow-metadata \
 ensure airflow-secrets --from-literal=fernet-key="$(fernet)" --from-literal=api-secret-key="$(rand)" \
   --from-literal=jwt-secret="$(rand 32)"
 # 模型服务（AI 网关的模型路由）：.env.local 中 MODEL_HOST / MODEL_NAME / MODEL_API_KEY 由负责人配置，未配置时为占位
+# 007：默认 Agent 访问网关模型入口的虚拟 key（网关与 Omnigent runner 共用）
+ensure agent-llm-key --from-literal=key="$(rand 24)"
 apply_secret ai-gateway-model --from-literal=host="${MODEL_HOST:-api.deepseek.com:443}" \
   --from-literal=model="${MODEL_NAME:-deepseek-chat}" --from-literal=api-key="${MODEL_API_KEY:-unset}"
 # bff：挂载为文件（CTX_SECRETS_DIR）；OM 机器人令牌由 make seed 写入

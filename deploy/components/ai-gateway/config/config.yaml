@@ -17,6 +17,7 @@ frontendPolicies:
       audit.azp: jwt.azp
       audit.mcp.method: mcp.methodName
       audit.mcp.tool: mcp.tool.name
+      audit.mcp.target: mcp.tool.target
       audit.mcp.arguments: mcp.tool.arguments
       # MCP Toolbox 每行返回一个文本块
       audit.mcp.rows: "mcp.tool.result.content.size()"
@@ -45,22 +46,31 @@ binds:
                 audiences: [contexture-ai-gateway]
                 jwks:
                   url: ${KEYCLOAK_ISSUER}/protocol/openid-connect/certs
-              # 按角色授权工具（三个默认角色均可调用只读取数工具）
+              # 按角色与调用方（azp）授权工具；没有规则放行的工具不出现在 tools/list 中。
+              # 测试环境 / 客户环境的数据源规则在部署时追加到本列表末尾（contracts/agent-data-tools.md §0，宪法 VIII）
               mcpAuthorization:
                 rules:
+                  # 001：页面取数（BFF）与 Agent 均可列对象实例
                   - >-
                     mcp.tool.name == "list_objects" &&
+                    jwt.azp in ["contexture-bff", "contexture-agent-default"] &&
                     jwt.realm_access.roles.exists(r, r in ["admin", "ai-engineer", "business-user"])
+                  # 007：织境本体实例库只读 SQL，仅默认 Agent，admin / ai-engineer
+                  - >-
+                    mcp.tool.name == "doris_ctx_sql" &&
+                    jwt.azp in ["contexture-agent-default"] &&
+                    jwt.realm_access.roles.exists(r, r in ["admin", "ai-engineer"])
             backends:
               - mcp:
                   targets:
                     - name: toolbox
                       mcp:
                         host: ${TOOLBOX_MCP_URL}
-          # ---------- 模型网关：OpenAI 兼容入口（服务商地址与 key 只在这里配置） ----------
-          - name: llm
+          # ---------- 007：OM 内置 MCP（只在集群内，不挂入口路由） ----------
+          # 独立路由：同一路由挂多个后端时工具名会带后端前缀，会改变 001 的 list_objects 调用名
+          - name: om-mcp
             matches:
-              - path: { pathPrefix: /v1 }
+              - path: { pathPrefix: /om-mcp }
             policies:
               jwtAuth:
                 mode: strict
@@ -68,6 +78,36 @@ binds:
                 audiences: [contexture-ai-gateway]
                 jwks:
                   url: ${KEYCLOAK_ISSUER}/protocol/openid-connect/certs
+              # 只放行 OM 只读工具；写工具没有规则即拒绝（宪法 Phase 1 只读）
+              mcpAuthorization:
+                rules:
+                  - >-
+                    mcp.tool.name in ["search_metadata", "semantic_search", "get_entity_details",
+                    "get_entity_lineage", "get_user_context"] &&
+                    jwt.azp in ["contexture-agent-default"] &&
+                    jwt.realm_access.roles.exists(r, r in ["admin", "ai-engineer"])
+            backends:
+              - mcp:
+                  targets:
+                    - name: om
+                      mcp:
+                        host: ${OM_MCP_URL}
+                policies:
+                  # E4 实测：OM 接受受众为网关的委托令牌，并以令牌中的用户执行，透传即可
+                  backendAuth:
+                    passthrough: {}
+          # ---------- 模型网关：OpenAI 兼容入口（服务商地址与 key 只在这里配置） ----------
+          # 007 E5 / research R7：Agent 执行器不持有 Keycloak 令牌，以虚拟 key 认证；元数据区分调用方
+          - name: llm
+            matches:
+              - path: { pathPrefix: /v1 }
+            policies:
+              apiKey:
+                mode: strict
+                keys:
+                  - key: ${CTX_AGENT_LLM_KEY}
+                    metadata:
+                      agent: genius
             backends:
               - ai:
                   name: default

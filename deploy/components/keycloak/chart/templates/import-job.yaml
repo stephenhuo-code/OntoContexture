@@ -82,6 +82,8 @@ spec:
             - { name: CTX_OM_URL, value: {{ .Values.import.omUrl | quote }} }
             - name: CONTEXTURE_OM_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: {{ .Values.import.omSecret }}, key: client-secret } }
+            - name: CONTEXTURE_AGENT_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: {{ .Values.import.agentSecret }}, key: client-secret } }
             {{- if .Values.import.provisionerSecret }}
             - name: CONTEXTURE_PROVISIONER_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: {{ .Values.import.provisionerSecret }}, key: client-secret } }

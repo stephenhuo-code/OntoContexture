@@ -26,6 +26,8 @@ class BffSettings(CoreSettings):
     omnigent_url: str = ""
     omnigent_audience: str = "contexture-omnigent"
     omnigent_agent_name: str = "genius"
+    # 集群内端口：只承载 /bff/internal/*（Agent 主体令牌接口），不挂入口路由（research R6）
+    internal_port: int = 8081
 
     @property
     def redirect_uri(self) -> str:

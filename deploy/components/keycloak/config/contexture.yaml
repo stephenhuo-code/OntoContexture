@@ -53,6 +53,22 @@ clients:
           included.client.audience: contexture-openmetadata
           access.token.claim: "true"
           id.token.claim: "false"
+      # 007：BFF 以用户委托令牌调用 Omnigent（research R1）
+      - name: aud-contexture-omnigent
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: contexture-omnigent
+          access.token.claim: "true"
+          id.token.claim: "false"
+      # 007：默认 Agent 以自身客户端交换该令牌（标准令牌交换要求主体令牌的受众含请求方，E4）
+      - name: aud-contexture-agent-default
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: contexture-agent-default
+          access.token.claim: "true"
+          id.token.claim: "false"
   - clientId: contexture-ai-gateway
     name: 织境 AI 网关（令牌受众）
     protocol: openid-connect
@@ -61,6 +77,42 @@ clients:
     directAccessGrantsEnabled: false
     implicitFlowEnabled: false
     serviceAccountsEnabled: false
+  # 007：Omnigent server 的令牌受众（只作受众，不发令牌）
+  - clientId: contexture-omnigent
+    name: 织境 Agent 服务（令牌受众）
+    protocol: openid-connect
+    publicClient: false
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    implicitFlowEnabled: false
+    serviceAccountsEnabled: false
+  # 007：默认 Agent「Genius」：以自身身份交换用户令牌，得到受众为 AI 网关的委托令牌（sub = 人，azp = Agent，research R6 / R14）
+  - clientId: contexture-agent-default
+    name: 织境默认 Agent（Genius）
+    protocol: openid-connect
+    publicClient: false
+    secret: $(env:CONTEXTURE_AGENT_CLIENT_SECRET)
+    standardFlowEnabled: false
+    directAccessGrantsEnabled: false
+    implicitFlowEnabled: false
+    serviceAccountsEnabled: true
+    attributes:
+      standard.token.exchange.enabled: "true"
+    protocolMappers:
+      - name: aud-contexture-ai-gateway
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: contexture-ai-gateway
+          access.token.claim: "true"
+          id.token.claim: "false"
+      - name: aud-contexture-bff
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: contexture-bff
+          access.token.claim: "true"
+          id.token.claim: "false"
   - clientId: contexture-openmetadata
     name: 织境 OpenMetadata（内部界面与 API）
     protocol: openid-connect

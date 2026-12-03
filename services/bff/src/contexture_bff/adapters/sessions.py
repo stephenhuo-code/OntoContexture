@@ -66,6 +66,8 @@ class SessionStore(Protocol):
     async def get_session(self, session_id: str) -> SessionRecord | None: ...
     async def update_session(self, session_id: str, record: SessionRecord) -> None: ...
     async def delete_session(self, session_id: str) -> None: ...
+    async def find_active_by_user(self, user_id: str) -> tuple[str, SessionRecord] | None: ...
+    async def update_session_by_key(self, key: str, record: SessionRecord) -> None: ...
     async def cleanup(self) -> int: ...
 
 
@@ -141,10 +143,41 @@ class PostgresSessionStore:
                 t.update().where(t.c.id_hash == _hash(session_id)).values(**record.__dict__)
             )
 
+    async def update_session_by_key(self, key: str, record: SessionRecord) -> None:
+        t = sessions_table
+        async with self.engine.begin() as conn:
+            await conn.execute(t.update().where(t.c.id_hash == key).values(**record.__dict__))
+
     async def delete_session(self, session_id: str) -> None:
         t = sessions_table
         async with self.engine.begin() as conn:
             await conn.execute(t.delete().where(t.c.id_hash == _hash(session_id)))
+
+    async def find_active_by_user(self, user_id: str) -> tuple[str, SessionRecord] | None:
+        """该用户最晚过期的有效会话（007 主体令牌接口）；返回（存储键, 记录）。
+
+        库中没有会话 ID 原文，存储键是其摘要，只用于 update_session_by_key，不能当作会话 ID。
+        """
+        t = sessions_table
+        async with self.engine.connect() as conn:
+            row = (
+                await conn.execute(
+                    sa.select(t)
+                    .where(t.c.user_id == user_id, t.c.expires_at > _now())
+                    .order_by(t.c.expires_at.desc())
+                    .limit(1)
+                )
+            ).first()
+        if row is None:
+            return None
+        return row.id_hash, SessionRecord(
+            user_id=row.user_id,
+            access_token=row.access_token,
+            refresh_token=row.refresh_token,
+            id_token=row.id_token,
+            access_expires_at=row.access_expires_at,
+            expires_at=row.expires_at,
+        )
 
     async def cleanup(self) -> int:
         """删除过期的会话与登录请求，返回删除条数。"""

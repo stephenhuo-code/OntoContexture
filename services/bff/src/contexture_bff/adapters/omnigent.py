@@ -115,6 +115,21 @@ class OmnigentClient:
             raise _error(resp.status_code)
         return resp
 
+    async def whoami(self, bearer: str) -> str | None:
+        """以调用方自带的令牌（如 runner 令牌）调用 ``GET /v1/me``；令牌无效返回 None。"""
+        try:
+            resp = await self.http.get(
+                f"{self.base_url}/v1/me", headers={"Authorization": f"Bearer {bearer}"}
+            )
+        except httpx.HTTPError as exc:
+            raise _unavailable() from exc
+        if resp.status_code in (401, 403, 404):
+            return None
+        if resp.status_code != 200:
+            raise _unavailable()
+        user_id = resp.json().get("user_id")
+        return str(user_id) if isinstance(user_id, str) and user_id else None
+
     async def agent_id(self, ctx: RequestContext) -> str:
         async with self._agent_lock:
             if self._agent_id is None:
@@ -162,7 +177,8 @@ class OmnigentClient:
         if after:
             params["after"] = after
         resp = await self._request(ctx, "GET", f"/v1/sessions/{session_id}/items", params=params)
-        return list(resp.json().get("data", []))
+        data: list[Any] = resp.json().get("data", [])
+        return [item for item in data if isinstance(item, dict)]
 
     async def send_message(self, ctx: RequestContext, session_id: str, text: str) -> str:
         event = {

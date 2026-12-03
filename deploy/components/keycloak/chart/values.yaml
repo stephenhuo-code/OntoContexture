@@ -26,6 +26,7 @@ import:
   bffSecret: bff-oidc # 键 client-secret：contexture-bff 的客户端密钥
   omUrl: http://localhost:8585 # OpenMetadata 的对外地址（登录回调）
   omSecret: om-oidc # 键 client-secret：contexture-openmetadata 的客户端密钥
+  agentSecret: agent-oidc # 键 client-secret：contexture-agent-default 的客户端密钥（007）
   withTestUsers: false
   # 由 helmfile 以文件注入（deploy/components/keycloak/config/*.yaml）
   files: {}

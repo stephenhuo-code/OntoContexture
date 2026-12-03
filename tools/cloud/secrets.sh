@@ -38,6 +38,9 @@ ctx_ensure_secrets() {
   done
   # 自带 Keycloak：客户端密钥由部署生成并导入 Keycloak（本地由 .env.local 提供）
   ctx_secret_ensure "$ns" bff-oidc generic bff-oidc --from-literal=client-secret="$(ctx_rand)"
+  # 007：默认 Agent 客户端密钥（Keycloak 导入与 Omnigent runner 共用）
+  ctx_secret_ensure "$ns" agent-oidc generic agent-oidc --from-literal=client-id=contexture-agent-default \
+    --from-literal=client-secret="$(ctx_rand)"
   ctx_secret_ensure "$ns" om-oidc generic om-oidc --from-literal=client-id=contexture-openmetadata \
     --from-literal=client-secret="$(ctx_rand)"
   # 工具与 e2e 的导入服务账号：Keycloak 导入时创建（keycloak Chart 的 import.provisionerSecret），本地由负责人手工创建
@@ -65,6 +68,8 @@ ctx_ensure_secrets() {
   ctx_secret_apply "$ns" generic otel-langfuse --from-literal=auth="$(printf '%s:%s' "$lf_pk" "$lf_sk" | base64 -w0)"
   ctx_secret_apply "$ns" generic airflow-metadata \
     --from-literal=connection="postgresql://airflow:$(ctx_secret_value "$ns" pg-airflow password)@pg-rw:5432/airflow?sslmode=disable"
+  # 007：默认 Agent 访问网关模型入口的虚拟 key（网关与 Omnigent runner 共用）
+  ctx_secret_ensure "$ns" agent-llm-key generic agent-llm-key --from-literal=key="$(ctx_rand)"
   ctx_secret_apply "$ns" generic ai-gateway-model --from-literal=host="${MODEL_HOST:-api.deepseek.com:443}" \
     --from-literal=model="${MODEL_NAME:-deepseek-chat}" --from-literal=api-key="${MODEL_API_KEY:-unset}"
 
@@ -85,6 +90,8 @@ ctx_ensure_secrets() {
     --from-literal=CONTEXTURE_BFF_CLIENT_SECRET="$(ctx_secret_value "$ns" bff-oidc client-secret)" \
     --from-literal=CTX_E2E_BASE_URL="https://${CTX_CLOUD_DOMAIN:-}" \
     --from-literal=CTX_CLOUD_NAMESPACE="$ns" \
+    --from-literal=CONTEXTURE_AGENT_CLIENT_SECRET="$(ctx_secret_value "$ns" agent-oidc client-secret)" \
+    --from-literal=CTX_AGENT_LLM_KEY="$(ctx_secret_value "$ns" agent-llm-key key)" \
     --from-literal=CTX_TENANT_ID=local
 
   # 镜像仓库：拉取用只读令牌（平台与工具箱），推送用读写令牌（集群内构建）；每次刷新

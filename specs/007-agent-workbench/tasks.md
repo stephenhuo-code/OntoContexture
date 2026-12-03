@@ -65,12 +65,12 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T018 [P] 把 `contracts/bff-agent.yaml` 合并进 `contracts/openapi/bff.yaml`（版本 0.3.0 → 0.4.0，只增不改；错误码写入 info.description），`pnpm --filter @contexture/ts-api generate` 更新 `packages/ts-api/src/bff.d.ts`；oasdiff 无破坏性变更
 - [X] T019 [P] 把 `contracts/result-types.schema.json` 移入 `contracts/schemas/result-types.json`，并按 E# 结论修正；在 `contracts/schemas/audit-event.json` 的 `resource.kind` 中复用已有 `mcp_tool`，不新增字段
 - [X] T020 [P] 新建共享策略数据文件 `contracts/agent/omnigent-proxy-policy.yaml`（白名单与拒绝清单，内容与 `contracts/omnigent-proxy.md` §2 / §3 一致），BFF 与 Omnigent 中间件都读取它
-- [ ] T021 [P] 契约测试（Red）：`services/bff/tests/contract/test_assistant_contract.py`（助手接口的请求 / 响应 / 错误码按 bff.yaml 0.4.0 校验）、`services/bff/tests/contract/test_agent_proxy_policy_contract.py`（策略文件结构，且每条拒绝路径都能匹配到 Omnigent `openapi.json` 或 `API.md` 中的真实路由）（进行中：策略契约测试已完成，`contracts/agent/omnigent-routes.json` 为 v0.24.0 真实路由表；助手契约随 T047 / T051）
+- [X] T021 [P] 契约测试（Red）：`services/bff/tests/contract/test_assistant_contract.py`（助手接口的请求 / 响应 / 错误码按 bff.yaml 0.4.0 校验）、`services/bff/tests/contract/test_agent_proxy_policy_contract.py`（策略文件结构，且每条拒绝路径都能匹配到 Omnigent `openapi.json` 或 `API.md` 中的真实路由）（策略契约以 v0.24.0 真实路由表 `contracts/agent/omnigent-routes.json` 校验；助手契约 test_assistant_contract.py）
 
 ### Keycloak 客户端
 
-- [ ] T022 测试（Red）：`deploy/components/keycloak/tests/test_realm.py` 增加断言——客户端 `contexture-omnigent`（bearer-only 受众）存在；`contexture-agent-default`（机密，service account 开启，`standard.token.exchange.enabled`，受众映射 `contexture-ai-gateway` 与 `contexture-bff`）存在；`contexture-bff` 增加受众映射 `aud-contexture-omnigent`；交换后的令牌含 `preferred_username`
-- [ ] T023 实现：修改 `deploy/components/keycloak/config/contexture.yaml`（新增上述客户端与映射），客户端密钥从 Secret 注入（`tools/keycloak_import.sh` 沿用），云端 values 同步；`make components-check` 通过
+- [X] T022 测试（Red）：`deploy/components/keycloak/tests/test_realm.py` 增加断言——客户端 `contexture-omnigent`（bearer-only 受众）存在；`contexture-agent-default`（机密，service account 开启，`standard.token.exchange.enabled`，受众映射 `contexture-ai-gateway` 与 `contexture-bff`）存在；`contexture-bff` 增加受众映射 `aud-contexture-omnigent`；交换后的令牌含 `preferred_username`
+- [X] T023 实现：修改 `deploy/components/keycloak/config/contexture.yaml`（新增上述客户端与映射），客户端密钥从 Secret 注入（`tools/keycloak_import.sh` 沿用），云端 values 同步；`make components-check` 通过
 
 ### Omnigent 部署与扩展（官方扩展点）
 
@@ -90,15 +90,15 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [ ] T034 向上游 Omnigent 提 issue：请求 MCP HTTP 请求头提供器扩展点（附用例），在 `third_party/omnigent/PATCHES.md` 登记 issue 链接（针对 v0.24.0）
 - [ ] T035 测试（Red）：在镜像仓库 `ctx/v0.24.0` 分支 `tests/` 中为扩展点补丁写测试——注册 entry point `omnigent.mcp_header_providers` 后，`_resolve_http_headers` 合并提供器返回的头；未注册时行为与上游一致；补丁已在实验中原样应用到 v0.24.0（`24d9228`）
 - [ ] T036 实现补丁（`omnigent/tools/mcp.py`，只加扩展缝隙），提交到 `stephenhuo-code/contexture-omnigent` 的 `ctx/v0.24.0` 分支；更新子模块指针；`third_party/omnigent/PATCHES.md` 登记（提交、目的、上游 issue、状态、能否随上游升级删除、删除条件）；`make patches-check` 通过
-- [ ] T037 [P] 测试（Red）：`services/bff/tests/unit/test_internal_tokens.py` 与 `services/bff/tests/contract/test_internal_tokens_contract.py`——调用方令牌必须是受众 `contexture-bff`、`azp ∈ {contexture-agent-default}` 的 client credentials 令牌；按 `user_sub` 找到有效会话时返回刷新后的访问令牌；无会话或会话已退出时返回 401 `auth.session_expired`；浏览器 Cookie 调用返回 403；每次调用写审计日志且不记录令牌；E4 实测修订：调用方改为 runner 令牌，BFF 经 Omnigent `GET /v1/me` 核验得到会话所有者，不接受调用方指定 `user_sub`（contracts/bff-agent.yaml）
-- [ ] T038 实现 `services/bff/src/contexture_bff/api/internal_tokens.py`（`POST /bff/internal/v1/agent-subject-token`），在 `adapters/sessions.py` 增加按 `sub` 查找有效会话的查询（不新增表或列）；`deploy/charts/bff` 新增只在集群内可达的 Service 端口，不挂入口路由（按 T037 修订后的认证方式）
+- [X] T037 [P] 测试（Red）：`services/bff/tests/unit/test_internal_tokens.py` 与 `services/bff/tests/contract/test_internal_tokens_contract.py`——调用方令牌必须是受众 `contexture-bff`、`azp ∈ {contexture-agent-default}` 的 client credentials 令牌；按 `user_sub` 找到有效会话时返回刷新后的访问令牌；无会话或会话已退出时返回 401 `auth.session_expired`；浏览器 Cookie 调用返回 403；每次调用写审计日志且不记录令牌；E4 实测修订：调用方改为 runner 令牌，BFF 经 Omnigent `GET /v1/me` 核验得到会话所有者，不接受调用方指定 `user_sub`（contracts/bff-agent.yaml）
+- [X] T038 实现 `services/bff/src/contexture_bff/api/internal_tokens.py`（`POST /bff/internal/v1/agent-subject-token`），在 `adapters/sessions.py` 增加按 `sub` 查找有效会话的查询（不新增表或列）；`deploy/charts/bff` 新增只在集群内可达的 Service 端口，不挂入口路由（按 T037 修订后的认证方式）（实现：同一进程监听 8080 与集群内端口 8081，中间件按端口分流；NetworkPolicy 只允许 omnigent-sandboxes 访问 8081）
 - [X] T039 [P] 测试（Red）：`extensions/omnigent-plugins/tests/test_mcp_headers.py`——提供器取主体令牌后以 Agent 客户端交换（受众 `contexture-ai-gateway`），设置 Authorization；按（sub、受众）缓存在内存且不超过 exp；主体令牌接口返回 401 时清缓存并抛出可识别的“登录已过期”错误；不向磁盘或日志写令牌
 - [X] T040 实现 `extensions/omnigent-plugins/src/contexture_omnigent/mcp_headers.py`（复用 `contexture_core.mcp.TokenExchanger`），在包的 entry points 中注册
 
 ### AI 网关（沿用 001 组件，只改配置）
 
-- [ ] T041 测试（Red）：扩展 `deploy/components/ai-gateway/tests/test_policies.py`——OM 后端只放行 `search_metadata`、`semantic_search`、`get_entity_details`、`get_entity_lineage`、`get_user_context`，其余 OM 工具对所有角色拒绝；`azp` 不是已登记 Agent 客户端的令牌被拒；llm 路由接受虚拟 key（按 E5 结论）
-- [ ] T042 实现：`deploy/components/ai-gateway/config/config.yaml` 增加 OM 内置 MCP 后端（按 E4 结论处理令牌受众）、OM 只读工具规则、`azp` 校验、llm 路由的 apiKey 认证；虚拟 key 放入 Secret（本地 `deploy/components/ai-gateway/values/*.yaml` 引用，云端 `.env.cloud`），`omnigent-creds` 引用同一虚拟 key
+- [X] T041 测试（Red）：扩展 `deploy/components/ai-gateway/tests/test_policies.py`——OM 后端只放行 `search_metadata`、`semantic_search`、`get_entity_details`、`get_entity_lineage`、`get_user_context`，其余 OM 工具对所有角色拒绝；`azp` 不是已登记 Agent 客户端的令牌被拒；llm 路由接受虚拟 key（按 E5 结论）
+- [X] T042 实现：`deploy/components/ai-gateway/config/config.yaml` 增加 OM 内置 MCP 后端（按 E4 结论处理令牌受众）、OM 只读工具规则、`azp` 校验、llm 路由的 apiKey 认证；虚拟 key 放入 Secret（本地 `deploy/components/ai-gateway/values/*.yaml` 引用，云端 `.env.cloud`），`omnigent-creds` 引用同一虚拟 key（实现调整：OM 内置 MCP 走独立路由 `/om-mcp`，避免多后端时工具名加前缀改变 001 的 `list_objects`；模型入口改为虚拟 key（Secret `agent-llm-key`）；集群内验证随 T032）
 
 ### BFF 公共部分
 
@@ -119,14 +119,14 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T047 [P] [US1] 测试（Red）：`services/bff/tests/unit/test_assistant_api.py`——`POST /bff/v1/assistant/sessions`、`POST …/messages`（带 / 不带 context，按 T044 拼装正文）、`GET …/items`（返回 `page_context` 与 `user_text`）、`GET …/stream`；未登录返回 401；`require_web_context` 生效（FR-004、FR-006、FR-007）
+- [X] T047 [P] [US1] 测试（Red）：`services/bff/tests/unit/test_assistant_api.py`——`POST /bff/v1/assistant/sessions`、`POST …/messages`（带 / 不带 context，按 T044 拼装正文）、`GET …/items`（返回 `page_context` 与 `user_text`）、`GET …/stream`；未登录返回 401；`require_web_context` 生效（FR-004、FR-006、FR-007）
 - [ ] T048 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-assistant.test.tsx`——顶栏「页面助手」开关与摘要面板「就此资产提问」打开侧栏，助手打开时替代摘要面板位置；输入区「发送时附带：〈类型〉〈名称〉〈FQN〉」可移除和恢复；未选中资产时提示不附带；用户消息显示发送时上下文；切换资产后历史消息不变；Enter 发送、Shift+Enter 换行（spec 界面基线第 2–3 条、FR-001、FR-006、FR-007）
 - [ ] T049 [P] [US1] 测试（Red）：`apps/web/src/__tests__/agent-tool-sources.test.tsx`——工具调用块显示名称、状态（进行中 / 完成 / 失败 / 已取消）、参数与调用身份；来源区按工具调用推导资产名、FQN、读取时间，点击跳转 `/assets` 并选中（FR-008）
 - [ ] T050 [P] [US1] 集成测试（cluster，Red）：`services/bff/tests/integration/test_assistant_om_cluster.py`——以 engineer1 就一张 OM 表提问，回答中的字段与 OM `GET /api/v1/tables/name/{fqn}` 一致，items 中有 OM MCP `get_entity_details` 调用且参数为该 FQN；修改该表描述后再问，回答随之变化（SC-001）；就一个在 OM 中有血缘的资产提问，items 中有 `get_entity_lineage` 调用，结果适配为血缘子图且节点与 OM `GET /api/v1/lineage/{entity}/name/{fqn}` 一致（SC-007）
 
 ### Implementation for User Story 1
 
-- [ ] T051 [US1] 实现 `services/bff/src/contexture_bff/api/assistant.py`（会话创建 / 列表 / items / messages / stream），在 `main.py` 注册路由
+- [X] T051 [US1] 实现 `services/bff/src/contexture_bff/api/assistant.py`（会话创建 / 列表 / items / messages / stream），在 `main.py` 注册路由
 - [ ] T052 [P] [US1] 实现 API 层 `apps/web/src/features/agent/api.ts` 与 `queries.ts`（基于 `packages/ts-api`，SSE 用 `EventSource` 走同源 Cookie）
 - [ ] T053 [US1] 实现 `apps/web/src/features/agent/AssistantPanel.tsx`、`ContextAttach.tsx`、`MessageList.tsx`、`ToolCallBlock.tsx`、`SourceList.tsx`、`agent.css`（样式沿用 `@contexture/ui` 与生产外壳，不复用原型代码）
 - [ ] T054 [US1] 修改资产页：`apps/web/src/features/assets/SummaryPanel.tsx` 增加「就此资产提问」，页头增加「页面助手」开关，`AssetsWorkspace.tsx` 中助手与摘要面板互斥布局

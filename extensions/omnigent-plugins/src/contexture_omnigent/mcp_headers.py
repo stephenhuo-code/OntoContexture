@@ -126,7 +126,7 @@ _instance_lock = threading.Lock()
 
 
 def _build_from_env() -> DelegatedHeaders | None:
-    gateway = os.environ.get("CTX_GATEWAY_MCP_URL", "").strip()
+    gateway = os.environ.get("CTX_GATEWAY_URL", "").strip()
     if not gateway:
         return None
     http = httpx.Client(timeout=10)
