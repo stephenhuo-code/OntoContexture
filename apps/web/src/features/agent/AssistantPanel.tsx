@@ -66,7 +66,8 @@ export function AssistantPanel() {
     const answered =
       last?.user?.text === sent.current &&
       last.entries.some((e) => e.kind === "text" || e.kind === "error");
-    if (answered && current && current.status !== "running")
+    if (current?.status === "failed") setGenerating(false);
+    else if (answered && current && current.status !== "running")
       setGenerating(false);
   }, [generating, turns, current]);
 
@@ -214,6 +215,11 @@ export function AssistantPanel() {
           )}
           <MessageList turns={turns} who={who} />
           {generating && <p className="agent-progress">正在处理…</p>}
+          {current?.status === "failed" && !generating && (
+            <p role="alert" className="agent-banner agent-banner--error">
+              本轮运行失败，请重试；如持续失败请联系管理员
+            </p>
+          )}
           {stopped && !generating && (
             <p className="agent-progress">已停止生成</p>
           )}
