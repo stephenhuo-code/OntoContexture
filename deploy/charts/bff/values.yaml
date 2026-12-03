@@ -38,3 +38,9 @@ route:
 internal:
   networkPolicy: true
   allowedNamespaces: [omnigent-sandboxes]
+# 007 T075：审计同步作业（网关访问日志 → OM mcpExecution）；以 OM 机器人令牌写入（专用最小权限账号待后续，见 acceptance.md）
+auditSync:
+  enabled: true
+  opensearchUrl: http://opensearch-cluster-master:9200
+  toolboxUrl: http://mcp-toolbox:5000
+  environment: Testing

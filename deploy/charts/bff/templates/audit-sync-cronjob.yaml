@@ -1,0 +1,46 @@
+{{- if .Values.auditSync.enabled }}
+# 007 T075：网关审计 → OM mcpExecution（contracts/audit-to-om.md）；每分钟一次，不并发；失败下一轮自动重放
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-audit-sync
+  labels: {{- include "bff.labels" . | nindent 4 }}
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 50
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: bff-audit-sync, app.kubernetes.io/part-of: contexture }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          {{- with .Values.nodeSelector }}
+          nodeSelector: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: audit-sync
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "contexture_bff.jobs.audit_sync"]
+              env:
+                - { name: CTX_OM_URL, value: {{ .Values.config.omUrl | quote }} }
+                - { name: CTX_OPENSEARCH_URL, value: {{ .Values.auditSync.opensearchUrl | quote }} }
+                - { name: CTX_TOOLBOX_URL, value: {{ .Values.auditSync.toolboxUrl | quote }} }
+                - { name: CTX_AUDIT_ENVIRONMENT, value: {{ .Values.auditSync.environment | quote }} }
+                - { name: CTX_OM_TOKEN_FILE, value: /run/secrets/contexture/ctx_om_token }
+              volumeMounts: {{- include "bff.volumeMounts" . | nindent 16 }}
+              securityContext: {{- include "bff.securityContext" . | nindent 16 }}
+              resources:
+                requests: { cpu: 20m, memory: 96Mi }
+                limits: { memory: 256Mi }
+          volumes: {{- include "bff.volumes" . | nindent 12 }}
+{{- end }}

@@ -154,7 +154,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T060 [US2] 实现 `services/bff/src/contexture_bff/proxy_policy.py`（读取共享策略文件）与 `services/bff/src/contexture_bff/api/agent_proxy.py`（HTTP / SSE / WebSocket 反向代理、请求体裁剪、头剥离、令牌注入、traceparent），在 `main.py` 注册；`deploy/charts/bff` 的 HTTPRoute 允许 WebSocket 升级
 - [X] T061 [US2] 嵌入产物接入：`apps/web/vite.config.ts` 与 `apps/web/src/features/agent/omnigent-embed.ts`（动态 import `vendor/omnigent-embed/`，共享 React 18.3.1 / Router 7.18.2，依据 004 evidence）；`deploy/charts/web` 镜像构建前执行 `third_party/omnigent/build/build-embed.sh`；v0.24.0 的嵌入产物依赖 React Router 7.18.4，宿主由 7.18.2 对齐（实现：Web 镜像 omnigent-embed 阶段从锁定源码构建，含上游 pnpm patches；DOKS 部署后 bundle 含官方嵌入分块，未走缺失替身）
 - [X] T062 [US2] 实现 `apps/web/src/pages/WorkbenchPage.tsx` 与路由（`apps/web/src/App.tsx`：`/agents`、`/agents/workbench/*`），`layout/navigation.ts` 中「Agent 工作台」改为开放，工作台页收起二级栏
-- [ ] T063 [US2] 助手头部「新会话」「历史会话」「在工作台继续」：`apps/web/src/features/agent/AssistantHeader.tsx`、`SessionHistory.tsx`
+- [X] T063 [US2] 助手头部「新会话」「历史会话」「在工作台继续」：`apps/web/src/features/agent/AssistantHeader.tsx`、`SessionHistory.tsx`
 - [ ] T064 [US2] e2e：`tests/e2e/agent-workbench.spec.ts`（助手 → 在工作台继续 → 追问 → 返回资产页 → 状态保留 → 打开助手看到追问）
 
 **Checkpoint**：联动演示门槛完整可演示（SC-001）。
@@ -172,7 +172,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T065 [P] [US3] 测试（Red），按 `contracts/agent-data-tools.md` §0 分层（宪法 VIII）：平台工具（`doris_ctx_sql`）在 `deploy/components/mcp-toolbox/tests/test_agent_tools.py`（cluster），并断言默认配置不含测试库的名称、地址或账号；测试环境工具（`list_objects`、`doris_dw_sql`、`mes_sql`、`qms_sql`）在 `testdata/tests/cluster/test_agent_data_tools.py`。每个工具对真实数据库调用成功，结果与只读账号直接执行同一语句一致（SC-010）；四个 `*_sql` 工具执行 INSERT、UPDATE、DELETE、CREATE 均失败且数据无变化（FR-037）；超过 30 秒的查询被取消；返回超过 1000 行时实际返回 1001 行用于截断判定（FR-036）
 - [X] T066 [P] [US3] 测试（Red）：`deploy/components/ai-gateway/tests/test_policies.py` 只断言平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的角色规则；T005 确认的完整「角色 × 工具」矩阵（含 `doris_dw_sql`、`mes_sql`、`qms_sql`）放在 `testdata/tests/cluster/test_agent_role_matrix.py`，逐项断言允许 / 拒绝；拒绝也写入访问日志
 - [X] T067 [P] [US3] 测试（Red）：`testdata/tests/cluster/test_agent_readonly_accounts.py`——MES / QMS 只读查询账号只有 SELECT，限制设置生效（`max_execution_time`、`statement_timeout`、`default_transaction_read_only`）；Doris 账号 `query_timeout=30`、`sql_select_limit=1001`
-- [ ] T068 [P] [US3] 测试（Red）：`services/bff/tests/unit/test_audit_sync.py`——按 `contracts/audit-to-om.md` §2 把网关审计行映射为 `mcpExecution`（必填 `server`、`serverId`、`timestamp`、`status`；`executedBy` 格式；SQL 截断到 2000 字符；`metadata.audit_key = <trace_id>:<序号>`）；只同步 toolbox 后端；按 audit_key 幂等；日志后端或 OM 不可用时以非零退出并输出告警日志
+- [X] T068 [P] [US3] 测试（Red）：`services/bff/tests/unit/test_audit_sync.py`——按 `contracts/audit-to-om.md` §2 把网关审计行映射为 `mcpExecution`（必填 `server`、`serverId`、`timestamp`、`status`；`executedBy` 格式；SQL 截断到 2000 字符；`metadata.audit_key = <trace_id>:<序号>`）；只同步 toolbox 后端；按 audit_key 幂等；日志后端或 OM 不可用时以非零退出并输出告警日志
 - [X] T069 [P] [US3] 测试（Red）：`apps/web/src/__tests__/agent-results-table.test.tsx`——Toolbox 输出（每行一个 JSON 文本块）适配为 `result-types` 的 table；1001 行时只显示前 1000 行并提示「已达行数上限」；来源区显示数据源、表、行数、查询时间与审计编号（trace_id）；查询失败（超时、只读拒绝、无权限）显示真实错误，不显示部分结果（FR-039）
 - [ ] T070 [US3] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_data_cluster.py`——engineer1 与 admin1 各提一个 MES 统计、一个 QMS 问题、一个 Doris 明细；结果与直接查询一致；按规则无权的一方被拒且无数据；2 分钟内在 OM `GET /api/v1/mcpExecutions` 按 trace_id 查到记录（SC-010、SC-011）
 
@@ -182,7 +182,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T072 [US3] Toolbox 配置（按 contracts/agent-data-tools.md §0 分层，宪法 VIII）：平台默认 `deploy/components/mcp-toolbox/config/tools.yaml` 只增加 `doris_ctx_sql`，并把 001 的 `list_objects` 工具定义（含 `allowedValues: [equipment]`）移到测试环境配置（负责人 2026-12-03，宪法 VIII；001 的 `test_list_objects.py` 随之移到 `testdata/tests/cluster/`）；测试环境 `testdata/deploy/agent-data/` 新增数据源 `ctx-doris-dw`、`mock-mes`、`mock-qms` 与工具 `doris_dw_sql`、`mes_sql`、`qms_sql`，由 `make mock-data` / `make cloud-mock-data` 按 E7 结论叠加部署（描述均写明只读、30 秒、1000 行、单条语句）；`deploy/components/mcp-toolbox/tests/` 增加断言：默认配置不含测试库的名称、地址或账号；chart 注入新 Secret；`--telemetry-otlp` 指向 otel-collector；更新 `contracts/mcp/` 中的工具契约；E7 实测：限制以数据源 `queryParams` 设置；行数上限不用包装模板工具，按 contracts/agent-data-tools.md §2（负责人 2026-12-03）；QMS 用 `mock-qms-rw`（实现：测试环境层只在模拟源系统已部署时叠加——部署脚本检测 mock-mes 后设置 CTX_AGENT_TESTENV=1；网关规则以占位行替换追加）
 - [X] T073 [US3] 网关规则：T005 确认的规则分两层写入——平台工具（OM 只读工具、`list_objects`、`doris_ctx_sql`）的规则写入 `deploy/components/ai-gateway/config/config.yaml`；`doris_dw_sql`、`mes_sql`、`qms_sql` 的规则写入 `testdata/deploy/agent-data/`，「角色 × 工具」完整矩阵测试放在 `testdata/tests/cluster/`；E7 实测：规则用 `mcp.tool.target` 与 `mcp.tool.name` 判断，OM 后端配置 `backendAuth: passthrough`
 - [X] T074 [US3] 结果适配：`apps/web/src/features/agent/results/adapters.ts`（工具名 → 结果类型：Toolbox → table，OM `get_entity_details` → table，`get_entity_lineage` → lineage，其他 → unknown）与 `results/ResultTable.tsx`
-- [ ] T075 [US3] 审计同步作业：`services/bff/src/contexture_bff/jobs/audit_sync.py`（登记 Toolbox 为 `mcpService` / `mcpServer`，网关审计 → `mcpExecution`）；`deploy/charts/bff/templates/audit-sync-cronjob.yaml`（每分钟运行）；OM 专用服务账号及仅含 mcpExecution Create、mcpServer Create / Edit 的角色，配置写入 `deploy/components/openmetadata/`；E8 实测：先解析 OpenSearch 中的 `body`；映射按 contracts/audit-to-om.md §2 修订后的 OM 实际 schema
+- [X] T075 [US3] 审计同步作业：`services/bff/src/contexture_bff/jobs/audit_sync.py`（登记 Toolbox 为 `mcpService` / `mcpServer`，网关审计 → `mcpExecution`）；`deploy/charts/bff/templates/audit-sync-cronjob.yaml`（每分钟运行）；OM 专用服务账号及仅含 mcpExecution Create、mcpServer Create / Edit 的角色，配置写入 `deploy/components/openmetadata/`；E8 实测：先解析 OpenSearch 中的 `body`；映射按 contracts/audit-to-om.md §2 修订后的 OM 实际 schema（DOKS 实测：一次 Agent 取数约 90 秒内按 trace 写入 OM 且只有 1 条；偏差：以 OM 机器人令牌写入，专用最小权限账号待后续，记入 acceptance.md）
 - [ ] T076 [US3] e2e：`tests/e2e/agent-data.spec.ts`（统计问题出表格、截断提示、无权限提示、写请求被拒）
 
 **Checkpoint**：Agent 可按角色查数，审计在网关与 OM 都能查到。
@@ -199,7 +199,7 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 
 - [ ] T077 [P] [US4] 集成测试（cluster，Red）：`services/bff/tests/integration/test_agent_security_cluster.py`——engineer1 的会话 ID 由 admin1 经代理与助手接口访问（列表、读取、发送、流）全部拒绝；伪造 `X-Forwarded-Email` 无效；直接请求 Omnigent 的拒绝清单与分享接口返回 403；退出后旧 Cookie 的请求返回 401，进行中的 MCP 调用因主体令牌接口返回 401 而失败；在 Keycloak 中移除 engineer1 的某角色后，新委托令牌生效时网关按新角色拒绝（spec 边界情况「角色变更」）（FR-018、FR-021、FR-022、FR-023）
 - [ ] T078 [P] [US4] 测试（Red）：`apps/web/src/__tests__/agent-auth-states.test.tsx`——收到 `auth.session_expired` 时显示「登录已过期」与「重新登录」，会话与消息保留；切换账号或退出时清空 agent 相关 react-query 缓存与助手状态（FR-015、FR-020）
-- [ ] T079 [P] [US4] 测试（Red）：`services/bff/tests/integration/test_agent_audit_cluster.py`——每次 OM MCP 与 Toolbox 调用在网关访问日志中可按人、Agent、trace_id 查到（SC-006、FR-024）
+- [X] T079 [P] [US4] 测试（Red）：`services/bff/tests/integration/test_agent_audit_cluster.py`——每次 OM MCP 与 Toolbox 调用在网关访问日志中可按人、Agent、trace_id 查到（SC-006、FR-024）
 
 ### Implementation for User Story 4
 
