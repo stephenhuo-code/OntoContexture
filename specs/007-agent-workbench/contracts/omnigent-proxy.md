@@ -27,7 +27,21 @@
 
 白名单之外的请求都返回 `403 {"code":"agent.capability_not_enabled"}`，并写一条结构化日志。BFF 转发前剥离浏览器请求中的 `Authorization`、`Cookie`、`X-Forwarded-*` 与 `X-Omnigent-Host-Token`（E3 实测：后者是托管主机的启动令牌头）。
 
-## 3. 服务端拒绝清单（Omnigent 启动模块的 ASGI 中间件，同样返回 403）
+## 3. 服务端拦截（Omnigent 启动模块的 ASGI 中间件，同样返回 403）
+
+**v0.24.0 起改为允许清单**（2026-12-03，上游新增约 97 个接口，拒绝清单跟不上）：
+
+- 用户请求只放行第 2 节列出的路径，以及 `GET /health`、`/api/version`、`/.well-known/omnigent.json`；
+- 会话创建只允许这些字段：`agent_id`、`title`、`host_type`、`sandbox_provider`、`project_id`、`labels`；
+- 事件只允许 `message`、`interrupt` 两种类型，且不得带 `tools`、`model_override`、`created_by`；
+- 以下三类回调交给 Omnigent 自行校验：
+  - runner 回调（`/v1/runners/*`、`/v1/sessions/{id}/hooks/*`）；
+  - 带 `X-Omnigent-Host-Token` 的主机请求；
+  - 带 runner 令牌的请求。
+
+  生产实现应按 evidence/spike.md「v0.24.0 回归」第 3 条中 runner 实际使用的路径，收紧为允许清单。
+
+下面是 v0.18.0 时的拒绝清单，保留作为测试用例来源：
 
 - `/v1/sessions/{id}/resources/terminals*`（含 `…/attach` WebSocket）
 - `/v1/sessions/{id}/resources/environments*`（shell、filesystem、search、changes）
@@ -59,6 +73,7 @@ BFF 层同样裁剪，两层独立生效。
 - `OMNIGENT_LOCAL_SINGLE_USER` 不设置；`admins:` 为空
 - `branding: {app_name: 织境 Agent, logo: …}`
 - `OMNIGENT_BUILTIN_AGENT_DIRS` 指向默认 Agent 定义（`genius`）
+- 默认 Agent 定义的 `tool_groups` 全部设为 `false`（v0.24.0：browser、scheduled_tasks、comments、policies、agent_discovery、journal、projects、user_inbox、memory、gadgets 默认开启，files 默认关闭）
 - runner 侧（`omnigent-creds`，E3 / E5 实测）：Agent 定义中 `${VAR}` 用到的变量与凭证提供器所需变量列入 `OMNIGENT_RUNNER_ENV_PASSTHROUGH`；`HARNESS_OPENAI_AGENTS_USE_RESPONSES=false`（网关只接受 Chat Completions）
 - runner 的 ServiceAccount 设置 `imagePullSecrets`（kubernetes 提供方不支持配置拉取凭证）
 - `tools.url`、`executor.model` 中的 `${VAR}` 不展开（E4 / E5 实测），非密值在部署时渲染进 Agent 定义

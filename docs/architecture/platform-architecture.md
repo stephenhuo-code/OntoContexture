@@ -107,7 +107,7 @@
 | OTel Collector | 0.163.1 | Apache 2.0 | 追踪汇聚 | 网关模式，开启持久化队列 | 配置 | 各组件直连后端 |
 | Doris | 4.1.5（Operator 25.8.0） | Apache 2.0 | 本体实例库 | FE、BE | 配置 | StarRocks |
 | Apache Airflow | 3.3.2 | Apache 2.0 | 管线编排 | scheduler、api-server、dag-processor、triggerer；任务 Pod | 配置 + DAG | Argo Workflows |
-| Omnigent | v0.18.0（`ctx/v0.18.0`） | Apache 2.0 | Agent 会话、完整工作台与运行时 | `omnigent-server`、runner、host；007 限制执行能力，012 接入集群内安全沙箱后开放 | 锁定源码构建嵌入产物 / 服务；配置 → 扩展 → 最小补丁（ADR-0002、0003） | Pydantic AI（需自建会话与界面） |
+| Omnigent | v0.24.0（`ctx/v0.24.0`） | Apache 2.0 | Agent 会话、完整工作台与运行时 | `omnigent-server`、runner、host；007 限制执行能力，012 接入集群内安全沙箱后开放 | 锁定源码构建嵌入产物 / 服务；配置 → 扩展 → 最小补丁（ADR-0002、0003） | Pydantic AI（需自建会话与界面） |
 | Paperclip | 使用方部署的版本 | MIT | 数字员工平台（最终用户） | 使用方部署，织境经 MCP 接入 | 配置 + 织境插件（ADR-0010） | 其他支持远程 MCP 的平台 |
 | Envoy Gateway | 1.9.2 | Apache 2.0 | 边缘网关 | 控制器 + Envoy 代理 | 配置（页面 → `web`，`/bff/*` → `bff`，MCP 与模型 → AI 网关） | Kubernetes Gateway API 的其他实现 |
 | nginx | 1.31.7 | BSD-2-Clause | `web` 静态资源 | `web` 镜像内 | 配置 | Caddy |

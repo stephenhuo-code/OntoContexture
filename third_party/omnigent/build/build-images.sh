@@ -11,9 +11,9 @@ source "$ROOT/tools/cloud/common.sh"
 # shellcheck source=../../../tools/cloud/lib/buildkit.sh
 source "$ROOT/tools/cloud/lib/buildkit.sh"
 
-# 官方镜像（v0.18.0，ghcr.io/omnigent-ai，2026-12-02 查得的多架构清单摘要）
-SERVER_BASE=ghcr.io/omnigent-ai/omnigent-server-kubernetes:v0.18.0@sha256:eba3422ee55ef946bff7c895f458258fbaf4a5e4244ef38aa66caec8fefe9198
-HOST_BASE=ghcr.io/omnigent-ai/omnigent-host:v0.18.0@sha256:b26ef84dc0c02f9a95412a0050237279bb03bfaa6dfabe471ab7385530edf7e9
+# 官方镜像（v0.24.0，ghcr.io/omnigent-ai，2026-12-03 查得的多架构清单摘要）
+SERVER_BASE=ghcr.io/omnigent-ai/omnigent-server-kubernetes:v0.24.0@sha256:049e19fb357455b7e8fce4a561b63ea1eaabf1245972cc2c4969100c07ebbd9c
+HOST_BASE=ghcr.io/omnigent-ai/omnigent-host:v0.24.0@sha256:f068dc74b993cbe0e952e241908df075f51c74f2d4c91d4ae8fe12cc88f8ec0a
 
 omnigent_image_version() {
   sed -n 's/^image_version:[[:space:]]*//p' "$HERE/../UPSTREAM.yaml"

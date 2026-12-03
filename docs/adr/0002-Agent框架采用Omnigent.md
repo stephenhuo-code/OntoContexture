@@ -171,3 +171,15 @@ Omnigent（Apache 2.0，工程化完整）、OmniAgent（GPL-3.0，排除）、M
 - **证据与状态**：依据锁定提交 `a8676d23e88df7918f4f8ef1c7c4e3186e710354` 的静态源码；
   具体路径与待实测项目见 [004 research](../../specs/004-web-shell/research.md) 和
   [嵌入验证契约](../../specs/004-web-shell/contracts/embed-readiness.md)。真实身份桥接、SDK 互通和委托生命周期尚未验证通过。
+
+## 修订（2026-12-03）：升级到 v0.24.0（负责人决定）
+
+- **锁定版本**：v0.24.0（上游提交 `0814a5599d516862ab6e1bfd5e5c09a31f76c559`，2026-12-01 发布，Apache-2.0）。发布分支改为 `ctx/v0.24.0`，起点为上游 `v0.24.0`；镜像版本 `v0.24.0-ctx.0`。2026-10-16 修订中 v0.18.0 的锁定被本条取代。
+- **依据**：007 定稿前实验（E1–E8）在 v0.24.0 上全部重跑通过，记录见 [007 evidence/spike.md](../../specs/007-agent-workbench/evidence/spike.md)「v0.24.0 回归」。007 依赖的接缝不变：`AuthProvider` / `mint_runner_token`、`create_app(auth_provider=…)`；MCP 请求头仍无扩展点，原补丁可原样应用。
+- **升级带来的变化**：
+  - 上游新增约 97 个接口（gadgets、memory、workflows、proactive agent、inbox 等）。Omnigent 侧的服务端拦截由拒绝清单改为允许清单。
+  - Agent 定义新增 `tool_groups`：browser、scheduled_tasks、memory、gadgets 等内置工具组默认开启。默认 Agent 必须全部关闭（这些工具经 runner 身份调用，服务端拦截挡不住）。
+  - 消息先进入待处理状态（`pending_id`），runner 接收后才生成会话条目。
+  - 工作台嵌入依赖的 React Router 从 7.18.2 升到 7.18.4，007 接入嵌入产物时对齐（T061）。
+- **待办**：维护仓库 `main` 同步上游、推送 `ctx/v0.24.0` 由负责人确认后执行；推送前子仓库指针引用的提交只存在于开发机。
+

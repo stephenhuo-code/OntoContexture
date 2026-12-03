@@ -1,6 +1,6 @@
 # contexture-omnigent
 
-织境对 Omnigent v0.18.0 的扩展包（007 Agent 工作台与页面助手）。
+织境对 Omnigent v0.24.0 的扩展包（007 Agent 工作台与页面助手）。
 
 | 模块 | 用途 | 扩展点 |
 | --- | --- | --- |

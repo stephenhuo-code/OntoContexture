@@ -5,7 +5,7 @@
 **Input**:
 - 规格：`specs/007-agent-workbench/spec.md`，含 2026-12-02 的 clarify 与“plan 前更正”
 - 原型：`prototype/index.html`（负责人 2026-12-02 确认，D1–D8 = A）
-- 调研：[research.md](research.md)，依据 Omnigent v0.18.0、OM 2.0.3 源码与仓库现状
+- 调研：[research.md](research.md)，依据 Omnigent v0.18.0（2026-12-03 升级到 v0.24.0 并重跑实验）、OM 2.0.3 源码与仓库现状
 
 **状态**：**实验已完成（2026-12-03），待负责人确认后定稿**。research §3 的 E1–E8 已在 DOKS 实测：E5 部分通过（无模型 key），其余通过；偏差与处理见 [evidence/spike.md](evidence/spike.md)。复估工期约 5 周（research §3），确认前不开始 T018 及以后的生产实现。
 
@@ -16,7 +16,7 @@
 技术路线：
 
 1. **Omnigent 部署**（R1、R8）：
-   - 新增 `omnigent` 组件，从 `ctx/v0.18.0` 构建镜像，叠加 `extensions/omnigent-plugins`；
+   - 新增 `omnigent` 组件，从 `ctx/v0.24.0` 构建镜像，叠加 `extensions/omnigent-plugins`；
    - 自有启动模块用官方 `create_app(auth_provider=…)` 注入 Keycloak JWT 校验，并加上 ASGI 拒绝中间件；
    - Agent 在云端托管沙箱中执行：官方 `kubernetes` 提供方按会话在 `omnigent-sandboxes` 命名空间启动受限 runner Pod，没有终端，NetworkPolicy 只放行服务端、网关、Keycloak 与 BFF 内部接口；
    - 使用 PostgreSQL（复用 CNPG 集群）。
@@ -44,13 +44,13 @@
 **Language/Version**：
 - Python 3.12：`services/bff`、`packages/py-core`、`extensions/omnigent-plugins`
 - TypeScript 5.7 / React 18.3.1 / React Router 7.18.2 / Vite 8.3.4：`apps/web`
-- Omnigent v0.18.0：Python 服务端，Web 嵌入产物
+- Omnigent v0.24.0：Python 服务端，Web 嵌入产物
 
 **Primary Dependencies**：
 - 后端：FastAPI、Pydantic v2、httpx（沿用）；WebSocket 代理用 `websockets`，若 Starlette / httpx 已满足则不新增
 - 前端：@tanstack/react-query 5.101.2（沿用）；Omnigent 嵌入产物 `omnigent-embed.js` / `.css`，由 CI 从锁定源码构建，不入库
 - 平台：
-  - Omnigent v0.18.0（新增）；
+  - Omnigent v0.24.0（新增）；
   - agentgateway v1.6.0、MCP Toolbox 1.14.0（沿用，改配置）；
   - Keycloak 26.8.0（新增 2 个客户端）；
   - OpenMetadata 2.0.3（沿用；内置 MCP 已由 ADR-0012 批准）；
@@ -118,7 +118,7 @@
 
 | 组件 | 版本 | 许可 | 用途 | 部署单元 | 可替换方案 |
 | --- | --- | --- | --- | --- | --- |
-| Omnigent（server + 托管沙箱 runner + embed） | v0.18.0（`v0.18.0-ctx.0`） | Apache-2.0 | Agent 会话、在 Kubernetes 托管沙箱中执行、完整工作台 | `omnigent`、`omnigent-sandboxes`（新增） | LangGraph Platform、自建运行时 |
+| Omnigent（server + 托管沙箱 runner + embed） | v0.24.0（`v0.24.0-ctx.0`） | Apache-2.0 | Agent 会话、在 Kubernetes 托管沙箱中执行、完整工作台 | `omnigent`、`omnigent-sandboxes`（新增） | LangGraph Platform、自建运行时 |
 | agentgateway | v1.6.0 | Apache-2.0 | MCP 网关 + 模型网关、按角色授权、审计 | `ai-gateway` | Agent Router |
 | MCP Toolbox for Databases | 1.14.0 | Apache-2.0 | 只读取数工具（Doris、MySQL、PostgreSQL） | `mcp-toolbox` | Apache Doris MCP、厂商 MCP |
 | OpenMetadata Server / 内置 MCP | 2.0.3 | Apache-2.0 / CCL 1.0（ADR-0012 例外） | 元数据、MCP 治理与执行记录 / 元数据工具 | `openmetadata` | DataHub |

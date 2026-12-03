@@ -223,3 +223,51 @@
 
 - **平台默认配置中有一处针对测试数据的内容**：`deploy/components/mcp-toolbox/config/tools.yaml` 中，已有工具 `list_objects` 的 `allowedValues: [equipment]` 写的是本体实例的具体类型名，与宪法 VIII 冲突。建议在 007 中移到测试环境配置，或改为通用写法，请负责人确认。
 - **镜像体积**：host 镜像 1.75 GB，含官方 harness CLI。首个会话冷启动受镜像拉取影响。可选用官方 warm-pool，或精简 host 镜像（012）。
+
+## v0.24.0 回归（2026-12-03，负责人决定升级）
+
+- **输入**：
+  - 上游 v0.24.0，提交 `0814a55`；官方镜像按摘要锁定（见 `third_party/omnigent/build/build-images.sh`）；
+  - 本地发布分支 `ctx/v0.24.0`（无补丁）。实验补丁在本地分支 `spike/007-mcp-header-provider-0.24`，从 `3880af6` 原样拣选，提交 `24d9228`；
+  - 镜像 `…/omnigent-server:v0.24.0-ctx.0-spike007`、`…/omnigent-host:v0.24.0-ctx.0-spike007-mcp-1`，回归后已删除；
+  - 扩展包依赖锁升级到 omnigent 0.24.0（插件环境 mcp 1.30.0，根 workspace 仍为 2.3.0）。
+- **结果**（最终一轮）：
+
+  | 脚本 | 结果 |
+  | --- | --- |
+  | `e1_auth` | 17/17 |
+  | `e3_sandbox` | 6/6（新增两项：用户消息已交付、没有启动失败条目） |
+  | `e6_boundaries` | 62/62（新增 v0.24 能力族抽样、会话创建新字段、事件类型） |
+  | `e2_session` | 9/9 |
+  | `e4_om` | 3/3 |
+  | `e7_wrapped` | 13/13 |
+  | `e7_roles` | 9/9 |
+  | `e8_audit` | 6/6 |
+
+  - 经会话 MCP 代理的委托 `tools/call` 成功；
+  - 模型请求经网关 `/v1/chat/completions` 到达服务商，由服务商以占位 key 拒绝，与 v0.18.0 一致；
+  - 未包装的 `*_sql` 限行失败仍然存在，属于 E7 已知发现，与版本无关。
+- **v0.24.0 带来的变化与处理**：
+  1. **新增约 97 个接口**（gadgets、memory、workflows、proactive agent、inbox、`/v1/mcp/{id}`、workspace direct-access、rewind、side chats 等）。
+     - 拒绝中间件改为允许清单：用户请求只放行 contracts/omnigent-proxy.md §2 的路径。
+     - runner 回调（`/v1/runners/*`、`/v1/sessions/{id}/hooks/*`）、带主机启动令牌的请求、带 runner 令牌的请求交给 Omnigent 自行校验，并记录路径。
+  2. **允许清单首版误伤**：首版没有放行 runner 隧道（`/v1/runners/{id}/tunnel`，以一次性绑定令牌认证）和主机的 `GET /v1/me`，导致 runner 无法连接。
+     - 原 E3 脚本只检查“runner 已绑定”，没有发现这个问题；
+     - 已补充检查：用户消息已持久化、没有启动失败条目。
+  3. **runner 实际使用的路径**（允许清单依据）：
+     - `GET /v1/hosts/{id}/tunnel`、`GET /v1/hosts/{id}/credentials/{github|databricks}`；
+     - `GET /v1/info`、`GET /v1/me`；
+     - `GET /v1/runners/{id}/tunnel`、`POST /v1/runners/{id}/token`；
+     - `GET|PATCH /v1/sessions/{id}`，`GET /v1/sessions/{id}/agent/contents`、`…/child_sessions`、`…/items`；
+     - `POST /v1/sessions/{id}/events`、`…/mcp`、`…/policies/evaluate`。
+  4. **内置工具组默认开启（新增 `tool_groups`）**：browser、scheduled_tasks、comments、policies、agent_discovery、journal、projects、user_inbox、memory、gadgets 默认开启，files 默认关闭。
+     - Agent 经 runner 令牌调用这些工具，服务端拦截挡不住，例如 Agent 自己创建定时任务。
+     - Genius 定义中已全部设为 `false`。用 Omnigent 自己的加载器核对：11 个组全部关闭，只剩网关 MCP 工具。
+  5. **消息先进入待处理状态**：`POST /events` 返回 `pending_id`，runner 接收后才生成会话条目。助手要按流事件 `session.input.consumed` 或快照取得条目 ID；恢复逻辑（快照加实时、按条目 ID 去重）不变。
+  6. **`/v1/info` 不再返回认证方式**：核对改看 `single_user`、`sharing_mode`、`public_sharing_enabled`。
+  7. **会话创建新字段**：新增 `workflow_id`、`mcp_registry_services`、`harness_override`、`terminal_launch_args`、`permission_mode` 等。会话创建检查改为字段允许清单：`agent_id`、`title`、`host_type`、`sandbox_provider`、`project_id`、`labels`。
+- **未执行**：
+  - 维护仓库 `main` 同步与推送 `ctx/v0.24.0`（待负责人确认）；
+  - 浏览器嵌入（React Router 7.18.4 对齐，归 T061）。
+- **清理**：OM 实验对象、Keycloak 实验客户端、`agent-spike*` 命名空间、实验镜像已删除，集群已停到 0 节点。
+

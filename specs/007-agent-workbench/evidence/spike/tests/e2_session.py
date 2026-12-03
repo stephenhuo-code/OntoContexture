@@ -32,15 +32,22 @@ def ids_in(events):
             d = e.get("data") or {}
             if isinstance(d, dict) and d.get("item_id"): out.append(d["item_id"])
     return out
-def snapshot(): return [i["id"] for i in httpx.get(f"{OMNI}/v1/sessions/{sid}/items", headers=h(tok()), params={"limit": 100, "order": "asc"}).json()["data"]]
+def items(): return httpx.get(f"{OMNI}/v1/sessions/{sid}/items", headers=h(tok()), params={"limit": 100, "order": "asc"}).json()["data"]
+def snapshot(): return [i["id"] for i in items()]
+def item_id_of(text, timeout=120):
+    # v0.24：POST /events 返回 pending_id，runner 接收后才生成条目；按内容找到条目 ID
+    for _ in range(timeout // 3):
+        for i in items():
+            if i.get("type") == "message" and i.get("role") == "user" and any(c.get("text") == text for c in i.get("content", [])):
+                return i["id"]
+        time.sleep(3)
+    return None
 
 A, stopA = [], threading.Event(); threading.Thread(target=stream, args=("A", A, stopA), daemon=True).start(); time.sleep(2)
 r = httpx.post(f"{OMNI}/v1/sessions/{sid}/events", headers=h(tok()), json=msg("助手发出的第一条"), timeout=300)
-check("助手发送消息", r.status_code == 202, str(r.status_code)); first_id = r.json().get("item_id")
-time.sleep(15)
+check("助手发送消息", r.status_code == 202, str(r.status_code)); first_id = item_id_of("助手发出的第一条")
 r = httpx.post(f"{OMNI}/v1/sessions/{sid}/events", headers=h(tok()), json=msg("工作台追问"), timeout=300)
-check("另一客户端（工作台）在同一会话追问", r.status_code == 202, str(r.status_code)); second_id = r.json().get("item_id")
-time.sleep(15)
+check("另一客户端（工作台）在同一会话追问", r.status_code == 202, str(r.status_code)); second_id = item_id_of("工作台追问"); time.sleep(3)
 types = sorted({e.get("type") for e in A if isinstance(e, dict)})
 print("A 收到的事件类型", types)
 for e in A:
@@ -53,8 +60,7 @@ check("快照包含两条用户消息", first_id in snap and second_id in snap, 
 C, stopC = [], threading.Event(); threading.Thread(target=stream, args=("C", C, stopC), daemon=True).start(); time.sleep(2)
 check("新订阅不回放历史（实时尾流）", first_id not in ids_in(C), f"C 初始条目 {len(ids_in(C))}")
 snap2 = snapshot()
-r = httpx.post(f"{OMNI}/v1/sessions/{sid}/events", headers=h(tok()), json=msg("恢复后的新消息"), timeout=300); third_id = r.json().get("item_id")
-time.sleep(10)
+r = httpx.post(f"{OMNI}/v1/sessions/{sid}/events", headers=h(tok()), json=msg("恢复后的新消息"), timeout=300); third_id = item_id_of("恢复后的新消息"); time.sleep(3)
 merged = list(dict.fromkeys(snap2 + ids_in(C)))
 check("快照 + 实时按条目 ID 去重后无重复且含新消息", third_id in merged and len(merged) == len(set(merged)), f"合并 {len(merged)} 条")
 final = snapshot()

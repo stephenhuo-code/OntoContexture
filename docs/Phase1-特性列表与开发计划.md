@@ -277,7 +277,7 @@ D1–D3（仓库、公共库、`bff`）约 1 日；D5、D6、D8、D9（组件目
    | 组件 | 定制级别 | 本仓库维护的内容 |
    | --- | --- | --- |
    | OpenMetadata Server | 配置 + 扩展；以上游镜像仓库自行构建（ADR-0011） | `third_party/openmetadata/`：织境维护的 OM 仓库（子仓库），Phase 1 发布分支只含 OKF v0.2 补丁（ADR-0011、0012）；`extensions/`：经确认范围内的官方扩展点实现；005 不包含帆软解析与国产库适配 |
-   | Omnigent | **补丁** + 扩展 | `third_party/omnigent/src/`（`stephenhuo-code/contexture-omnigent`，分支 `ctx/v0.18.0`）：持久化、委托令牌、OTel 所需的扩展缝隙（012）；`extensions/`：rollout 存储、令牌交换等实现 |
+   | Omnigent | **补丁** + 扩展 | `third_party/omnigent/src/`（`stephenhuo-code/contexture-omnigent`，分支 `ctx/v0.24.0`）：持久化、委托令牌、OTel 所需的扩展缝隙（012）；`extensions/`：rollout 存储、令牌交换等实现 |
    | Keycloak | 配置 | `deploy/components/keycloak/config/`：realm 与 Agent 客户端；标准令牌交换为正式功能，无需扩展（001 已交付；Agent 客户端随 011、012） |
    | AI 网关、MCP Toolbox | 仅配置 | `deploy/components/<组件>/config/`：网关路由、令牌校验、授权与审计；Toolbox 数据源与工具定义（009，ADR-0013） |
    | OTel Collector | 配置，必要时扩展 | 如需自定义处理器，用官方构建工具生成自有发行版 |
@@ -570,7 +570,7 @@ $speckit-specify 实现审批中心：经 BFF 读取并处理当前用户的 OM 
 - **复用**：Omnigent：会话、Agent YAML 与子 Agent、MCP 工具、策略（审批、调用次数、成本）、定时任务。
 - **自建**：对 Omnigent 的改造：rollout 持久化与恢复、按会话以 Agent 客户端身份交换委托令牌（ADR-0013）、OTel 输出与关闭对外遥测（多租户暂缓）；500 并发压测与水平扩展；补丁登记与升级回归。
 - **问题**：织境内部 Agent 统一跑在 Omnigent 上（ADR-0002），但持久化、委托令牌、OTel 需要改造。
-- **范围**：Omnigent 的基础部署已由 007 交付（官方嵌入工作台与页面助手），本特性在交付包中完善部署（锁定 v0.18.0，从 `third_party/omnigent/src/` 的 `ctx/v0.18.0` 构建；开工前对照 v0.18.0 复核 ADR-0002 的改造项现状）；改造：① 回合状态以 rollout 写入
+- **范围**：Omnigent 的基础部署已由 007 交付（官方嵌入工作台与页面助手），本特性在交付包中完善部署（锁定 v0.24.0，2026-12-03 由 v0.18.0 升级；从 `third_party/omnigent/src/` 的 `ctx/v0.24.0` 构建；开工前对照 v0.24.0 复核 ADR-0002 的改造项现状）；改造：① 回合状态以 rollout 写入
   PostgreSQL，支持等待审批与重启后恢复（ADR-0001）；② 以 Agent 的 Keycloak 客户端身份交换委托令牌
   （`sub` = 人，`azp` = Agent，受众为 AI 网关），每个会话与每次 MCP 调用携带该令牌，恢复时重新交换；
   基础执行沙箱与加固：隔离运行时（gVisor / Kata）、按人隔离、网络白名单（AI 网关、Airflow 等）、资源配额、命令审计与恢复（基础沙箱与终端启用均在 012；ADR-0002 2026-10-31 修订）；模型调用经 AI 网关（Omnigent 以“OpenAI 兼容网关”凭证连接 AI 网关，不持有厂商 key）；

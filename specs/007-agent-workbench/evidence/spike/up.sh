@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 部署 007 实验环境（T008）。用法：up.sh [server 镜像] [host 镜像]；默认使用上游官方 v0.18.0 镜像（按摘要）。
+# 部署 007 实验环境（T008）。用法：up.sh [server 镜像] [host 镜像]；默认使用上游官方 v0.24.0 镜像（按摘要）。
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 K="kubectl --kubeconfig ${CTX_CLOUD_KUBECONFIG:-$HOME/.kube/doks.yaml}"
-SERVER_IMAGE=${1:-ghcr.io/omnigent-ai/omnigent-server-kubernetes:v0.18.0@sha256:eba3422ee55ef946bff7c895f458258fbaf4a5e4244ef38aa66caec8fefe9198}
-HOST_IMAGE=${2:-ghcr.io/omnigent-ai/omnigent-host:v0.18.0@sha256:b26ef84dc0c02f9a95412a0050237279bb03bfaa6dfabe471ab7385530edf7e9}
+SERVER_IMAGE=${1:-ghcr.io/omnigent-ai/omnigent-server-kubernetes:v0.24.0@sha256:049e19fb357455b7e8fce4a561b63ea1eaabf1245972cc2c4969100c07ebbd9c}
+HOST_IMAGE=${2:-ghcr.io/omnigent-ai/omnigent-host:v0.24.0@sha256:f068dc74b993cbe0e952e241908df075f51c74f2d4c91d4ae8fe12cc88f8ec0a}
 ISSUER=https://sso.ctx.stephenwebsite.net/realms/digital-workforce
 
 sed -e "s#__SERVER_IMAGE__#$SERVER_IMAGE#" -e "s#__HOST_IMAGE__#$HOST_IMAGE#" -e "s#__ISSUER__#$ISSUER#" \

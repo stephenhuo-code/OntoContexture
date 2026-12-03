@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # 织境 Omnigent 镜像（007 T002）：在同一上游版本的官方镜像上叠加
-#   1. 发布分支 ctx/v0.18.0 的 omnigent 源码（含 PATCHES.md 登记的补丁；无补丁时与上游一致）；
+#   1. 发布分支 ctx/<版本>（见 ../UPSTREAM.yaml）的 omnigent 源码（含 PATCHES.md 登记的补丁；无补丁时与上游一致）；
 #   2. 织境扩展 contexture-omnigent 与其依赖 contexture-core。
 # 官方镜像按摘要锁定（见 build-images.sh）。不重新构建 harness CLI 与 SPA，只替换 Python 包内容。
 # 构建上下文为本目录生成的临时目录：omnigent/（ctx 源码）、py-core/、omnigent-plugins/。

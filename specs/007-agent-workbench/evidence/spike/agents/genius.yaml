@@ -14,3 +14,17 @@ tools:
   gateway:
     type: mcp
     url: http://ai-gateway.contexture.svc.cluster.local:8080/mcp   # E4 实测：tools.url 中的 ${VAR} 不展开
+# v0.24.0：内置工具组除 files 外默认开启（browser、scheduled_tasks、memory 等），Agent 经 runner 令牌调用，
+# 服务端拒绝中间件拦不住；本期全部关闭，只保留网关 MCP 工具
+tool_groups:
+  browser: false
+  scheduled_tasks: false
+  comments: false
+  policies: false
+  agent_discovery: false
+  journal: false
+  projects: false
+  user_inbox: false
+  memory: false
+  files: false
+  gadgets: false

@@ -1,7 +1,7 @@
 # 007 调研与设计决定（Phase 0）
 
 日期：2026-12-02。依据为锁定版本的源码与仓库现状：
-- Omnigent v0.18.0（`third_party/omnigent/src`，提交 a8676d2）；
+- Omnigent v0.18.0（`third_party/omnigent/src`，提交 a8676d2）；2026-12-03 升级到 v0.24.0（提交 0814a55），实验已在 v0.24.0 重跑（evidence/spike.md）；
 - OpenMetadata 2.0.3（提交 b76076bf，经 `gh api` 读取）；
 - agentgateway v1.6.0 / MCP Toolbox 1.14.0（001 已部署，`deploy/components/ai-gateway`、`deploy/components/mcp-toolbox`）；
 - 本仓库 HEAD（`services/bff`、`packages/py-core`、`apps/web`、`deploy/`）。
@@ -131,7 +131,7 @@
   - **资源**：按官方默认（0.5–2 CPU / 1–4 GiB），HOME 的 emptyDir 设上限，不挂载数据 PVC。
 - **与 012 的边界**：007 只把托管沙箱用作 Agent 的执行隔离。gVisor / Kata、按人隔离加固、配额与终端 / 代码执行的开放仍由 012 验收。
 - **存储**：PostgreSQL，复用现有 CNPG 集群，新建 `omnigent` 库与账号（`DATABASE_URL=postgresql+psycopg://…`），另需一个工件存储卷（`ARTIFACT_DIR`）。
-- **镜像**：用 `ctx/v0.18.0` 构建 server 与 host 两个镜像，都叠加 `extensions/omnigent-plugins`，纳入 `cloud-images` 流水线（F7）。
+- **镜像**：用 `ctx/v0.24.0` 构建 server 与 host 两个镜像，都叠加 `extensions/omnigent-plugins`，纳入 `cloud-images` 流水线（F7）。
 - **E3 需核实**：
   - 冷启动时间（官方默认等待 90 秒）是否影响 SC-002；若影响，启用官方 warm-pool overlay；
   - 会话空闲后 runner 的回收与再次唤醒；

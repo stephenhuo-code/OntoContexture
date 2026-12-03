@@ -22,7 +22,7 @@ for name, hdr in [("无令牌", {}), ("伪造 X-Forwarded-Email", {"X-Forwarded-
     check(f"{name} → 401", r.status_code == 401, str(r.status_code))
 
 info = httpx.get(f"{OMNI}/v1/info", headers=h(eng)).json()
-check("auth 模式为 custom（非 local single user）", str(info.get("auth_mode", info)).find("custom") >= 0 or "custom" in str(info), str({k: info.get(k) for k in ("auth_mode", "single_user", "sharing_mode") if k in info}))
+check("非单用户模式、分享关闭（v0.24 /v1/info 不再返回认证方式）", info.get("single_user") is False and info.get("sharing_mode") == "off" and not info.get("public_sharing_enabled"), str({k: info.get(k) for k in ("single_user", "sharing_mode", "public_sharing_enabled")}))
 
 agents = httpx.get(f"{OMNI}/v1/agents", headers=h(eng)).json()
 items = agents.get("data", agents.get("agents", agents)) if isinstance(agents, dict) else agents

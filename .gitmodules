@@ -6,5 +6,5 @@
 [submodule "third_party/omnigent/src"]
 	path = third_party/omnigent/src
 	url = https://github.com/stephenhuo-code/contexture-omnigent.git
-	branch = ctx/v0.18.0
+	branch = ctx/v0.24.0
 	shallow = true

@@ -72,28 +72,28 @@ class KeycloakAuthProvider(omni_auth.AuthProvider):
                            "exp": now + ttl_seconds}, RUNNER_SECRET, algorithm="HS256")
 
 
-# 拒绝清单（contracts/omnigent-proxy.md §3 的实验子集）；runner 回调路径放行
-# contracts/omnigent-proxy.md §3；(方法集合或 None=全部方法, 路径正则)
-_DEFAULT_DENY: list[tuple[set[str] | None, str]] = [
-    (None, r"^/v1/sessions/[^/]+/resources/(terminals|environments|files|github)"),
-    (None, r"^/v1/scheduled-tasks"),
-    (None, r"^/v1/hosts"),
-    (None, r"^/v1/sessions/[^/]+/(permissions|owner)"),
-    (None, r"^/v1/sharing"),
-    ({"PUT", "POST", "PATCH", "DELETE"}, r"^/v1/sessions/[^/]+/agent/?$"),
-    (None, r"^/v1/sessions/[^/]+/agent/mcp-servers"),
-    (None, r"^/v1/sessions/[^/]+/mcp"),
-    (None, r"^/v1/sessions/[^/]+/(fork|switch-agent)"),
-    (None, r"^/v1/(sessions/[^/]+/)?canvas"),
-    ({"POST", "PUT", "PATCH", "DELETE"}, r"^/v1/agents"),
+# v0.24.0 起改为允许清单（上游 0.18→0.24 新增 97 个接口，拒绝清单无法跟上）。
+# 用户请求：只放行 contracts/omnigent-proxy.md §2 的路径；(方法集合, 路径正则)
+_USER_ALLOW: list[tuple[set[str], str]] = [
+    ({"GET"}, r"^/(health|api/version|\.well-known/omnigent\.json)$"),
+    ({"GET"}, r"^/v1/(info|me)$"),
+    ({"GET"}, r"^/v1/branding/logo/[^/]+$"),
+    ({"GET"}, r"^/v1/agents$"),
+    ({"GET", "POST"}, r"^/v1/sessions$"),
+    ({"GET"}, r"^/v1/sessions/projects$"),
+    ({"GET"}, r"^/v1/sessions/updates$"),
+    ({"GET", "PATCH"}, r"^/v1/sessions/[^/]+$"),
+    ({"GET"}, r"^/v1/sessions/[^/]+/(items|stream)$"),
+    ({"POST"}, r"^/v1/sessions/[^/]+/events$"),
+    ({"PUT"}, r"^/v1/sessions/[^/]+/read-state$"),
+    ({"GET", "POST", "PATCH"}, r"^/v1/projects(/order|/[^/]+)?$"),
 ]
-DENY = [(m, re.compile(p)) for m, p in _DEFAULT_DENY]
-# 托管沙箱主机的回调（E3 实测）：带启动令牌头的 tunnel / credentials 请求放行，令牌由 Omnigent 校验；
-# 浏览器请求中的该头由 BFF 剥离（contracts/omnigent-proxy.md 需补充）
+USER_ALLOW = [(m, re.compile(p)) for m, p in _USER_ALLOW]
+# 托管主机回调（E3）：带启动令牌头，只放行 tunnel / credentials，令牌由 Omnigent 校验；BFF 剥离浏览器中的该头
 HOST_CALLBACK = re.compile(r"^/v1/hosts/[^/]+/(tunnel|credentials/[^/]+)$")
+RUNNER_CALLBACK = re.compile(r"^/v1/(runners/[^/]+(/.*)?|sessions/[^/]+/hooks/.*)$")
 HOST_TOKEN_HEADER = b"x-omnigent-host-token"
-# runner 经 server 的会话 MCP 代理调用工具（E3 实测）：只放行 runner 令牌，浏览器 / 用户令牌仍拒绝
-RUNNER_MCP = re.compile(r"^/v1/sessions/[^/]+/mcp$")
+RUNNER_PATHS_SEEN: set[str] = set()
 
 
 def _is_runner_token(scope: dict[str, Any]) -> bool:
@@ -106,9 +106,14 @@ def _is_runner_token(scope: dict[str, Any]) -> bool:
     return False
 
 
-# 会话创建只允许默认 Agent、托管沙箱，不允许指定主机 / 工作区（E6 实测：上游 16 个内置 Agent 无法关闭）
+def _norm(path: str) -> str:
+    return re.sub(r"/[0-9a-f]{32}|/runner_token_[0-9a-f]+|/[0-9a-f-]{36}", "/{id}", path)
+
+
+# 会话创建：字段允许清单；只允许默认 Agent 与托管沙箱（E6：上游内置 Agent 无法关闭）
 ALLOWED_AGENTS = {a.strip() for a in os.environ.get("CTX_ALLOWED_AGENTS", "genius").split(",") if a.strip()}
-FORBIDDEN_CREATE_FIELDS = ("host_id", "workspace", "workspaces", "git", "agent_bundle", "initial_items")
+ALLOWED_CREATE_FIELDS = {"agent_id", "title", "host_type", "sandbox_provider", "project_id", "labels"}
+ALLOWED_EVENT_TYPES = {"message", "interrupt"}
 
 
 def _create_violation(body: bytes) -> str | None:
@@ -120,20 +125,47 @@ def _create_violation(body: bytes) -> str | None:
         return "invalid_json"
     if not isinstance(data, dict):
         return "invalid_json"
+    extra = sorted(k for k, v in data.items() if k not in ALLOWED_CREATE_FIELDS and v not in (None, [], {}, ""))
+    if extra:
+        return f"field_not_allowed:{','.join(extra)}"
     if data.get("agent_id") not in {builtin_agent_id(n) for n in ALLOWED_AGENTS}:
         return "agent_not_allowed"
-    if data.get("host_type") != "managed":
+    if data.get("host_type") != "managed" or data.get("sandbox_provider") not in (None, "kubernetes"):
         return "host_type_not_allowed"
-    for f in FORBIDDEN_CREATE_FIELDS:
-        if data.get(f):
-            return f"field_not_allowed:{f}"
     return None
 
 
-async def _deny(send: Any, reason: str) -> None:
+def _event_violation(body: bytes) -> str | None:
+    try:
+        data = json.loads(body or b"{}")
+    except ValueError:
+        return "invalid_json"
+    events = data if isinstance(data, list) else [data]
+    for e in events:
+        if not isinstance(e, dict) or e.get("type") not in ALLOWED_EVENT_TYPES:
+            return "event_type_not_allowed"
+        if any(e.get(k) for k in ("tools", "model_override", "created_by")):
+            return "event_field_not_allowed"
+    return None
+
+
+async def _deny(send: Any, scope: dict[str, Any], reason: str) -> None:
+    log.info("guard deny %s %s: %s", scope.get("method", "WS"), scope.get("path"), reason)
+    if scope["type"] == "websocket":
+        await send({"type": "websocket.close", "code": 4403})
+        return
     body = json.dumps({"code": "agent.capability_not_enabled", "message": "该能力本期未开放", "reason": reason}).encode()
     await send({"type": "http.response.start", "status": 403, "headers": [(b"content-type", b"application/json")]})
     await send({"type": "http.response.body", "body": body})
+
+
+async def _read_body(receive: Any) -> bytes:
+    chunks = []
+    while True:
+        msg = await receive()
+        chunks.append(msg.get("body", b""))
+        if not msg.get("more_body"):
+            return b"".join(chunks)
 
 
 class Guard:
@@ -141,58 +173,47 @@ class Guard:
         self.app = app
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
-        if scope["type"] in ("http", "websocket"):
-            path: str = scope.get("path", "")
-            method = scope.get("method", "GET")
-            host_callback = HOST_CALLBACK.match(path) and any(
-                k.lower() == HOST_TOKEN_HEADER for k, _ in scope.get("headers", [])
-            )
-            runner_mcp = bool(RUNNER_MCP.match(path)) and _is_runner_token(scope)
-            denied = not host_callback and not runner_mcp and any(
-                (m is None or method in m) and p.search(path) for m, p in DENY
-            )
-            if denied:
-                log.info("guard deny %s %s", method, path)
-                if scope["type"] == "websocket":
-                    await send({"type": "websocket.close", "code": 4403})
-                    return
-                body = json.dumps(
-                    {"code": "agent.capability_not_enabled", "message": "该能力本期未开放"}
-                ).encode()
-                await send(
-                    {
-                        "type": "http.response.start",
-                        "status": 403,
-                        "headers": [(b"content-type", b"application/json")],
-                    }
-                )
-                await send({"type": "http.response.body", "body": body})
-                return
-        if scope["type"] == "http" and scope.get("method") == "POST" and scope.get("path", "").rstrip("/") == "/v1/sessions":
-            chunks = []
-            while True:
-                msg = await receive()
-                chunks.append(msg.get("body", b""))
-                if not msg.get("more_body"):
-                    break
-            body = b"".join(chunks)
-            reason = _create_violation(body)
-            if reason:
-                log.info("guard deny session create: %s", reason)
-                await _deny(send, reason)
-                return
-            sent = False
-
-            async def replay() -> dict[str, Any]:
-                nonlocal sent
-                if not sent:
-                    sent = True
-                    return {"type": "http.request", "body": body, "more_body": False}
-                return await receive()
-
-            await self.app(scope, replay, send)
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
             return
-        await self.app(scope, receive, send)
+        path: str = scope.get("path", "")
+        method = scope.get("method", "GET")
+        headers = {k.lower() for k, _ in scope.get("headers", [])}
+        # runner 回调（contracts/omnigent-proxy.md §3 例外）：隧道以一次性绑定令牌认证，由 Omnigent 校验
+        runner_callback = RUNNER_CALLBACK.match(path) is not None
+        if HOST_TOKEN_HEADER in headers or runner_callback or _is_runner_token(scope):
+            key = f"{method} {_norm(path)}"
+            if key not in RUNNER_PATHS_SEEN:
+                RUNNER_PATHS_SEEN.add(key)
+                log.info("runner path %s", key)
+            await self.app(scope, receive, send)
+            return
+        if not any(method in m and p.match(path) for m, p in USER_ALLOW):
+            await _deny(send, scope, "path_not_allowed")
+            return
+        check = None
+        if method == "POST" and path.rstrip("/") == "/v1/sessions":
+            check = _create_violation
+        elif method == "POST" and path.endswith("/events"):
+            check = _event_violation
+        if check is None:
+            await self.app(scope, receive, send)
+            return
+        body = await _read_body(receive)
+        reason = check(body)
+        if reason:
+            await _deny(send, scope, reason)
+            return
+        sent = False
+
+        async def replay() -> dict[str, Any]:
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
 
 
 def main() -> None:

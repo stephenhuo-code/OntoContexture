@@ -10,7 +10,7 @@ command -v pnpm >/dev/null || { echo "错误：需要 pnpm（在 web 镜像构�
 [[ -f $SRC/web/vite.embed.config.ts ]] || { echo "错误：子仓库未拉取或缺少 web/vite.embed.config.ts" >&2; exit 2; }
 pnpm --dir "$SRC" install --frozen-lockfile --filter web
 pnpm --dir "$SRC/web" build:embed
-dist=dist-embed   # web/vite.embed.config.ts 的 outDir（v0.18.0）
+dist=dist-embed   # web/vite.embed.config.ts 的 outDir（v0.24.0 核对）
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp -r "$SRC/web/$dist/." "$OUT/"
 echo "嵌入产物：$OUT"

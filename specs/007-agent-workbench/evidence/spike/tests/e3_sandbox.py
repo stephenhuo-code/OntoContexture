@@ -27,6 +27,8 @@ for _ in range(150):
     time.sleep(2)
 check("runner 回连并绑定会话", bool(status and status[1]), f"{status} 用时 {time.time() - t0:.0f}s")
 time.sleep(20)
-its = httpx.get(f"{OMNI}/v1/sessions/{sid}/items", headers=h(user_token("engineer1"))).json()
-print("ITEMS", str(its)[:800])
+its = httpx.get(f"{OMNI}/v1/sessions/{sid}/items", headers=h(user_token("engineer1"))).json()["data"]
+print("ITEMS", [(i.get("type"), i.get("role"), i.get("code")) for i in its][:8])
+check("用户消息已交付并持久化（runner 已接收）", any(i.get("type") == "message" and i.get("role") == "user" for i in its))
+check("没有启动失败条目", not any(i.get("code") in ("startup_input_failed", "runner_unavailable") for i in its), str([i.get("code") for i in its if i.get("type") == "error"]))
 summary()

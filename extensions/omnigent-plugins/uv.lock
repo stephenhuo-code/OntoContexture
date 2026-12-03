@@ -293,7 +293,7 @@ dev = [
 requires-dist = [{ name = "contexture-core", editable = "../../packages/py-core" }]
 
 [package.metadata.requires-dev]
-dev = [{ name = "omnigent", specifier = "==0.18.0" }]
+dev = [{ name = "omnigent", specifier = "==0.24.0" }]
 
 [[package]]
 name = "cryptography"
@@ -387,6 +387,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/b2/de/99f4266dc2b97503fe35af46d4bf54ea4d434bc322992103145c9de7da95/filelock-4.3.2.tar.gz", hash = "sha256:4f0a21c70447782453c06bb20a9863ee385ead1abaef22049af79289496851b3", size = 744182, upload-time = "2026-11-27T22:58:32.45Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/4f/6429bb372197194e65bb33885cd112c7008c2b9cf7496285874aa274e506/filelock-4.3.2-py3-none-any.whl", hash = "sha256:02a8801bc6b2a80921bf3d7895c63084d53bae2a3c86783adce5ae2b89a1825b", size = 244905, upload-time = "2026-11-27T22:58:31.01Z" },
+]
+
+[[package]]
+name = "frizbee"
+version = "0.13.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/08/c3155a7cc678fef7c3dbf40e2a35b8caa3dc7ee5bfaf06caf0b84932402b/frizbee-0.13.0.tar.gz", hash = "sha256:342327ddbfa16ebe30dbecdd65ac3b05dd961ae951fc02f0bb4ad84a941cf356", size = 163097, upload-time = "2026-08-13T20:15:47.311Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/48/93/22847cd10886780375588f4763f584d100bd417e7ece88744a096318d148/frizbee-0.13.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:e166d4caa816ec6b4cd054228318718f0c8f4f6cc3f45d39be7eab5d1c59bc25", size = 2074548, upload-time = "2026-08-13T20:15:36.14Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/e1/f4a31745c7bc118c8066ba13a050b1591002234dd7aaa73709bbd7d906ec/frizbee-0.13.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:f2d6325358902642855de5ddeecde150783f33940e97d62ac1b80b578f1ae9da", size = 1487132, upload-time = "2026-08-13T20:15:37.827Z" },
+    { url = "https://files.pythonhosted.org/packages/18/3e/866f78cdb95b3ea379f07c8e5dad2771a78ad649d5a6f0b2ae0f1f7a8438/frizbee-0.13.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:403243e75690aec90b37116bb2e4270c241355ce4a4ef1303f592780df422356", size = 1655619, upload-time = "2026-08-13T20:15:39.418Z" },
+    { url = "https://files.pythonhosted.org/packages/45/e1/5d2345348ecdb8b8eddfa0ddac79370e349b6c5ecb658e58938dc01e9113/frizbee-0.13.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:133e329efa57912434c4de0f935158ea69b6c02a2157d5d772b3f8bb45cead76", size = 2158191, upload-time = "2026-08-13T20:15:40.871Z" },
+    { url = "https://files.pythonhosted.org/packages/a0/13/b5ff5945d92d6de59aa6f8eb2aa19b1dbd0ad62e16a96a8c409937658efb/frizbee-0.13.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:04f89f50b2b9504cd551c1b5dc769c0c8f5ba3f45c4b28166e2acee07e25043c", size = 1833775, upload-time = "2026-08-13T20:15:42.504Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/4c/c615859c8ca6ce72a2d393a69e546289400e66ed5143131d79da0371d3c1/frizbee-0.13.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:3be81d4c9c8409955119795fc73d4d4fe431fc702645b60b33675344a62a315d", size = 2370195, upload-time = "2026-08-13T20:15:44.074Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/a7/2a7f28d0188a1c2d5b53cd09d2bf76b7e7fc68b46c9efca40c703e2dc254/frizbee-0.13.0-cp310-abi3-win_amd64.whl", hash = "sha256:74d1c9cf92eab79b5702afcb2baeaf11ae0ac48cdec7b008f2999ebd8c942eae", size = 2006008, upload-time = "2026-08-13T20:15:45.908Z" },
 ]
 
 [[package]]
@@ -748,7 +763,7 @@ wheels = [
 
 [[package]]
 name = "omnigent"
-version = "0.18.0"
+version = "0.24.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -761,9 +776,11 @@ dependencies = [
     { name = "click" },
     { name = "fastapi" },
     { name = "filelock" },
+    { name = "frizbee" },
     { name = "ftfy" },
     { name = "httpx" },
     { name = "json5" },
+    { name = "jsonschema" },
     { name = "keyring" },
     { name = "mcp" },
     { name = "omnigent-client" },
@@ -792,28 +809,28 @@ dependencies = [
     { name = "websockets" },
     { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/51/c5/9ad7037e5c03a65bf5eab8321ec3d8d43e4583eb54de63f5a2880b0ac249/omnigent-0.18.0.tar.gz", hash = "sha256:3e9f73ab39de9eec9d47350a46d793b7b81650e0a56abd83a6dc547d3873bdfa", size = 13619242, upload-time = "2026-10-13T08:32:27.551Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/20/66114335da025a0e491af9716a003294062642667e2f45878d49b135c300/omnigent-0.24.0.tar.gz", hash = "sha256:e9aa5643a339f56bb966b64216f97947995f6920352e5bd6102b0a83cab0cb1f", size = 17989559, upload-time = "2026-12-01T22:05:42.989Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fe/5d/8aa27d0dba0dd998d32e95947433087523a127a8ea3da5bbb2c1b07ece8f/omnigent-0.18.0-py3-none-any.whl", hash = "sha256:940652288d3bb90b976557859ac5b40124944427e4bfd3f346b84b801b1d2716", size = 13925798, upload-time = "2026-10-13T08:32:17.339Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/19/1ee54f0947f52db6705e825863ba7e2c1dcae51026de762b7f447d7c9b1a/omnigent-0.24.0-py3-none-any.whl", hash = "sha256:6c9d72f4d3956bc17e29191267840a2c15b568b02b65f8cddee23b1a37372540", size = 18433825, upload-time = "2026-12-01T22:05:40.324Z" },
 ]
 
 [[package]]
 name = "omnigent-client"
-version = "0.18.0"
+version = "0.24.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "omnigent" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/07/24/bde838a2961243fa5d7e7ce17a0bdcf710a5b3ed143e4d447a8f8252c094/omnigent_client-0.18.0.tar.gz", hash = "sha256:43ee7785a2ac0de1307d5218c40316dcd00dff260738915d4734c40e1c8e121e", size = 102099, upload-time = "2026-10-13T08:33:23.06Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e3/4b/2619373b2e78b46bf9ac66147652a984c5066dbee8ddaa6d78edf91e2717/omnigent_client-0.24.0.tar.gz", hash = "sha256:b26fd784e4f7236a8436b92957b269396ba6134c98035d8edb9621002f1326e9", size = 110253, upload-time = "2026-12-01T22:04:28.178Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c4/0d/79542c45cd0b33fddf20d556a8c5caf888cc634b95396aa7333932848258/omnigent_client-0.18.0-py3-none-any.whl", hash = "sha256:cf835a2773f293c099f4272bdfcbab70cf1efa2de4ff69fb80a2dc3cc5662610", size = 117188, upload-time = "2026-10-13T08:33:21.358Z" },
+    { url = "https://files.pythonhosted.org/packages/19/d7/dbcf67fe3b73315a7077eab8ab3e17401a1ac0cb35b24d70096ee8e006d2/omnigent_client-0.24.0-py3-none-any.whl", hash = "sha256:8d45252066b6d0e12638a98aaf79c205af13128d8a85b26c53ee96cbf20e16d6", size = 125967, upload-time = "2026-12-01T22:04:27.075Z" },
 ]
 
 [[package]]
 name = "omnigent-ui-sdk"
-version = "0.18.0"
+version = "0.24.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "omnigent-client" },
@@ -821,9 +838,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "rich" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0d/fd/dfd5c3cbcf9145c7d49dd13d9828260dee63b55443ea46922dbc8943ee89/omnigent_ui_sdk-0.18.0.tar.gz", hash = "sha256:07b756df71f37e0329f8a83eea2ae2fefbe929a9f58af376dc6913d76cd4d79d", size = 86102, upload-time = "2026-10-13T08:33:21.916Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/db/a8/bc38fd611660dce85ee8089b605806d54aba17c0e5f47ee802ecd7b8fbde/omnigent_ui_sdk-0.24.0.tar.gz", hash = "sha256:43249b8f3b604c60a647bff70ab2621c7631532ed7fc6f22eb51c4b9d6f71b03", size = 86780, upload-time = "2026-12-01T22:05:46.013Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5c/a4/4283baff5e9f39bf71bbfe8a6d3717f9626ac651007964f36b26ef90d760/omnigent_ui_sdk-0.18.0-py3-none-any.whl", hash = "sha256:914bd548bf4aad8cf115bf8fd6a7c50bbe4ae626acb7e49b0dc64ea77238982f", size = 89947, upload-time = "2026-10-13T08:33:20.597Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/44/8950492d4b69a52ffdcb0e330c3f7b054e076f4ef6db3bba4bd4fad3b956/omnigent_ui_sdk-0.24.0-py3-none-any.whl", hash = "sha256:cdf7c943cfc475cd2bd3cc7aa8c2d39432aeee662869f0a394b61cf0c6c69ae1", size = 90638, upload-time = "2026-12-01T22:05:43.868Z" },
 ]
 
 [[package]]
