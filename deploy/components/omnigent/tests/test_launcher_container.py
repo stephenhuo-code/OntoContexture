@@ -59,7 +59,14 @@ def _config_dir(temporary: Path) -> Path:
     """按 Chart 的 configmap 渲染 Omnigent 配置（不启用托管沙箱：本测试不启动 runner）。"""
     conf = temporary / "omnigent"
     conf.mkdir()
-    (conf / "config.yaml").write_text('branding:\n  app_name: "织境 Agent 工作台"\n')
+    # 与 chart 相同的沙箱段：拦截层只允许 managed 会话；创建请求先返回、沙箱在后台启动
+    # （容器内没有集群，后台启动失败不影响会话记录与归属检查；runner 由集群测试覆盖）
+    (conf / "config.yaml").write_text(
+        'branding:\n  app_name: "织境 Agent 工作台"\n'
+        "sandbox:\n  provider: kubernetes\n  server_url: http://omnigent:8000\n"
+        "  kubernetes:\n    namespace: omnigent-sandboxes\n    secret_name: omnigent-creds\n"
+        f"    service_account: omnigent-runner\n    image: {IMAGE}\n"
+    )
     agent = (ROOT / "extensions/omnigent-plugins/agents/genius/agent.yaml").read_text()
     for marker, value in {
         "@@CTX_GATEWAY_MCP_URL@@": "http://gateway.invalid/mcp",
@@ -183,6 +190,15 @@ def genius_id(http: httpx.Client) -> str:
     return str(agents[0]["id"])
 
 
+def assert_unidentified(http: httpx.Client) -> None:
+    """识别不出用户：上游 /v1/me 在非 OIDC 模式按设计返回 200 与 user_id=null（不是单用户身份），
+    需要用户的接口返回 401。"""
+    me = http.get("/v1/me")
+    assert me.status_code == 200 and me.json().get("user_id") is None, me.text
+    sessions = http.get("/v1/sessions")
+    assert sessions.status_code == 401, sessions.text
+
+
 def forged(claims: dict[str, Any]) -> str:
     """结构与 Keycloak 令牌相同、但以测试自生成的 RSA 密钥签名（kid 不在 JWKS 中）。"""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -202,8 +218,8 @@ def test_rejects_missing_forged_and_wrong_audience_tokens(
     env, _, base = stack
     good = jwt_claims(omnigent_token(env, "user1"))
     # 无令牌：未退回单用户模式
-    assert client(base, None).get("/v1/me").status_code == 401
-    assert client(base, forged(good)).get("/v1/me").status_code == 401
+    assert_unidentified(client(base, None))
+    assert_unidentified(client(base, forged(good)))
     # 受众不符：BFF 交换给 OM 的令牌（受众不含 contexture-omnigent）必须拒绝
     user = login(env, "user1", "user1", REDIRECT_URI)["access_token"]
     om = httpx.post(
@@ -218,12 +234,14 @@ def test_rejects_missing_forged_and_wrong_audience_tokens(
         },
     )
     assert om.status_code == 200, om.text
-    assert client(base, om.json()["access_token"]).get("/v1/me").status_code == 401
+    assert_unidentified(client(base, om.json()["access_token"]))
     # 身份头不被信任
-    spoof = httpx.get(
-        f"{base}/v1/me", headers={"X-Forwarded-Email": "user1@example.com", "X-Auth-Request-User": "user1"}
+    spoof = httpx.Client(
+        base_url=base,
+        headers={"X-Forwarded-Email": "user1@example.com", "X-Auth-Request-User": "user1"},
+        timeout=30,
     )
-    assert spoof.status_code == 401
+    assert_unidentified(spoof)
 
 
 def test_sessions_are_isolated_between_users(stack: tuple[KeycloakEnv, Admin, str]) -> None:
@@ -274,7 +292,7 @@ def test_runner_token_only_on_callback_paths(stack: tuple[KeycloakEnv, Admin, st
     # 用户路径：runner 令牌不在回调清单内，中间件拒绝
     assert client(base, runner_token(sub)).get("/v1/hosts").status_code == 403
     # 伪造密钥签名的 runner 令牌：身份识别失败
-    bad = client(base, runner_token(sub, secret="w" * 40)).get("/v1/me")
+    bad = client(base, runner_token(sub, secret="w" * 40)).get("/v1/sessions")
     assert bad.status_code in (401, 403), bad.text
 
 
