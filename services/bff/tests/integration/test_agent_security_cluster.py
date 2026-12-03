@@ -1,4 +1,7 @@
-"""T077（US4，-m cluster）：会话只属于本人（FR-018）；未开放能力在 BFF 与 Omnigent 两层拒绝（FR-020）。"""
+"""T077（US4，-m cluster）：会话只属于本人（FR-018）。
+
+未开放能力在 BFF 与 Omnigent 两层拒绝（FR-020）。
+"""
 
 import sys
 from pathlib import Path
