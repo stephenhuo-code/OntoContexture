@@ -595,12 +595,15 @@ export interface paths {
         };
         /** 嵌入工作台的 HTTP / SSE / WebSocket 代理；同一路径也接受 POST / PATCH / PUT，按方法与路径套用白名单（contracts/agent/omnigent-proxy-policy.yaml），其余 403 agent.capability_not_enabled */
         get: operations["omnigentProxyGet"];
-        put?: never;
-        post?: never;
+        /** 嵌入工作台的代理（PUT，同 GET 的白名单与请求体裁剪规则） */
+        put: operations["omnigentProxyPut"];
+        /** 嵌入工作台的代理（POST，同 GET 的白名单与请求体裁剪规则） */
+        post: operations["omnigentProxyPost"];
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** 嵌入工作台的代理（PATCH，同 GET 的白名单与请求体裁剪规则） */
+        patch: operations["omnigentProxyPatch"];
         trace?: never;
     };
     "/bff/internal/v1/agent-subject-token": {
@@ -2238,6 +2241,118 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Error"];
             502: components["responses"]["Error"];
+            /** @description 白名单内的请求透传 Omnigent 的其他状态码 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    omnigentProxyPut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Omnigent 路径（可含 /） */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description 透传 Omnigent 响应 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            /** @description 白名单内的请求透传 Omnigent 的其他状态码 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    omnigentProxyPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Omnigent 路径（可含 /） */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description 透传 Omnigent 响应 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            /** @description 白名单内的请求透传 Omnigent 的其他状态码 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    omnigentProxyPatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Omnigent 路径（可含 /） */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description 透传 Omnigent 响应 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            /** @description 白名单内的请求透传 Omnigent 的其他状态码 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     issueAgentSubjectToken: {

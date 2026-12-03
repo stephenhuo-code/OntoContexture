@@ -985,6 +985,49 @@ paths:
       summary: 嵌入工作台的 HTTP / SSE / WebSocket 代理；同一路径也接受 POST / PATCH / PUT，按方法与路径套用白名单（contracts/agent/omnigent-proxy-policy.yaml），其余 403 agent.capability_not_enabled
       responses:
         "200": { description: 透传 Omnigent 响应 }
+        default: { description: 白名单内的请求透传 Omnigent 的其他状态码 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: omnigentProxyPost
+      summary: 嵌入工作台的代理（POST，同 GET 的白名单与请求体裁剪规则）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: 透传 Omnigent 响应 }
+        default: { description: 白名单内的请求透传 Omnigent 的其他状态码 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: omnigentProxyPut
+      summary: 嵌入工作台的代理（PUT，同 GET 的白名单与请求体裁剪规则）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: 透传 Omnigent 响应 }
+        default: { description: 白名单内的请求透传 Omnigent 的其他状态码 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: omnigentProxyPatch
+      summary: 嵌入工作台的代理（PATCH，同 GET 的白名单与请求体裁剪规则）
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: 透传 Omnigent 响应 }
+        default: { description: 白名单内的请求透传 Omnigent 的其他状态码 }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
