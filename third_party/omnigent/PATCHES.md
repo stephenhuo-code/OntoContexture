@@ -6,8 +6,8 @@
 
 | # | 提交 | 目的 | 上游 issue / PR | 状态 | 能否随上游升级 | 删除条件 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `5c9ede5531` | 测试：MCP 请求头提供器扩展点（`tests/tools/test_mcp.py`，测试先行） | 待提 issue（T034，须负责人确认后对外提交） | 已实施，已推送 `ctx/v0.24.0` | 能：与补丁 2 一起删除 | 上游提供等价扩展点后删除 |
-| 2 | `ac4075c7ea` | 007：`omnigent/tools/mcp.py` 增加入口点组 `omnigent.mcp_header_providers`，HTTP MCP 连接合并提供器返回的请求头（配置中的头优先）；功能实现在 `extensions/omnigent-plugins`（委托令牌）。只加扩展缝隙，21 行 | 待提 issue（同上） | 已实施 | 能：上游接受等价扩展点后改用官方实现 | 上游发布等价扩展点（或 runner 提供公开的服务端令牌接口与请求头钩子）后删除，并回归 E4 |
+| 1 | 5c9ede5531 | 测试：MCP 请求头提供器扩展点（`tests/tools/test_mcp.py`，测试先行） | 暂不提（负责人 2026-12-03 决定，见 007 acceptance L10） | 已实施，已推送 `ctx/v0.24.0` | 能：与补丁 2 一起删除 | 上游提供等价扩展点后删除 |
+| 2 | ac4075c7ea | 007：`omnigent/tools/mcp.py` 增加入口点组 `omnigent.mcp_header_providers`，HTTP MCP 连接合并提供器返回的请求头（配置中的头优先）；功能实现在 `extensions/omnigent-plugins`（委托令牌）。只加扩展缝隙，21 行 | 暂不提（同上） | 已实施 | 能：上游接受等价扩展点后改用官方实现 | 上游发布等价扩展点（或 runner 提供公开的服务端令牌接口与请求头钩子）后删除，并回归 E4 |
 
 待评估的扩展需求（不是已决定或已实施的补丁）：
 
