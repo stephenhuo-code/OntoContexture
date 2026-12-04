@@ -54,7 +54,8 @@ for (const viewport of [
       "aria-current",
       "page",
     );
-    for (const title of ["Agent 工作台", "新建对话"]) {
+    // 工作台（官方嵌入）加载完成后会把焦点交给自己的输入框，故放在最后
+    for (const title of ["新建对话", "Agent 工作台"]) {
       const link = nav.getByRole("link", { name: title });
       await link.focus();
       await expect(link).toBeFocused();
@@ -65,13 +66,14 @@ for (const viewport of [
         page.getByRole("tooltip", { name: title, exact: true }),
       ).toBeVisible();
       await page.keyboard.press("Enter");
-      await expect(
-        page.getByRole("heading", { name: `${title}尚未开放` }),
-      ).toBeVisible();
+      // 007 起两项已开放（T087）：进入对应页面区域
+      await expect(page.getByRole("region", { name: title })).toBeVisible();
       await expect(
         page.getByRole("navigation", { name: "首页导航" }),
       ).toHaveCount(0);
     }
+    // 已开放页面没有「返回首页」占位按钮：回到占位页再验证返回首页
+    await page.goto("/approvals");
     await page.getByRole("button", { name: "返回首页" }).click();
     await expect(
       page.getByRole("button", { name: "收起二级菜单" }),
@@ -105,13 +107,8 @@ test("生产示例路由不存在，未知地址可恢复且占位不请求业�
     if (new URL(r.url()).pathname.startsWith("/bff/"))
       requests.push(new URL(r.url()).pathname);
   });
-  for (const path of [
-    "/__dev/ui",
-    "/missing",
-    "/agents",
-    "/agents/new",
-    "/approvals",
-  ]) {
+  // 007 起 /agents、/agents/new 已开放（见 agent-*.spec.ts），不再是占位
+  for (const path of ["/__dev/ui", "/missing", "/approvals"]) {
     await page.goto(path);
     if (path === "/__dev/ui" || path === "/missing")
       await expect(
