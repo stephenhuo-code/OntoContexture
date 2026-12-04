@@ -1,6 +1,23 @@
 // 最终演示第 1–2 步（登录、看到“设备”定义与列表）与第 5 步（直接调 bff：无令牌 401、受众不符 403）
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { APP_ORIGIN, login } from "./helpers/login";
+
+// 受众不符的令牌是短期令牌：整套用例（含 Agent 用例）可能运行 20 分钟以上，
+// 用到时重新生成；生成失败（如本机无集群凭证）时退回运行前提供的令牌
+function wrongAudienceToken(): string | undefined {
+  const preset = process.env.CTX_WRONG_AUDIENCE_TOKEN;
+  if (!preset) return undefined;
+  try {
+    return execFileSync(
+      "uv",
+      ["run", "python", "tests/e2e/wrong_audience_token.py"],
+      { env: { ...process.env, PYTHONPATH: "tests" }, encoding: "utf8" },
+    ).trim();
+  } catch {
+    return preset;
+  }
+}
 
 test("第 1–2 步：登录后看到设备的定义与列表", async ({ page }) => {
   await login(page);
@@ -41,7 +58,7 @@ test("第 5 步：无令牌直接调 bff 返回 401", async ({ request }) => {
 });
 
 test("第 5 步：受众不符的令牌直接调 bff 返回 403", async ({ request }) => {
-  const token = process.env.CTX_WRONG_AUDIENCE_TOKEN;
+  const token = wrongAudienceToken();
   test.skip(!token, "由 make e2e 提供（受众为 AI 网关、不含 bff 的令牌）");
   const resp = await request.get("/bff/v1/me", {
     headers: { Authorization: `Bearer ${token}` },

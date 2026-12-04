@@ -16,8 +16,7 @@ export default defineConfig({
     locale: "zh-CN",
     trace: "retain-on-failure",
   },
-  // 007：Agent 用例要等真实模型与 runner 冷启动（约 15 分钟），放在最后运行，
-  // 避免其余用例开始前生成的短期令牌（第 5 步受众不符令牌）在运行时已过期
+  // 007：Agent 用例（真实模型与 runner 冷启动，约 15 分钟）单独成组，可用 --project 单独运行
   projects: [
     {
       name: "chromium",
@@ -27,7 +26,6 @@ export default defineConfig({
     {
       name: "chromium-agent",
       testMatch: "agent-*.spec.ts",
-      dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],
