@@ -91,3 +91,4 @@ T098 全量回归（2026-12-04）中同步修正了既有用例：004 导航 e2e
 
 - 本特性新增的常驻云资源：`omnigent` server（1 Pod，2 Gi 工件卷）、审计同步 CronJob（每分钟一个短任务）；每个活跃会话一个 runner Pod（requests 250m / 512Mi，limits 1 CPU / 2 Gi）。Omnigent 不回收 runner；由沙箱命名空间配额（最多 10 个 Pod）、回收作业（存活超过 120 分钟即删除）和 `make cloud-stop`（全部删除）限制费用，见 L12。
 - 验收结束后执行 `make cloud-stop CONFIRM=yes`，并确认 DigitalOcean 与 Kubernetes 两侧都是 0 个节点。
+- 开发方自动化验证结束（2026-12-04）后已删除工具箱与全部 runner 并执行 `make cloud-stop CONFIRM=yes`：DigitalOcean 两个节点池（elastic-pool、primary-pool-1）均为 0，Kubernetes 无节点。负责人验收时先 `make cloud-start`（约 10 分钟）；测试数据与部署保留，无需重建。

@@ -256,8 +256,8 @@ description: "007 Agent 工作台与页面助手的实施任务清单"
 - [X] T096 [P] 原型同步：按实现中确认的 Agent 名称与角色规则更新 `prototype/index.html` 与 `prototype/README.md` 的示例说明（示例仍标注为示例）
 - [X] T097 `make lint`、`make test`、`pnpm --filter @contexture/web test`、`make coverage-check DIFF_BASE=main`（新增与修改代码行覆盖率 ≥ 80%）、`make components-check`、`make patches-check` 全部通过
 - [X] T098 云端全量验证（2026-12-04；偏差：镜像由集群内 `make cloud-build` 基于工作区构建，未推送 origin、未走流水线，见 acceptance §3）：`make cloud-deploy`（用流水线基于指定提交构建的镜像，宪法部署约束）、`make cloud-test`、`make cloud-e2e`、各组件 `smoke.sh` 通过；结果与失败原因如实记录
-- [ ] T099 编写 `specs/007-agent-workbench/acceptance.md`：前置条件与数据准备、预计用时、逐步操作（quickstart 场景 1–12，命令可直接复制）、每步预期、与用户故事和成功标准的对应、开发方自动化验证结果、已知限制（工作台英文界面；上游入口可见但服务端拒绝；工作台内不渲染织境组件；授权只到角色级；Doris 不使用专用资源组；审计同步到 OM 有分钟级延迟；沙箱冷启动时间；对公网开放组件与测试账号的风险）、验收记录表
-- [ ] T100 验收前确认集群状态与费用：记录本特性新增的云资源（每个活跃会话一个 runner Pod）；验收结束提醒负责人执行 `make cloud-stop CONFIRM=yes`
+- [X] T099 编写 `specs/007-agent-workbench/acceptance.md`：前置条件与数据准备、预计用时、逐步操作（quickstart 场景 1–12，命令可直接复制）、每步预期、与用户故事和成功标准的对应、开发方自动化验证结果、已知限制（工作台英文界面；上游入口可见但服务端拒绝；工作台内不渲染织境组件；授权只到角色级；Doris 不使用专用资源组；审计同步到 OM 有分钟级延迟；沙箱冷启动时间；对公网开放组件与测试账号的风险）、验收记录表
+- [X] T100 验收前确认集群状态与费用：记录本特性新增的云资源（每个活跃会话一个 runner Pod）；验收结束提醒负责人执行 `make cloud-stop CONFIRM=yes`
 
 ---
 
