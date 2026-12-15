@@ -2,14 +2,14 @@
 component: openmetadata
 upstream:
   repo: https://github.com/open-metadata/OpenMetadata
-  tag: 2.0.3-release
-  commit: b76076bf43746423d1b07de5957caccf04c57d4b
+  tag: 2.1.1-release
+  commit: 69b4f4211cb35ae92d48a50c3f1d3da073520db7
 mirror:
   repo: https://github.com/stephenhuo-code/OpenMetadata
-  release_branch: ctx/2.0.3          # 上游版本标签 + 织境补丁；构建从此分支产出
+  release_branch: ctx/2.1.1          # 上游版本标签 + 织境补丁；构建从此分支产出
   main_branch: main                  # 只同步上游，不提交织境改动
 submodule_path: third_party/openmetadata/src
-image_version: 2.0.3-ctx.1           # <上游版本>-ctx.<修订号>，有补丁后递增
+image_version: 2.1.1-ctx.1           # <上游版本>-ctx.<修订号>，有补丁后递增
 license:
   server: Apache-2.0
   ingestion: Collate Community License 1.0   # 已批准例外（ADR-0011）

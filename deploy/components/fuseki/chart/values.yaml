@@ -1,8 +1,14 @@
-image: contexture/openmetadata-fuseki:6.2.0-ctx.0
-# 键 admin-password、openmetadata-password（tools/up.sh 生成）
+# OM 发布的 Fuseki 镜像（031 research R5）：数据卷挂到 /fuseki，数据集 openmetadata 及其蓝绿重建目标 openmetadata_a/_b
+image: openmetadata/fuseki:6.2.0-91a23ac@sha256:f1ea04940de6665b111c10a673d5aec0543034b7d65216391bab38a96b666aa2
+# 键 admin-password（tools/up.sh、tools/cloud/secrets.sh 生成）；OM 以 admin 连接
 authSecret: fuseki-auth
-jvmArgs: "-Xms512m -Xmx512m"
+datasets: openmetadata,openmetadata_a,openmetadata_b
+# 低于 OM 客户端 60 秒的超时（上游 docs/rdf-production-setup.md）
+queryTimeoutMs: 50000
+updateTimeoutMs: 50000
+# TDB2 索引走内存映射（堆外）：堆保持较小，容器上限留出页缓存余量（上游建议生产 8Gi，Phase 1 测试数据量小）
+jvmArgs: "-Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m"
 storage: 5Gi
 resources:
-  requests: { cpu: 100m, memory: 768Mi }
-  limits: { memory: 1Gi }
+  requests: { cpu: 100m, memory: 1Gi }
+  limits: { memory: 1536Mi }

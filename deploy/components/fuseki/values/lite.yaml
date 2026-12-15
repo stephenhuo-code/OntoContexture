@@ -1,4 +1,4 @@
-jvmArgs: "-Xms256m -Xmx384m"
+jvmArgs: "-Xms384m -Xmx384m -XX:MaxDirectMemorySize=128m"
 resources:
   requests: { cpu: 50m, memory: 512Mi }
-  limits: { memory: 640Mi }
+  limits: { memory: 896Mi }

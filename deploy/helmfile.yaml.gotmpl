@@ -237,7 +237,7 @@ releases:
   - name: openmetadata
     namespace: contexture
     chart: {{ if $offline }}{{ $offline }}/openmetadata{{ else }}open-metadata/openmetadata{{ end }}
-    version: 2.0.3
+    version: 2.1.1
     labels: { component: openmetadata }
     needs: [contexture/postgresql, contexture/opensearch, contexture/fuseki, contexture/keycloak]
     values:

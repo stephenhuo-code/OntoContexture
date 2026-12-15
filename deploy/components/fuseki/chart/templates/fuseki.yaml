@@ -19,24 +19,34 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       automountServiceAccountToken: false
-      securityContext: { fsGroup: 1000 }
+      # 镜像以 uid 1000 运行；fsGroup 使数据卷可写
+      securityContext: { fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch }
       containers:
         - name: fuseki
           image: {{ .Values.image }}
           imagePullPolicy: IfNotPresent
           env:
             - { name: JVM_ARGS, value: {{ .Values.jvmArgs | quote }} }
-            - name: FUSEKI_ADMIN_PASSWORD
+            - name: ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: {{ .Values.authSecret }}, key: admin-password } }
-            - name: FUSEKI_OPENMETADATA_PASSWORD
-              valueFrom: { secretKeyRef: { name: {{ .Values.authSecret }}, key: openmetadata-password } }
+            - { name: FUSEKI_DATASETS, value: {{ .Values.datasets | quote }} }
+            # OM 把每个实体写入命名图，索引依赖 union default graph（OM FusekiWriteCapabilities）
+            - { name: FUSEKI_UNION_DEFAULT_GRAPH, value: "true" }
+            - { name: FUSEKI_QUERY_TIMEOUT_MS, value: {{ .Values.queryTimeoutMs | quote }} }
+            - { name: FUSEKI_UPDATE_TIMEOUT_MS, value: {{ .Values.updateTimeoutMs | quote }} }
+            - { name: OPENMETADATA_EXTENSION_ENABLED, value: "true" }
           ports:
             - { name: http, containerPort: 3030 }
           readinessProbe:
             httpGet: { path: /$/ping, port: http }
+            initialDelaySeconds: 10
             periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /$/ping, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
           volumeMounts:
-            - { name: data, mountPath: /fuseki-data }
+            - { name: data, mountPath: /fuseki }
           resources: {{- toYaml .Values.resources | nindent 12 }}
   volumeClaimTemplates:
     - metadata: { name: data }

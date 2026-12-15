@@ -23207,30 +23207,40 @@ spec:
       labels: { app.kubernetes.io/name: fuseki, app.kubernetes.io/part-of: contexture }
     spec:
       automountServiceAccountToken: false
-      securityContext: { fsGroup: 1000 }
+      # 镜像以 uid 1000 运行；fsGroup 使数据卷可写
+      securityContext: { fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch }
       containers:
         - name: fuseki
-          image: contexture/openmetadata-fuseki:6.2.0-ctx.0
+          image: openmetadata/fuseki:6.2.0-91a23ac@sha256:f1ea04940de6665b111c10a673d5aec0543034b7d65216391bab38a96b666aa2
           imagePullPolicy: IfNotPresent
           env:
-            - { name: JVM_ARGS, value: "-Xms512m -Xmx512m" }
-            - name: FUSEKI_ADMIN_PASSWORD
+            - { name: JVM_ARGS, value: "-Xms512m -Xmx512m -XX:MaxDirectMemorySize=256m" }
+            - name: ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: fuseki-auth, key: admin-password } }
-            - name: FUSEKI_OPENMETADATA_PASSWORD
-              valueFrom: { secretKeyRef: { name: fuseki-auth, key: openmetadata-password } }
+            - { name: FUSEKI_DATASETS, value: "openmetadata,openmetadata_a,openmetadata_b" }
+            # OM 把每个实体写入命名图，索引依赖 union default graph（OM FusekiWriteCapabilities）
+            - { name: FUSEKI_UNION_DEFAULT_GRAPH, value: "true" }
+            - { name: FUSEKI_QUERY_TIMEOUT_MS, value: "50000" }
+            - { name: FUSEKI_UPDATE_TIMEOUT_MS, value: "50000" }
+            - { name: OPENMETADATA_EXTENSION_ENABLED, value: "true" }
           ports:
             - { name: http, containerPort: 3030 }
           readinessProbe:
             httpGet: { path: /$/ping, port: http }
+            initialDelaySeconds: 10
             periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /$/ping, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
           volumeMounts:
-            - { name: data, mountPath: /fuseki-data }
+            - { name: data, mountPath: /fuseki }
           resources:
             limits:
-              memory: 1Gi
+              memory: 1536Mi
             requests:
               cpu: 100m
-              memory: 768Mi
+              memory: 1Gi
   volumeClaimTemplates:
     - metadata: { name: data }
       spec:
@@ -26370,7 +26380,7 @@ data:
     namespace = contexture
     pod_template_file = /opt/airflow/pod_templates/pod_template_file.yaml
     worker_container_repository = contexture/openmetadata-ingestion-airflow
-    worker_container_tag = 2.0.3-ctx.1
+    worker_container_tag = 2.1.1-ctx.1
     
     [logging]
     colored_console_log = False
@@ -26454,7 +26464,7 @@ data:
                   name: om-secrets
                   key: airflow-password
             # Extra env      
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -26751,7 +26761,7 @@ spec:
       annotations:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
     spec:
@@ -26787,7 +26797,7 @@ spec:
             requests:
               cpu: 100m
               memory: 512Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -26852,7 +26862,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: api-server
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -26998,7 +27008,7 @@ spec:
       annotations:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
         cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
@@ -27036,7 +27046,7 @@ spec:
             requests:
               cpu: 50m
               memory: 256Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27099,7 +27109,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: dag-processor
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27185,7 +27195,7 @@ spec:
         - name: dag-processor-log-groomer
           resources:
             {}
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27254,7 +27264,7 @@ spec:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/result-backend-secret: 98a68f230007cfa8f5d3792e1aff843a76b0686409e4a46ab2f092f6865a1b71
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
         cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
@@ -27292,7 +27302,7 @@ spec:
             requests:
               cpu: 100m
               memory: 384Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27357,7 +27367,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: scheduler
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27462,7 +27472,7 @@ spec:
         - name: scheduler-log-groomer
           resources:
             {}
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27524,7 +27534,7 @@ spec:
       annotations:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
         cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
@@ -27562,7 +27572,7 @@ spec:
             requests:
               cpu: 50m
               memory: 384Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27627,7 +27637,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: triggerer
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27717,7 +27727,7 @@ spec:
         - name: triggerer-log-groomer
           resources:
             {}
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27799,7 +27809,7 @@ spec:
         []
       containers:
         - name: create-user
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27911,7 +27921,7 @@ spec:
         []
       containers:
         - name: run-airflow-migrations
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -28576,10 +28586,10 @@ kind: ServiceAccount
 metadata:
   name: openmetadata
   labels:    
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: openmetadata/templates/secrets.yaml
@@ -28803,10 +28813,10 @@ kind: Service
 metadata:
   name: openmetadata
   labels:    
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 spec:
   type: ClusterIP
@@ -28829,10 +28839,10 @@ kind: Deployment
 metadata:
   name: openmetadata
   labels:    
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 spec:
   replicas: 1
@@ -28843,18 +28853,18 @@ spec:
   template:
     metadata:
       annotations:
-        contexture/values-sha: 44a938d14face41b
+        contexture/values-sha: 2c06dd17c99b34a2
       labels:        
-        helm.sh/chart: openmetadata-2.0.3
+        helm.sh/chart: openmetadata-2.1.1
         app.kubernetes.io/name: openmetadata
         app.kubernetes.io/instance: openmetadata
-        app.kubernetes.io/version: "2.0.3"
+        app.kubernetes.io/version: "2.1.1"
         app.kubernetes.io/managed-by: Helm
     spec:
       serviceAccountName: openmetadata
       initContainers:
       - name: run-db-migrations
-        image: "contexture/openmetadata-server:2.0.3-ctx.1"
+        image: "contexture/openmetadata-server:2.1.1-ctx.1"
         imagePullPolicy: IfNotPresent
         
         
@@ -28940,7 +28950,7 @@ spec:
         command:
         - sh
         - -ec
-        image: contexture/openmetadata-server:2.0.3-ctx.1
+        image: contexture/openmetadata-server:2.1.1-ctx.1
         name: truststore
         volumeMounts:
         - mountPath: /ca
@@ -28956,7 +28966,7 @@ spec:
           name: truststore
       containers:
         - name: openmetadata
-          image: "contexture/openmetadata-server:2.0.3-ctx.1"
+          image: "contexture/openmetadata-server:2.1.1-ctx.1"
           imagePullPolicy: IfNotPresent
           volumeMounts:
           - mountPath: /truststore
@@ -29064,10 +29074,10 @@ metadata:
   name: cron-reindex
   labels:
     
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 spec:
   suspend: true
@@ -29080,12 +29090,12 @@ spec:
       template:
         metadata:
           annotations:
-            contexture/values-sha: 44a938d14face41b
+            contexture/values-sha: 2c06dd17c99b34a2
           labels:            
-            helm.sh/chart: openmetadata-2.0.3
+            helm.sh/chart: openmetadata-2.1.1
             app.kubernetes.io/name: openmetadata
             app.kubernetes.io/instance: openmetadata
-            app.kubernetes.io/version: "2.0.3"
+            app.kubernetes.io/version: "2.1.1"
             app.kubernetes.io/managed-by: Helm
         spec:
           serviceAccountName: openmetadata
@@ -29097,7 +29107,7 @@ spec:
               name: truststore
           containers:
           - name: cron-reindex
-            image: "contexture/openmetadata-server:2.0.3-ctx.1"
+            image: "contexture/openmetadata-server:2.1.1-ctx.1"
             imagePullPolicy: IfNotPresent
             volumeMounts:
             - mountPath: /truststore
