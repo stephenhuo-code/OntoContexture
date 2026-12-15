@@ -129,33 +129,33 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 ### C2 改连接目标须重填密码（FR-018）
 
-- [ ] T021 [P] [US2] 先改契约，`contracts/openapi/bff.yaml` 0.3.0 → 0.3.1，只增不改：
+- [X] T021 [P] [US2] 先改契约，`contracts/openapi/bff.yaml` 0.3.0 → 0.3.1，只增不改：
   - `PUT /sources/{id}` 与“对已有数据源测试连接”新增 400 `source.secret_required`；
   - `ConnectionInput.password` 的说明补充“仅在连接目标不变时可传掩码”；
   - 顶部错误码清单补充新错误码；`x-source` 中的 OM 版本改为 2.1.1。
   - 在 `services/bff/tests/contract/test_sources_contract.py` 中补契约测试（Red）。
   - 对应：contracts/README.md。
-- [ ] T022 [P] [US2] 在 `services/bff/tests/om_fake.py` 中模拟 OM 2.1.1 的 `ConnectionSecretsGuard`：非管理员、非 bot 的调用者在连接目标变化且密码为掩码时返回 400。
+- [X] T022 [P] [US2] 在 `services/bff/tests/om_fake.py` 中模拟 OM 2.1.1 的 `ConnectionSecretsGuard`：非管理员、非 bot 的调用者在连接目标变化且密码为掩码时返回 400。
   - 在 `services/bff/tests/unit/test_source_mapping.py`（或新建 `test_source_secret_required.py`）中补单测（Red）：
     - 目标变化且未重填密码 → `source.secret_required`；
     - 目标不变 → 保持原行为；
     - 管理员 → 按 OM 实际行为放行。
-- [ ] T023 [US2] 在 `services/bff/src/contexture_bff/adapters/om_sources.py` 中把 OM 的这类 400 映射为 `source.secret_required`，不透传 OM 原文。重新生成 `packages/ts-api`。完成判定：T021、T022 通过。
-- [ ] T024 [P] [US2] 写 `apps/web/src/__tests__/source-wizard.test.tsx` 新用例（Red）：收到 `source.secret_required` 时显示“连接信息已变化，请重新输入密码”，并聚焦密码框。
-- [ ] T025 [US2] 在 `apps/web/src/features/sources/SourceWizardModal.tsx`（以及编辑入口所在组件）中实现 T024。文案以 spec FR-018 为准。
-- [ ] T026 [US2] 在 `services/bff/tests/integration/test_sources_cluster.py` 中补集成用例（`-m cluster`）：以非管理员测试用户修改主机端口但不重填密码，得到 `source.secret_required`；重填密码后保存成功。
+- [X] T023 [US2] 在 `services/bff/src/contexture_bff/adapters/om_sources.py` 中把 OM 的这类 400 映射为 `source.secret_required`，不透传 OM 原文。重新生成 `packages/ts-api`。完成判定：T021、T022 通过。
+- [X] T024 [P] [US2] 写 `apps/web/src/__tests__/source-wizard.test.tsx` 新用例（Red）：收到 `source.secret_required` 时显示“连接信息已变化，请重新输入密码”，并聚焦密码框。
+- [X] T025 [US2] 在 `apps/web/src/features/sources/SourceWizardModal.tsx`（以及编辑入口所在组件）中实现 T024。文案以 spec FR-018 为准。
+- [X] T026 [US2] 在 `services/bff/tests/integration/test_sources_cluster.py` 中补集成用例（`-m cluster`）：以非管理员测试用户修改主机端口但不重填密码，得到 `source.secret_required`；重填密码后保存成功。
 
 ### C3 继承标签
 
-- [ ] T027 [P] [US2] 写单测（Red），放在 `services/bff/tests/unit/test_governance.py` 与 `test_governance_detail.py`：
+- [X] T027 [P] [US2] 写单测（Red），放在 `services/bff/tests/unit/test_governance.py` 与 `test_governance_detail.py`：
   - 表和 Schema 的 `tags` 中含 `labelType=Derived` 时，治理视图把它们标记为继承值，不当作本级的分级、标签或术语；
   - PATCH 请求体不包含 Derived 标签。
-- [ ] T028 [US2] 修改 `om_sources.py` 中的 `governance_view`、`_merge_tags`、`_tag_fqns`、`split_tags` 以通过 T027。同步更新 `services/bff/tests/om_fake.py`，在 2.1.1 模式下返回 Derived 标签。
+- [X] T028 [US2] 修改 `om_sources.py` 中的 `governance_view`、`_merge_tags`、`_tag_fqns`、`split_tags` 以通过 T027。同步更新 `services/bff/tests/om_fake.py`，在 2.1.1 模式下返回 Derived 标签。
   - 写入 Derived 标签时 OM 的实际行为在 T034 中核对，结论写入 research R11。
 
 ### C4 查询过滤
 
-- [ ] T029 [P] [US2] 在 `services/bff/tests/unit/test_search_criteria.py` 中补单测：BFF 生成的全部 `query_filter` DSL 都满足 OM 2.1.1 `QueryFilterShape.requireQueryDsl` 的形状要求（顶层是 `query` 对象，`must_not` 等是对象或数组）。
+- [X] T029 [P] [US2] 在 `services/bff/tests/unit/test_search_criteria.py` 中补单测：BFF 生成的全部 `query_filter` DSL 都满足 OM 2.1.1 `QueryFilterShape.requireQueryDsl` 的形状要求（顶层是 `query` 对象，`must_not` 等是对象或数组）。
   - 更新 `services/bff/src/contexture_bff/adapters/om_search.py:4` 的注释（不合法时 OM 返回 400）。
   - 更新 `om_sources.py:173,983`、`apps/web/src/features/sources/format.ts:213` 中“按 OM 2.0.3 核实”的版本说明（核对结论见 research R11）。
 
