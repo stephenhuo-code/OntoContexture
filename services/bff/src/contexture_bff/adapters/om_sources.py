@@ -947,10 +947,21 @@ def _child(entity_type: str, e: dict[str, Any], count: int) -> dict[str, Any]:
     }
 
 
+def _derived(t: dict[str, Any]) -> bool:
+    """labelType=Derived：OM 读取时合并的上级标签（2.1 起，EntityRepository.inheritTags）或
+    术语关联的标签；不属于本级，OM 写入时也不保存（031 C3）。"""
+    return t.get("labelType") == "Derived"
+
+
+def _own(tags: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    return [t for t in tags or [] if not _derived(t)]
+
+
 def _tag_fqns(tags: list[dict[str, Any]] | None, glossary: bool) -> list[str]:
-    """OM 的标签与术语同存于 tags，按 source（Classification / Glossary）区分；Tier 单独展示。"""
+    """OM 的标签与术语同存于 tags，按 source（Classification / Glossary）区分；Tier 单独展示。
+    只取本级设置的标签（不含 Derived）。"""
     out = []
-    for t in tags or []:
+    for t in _own(tags):
         fqn = t.get("tagFQN") or ""
         if (t.get("source") == "Glossary") == glossary and not fqn.startswith("Tier."):
             out.append(fqn)
@@ -986,11 +997,12 @@ def split_tags(tags: list[dict[str, Any]] | None) -> TagSplit:
         if t.get("source") == "Glossary":
             glossary.append(fqn)
         elif fqn.startswith("Tier."):
-            tier = tier or fqn
+            # 分级、数据级别与开发态标识是资产本级的属性，不取上级继承来的（031 C3）
+            tier = tier or (None if _derived(t) else fqn)
         elif fqn.startswith(DATA_LEVEL_PREFIX):
-            data_level = data_level or fqn
+            data_level = data_level or (None if _derived(t) else fqn)
         elif fqn == DEV_TEST_MARKER:
-            origin = "devTest"
+            origin = origin if _derived(t) else "devTest"
         else:
             rest.append(fqn)
     return TagSplit(tier, data_level, origin, glossary, rest)
@@ -1074,7 +1086,7 @@ def _merge_tags(
             return "glossaryTerms"
         return "tier" if (t.get("tagFQN") or "").startswith("Tier.") else "tags"
 
-    out = [t for t in current or [] if category(t) not in keys]
+    out = [t for t in _own(current) if category(t) not in keys]
     if "tier" in keys and body["tier"]:
         out.append(_label(body["tier"], "Classification"))
     if "tags" in keys:
@@ -1086,7 +1098,7 @@ def _merge_tags(
 
 def governance_view(e: dict[str, Any]) -> dict[str, Any]:
     tier = next(
-        (t["tagFQN"] for t in e.get("tags") or [] if (t.get("tagFQN") or "").startswith("Tier.")),
+        (t["tagFQN"] for t in _own(e.get("tags")) if (t.get("tagFQN") or "").startswith("Tier.")),
         None,
     )
     return {
