@@ -41,9 +41,7 @@ class FakeOM:
                 return httpx.Response(200, json={"data": data, "paging": {}})
             if path == "/api/v1/services/ingestionPipelines/bulk/deploy":
                 code = 200 if self.deploy_ok else 500
-                return httpx.Response(
-                    200, json=[{"code": code, "reason": "x"} for _ in body or []]
-                )
+                return httpx.Response(200, json=[{"code": code, "reason": "x"} for _ in body or []])
             if path.startswith("/api/v1/services/ingestionPipelines/trigger/"):
                 if self.trigger_rejections:
                     self.trigger_rejections -= 1
@@ -51,9 +49,7 @@ class FakeOM:
                 return httpx.Response(200, json={"code": 200})
             if path.endswith("/pipelineStatus"):
                 state = self.run_states.pop(0) if len(self.run_states) > 1 else self.run_states[0]
-                return httpx.Response(
-                    200, json={"data": [{"runId": "r1", "pipelineState": state}]}
-                )
+                return httpx.Response(200, json={"data": [{"runId": "r1", "pipelineState": state}]})
             raise AssertionError(f"unexpected {req.method} {path}")
 
         return httpx.MockTransport(handler)
@@ -143,7 +139,9 @@ def test_deploy_failure_stops_before_trigger() -> None:
     assert steps[-1].name == "deploy-pipelines" and not steps[-1].ok
 
 
-@pytest.mark.parametrize("state,ok", [("success", True), ("partialSuccess", True), ("failed", False)])
+@pytest.mark.parametrize(
+    "state,ok", [("success", True), ("partialSuccess", True), ("failed", False)]
+)
 def test_pipeline_run_outcome(state: str, ok: bool) -> None:
     om = FakeOM()
     om.run_states = [state]
