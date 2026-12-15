@@ -572,6 +572,10 @@ class FakeOM:
         pool = [*self.assets.values(), *self.services.values(), *self.tables]
         return next((e for e in pool if e["id"] == eid), None)
 
+    def read_entity(self, fqn: str) -> dict[str, Any]:
+        """按 OM 读取接口的形状返回实体（含继承字段），供测试断言。"""
+        return self._inherited(self._entity(fqn) or {"fullyQualifiedName": fqn})
+
     def _inherited(self, e: dict[str, Any]) -> dict[str, Any]:
         """按 OM setInheritedFields：域 服务→库→Schema→表；负责人 库→Schema→表；
         带 fields 读取时不解析保留周期继承（DatabaseSchemaRepository / TableRepository）；

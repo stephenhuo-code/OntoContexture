@@ -239,7 +239,7 @@ paths:
               schema: { $ref: "#/components/schemas/SourceDetail" }
         "400":
           {
-            description: "source.immutable_field；source.secret_required（连接目标变化但密码传 \"*********\"，031）",
+            description: 'source.immutable_field；source.secret_required（连接目标变化但密码传 "*********"，031）',
             $ref: "#/components/responses/Error",
           }
         "404": { $ref: "#/components/responses/Error" }
@@ -276,7 +276,7 @@ paths:
               schema: { $ref: "#/components/schemas/TestConnectionResult" }
         "400":
           {
-            description: "source.secret_required（对已有数据源测试新的连接目标但密码传 \"*********\"，031）",
+            description: 'source.secret_required（对已有数据源测试新的连接目标但密码传 "*********"，031）',
             $ref: "#/components/responses/Error",
           }
         "502": { $ref: "#/components/responses/Unavailable" }

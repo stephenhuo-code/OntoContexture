@@ -105,7 +105,11 @@ def run_main(
         return r
 
     monkeypatch.setattr(mcp, "check", recording)
-    monkeypatch.setattr(mcp, "exchanged_token", lambda user: "exchanged")
+
+    def fake_exchanged(user: str) -> str:
+        return "exchanged"
+
+    monkeypatch.setattr(mcp, "exchanged_token", fake_exchanged)
     if pat:
         monkeypatch.setenv("OM_MCP_PAT", pat)
     else:

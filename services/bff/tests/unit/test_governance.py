@@ -297,7 +297,7 @@ async def test_inherited_derived_tags_are_not_own_values() -> None:
     om, svc = await setup()
     await patch(svc, "database", DB, {"tier": "Tier.Tier1", "tags": ["Source.MES"]})
     for etype, fqn in [("databaseSchema", SCHEMA), ("table", TABLE)]:
-        raw = om._inherited(om._entity(fqn) or {})
+        raw = om.read_entity(fqn)
         assert {(t["tagFQN"], t["labelType"]) for t in raw["tags"]} == {
             ("Tier.Tier1", "Derived"),
             ("Source.MES", "Derived"),

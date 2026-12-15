@@ -149,10 +149,14 @@ def test_pipeline_run_outcome(state: str, ok: bool) -> None:
 
 
 def test_main_exit_code_reflects_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        post, "run_all", lambda *a, **k: [post.Step("search-reindex", False, 1.0, "failed")]
-    )
+    def failing(*_: object, **__: object) -> list[post.Step]:
+        return [post.Step("search-reindex", False, 1.0, "failed")]
+
+    def passing(*_: object, **__: object) -> list[post.Step]:
+        return [post.Step("x", True, 1.0, "")]
+
+    monkeypatch.setattr(post, "run_all", failing)
     monkeypatch.setenv("OM_TOKEN", "tok")
     assert post.main(["--om-url", "http://om"]) == 1
-    monkeypatch.setattr(post, "run_all", lambda *a, **k: [post.Step("x", True, 1.0, "")])
+    monkeypatch.setattr(post, "run_all", passing)
     assert post.main(["--om-url", "http://om"]) == 0
