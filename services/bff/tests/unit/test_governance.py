@@ -289,3 +289,42 @@ async def test_invalid_tier_message_uses_tier_wording() -> None:
     _, svc = await setup()
     err = await reject(svc, "table", TABLE, {"tier": "Tier.Tier9"})
     assert err.message.startswith("分级（Tier）")
+
+
+# 031 C3：OM 2.1 读取时把上级的标签以 labelType=Derived 合并进表、Schema、库的 tags
+# （EntityRepository.inheritTags，2.1.1-release）；写入时 OM 不保存 Derived 标签
+async def test_inherited_derived_tags_are_not_own_values() -> None:
+    om, svc = await setup()
+    await patch(svc, "database", DB, {"tier": "Tier.Tier1", "tags": ["Source.MES"]})
+    for etype, fqn in [("databaseSchema", SCHEMA), ("table", TABLE)]:
+        raw = om._inherited(om._entity(fqn) or {})
+        assert {(t["tagFQN"], t["labelType"]) for t in raw["tags"]} == {
+            ("Tier.Tier1", "Derived"),
+            ("Source.MES", "Derived"),
+        }
+        g = await gov(svc, etype, fqn)
+        assert (g["tier"], g["tags"], g["glossaryTerms"]) == (None, [], [])
+
+
+async def test_patch_body_never_contains_derived_tags() -> None:
+    om, svc = await setup()
+    await patch(svc, "databaseSchema", SCHEMA, {"tags": ["Source.MES"]})
+    await patch(svc, "table", TABLE, {"tags": ["PII.Sensitive"]})
+    _, ops = om.patches[-1]
+    tags = next(o for o in ops if o["path"] == "/tags")["value"]
+    assert [(t["tagFQN"], t["labelType"]) for t in tags] == [("PII.Sensitive", "Manual")]
+    g = await gov(svc, "table", TABLE)
+    assert g["tags"] == ["PII.Sensitive"]
+
+
+def test_split_tags_ignores_inherited_tier_level_and_marker() -> None:
+    from contexture_bff.adapters.om_sources import split_tags
+
+    derived = [
+        {"tagFQN": "Tier.Tier1", "source": "Classification", "labelType": "Derived"},
+        {"tagFQN": "数据级别.L3", "source": "Classification", "labelType": "Derived"},
+        {"tagFQN": "ContextureDevTest.DevTestMetadata", "labelType": "Derived"},
+        {"tagFQN": "Source.MES", "source": "Classification", "labelType": "Derived"},
+    ]
+    s = split_tags(derived)
+    assert (s.tier, s.data_level, s.origin) == (None, None, "collected")

@@ -573,8 +573,9 @@ class FakeOM:
         return next((e for e in pool if e["id"] == eid), None)
 
     def _inherited(self, e: dict[str, Any]) -> dict[str, Any]:
-        """按 OM 2.0.3 setInheritedFields：域 服务→库→Schema→表；负责人 库→Schema→表；
-        带 fields 读取时不解析保留周期继承（DatabaseSchemaRepository / TableRepository）。"""
+        """按 OM setInheritedFields：域 服务→库→Schema→表；负责人 库→Schema→表；
+        带 fields 读取时不解析保留周期继承（DatabaseSchemaRepository / TableRepository）；
+        2.1 起标签也继承（见下）。"""
         out = json.loads(json.dumps(e))
         fqn = e["fullyQualifiedName"]
         if "." not in fqn:
@@ -585,6 +586,23 @@ class FakeOM:
                 continue  # 数据库不继承服务负责人
             if not out.get(field) and parent.get(field):
                 out[field] = [{**r, "inherited": True} for r in parent[field]]
+        # 031：OM 2.1 EntityRepository.inheritTags——上级（已含更上级）的标签以 Derived 合并；
+        # 本级已有同名标签或与本级标签同属互斥分类时跳过
+        own = out.get("tags") or []
+        names = {t["tagFQN"] for t in own}
+        own_classes = {t["tagFQN"].rsplit(".", 1)[0] for t in own}
+        exclusive = {
+            c["name"] for c in self.options["classifications"] if c.get("mutuallyExclusive")
+        }
+        exclusive.add("Tier")
+        for t in parent.get("tags") or []:
+            cls = t["tagFQN"].rsplit(".", 1)[0]
+            if t["tagFQN"] in names or (cls in own_classes and cls in exclusive):
+                continue
+            names.add(t["tagFQN"])
+            own = [*own, {**t, "labelType": "Derived"}]
+        if own:
+            out["tags"] = own
         return out
 
     def _secrets_guard(self, name: str, cfg: dict[str, Any]) -> httpx.Response | None:
