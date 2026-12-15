@@ -37,17 +37,24 @@ Sleep = Callable[[float], None]
 Clock = Callable[[], float]
 
 
+def _latest_run(http: httpx.Client, app: str) -> dict[str, Any]:
+    # OM 的 status 接口忽略 startTs，总是返回最近一次运行（031 T035 实测）
+    # 以运行的 timestamp 区分新旧
+    resp = http.get(f"/api/v1/apps/name/{app}/status", params={"limit": 1})
+    resp.raise_for_status()
+    runs = resp.json().get("data") or []
+    return runs[0] if runs else {}
+
+
 def _run_app(
     http: httpx.Client, app: str, config: dict[str, Any], sleep: Sleep, clock: Clock, timeout: float
 ) -> tuple[bool, str]:
-    start_ms = int(time.time() * 1000)
+    previous = _latest_run(http, app).get("timestamp")
     http.post(f"/api/v1/apps/trigger/{app}", json=config).raise_for_status()
     deadline = clock() + timeout
     while True:
-        resp = http.get(f"/api/v1/apps/name/{app}/status", params={"limit": 1, "startTs": start_ms})
-        resp.raise_for_status()
-        runs = resp.json().get("data") or []
-        status = runs[0].get("status") if runs else None
+        run = _latest_run(http, app)
+        status = run.get("status") if run.get("timestamp") != previous else None
         if status in APP_DONE_OK:
             return True, f"{app} {status}"
         if status in APP_DONE_BAD:
