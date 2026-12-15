@@ -17,6 +17,12 @@ class FakeOM:
             "SearchIndexingApplication": ["running", "success"],
             "RdfIndexApp": ["running", "completed"],
         }
+        # OM 的运行记录：触发前已有一次成功运行；触发后新记录异步出现（首次查询仍是旧记录）。
+        # 2.1.1 实测：status 接口忽略 startTs，总是返回最近一次运行（031 T035）
+        self.app_runs: dict[str, list[dict[str, Any]]] = {
+            name: [{"timestamp": 100, "status": "success"}] for name in self.app_results
+        }
+        self.polls_since_trigger: dict[str, int] = {}
         self.trigger_rejections = 1
         self.run_states = ["running", "success"]
         self.deploy_ok = True
@@ -27,12 +33,20 @@ class FakeOM:
             path = req.url.path
             self.calls.append((req.method, path, body))
             if path.startswith("/api/v1/apps/trigger/"):
+                self.polls_since_trigger[path.split("/")[5]] = 0
                 return httpx.Response(200, json={})
             if path.startswith("/api/v1/apps/name/") and path.endswith("/status"):
                 name = path.split("/")[5]
-                queue = self.app_results[name]
-                status = queue.pop(0) if len(queue) > 1 else queue[0]
-                return httpx.Response(200, json={"data": [{"status": status}]})
+                runs = self.app_runs[name]
+                polls = self.polls_since_trigger.get(name)
+                if polls is not None:
+                    self.polls_since_trigger[name] = polls + 1
+                    if polls >= 1:  # 新运行记录在触发后的第二次查询时出现
+                        if len(runs) == 1:
+                            runs.append({"timestamp": 200, "status": None})
+                        queue = self.app_results[name]
+                        runs[-1]["status"] = queue.pop(0) if len(queue) > 1 else queue[0]
+                return httpx.Response(200, json={"data": [dict(runs[-1])]})
             if path == "/api/v1/services/ingestionPipelines" and req.method == "GET":
                 data = [
                     {"id": "p1", "fullyQualifiedName": "mes.meta", "pipelineType": "metadata"},
@@ -117,6 +131,15 @@ def test_named_pipeline_can_be_chosen() -> None:
     om = FakeOM()
     run(om, trigger_fqn="mes.lineage")
     assert [c for c in om.calls if "/ingestionPipelines/trigger/" in c[1]][-1][1].endswith("/p2")
+
+
+def test_waits_for_its_own_run_not_the_previous_success() -> None:
+    """031 T035 实测：OM 忽略 startTs，触发后立即查询拿到的是上一次（成功）的运行；
+    须等到本次触发的新运行。"""
+    om = FakeOM({"SearchIndexingApplication": ["running", "failed"], "RdfIndexApp": ["completed"]})
+    steps = run(om)
+    assert [(s.name, s.ok) for s in steps] == [("search-reindex", False)]
+    assert "failed" in steps[0].detail
 
 
 def test_failed_app_run_stops_with_failure() -> None:
