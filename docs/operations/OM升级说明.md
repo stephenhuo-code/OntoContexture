@@ -52,6 +52,7 @@ make cloud-om-inventory ACTION=compare BEFORE=before.json AFTER=rollback.json   
 | --- | --- | --- |
 | 升级后 `tools/om_config.py`、`make seed` 等工具 401：`Token audience ... does not include a client configured for this deployment` | 2.1 起 OM 校验外部令牌的 `aud` 必须包含 OM 的 OIDC clientId（`ProviderTokenValidator`） | Keycloak 导入给 `contexture-provisioner` 加 `contexture-openmetadata` 受众映射（031 已加，云端随导入生效） |
 | 加了受众映射后仍 401：`email '...' is not verified by the identity provider` | 2.1 起令牌带 `email_verified=false` 即拒绝；Keycloak 服务账号没有邮箱，令牌恰好带 false | 导入给 `service-account-contexture-provisioner` 设 `emailVerified: true`（031 已加）。**本地**的导入服务账号由负责人手工创建，须在 Keycloak 中同样勾选“邮箱已验证” |
+| 升级后织境登录失败，BFF 日志“登录回调处理失败”，OM `/users/name/...` 401 | 同上：BFF 以 `service-account-contexture-bff` 在 OM 建档用户 | 织境 realm 配置为该服务账号设 `emailVerified: true`（031 已加） |
 | OM 冒烟测试“OM → Airflow”一项失败，Airflow 返回 `Authentication required to access this resource` | 2.1.1 的 managed-apis 对 `health-auth` 要求认证 | 冒烟测试与 OM 一样用 Basic 认证（031 已改）；OM 本身不受影响 |
 | 部署后 Fuseki 起不来或 RDF 一直重建 | 2.1 起改用上游发布的 Fuseki 镜像，数据目录布局与挂载路径不同，旧数据卷不能沿用 | 升级、回滚部署前都执行 `make cloud-om-fuseki-reset`；RDF 是派生数据，第 5 步重建 |
 | 非管理员修改数据源的主机 / 端口 / 用户名 / 库后保存或测试连接，提示“连接信息已变化，请重新输入密码” | 2.1 起连接目标变化时不再接受掩码密码（`ConnectionSecretsGuard`） | 预期行为：重新输入密码即可；管理员与机器人不受此限 |
@@ -61,6 +62,8 @@ make cloud-om-inventory ACTION=compare BEFORE=before.json AFTER=rollback.json   
 | 恢复时 `pg_restore` 报约束已存在或不能删除继承约束 | 新版本迁移改动过的约束与分区与备份不一致，`pg_restore --clean` 按备份逐个删除时失败 | `make cloud-om-restore` 已改为先重建 public schema 再恢复（031 T035） |
 | 回滚后旧版本 OM 报错（如角色列表 JSON 解析失败），库里又出现新版本的表与种子数据 | 部署时启停逻辑把 OM 的 `cron-reindex` 定时任务从默认暂停改为运行；回滚部署更新它之前，它以新版本镜像运行 `openmetadata-ops.sh reindex`，把刚恢复的库再次迁移 | 启停只恢复由停止操作暂停的定时任务（031 已改）；若已发生，重新执行第 2 节的恢复与部署 |
 | `make cloud-om-post-upgrade` 某步“秒完成” | OM 的应用运行状态接口忽略 `startTs`，返回上一次运行 | 工具已改为按运行的 timestamp 等待本次触发的运行（031 T035） |
+| 空库全新部署后冒烟“OM → airflow”失败，Airflow 中没有 `openmetadata` 账号 | 不用 Helm 钩子时建用户任务与迁移任务并行，空库上先于建表执行失败，原脚本又以 `\|\| true` 吞掉失败 | 建用户任务先 `airflow db check-migrations` 等待迁移（031 已改）；旧环境可重跑建用户任务 |
+| 清空 OM 数据库后搜索结果里出现已不存在的资产 | OpenSearch 中仍有旧索引文档 | `make cloud-om-post-upgrade`（搜索索引以 recreate 方式全量重建）；无采集任务时最后一步“找不到采集任务”可忽略 |
 | 想在原库上直接切回旧版本 | 迁移只能向前，旧版本不认新表结构 | 只能按第 2 节从备份恢复 |
 
 ## 4. 回滚演练实测（2026-12-15，DOKS）
