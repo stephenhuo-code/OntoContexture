@@ -18,6 +18,7 @@ from support.cluster import exchange, port_forward, user_token
 from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError
 
 pytestmark = pytest.mark.cluster
 
@@ -145,3 +146,73 @@ def test_three_mock_sources_ingested_to_gold_counts() -> None:
         assert d["connection"]["password"] == "*********"
         run = d["pipelines"][0]["lastRun"]
         assert run["pipelineState"] == "success"
+
+
+class UserExchanger:
+    """以指定测试用户登录并交换为 OM 受众（令牌 4 分钟后重新获取）。"""
+
+    def __init__(self, user: str) -> None:
+        self.user = user
+        self.token = ""
+        self.at = 0.0
+
+    async def exchange(self, subject_token: str, audience: str) -> str:
+        if time.monotonic() - self.at > 240:
+            self.token = exchange(user_token(self.user, self.user), audience)
+            self.at = time.monotonic()
+        return self.token
+
+
+async def _retarget(om_url: str) -> tuple[str, str]:
+    """031 C2（FR-018）：engineer1（非 OM 管理员）改连接目标但密码传掩码 → source.secret_required；
+    重新输入密码后保存成功。返回（被拒的错误码，重填后保存的 hostPort）。"""
+    ctx = RequestContext(
+        tenant_id="local",
+        user_id="engineer1",
+        agent_id="contexture-bff",
+        roles=("ai-engineer",),
+        token_id="it",
+        token="unused",
+    )
+    engineer = SourcesService(
+        OmClient(om_url=om_url, exchanger=UserExchanger("engineer1")), poll_interval=2
+    )
+    admin = SourcesService(OmClient(om_url=om_url, exchanger=AdminExchanger()), poll_interval=2)
+    body = {**_sources()[0], "name": "ctx031-it-retarget", "displayName": "ctx031-it-retarget"}
+    real_pw = body["connection"]["password"]
+
+    async def cleanup() -> None:
+        await admin.om.request(
+            ctx,
+            "DELETE",
+            "/services/databaseServices/name/ctx031-it-retarget",
+            params={"hardDelete": "true", "recursive": "true"},
+            allow_404=True,
+        )
+
+    await cleanup()
+    try:
+        await engineer.create_source(ctx, body)
+        moved = {
+            **body["connection"],
+            "hostPort": "mock-mes.mock-sources.svc.cluster.local:3306",
+            "password": "*********",
+        }
+        try:
+            await engineer.update_source(ctx, body["name"], {**body, "connection": moved})
+            code = "accepted"
+        except ContextureError as exc:
+            code = exc.code
+        saved = await engineer.update_source(
+            ctx, body["name"], {**body, "connection": {**moved, "password": real_pw}}
+        )
+        return code, saved["connection"]["hostPort"]
+    finally:
+        await cleanup()
+
+
+def test_non_admin_retarget_requires_password() -> None:
+    with port_forward("svc/openmetadata", 8585) as url:
+        code, host = asyncio.run(_retarget(url))
+    assert code == "source.secret_required"
+    assert host == "mock-mes.mock-sources.svc.cluster.local:3306"
