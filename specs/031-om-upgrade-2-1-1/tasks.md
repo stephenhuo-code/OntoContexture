@@ -169,25 +169,25 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 **Independent Test**：quickstart 第 2–5 步。
 
-- [ ] T030 ⚠ [US1] 推送本分支，执行 `make cloud-images`，等待流水线产出 `openmetadata-server:2.1.1-ctx.1`、`openmetadata-ingestion-airflow:2.1.1-ctx.1`。
+- [X] T030 ⚠ [US1] 推送本分支，执行 `make cloud-images`，等待流水线产出 `openmetadata-server:2.1.1-ctx.1`、`openmetadata-ingestion-airflow:2.1.1-ctx.1`。
   - 流水线中的 SBOM、许可与漏洞扫描须通过。
   - Fuseki 用上游现成镜像，不经过本流水线：核实仓库现有的许可与漏洞扫描（`tools/license_check.py` 等）是否覆盖按 digest 锁定的官方镜像，参照 OpenSearch 的处理；未覆盖就补扫描步骤，并确认镜像内 Jena 与 OM 扩展为 Apache-2.0。
   - 构建失败（如 datamodel 生成、Oracle 依赖）时回到 T003、T004 修复。
   - 对应：FR-003。
-- [ ] T031 ⚠ [US1] `make cloud-start`，确认 2.0.3 环境就绪、冒烟测试通过。T006 的新断言在 2.0.3 上应失败（记录 Red）。
+- [X] T031 ⚠ [US1] `make cloud-start`，确认 2.0.3 环境就绪、冒烟测试通过。T006 的新断言在 2.0.3 上应失败（记录 Red）。
   - 执行 `make cloud-om-inventory ACTION=export OUT=before.json` 与 `make cloud-om-backup`，核对 `manifest.json`。
   - 对应：FR-005、quickstart 第 2 步。
-- [ ] T032 ⚠ [US1] 执行 `make cloud-deploy VERSION=git-<本分支提交前 12 位>` 升级。
+- [X] T032 ⚠ [US1] 执行 `make cloud-deploy VERSION=git-<本分支提交前 12 位>` 升级。
   - 观察 OM 的 `run-db-migrations` 初始化容器日志，确认 `GET /api/v1/system/version` 为 2.1.1；
   - 全部组件冒烟测试通过（含版本一致断言、新 Fuseki 镜像）；
   - 核对 `SECURITY_CONFIG_SOURCE=AUTO` 下 Keycloak 配置仍生效（R6）；
   - 记录迁移耗时。
   - 对应：FR-001、FR-012。
-- [ ] T033 ⚠ [US1] 执行 `make cloud-om-post-upgrade`：搜索索引与 RDF 重建、重新部署全部采集任务、触发一次采集、MCP 检查。
+- [X] T033 ⚠ [US1] 执行 `make cloud-om-post-upgrade`：搜索索引与 RDF 重建、重新部署全部采集任务、触发一次采集、MCP 检查。
   - 记录每步耗时；确认 RDF 状态不再是 REBUILDING；MCP 检查的结论如实记录（R12）。
   - 记录 lite 环境下 Fuseki 内存是否够用。
   - 对应：FR-006、FR-011。
-- [ ] T034 ⚠ [US1][US2] 导出 `after.json` 并与 `before.json` 比对，`missing`、`duplicated` 须为空。
+- [X] T034 ⚠ [US1][US2] 导出 `after.json` 并与 `before.json` 比对，`missing`、`duplicated` 须为空。
   - 专项核对：术语关系（`hasProperty` 的关系类型与方向）、entityReference 类自定义属性的值、Oracle 服务 scheme。
   - 执行 `make cloud-dev-metadata`，然后执行 `make cloud-test DIFF_BASE=main`（含 T019、T026 等 `-m cluster` 用例，以及 T028 的 Derived 写入行为核对）和 `make cloud-e2e`。全部通过，变更行覆盖率不低于 80%。
   - 对应：FR-004、FR-009、FR-010、SC-001、SC-002。
