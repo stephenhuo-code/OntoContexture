@@ -12,7 +12,10 @@ curl_in http://openmetadata:8585/api/v1/system/version | grep -q "\"version\":\"
 
 enabled=$(kubectl -n $NS exec deployment/openmetadata -c openmetadata -- sh -c 'echo "$PIPELINE_SERVICE_CLIENT_ENABLED"')
 [[ ${enabled//\"/} == true ]] || { echo "PIPELINE_SERVICE_CLIENT_ENABLED=$enabled"; exit 1; }
-# OM 的 AirflowRESTClient 使用的版本探测接口（AirflowRESTClient.java:148-172）；OM 镜像无 curl，用 JDK 自带工具不便，改用 bash /dev/tcp
+# OM 的 AirflowRESTClient 使用的版本探测接口（AirflowRESTClient.java:195-201）；OM 镜像无 curl，用 JDK 自带工具不便，改用 bash /dev/tcp。
+# 031：2.1.1 的 managed-apis 对 health-auth 要求认证（routes/health_auth.py requires_access_decorator），与 OM 一样用容器内
+# AIRFLOW_USERNAME / AIRFLOW_PASSWORD 做 Basic 认证；凭证只在容器内使用，不输出
 kubectl -n $NS exec deployment/openmetadata -c openmetadata -- bash -c \
-  'exec 3<>/dev/tcp/airflow-api-server/8080; printf "GET /pluginsv2/api/v2/openmetadata/health-auth HTTP/1.0\r\nHost: airflow-api-server\r\n\r\n" >&3; cat <&3' \
+  'a=$(printf "%s:%s" "$AIRFLOW_USERNAME" "$AIRFLOW_PASSWORD" | base64 -w0); exec 3<>/dev/tcp/airflow-api-server/8080
+   printf "GET /pluginsv2/api/v2/openmetadata/health-auth HTTP/1.0\r\nHost: airflow-api-server\r\nAuthorization: Basic %s\r\n\r\n" "$a" >&3; cat <&3' \
   | grep -q "\"status\": *\"healthy\", *\"version\": *\"$OM_VERSION" && echo "openmetadata → airflow（managed-apis $OM_VERSION）OK"
