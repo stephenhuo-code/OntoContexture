@@ -82,7 +82,7 @@ test_stop_suspends_only_active_cronjobs_and_marks_them() {
 
 test_start_resumes_only_cronjobs_suspended_by_stop() {
   printf 'cron-reindex true \nctx-nightly true true\n' > "$FAKE/cronjobs"
-  ctx_lc_resume >/dev/null
+  CTX_CLOUD_NAMESPACE=contexture ctx_lc_resume >/dev/null
   local c; c=$(stub_calls)
   assert_contains "$c" 'patch cronjob ctx-nightly --type merge -p {"spec":{"suspend":false}}'
   assert_contains "$c" "annotate -n contexture cronjob/ctx-nightly contexture.io/lifecycle-suspended-"
