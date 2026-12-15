@@ -147,7 +147,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 ## R11 织境调用 OM 的兼容性
 
 逐项核对了 `services/bff`、`packages/py-core`、`apps/web`、`contracts/`、`tools/` 中对 OM 接口、字段、枚举与行为的假设。
-不兼容或可能不兼容的四项：
+不兼容或可能不兼容的项（C1–C4 为升级前源码核对；C1b、C1c、C5–C7 为 2026-12-15 云端升级实测发现）：
 
 | # | 变化 | 证据 | 影响 | Decision |
 | --- | --- | --- | --- | --- |
@@ -157,8 +157,11 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 | C2 | **修改连接需重填密码**：调用者不是 admin 也不是 bot、连接目标（host、用户名、库等）变化、密码仍是掩码时，返回 400 | `S/secrets/masker/ConnectionSecretsGuard.java`（2.0.3 无此类） | 织境“编辑数据源”与“对已有数据源测试连接”允许以掩码保留密码（`contracts/openapi/bff.yaml` `ConnectionInput.password`） | 契约新增错误码（连接目标变化时须重新输入密码），BFF 映射 OM 的 400；契约测试、单测与 `om_fake` 先行；admin 与非 admin 各测一次 |
 | C3 | **表与 Schema 返回继承标签**：上级标签以 `labelType=Derived` 合并进本级 tags | `S/jdbi3/DatabaseSchemaRepository`、`TableRepository` `setInheritedFields` 新增 `inheritTags` | `om_sources.py` 的 governance 视图（`_merge_tags`、`_tag_fqns`、`split_tags`）会把继承标签当作本级；PATCH 时可能把继承标签写回本级 | 读取时区分 Derived；PATCH 前过滤 Derived；单测先行，集群上核对【OM 对写入 Derived 的处理未核实】 |
 | C4 | `query_filter` 不合法时由静默忽略改为 400 | `QueryFilterShape.requireQueryDsl` | BFF 自己构造 DSL，风险低 | 更新 `om_search.py:4` 注释；补单测确认现有 DSL 通过 |
+| C5 | **managed-apis 部署采集任务时在 api-server 进程内解析 DAG**（2026-12-15 云端集成测试实测：新建数据源时部署失败 `Failed to deploy pipeline ... due to [null]`，api-server `OOMKilled`） | `openmetadata-airflow-apis/.../operations/deploy.py:141-203`（`DagBag.process_file`，Airflow 3 下再同步等待 DAG 注册最多 60 秒） | api-server 空闲约 530 MiB，部署一次即超过原 1Gi 上限；重启期间 OM 部署 / 触发报 ConnectException | api-server 内存 requests 1Gi、limits 3Gi（放宽到 2Gi 时连续部署峰值约 2 GiB，含页缓存） |
+| C6 | `/search/entityTypeCounts` 的聚合名由 `sterms#entityType` 改为 `entityType`（2026-12-15 实测；`/search/query` 仍带 `sterms#` 前缀） | 云端实测 | BFF 自 006 起两种键名都接受（`om_search.py:492`），`tools/om_inventory.py` 同样；只有夹具与一条直连 OM 的集群用例写死旧键名 | 夹具按 2.1.1 返回 `entityType`；集群用例两种键名都接受 |
+| C7 | 搜索结果窗口超限（from + size > 10000）由 500 改为 400（2026-12-15 实测，消息同为 Result window is too large） | 云端实测 | BFF 先行返回 `search.window_exceeded`（422），不受影响 | 更新 006 的实测用例 |
 
-兼容项（两版一致或只有新增）：dataAsset 下 24 类实体（`indexMapping.json`）、搜索与聚合参数、`entityTypeCounts` 返回结构、
+兼容项（两版一致或只有新增）：dataAsset 下 24 类实体（`indexMapping.json`）、搜索与聚合参数、`entityTypeCounts` 的计数（聚合名变化见 C6）、
 采集任务全部接口与 `pipelineState` 枚举、5 类连接器的连接 schema 与测试连接步骤、32 个实体接口路径与字段、血缘、
 `ontology.py` 用到的术语接口参数、`jwtPrincipalClaims`（已标过时但仍可用）。只需改版本注释：`contracts/openapi/bff.yaml:1306`、
 `apps/web/src/features/sources/format.ts:213`、`om_sources.py:173,983`。
