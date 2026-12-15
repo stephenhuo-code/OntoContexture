@@ -99,7 +99,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 - [X] T015 实现 `tools/om_mcp_check.py`，先以测试用户经令牌交换得到的令牌连接 OM 的 `/mcp`，被拒时按 T014 用 PAT 重试。两种都失败时 FR-011 判为未满足，写入 acceptance.md 交负责人决定，不改 OM。完成判定：T014 通过。
 - [X] T016 [P] 写 `tools/cloud/tests/test_om_backup.sh`（Red）：
   - `backup`：在 `pg` 主实例 Pod 内对 `openmetadata`、`airflow` 两库执行 `pg_dump -Fc`，输出到 `$CTX_OM_BACKUP_DIR/<时间戳>/`（目录权限 700，文件 600），并生成 `manifest.json`（版本、镜像、Chart、大小、SHA-256）；
-  - `restore`：要求输入 yes；只做两件事：把 OM 与 Airflow 缩到 0，再执行 `pg_restore --clean`。切回 2.0.3 与重建不在脚本内（见 T035、quickstart 第 5 步）；
+  - `restore`：要求输入 yes；只做两件事：把 OM 与 Airflow 缩到 0，重建 public schema 后执行 `pg_restore`（T035 实测改，原为 `pg_restore --clean`）。切回 2.0.3 与重建不在脚本内（见 T035、quickstart 第 5 步）；
   - 不输出凭证；
   - 用现有 `tools/cloud/tests/lib.sh` 的 kubectl 桩。
   - 对应：FR-005、data-model §3、R8。
