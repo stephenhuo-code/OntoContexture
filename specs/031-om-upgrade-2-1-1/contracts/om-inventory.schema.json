@@ -16,7 +16,7 @@
         "glossaries", "glossaryTerms", "customProperties",
         "classifications", "tags",
         "users", "teams", "roles", "policies", "bots",
-        "domains", "ingestionPipelines"
+        "domains", "ingestionPipelines", "searchCounts"
       ],
       "patternProperties": {
         "^[a-zA-Z]+$": {

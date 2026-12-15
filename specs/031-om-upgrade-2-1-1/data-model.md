@@ -37,11 +37,13 @@
 | `users` / `teams` / `roles` / `policies` / `bots` | 同名接口 | 用户的角色与团队 |
 | `domains` | `/v1/domains` | — |
 | `ingestionPipelines` | `/v1/services/ingestionPipelines` | `pipelineType`、所属服务、调度 |
+| `searchCounts` | `GET /v1/search/entityTypeCounts?index=dataAsset&q=*`，再加 `glossary_term`、`tag` 等织境页面用到的索引 | 每条 `fqn` 为实体类型（如 `table`），`attrs.count` 为索引中的数量（FR-006） |
 
 **比对规则**（spec FR-004、research R10）：
 - 升级前已有的条目：按 `fqn` 匹配，不得缺失、不得重复；关键属性须一致，下列已知迁移改写除外，且须在报告中列出：
   术语关系补上关系类型标识、`entityReference` 类自定义属性改存独立表（值须一致）、Oracle 服务 scheme 改为 `oracle+oracledb`。
 - 升级后新增的条目：只允许来自 OM 2.1.1 种子数据，报告逐项列出并标明来源类别。
+- `searchCounts`：同一实体类型的数量须与升级前一致；不一致时计入 `changed` 并使比对失败，除非差额等于该类型在 `added` 中的种子数据条数。
 - 输出：`missing`、`duplicated`、`changed`、`added` 四类差异；`missing`、`duplicated` 非空或 `changed` 中有未登记的改写时，比对失败（退出码非 0）。
 
 ## 3. 数据库备份（文件，存在开发机集群外，不进仓库）

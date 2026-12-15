@@ -53,12 +53,16 @@ make cloud-e2e                    # 004、005、006 端到端
 预期：比对报告 `missing`、`duplicated` 为空，`changed` 只含已登记的迁移改写，`added` 全部标明来自种子数据；测试全部通过。
 
 负责人抽查（SC-007）：按 `specs/005-source-metadata-ingestion/quickstart.md`、`specs/006-asset-search-summary/quickstart.md` 的验收步骤操作，
-另外以非管理员测试用户修改一个数据源的主机端口而不重填密码，看到“须重新输入密码”的提示。
+另外以非管理员测试用户修改一个数据源的主机端口而不重填密码，看到“连接信息已变化，请重新输入密码”的提示，且密码框获得焦点。
 
 ## 5. ⚠ 回滚演练（SC-003）
 
 ```bash
-make cloud-om-restore BACKUP=<时间戳>     # 输入 yes；OM、Airflow 缩到 0 → 恢复两库 → 切回 2.0.3 Chart 与镜像 → 重建索引与 RDF → 重新部署采集任务
+make cloud-om-restore BACKUP=<时间戳>     # 输入 yes；只做：OM、Airflow 缩到 0 → pg_restore 恢复两库
+git worktree add ../ctx-rollback-203 main # main 上是 2.0.3 的部署配置（含旧 Fuseki），只用于回滚，不提交
+make -C ../ctx-rollback-203 cloud-deploy  # 切回 2.0.3 的 Chart 与镜像，沿用稳定版本
+make cloud-om-post-upgrade                # 在 2.0.3 上重建搜索索引与 RDF、重新部署采集任务（如 2.0.3 无法接管 2.1 的索引，先删索引再重建）
+git worktree remove ../ctx-rollback-203
 make cloud-om-inventory ACTION=export OUT=rollback.json
 make cloud-om-inventory ACTION=compare BEFORE=before.json AFTER=rollback.json
 ```
