@@ -178,7 +178,11 @@ async def _retarget(om_url: str) -> tuple[str, str]:
         OmClient(om_url=om_url, exchanger=UserExchanger("engineer1")), poll_interval=2
     )
     admin = SourcesService(OmClient(om_url=om_url, exchanger=AdminExchanger()), poll_interval=2)
-    body = {**_sources()[0], "name": "ctx031-it-retarget", "displayName": "ctx031-it-retarget"}
+    body: dict[str, Any] = {
+        **_sources()[0],
+        "name": "ctx031-it-retarget",
+        "displayName": "ctx031-it-retarget",
+    }
     real_pw = body["connection"]["password"]
 
     async def cleanup() -> None:
