@@ -83,6 +83,10 @@ cloud_assertions() {
     report "Airflow 采集任务 Pod 未设置资源（512Mi / 1536Mi）"
   awk '/^# Source: airflow\/templates\/api-server\/api-server-networkpolicy/{f=1} /^---$/{f=0}
     f && /envoy-gateway-system/{found=1} END{exit !found}' "$file" || report "Airflow api-server 网络策略未放行入口代理"
+  # 031 T036 实测：useHelmHooks=false 时建用户与迁移两个 Job 并行，空库上建用户先于建表失败，又被 `|| true` 吞掉，
+  # OM 无法认证 Airflow。建用户须先等迁移完成
+  awk '/^# Source: airflow\/templates\/jobs\/create-user-job/{f=1} /^---$/{f=0}
+    f && /airflow db check-migrations/{found=1} END{exit !found}' "$file" || report "Airflow 建用户任务未等待数据库迁移"
   [[ $failed == 0 ]] && printf '  ✔ cloud 渲染结构断言通过\n'
   [[ $before == 0 ]] || failed=1
 }
