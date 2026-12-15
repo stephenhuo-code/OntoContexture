@@ -210,7 +210,7 @@ export const INHERITABLE: Record<CatalogEntityType, string[]> = {
 };
 
 /**
- * 采集范围逐层说明（按 OM 2.0.3 连接器核实：MySQL / Doris / Oracle 的数据库层取默认名 default，
+ * 采集范围逐层说明（按 OM 2.0.3 连接器核实，031 按 2.1.1 复核未变：MySQL / Doris / Oracle 的数据库层取默认名 default，
  * 见 common_db_source.get_database_names；PostgreSQL / SQL Server 为连接时填写的数据库）。
  * 匹配方式为 OM filters._filter 的 re.match + IGNORECASE。
  */

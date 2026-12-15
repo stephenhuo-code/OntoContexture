@@ -172,7 +172,8 @@ def redact(text: str) -> str:
 
 def _step_message(step: dict[str, Any]) -> str | None:
     """测试连接步骤说明：OM 的 message 优先；为空时用 diagnosis（标题：处理建议），
-    再用 errorLog 首行。OM 2.0.3 实测可选步骤失败时 message 为 null（2026-11-08）。均脱敏。"""
+    再用 errorLog 首行。OM 2.0.3 实测可选步骤失败时 message 为 null（2026-11-08；
+    2.1.1 是否仍为 null 未单独复测，回退对两种情况都适用）。均脱敏。"""
     if step.get("message"):
         return redact(str(step["message"]))
     diagnosis = step.get("diagnosis") or {}
@@ -1017,8 +1018,9 @@ def _ref(r: dict[str, Any]) -> dict[str, Any]:
 
 
 # 继承规则（OM 2.0.3 DatabaseRepository / DatabaseSchemaRepository /
-# TableRepository.setInheritedFields）：
-# 域 服务 → 库 → Schema → 表；负责人与保留周期 库 → Schema → 表（数据库不继承服务负责人）
+# TableRepository.setInheritedFields；031 按 2.1.1 复核未变）：
+# 域 服务 → 库 → Schema → 表；负责人与保留周期 库 → Schema → 表（数据库不继承服务负责人）。
+# 2.1 起标签也逐级继承（Derived），本级视图不取（见 _derived）
 _UP_TO_SERVICE = ("databaseService", "database", "databaseSchema")
 _UP_TO_DATABASE = ("database", "databaseSchema")
 INHERIT: dict[str, dict[str, tuple[str, ...]]] = {
