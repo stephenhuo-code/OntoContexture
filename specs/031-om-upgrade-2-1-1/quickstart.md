@@ -32,6 +32,7 @@ make cloud-om-backup                                    # openmetadata、airflow
 ## 3. ⚠ 升级
 
 ```bash
+make cloud-om-fuseki-reset        # 输入 yes；两版 Fuseki 的数据布局不同，RDF 为派生数据，下一步后重建
 make cloud-deploy VERSION=git-<本分支提交前 12 位>
 make cloud-om-post-upgrade        # 搜索索引全量重建 → RDF 重建 → 重新部署全部采集任务 → 触发一个采集任务 → MCP 检查
 ```
@@ -59,8 +60,9 @@ make cloud-e2e                    # 004、005、006 端到端
 
 ```bash
 make cloud-om-restore DIR=<备份目录> # 输入 yes；只做：OM、Airflow 缩到 0 → pg_restore 恢复两库
+make cloud-om-fuseki-reset                # 输入 yes；旧 Fuseki 不能沿用 2.1 的数据卷
 git worktree add ../ctx-rollback-203 main # main 上是 2.0.3 的部署配置（含旧 Fuseki），只用于回滚，不提交
-make -C ../ctx-rollback-203 cloud-deploy  # 切回 2.0.3 的 Chart 与镜像，沿用稳定版本
+CTX_CLOUD_ENV_FILE=$PWD/.env.cloud make -C ../ctx-rollback-203 cloud-deploy  # .env.cloud 不入库，工作树中没有；切回 2.0.3 的 Chart 与镜像
 make cloud-om-post-upgrade                # 在 2.0.3 上重建搜索索引与 RDF、重新部署采集任务（如 2.0.3 无法接管 2.1 的索引，先删索引再重建）
 git worktree remove ../ctx-rollback-203
 make cloud-om-inventory ACTION=export OUT=rollback.json
