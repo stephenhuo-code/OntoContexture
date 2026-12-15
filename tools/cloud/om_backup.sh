@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# 031：OM 升级前备份、回滚时恢复 OpenMetadata 与 Airflow 的元数据库（FR-005、FR-007，data-model §3）。
+#   backup：在 CNPG 集群 pg 的主实例内对 openmetadata、airflow 两库执行 pg_dump -Fc，写到集群外的开发机
+#           $CTX_OM_BACKUP_DIR/<时间戳>/（目录 700、文件 600），并生成 manifest.json（版本、镜像、Chart、大小、SHA-256）。
+#   restore <目录>：须确认；校验 SHA-256 后把 OM 与 Airflow 缩到 0，再 pg_restore --clean。
+#           切回 2.0.3 配置与升级后重建不在本脚本内（quickstart 第 5 步）。
+# 数据库连接走 Pod 内本地套接字（postgres 用户），不读取、不输出任何凭证。
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source "$HERE/common.sh"
+
+CTX_OM_DATABASES=(openmetadata airflow)
+
+ctx_om_pg_primary() {
+  local pod
+  pod=$(ctx_kubectl get pod -l cnpg.io/cluster=pg,cnpg.io/instanceRole=primary -o name)
+  [[ -n $pod ]] || ctx_die "$CTX_EXIT_FAILED" "找不到 CNPG 集群 pg 的主实例 Pod"
+  printf '%s' "${pod#pod/}"
+}
+
+ctx_om_backup() {
+  local root=${CTX_OM_BACKUP_DIR:-$HOME/.cache/contexture/om-backups}
+  local ts dir pod db image chart files=()
+  ts=$(date -u +%Y%m%dT%H%M%SZ)
+  dir=$root/$ts
+  mkdir -p "$root"
+  (umask 077; mkdir "$dir")
+  chmod 700 "$dir"
+  pod=$(ctx_om_pg_primary)
+  for db in "${CTX_OM_DATABASES[@]}"; do
+    ctx_log "备份数据库 $db（$pod）"
+    (umask 077; ctx_kubectl exec -i "$pod" -c postgres -- pg_dump -Fc -d "$db" > "$dir/$db.dump") ||
+      ctx_die "$CTX_EXIT_FAILED" "pg_dump $db 失败"
+    chmod 600 "$dir/$db.dump"
+    files+=("$(jq -cn --arg db "$db" --arg file "$db.dump" --argjson size "$(stat -c %s "$dir/$db.dump")" \
+      --arg sha "$(sha256sum "$dir/$db.dump" | cut -d' ' -f1)" '{database: $db, file: $file, size: $size, sha256: $sha}')")
+  done
+  image=$(ctx_kubectl get deploy openmetadata -o jsonpath='{.spec.template.spec.containers[0].image}')
+  chart=$(ctx_kubectl get deploy openmetadata -o 'jsonpath={.metadata.labels.helm\.sh/chart}')
+  (umask 077; printf '%s\n' "${files[@]}" | jq -s --arg ts "$ts" --arg image "$image" --arg tag "${image##*:}" \
+    --arg chart "$chart" --arg ns "$CTX_CLOUD_NAMESPACE" \
+    '{taken_at: $ts, namespace: $ns, om_image: $image, om_image_tag: $tag, om_chart: $chart, files: .}' > "$dir/manifest.json")
+  chmod 600 "$dir/manifest.json"
+  ctx_log "备份完成：$dir"
+  printf '  OM 镜像 %s，Chart %s\n' "${image##*:}" "$chart"
+}
+
+ctx_om_restore() {
+  local dir=$1 pod db expected actual
+  [[ -f $dir/manifest.json ]] || ctx_die "$CTX_EXIT_CONFIG" "$dir 中没有 manifest.json"
+  for db in "${CTX_OM_DATABASES[@]}"; do
+    expected=$(jq -r --arg db "$db" '.files[] | select(.database == $db) | .sha256' "$dir/manifest.json")
+    actual=$(sha256sum "$dir/$db.dump" 2>/dev/null | cut -d' ' -f1)
+    [[ -n $expected && $expected == "$actual" ]] || ctx_die "$CTX_EXIT_FAILED" "$db.dump 的 SHA-256 校验不通过，拒绝恢复"
+  done
+  ctx_confirm "将停止 OpenMetadata 与 Airflow，并用 $dir 中的备份（OM $(jq -r .om_image_tag "$dir/manifest.json")）覆盖数据库 ${CTX_OM_DATABASES[*]}。"
+  ctx_log "停止 OpenMetadata 与 Airflow"
+  ctx_kubectl scale deploy openmetadata --replicas=0
+  ctx_kubectl scale deploy,sts -l release=airflow --replicas=0
+  ctx_kubectl wait --for=delete pod -l app.kubernetes.io/name=openmetadata --timeout=300s || true
+  ctx_kubectl wait --for=delete pod -l release=airflow --timeout=300s || true
+  pod=$(ctx_om_pg_primary)
+  for db in "${CTX_OM_DATABASES[@]}"; do
+    ctx_log "恢复数据库 $db"
+    ctx_kubectl exec -i "$pod" -c postgres -- pg_restore --clean --if-exists -d "$db" < "$dir/$db.dump" ||
+      ctx_die "$CTX_EXIT_FAILED" "pg_restore $db 失败"
+  done
+  ctx_log "恢复完成。下一步：在 2.0.3 的工作树执行 make cloud-deploy，再执行 make cloud-om-post-upgrade（quickstart 第 5 步）"
+}
+
+ctx_om_backup_main() {
+  local action=${1:-}
+  case $action in
+    backup) ctx_load_config; ctx_om_backup ;;
+    restore)
+      [[ -n ${2:-} ]] || ctx_die "$CTX_EXIT_CONFIG" "用法：tools/cloud/om_backup.sh restore <备份目录>"
+      ctx_load_config; ctx_om_restore "$2" ;;
+    *) ctx_die "$CTX_EXIT_CONFIG" "用法：tools/cloud/om_backup.sh <backup|restore <备份目录>>" ;;
+  esac
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  set -euo pipefail
+  ctx_om_backup_main "$@"
+fi

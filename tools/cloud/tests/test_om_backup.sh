@@ -10,15 +10,15 @@ ctx_kubectl() {
     *"pg_dump"*"-d openmetadata"*) printf 'OMDUMP' ;;
     *"pg_dump"*"-d airflow"*) printf 'AFDUMP' ;;
     *"pg_restore"*) cat >/dev/null ;;
-    "get deploy openmetadata -o jsonpath="*) echo "registry/contexture/openmetadata-server:2.0.3-ctx.2" ;;
     "get deploy openmetadata -o jsonpath={.metadata.labels.helm\.sh/chart}") echo "openmetadata-2.0.3" ;;
+    "get deploy openmetadata -o jsonpath="*) echo "registry/contexture/openmetadata-server:2.0.3-ctx.2" ;;
   esac
 }
 
 backup_dir() { find "$CTX_OM_BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d | head -1; }
 
 test_backup_dumps_both_databases_with_private_permissions() {
-  CTX_OM_BACKUP_DIR=$(tmpdir)/b ctx_om_backup_main backup >/dev/null
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
   local d; d=$(backup_dir)
   assert_eq "700" "$(stat -c %a "$d")" "备份目录权限"
   assert_eq "OMDUMP" "$(cat "$d/openmetadata.dump")"
@@ -31,7 +31,7 @@ test_backup_dumps_both_databases_with_private_permissions() {
 }
 
 test_backup_manifest_records_versions_sizes_and_checksums() {
-  CTX_OM_BACKUP_DIR=$(tmpdir)/b ctx_om_backup_main backup >/dev/null
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
   local d m; d=$(backup_dir); m=$(cat "$d/manifest.json")
   assert_eq "2.0.3-ctx.2" "$(jq -r .om_image_tag <<< "$m")"
   assert_eq "openmetadata-2.0.3" "$(jq -r .om_chart <<< "$m")"
@@ -47,7 +47,7 @@ test_backup_output_has_no_credentials() {
 }
 
 test_restore_requires_confirmation_and_changes_nothing_without_it() {
-  CTX_OM_BACKUP_DIR=$(tmpdir)/b ctx_om_backup_main backup >/dev/null
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
   local d; d=$(backup_dir); : > "$STUB_LOG"
   CONFIRM= assert_status 3 ctx_om_backup_main restore "$d"
   assert_not_contains "$(stub_calls)" "scale"
@@ -55,7 +55,7 @@ test_restore_requires_confirmation_and_changes_nothing_without_it() {
 }
 
 test_restore_scales_down_then_restores_both_databases() {
-  CTX_OM_BACKUP_DIR=$(tmpdir)/b ctx_om_backup_main backup >/dev/null
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
   local d; d=$(backup_dir); : > "$STUB_LOG"
   CONFIRM=yes ctx_om_backup_main restore "$d" >/dev/null
   local c; c=$(stub_calls)
@@ -69,7 +69,7 @@ test_restore_scales_down_then_restores_both_databases() {
 }
 
 test_restore_rejects_tampered_backup() {
-  CTX_OM_BACKUP_DIR=$(tmpdir)/b ctx_om_backup_main backup >/dev/null
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
   local d; d=$(backup_dir); printf 'X' >> "$d/airflow.dump"; : > "$STUB_LOG"
   CONFIRM=yes assert_status 1 ctx_om_backup_main restore "$d"
   assert_contains "$OUTPUT" "校验"
