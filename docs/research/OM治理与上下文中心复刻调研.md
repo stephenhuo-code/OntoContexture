@@ -4,7 +4,10 @@
 `openmetadata-spec`、`openmetadata-ui`（含 Playwright e2e）、`conf`、`bootstrap`。只读源码，未运行 OM 实例。
 上一份总体调研见 [OpenMetadata能力调研.md](OpenMetadata能力调研.md)。
 
-**版本说明**：负责人已决定先把 OM 升级到 2.1.1 再复刻（第 6.1 节）。升级完成并按 2.1.1 核对前，第 1–5 节的结论以 2.0.3 为准。
+**版本说明**：负责人已决定先把 OM 升级到 2.1.1 再复刻（第 6.1 节）。第 1–5 节原依据 2.0.3 写成，已于 2026-12-15 按 tag
+`2.1.1-release`（commit `69b4f421`）以第 6.1 节差异表为清单逐项核对：核对结论以“【2.1.1 核对】”加注在原文对应位置；
+事实有实质变化的句子已改为 2.1.1 的事实，2.0.3 的旧事实保留为历史记录。未加注的行号仍是 2.0.3 的；未加注的细节没有逐行复核，
+引用前按 2.1.1 再核一次。
 
 **用途**：负责人计划在织境 Web 中复刻 OM 的“治理（Govern）”“本体浏览器”“上下文中心（Context Center）”三块界面：
 织境用 React 自写页面，经 BFF 调 OM 的 Apache 2.0 REST 接口。本文是后续原型与 spec 的出处依据（AGENTS.md
@@ -29,24 +32,47 @@ UI rest 函数中的 URL 不含 `/api/v1` 前缀（APIClient 基址）；下文�
 
 ## 1. 结论摘要
 
-1. **菜单结构**（`ui/src/constants/LeftSidebar.constants.ts:172-265`）：治理 = 术语库、本体浏览器、分类、指标、
-   列批量操作（`isBeta: true`，:212）、工作流；上下文中心 = 概览、文章、文件（Documents）、记忆、归档。
+1. **菜单结构**（2.1.1：`ui/src/constants/LeftSidebar.constants.ts:177-276`）：治理 = 术语库、本体浏览器、分类、指标、
+   列批量操作、工作流；上下文中心 = 概览、**AI Context**、文章、文件（Documents）、记忆、归档。
+   【2.1.1 核对】治理菜单的 6 项与顺序未变，列批量操作不再带 `isBeta` 标记（2.0.3 为 :212）；上下文中心在概览之后新增
+   “AI Context”（`ROUTES.CONTEXT_CENTER_AI_CONTEXT` = `/context-center/ai-context`），内容是按 Persona 配置的 AI 上下文，
+   接口为 `GET/PUT /v1/personas/{id}/aiContext` 及其 rules、document 子路径，除读取配置（VIEW_BASIC）外均为 authorizeAdmin
+   （`ui/src/constants/LeftSidebar.constants.ts:240-246`、`ui/src/constants/constants.ts:179-180`、`svc/resources/teams/PersonaResource.java:307-341,358-508` @2.1.1）。
+   另有不在菜单中的新路由 `/governance/sparql`（SPARQL Playground，`ui/src/components/AppRouter/AuthenticatedAppRouter.tsx:385-388` @2.1.1）。
 2. **三块的后端都是 Apache REST，可经 BFF 复用**；但多处页面能力由前端拼装：上下文中心“概览”**没有专门接口**，
    是 5 个列表接口并发聚合；“归档”**没有专门接口或字段**，是文件的“软删除 + `include=deleted` 列表 + `PUT /restore`
    + `hardDelete=true`”组合，且 2.0.3 只覆盖文件（见 §4.6）。
+   【2.1.1 核对】未变：概览仍并发调用 5 个列表接口、没有专门接口；归档页仍只列文件
+   （`ui/src/pages/ContextCenterPage/ContextCenterDashboardPage/ContextCenterDashboardPage.tsx:191-282`、`.../ContextCenterArchivePage/ContextCenterArchivePage.tsx:122,185,218` @2.1.1）。
 3. **开源 UI 主动收窄了能力**，复刻时不能把“UI 里看到的”当作底座全部能力，也不能把“后端有接口”当作产品要求：
    - 工作流：`ui/src/utils/WorkflowClassBase.ts:26-37` 关闭新建、删除、改图结构、节点面板，开源 UI 只能调整起始节点的过滤、调度和批大小，查看执行历史，立即运行；后端 CRUD 完整。
    - 分类：自动分类配置、识别器反馈、评审人组件在开源 UI 中为空实现（`ui/src/utils/TagClassBase.ts:257-290`）。
    - 术语库与分类：删除都是**硬删除**，所以界面上没有恢复操作。上下文中心的文章、记忆、文件夹删除是软删除，但界面也没有恢复入口。
-4. **RDF**：`/v1/rdf` 下 `RdfResource` 的 14 个端点全部 `authorizeAdmin`；`/v1/rdf/reindex/failures` 也仅限管理员；
-   **例外**是 `/v1/rdf/sql/query`、`/translate`（`RdfSqlResource`），没有任何授权调用，任何已登录用户都可调用。
-   本体浏览器全局页**不依赖 RDF**，始终从 `/glossaries`、`/glossaryTerms`、`/metrics` 构图。
+   - 【2.1.1 核对】三条都未变：工作流能力开关取值不变，移到 `getCapabilities()`（`ui/src/utils/WorkflowClassBase.ts:53-64` @2.1.1），另新增工作流页扩展点
+     （:66-90）；分类扩展点仍为空实现（`ui/src/utils/TagClassBase.ts:259-289` @2.1.1）；分类、标签删除仍固定 `hardDelete=true`（`ui/src/rest/tagAPI.ts:109-111,167-173` @2.1.1），
+     `restoreKnowledgePage` 仍无组件引用。
+4. **RDF**（2.1.1）：`/v1/rdf` 下 `RdfResource` 有 41 个端点，绝大多数 `authorizeAdmin`；不是仅管理员的有：`GET /status`
+   （任何已登录用户）、`GET /ontology`（OM 规范本体文档）、`GET/PUT /queries/saved`（本人保存的查询）、`GET /entity/{type}/{id}`
+   （按该实体 VIEW_ALL 策略授权）、`POST /sparql/agent`（按 `EXECUTE_SPARQL_QUERY` 策略授权）。`/v1/rdf/sql/query`、`/translate`
+   已改为 authorizeAdmin。本体浏览器三种范围都**不依赖 RDF**，从数据库构图。
+   【2.1.1 核对】已变。2.0.3 的事实（历史）：`RdfResource` 14 个端点全部 authorizeAdmin，`RdfSqlResource` 两个端点没有授权调用、任何已登录用户可调；
+   术语库 / 术语范围在 RDF 开启时先走 `/rdf/glossary/graph`。出处：`svc/resources/rdf/RdfResource.java:336-348,920-954,974-1004,1163-1195,1331-1405`、
+   `svc/resources/rdf/RdfSqlResource.java:87,128`、`svc/resources/rdf/RdfReindexResource.java`（仅改 import）、
+   `ui/src/components/OntologyExplorer/hooks/useOntologyExplorer.ts:884-900,1005-1016` @2.1.1。
 5. **需配置项**：文件上传/下载需对象存储（`objectStorage.enabled` 默认 false，未配置返回 503）；RDF 需 Fuseki/QLever
    且默认关闭；语义检索需 `semanticSearchEnabled` 与嵌入模型（上下文中心 UI 未使用）；工作流依赖内嵌 Flowable 7.2.0。
    OM UI 对这些都**没有“需配置”专门状态**，只有错误提示或隐藏入口。
+   【2.1.1 核对】对象存储默认值未变（`conf/openmetadata.yaml:400-426` @2.1.1）；Flowable 仍为 7.2.0（`openmetadata-service/pom.xml:959-961` @2.1.1）；
+   RDF 配置移到 `conf/openmetadata.yaml:953-997` 并新增项（见 §3.2 依赖）；**新增**记忆抽取依赖 `llmConfiguration`（`LLM_ENABLED`、
+   `LLM_MEMORY_EXTRACTION_ENABLED` 默认 false，`conf/openmetadata.yaml:672-681` @2.1.1），可用性由 `GET /v1/contextCenter/memories/extractionAvailability` 返回。
 6. **2.0.3 未实现的能力**：文件只做纯文本抽取（Tika，图片需 tesseract）；`ExtractingContext` 状态、`pillsCreated`、
    记忆来源 `FileExtraction`/`PageExtraction`、文章 `processingStatus`、记忆 `machineRepresentation`/`memoryStats` 在 schema 中有定义，但服务端没有写入它们的代码；
    `DriveSync/Confluence/Notion` 文件来源无实现；`/context-center/integrations` 只有路由常量，没有对应页面。
+   【2.1.1 核对】已变：2.1.1 实现了基于 LLM 的记忆抽取——文件走 `Analyzing → ExtractingContext → Processed`、写 `pillsCreated`，
+   文章写 `processingStatus`，抽出的记忆来源为 `FileExtraction` / `PageExtraction`，需配置 LLM 才可用（`svc/context/center/ContextFileProcessingService.java:47,121,227`、
+   `FileContextProcessingEngine.java`、`PageContextProcessingEngine.java:40,154-160` @2.1.1）。仍未实现：`memoryStats` 无写入代码；`machineRepresentation`
+   只在复制与映射中出现（`svc/context/center/MemoryCopy.java`、`svc/resources/context/ContextMemoryMapper.java`），生成逻辑【未核实】；DriveSync / Confluence / Notion 来源无实现。
+   `/context-center/integrations` 仍无页面，2.1.1 的 ContextCenterRouter 增加了兜底路由，访问时跳转 NOT_FOUND（`ContextCenterRouter.tsx:148` @2.1.1）。
 
 ## 2. 总入口与路由
 
@@ -59,6 +85,14 @@ UI rest 函数中的 URL 不含 `/api/v1` 前缀（APIClient 基址）；下文�
 | 列批量操作 | `/column-bulk-operations`（另挂于 `/settings/column-bulk-operations`） | `pages/ColumnBulkOperations/ColumnBulkOperations.component.tsx` | `AuthenticatedAppRouter.tsx:814-817`；`SettingsRouter.tsx:904-911` |
 | 工作流 | `/workflows`、`/workflows/:fqn/:tab` | `pages/WorkflowDefinitions/WorkflowsPage`、`WorkflowBuilder` | `AuthenticatedAppRouter.tsx:386-401`（均包 `AdminProtectedRoute`） |
 | 上下文中心 | `/context-center/*`（`/` 重定向到 overview） | `components/AppRouter/ContextCenterRouter/ContextCenterRouter.tsx` | `AuthenticatedAppRouter.tsx:829-831`；`ContextCenterRouter.tsx:73-116`；常量 `constants.ts:157-169` |
+
+【2.1.1 核对】（出处均 @2.1.1，`AuthenticatedAppRouter.tsx` 简称 AAR）
+- 术语库、分类、列批量、上下文中心的挂载方式未变（AAR:784-789,797-800,812-815）；上下文中心新增 `ai-context`、`ai-context/:fqn` 两条路由和兜底 NOT_FOUND
+  （`ContextCenterRouter.tsx:130-148`，常量 `constants.ts:167-181`）。
+- 本体浏览器路由未变、仍不包 AdminProtectedRoute（AAR:389-392），页面文件移到 `pages/governance/ontology/OntologyExplorerPage/OntologyExplorerPage.tsx`。
+- 工作流两条路由仍包 AdminProtectedRoute 且不传 hasPermission（AAR:393-408）。
+- **指标已变**：`/metrics/add-metric` 路由与 `AddMetricPage` 已删除，只剩 `/metrics`（AAR:796）；新建改为列表页内的抽屉
+  （`components/Metric/AddMetric/useMetricCreateDrawer.tsx`，表单字段来自 Intake Form：`useMetricIntakeForm.ts:17-24`）。详见 §3.4。
 
 **通用授权机制**：Glossary、Tag、Classification、Metric、WorkflowDefinition、Page、ContextFile、Folder、ContextMemory
 等资源都继承 `svc/resources/EntityResource.java`，CRUD 通过 `authorizer.authorize(..., OperationContext, ResourceContext)` 做策略授权：删除需要 `DELETE`（:768,792），恢复需要 `EDIT_ALL`（:872-887）。
@@ -78,6 +112,8 @@ PERMISSION 占位；不传 `hasPermission` 时只允许管理员进入。
 `/glossary/<FQN>` 按 FQN 段数区分，1 段是术语库，多段是术语（`GlossaryPage.component.tsx:128-134,250-252`）。CSV 导入走通用
 `/bulk/import/:entityType/:fqn`（`EntityImportRouter.tsx:47,80`）。关系类型管理在“设置 › 治理 › glossary-term-relations”
 （`SettingsRouter.tsx:938-947`，仅管理员）。
+【2.1.1 核对】设置页入口仍在（`SettingsRouter.tsx:169-173,1081-1086` @2.1.1），但页面改为读写关系类型实体
+`/v1/relationshipTypes`（`ui/src/pages/GlossaryTermRelationSettings/GlossaryTermRelationSettings.tsx:39-45,65,220,268` @2.1.1），见下方“关系类型”行。
 
 **页面结构**
 
@@ -103,6 +139,20 @@ PERMISSION 占位；不传 `hasPermission` 时只允许管理员进入。
 | 创建体 `spec/api/data/createGlossary.json`、`createGlossaryTerm.json` | 术语库：name*、description*；术语：glossary*（FQN）、name*、description*、parent（FQN）、relatedTerms（FQN[]）、synonyms、references、conceptMappings、reviewers、owners、tags、style、iri 等 |
 | 关系类型 `spec/configuration/glossaryTermRelationSettings.json` | relationTypes[]：name*、displayName*、category*（hierarchical/associative/equivalence）、description、inverseRelation、rdfPredicate、domain[]、range[]、cardinality（ONE_TO_ONE/ONE_TO_MANY/MANY_TO_ONE/MANY_TO_MANY/CUSTOM）、sourceMax、targetMax、isSymmetric、isTransitive、isFunctional、isInverseFunctional、isReflexive、isIrreflexive、isAsymmetric、isCrossGlossaryAllowed（默认 true）、isSystemDefined、color |
 | 默认关系类型 | relatedTo、synonym、antonym、broader、narrower、partOf、hasPart、calculatedFrom、usedToCalculate、seeAlso（`svc/resources/settings/SettingsCache.java:363-480`） |
+
+【2.1.1 核对】（出处均 @2.1.1）
+- Glossary、GlossaryTerm：只改为 JSON Schema 2020-12 与带状态类型的接口，字段未增删；`conceptMappings` 的定义移到 `spec/type/conceptMapping.json`，
+  6 个 mappingType 枚举未变（:12-19）。EntityStatus 7 值未变。
+- **TermRelation 已变**：在 relationType、term 之外新增 `id`（关系边标识）、`relationshipType`（解析后的关系类型实体引用）、`provenance`
+  （Manual / Inferred / Imported / AiSuggested，默认 Manual）、`status`（status.json）、`createdBy`、`createdAt`（`spec/type/termRelation.json:15-55`）；
+  关系边元数据另见 `spec/type/termRelationMetadata.json`。仍然不能给关系边挂自定义属性。
+- **关系类型已实体化**：新增实体 `relationshipType`（`spec/entity/data/relationshipType.json`，接口 `/v1/relationshipTypes`，`svc/resources/ontology/RelationshipTypeResource.java:55`），
+  有版本（`/{id}/versions`，:161-170）、entityStatus、owners、reviewers；字段为 name、displayName、description、iri、rdfPredicate、category（CORE / OWL_SKOS / CUSTOM）、
+  inverse（实体引用）、domain / range（语义引用）、characteristics（7 种特性改为数组）、cardinality（**只有 sourceMax / targetMax**，不再有 ONE_TO_MANY 等预设）、
+  propertyChain、disjointWith、crossGlossaryAllowed、paletteKey、systemDefined、replacedBy。`glossaryTermRelationSettings.json` 与 `SystemResource` 的旧接口仍保留
+  （`svc/resources/system/SystemResource.java:387,426,447`），升级时由 `OntologyMigration` 把设置转成 `relationship_type_entity` 行
+  （`openmetadata-service/src/main/java/org/openmetadata/service/migration/utils/v210/OntologyMigration.java:34-41`；预设换算见 `svc/ontology/LegacyRelationshipTypeMapper.java:183-215`）。
+- 默认关系类型改为种子文件 `openmetadata-service/src/main/resources/json/data/ontology/relationshipTypes.json`，12 个：上列 10 个加 subClassOf、superClassOf。
 
 **操作 → 接口**（UI 函数在 `ui/src/rest/glossaryAPI.ts`，另有注明的除外；G = `svc/resources/glossary/GlossaryResource.java`，T = `GlossaryTermResource.java`）
 
@@ -131,6 +181,15 @@ PERMISSION 占位；不传 `hasPermission` 时只允许管理员进入。
 
 rest 中有定义、但没有组件调用的函数：addTermRelation、removeTermRelation、getTermRelationGraph、exportGlossaryTermsInCSVFormat、getRelationTypeUsageCounts（后端 GET /v1/glossaryTerms/relationTypes/usage，T:410）。
 
+【2.1.1 核对】上表接口路径都还在，行号为 2.0.3 的（例如 2.1.1 中 importRdf 在 G:683、exportAsync 在 G:569、moveAsync 在 T:1292、relations 在 T:1506）。变化（出处 @2.1.1）：
+- 相关术语组件仍整体 PATCH relatedTerms，关系类型下拉改读 `/v1/relationshipTypes`（`components/Glossary/GlossaryTerms/tabs/RelatedTerms.tsx:42,169,298`）；
+  getRelationTypeUsageCounts 现由关系类型设置页调用。
+- 新增后端接口：`PUT /v1/glossaryTerms/{id}/relations/{toTermId}`、`DELETE|PUT /{id}/relations/id/{relationshipId}`、`GET /ontology/summary`、`GET /ontology/data`、
+  `GET /{id}/pendingAssets`（`svc/resources/glossary/GlossaryTermResource.java:1585,1626,1647`）；术语库新增 `GET /v1/glossaries/{id}/exportOntology` 与
+  `POST /{id}/sparql`，按术语库 VIEW_ALL 授权，**RDF 关闭时也可用**（`svc/resources/glossary/GlossaryResource.java:741-800`）。
+- `/relations` 增删改在 2.1.1 中经实体更新器写入（`openmetadata-service/src/main/java/org/openmetadata/service/jdbi3/GlossaryTermRepository.java:1279-1315,1423-1436`），与 PATCH 同一路径；
+  2.0.3 中它直接写关系表（历史，见《本体六要素存储与演进调研》4.3 第 11 条）。
+
 **状态**
 
 | 状态 | 依据 |
@@ -153,7 +212,13 @@ rest 中有定义、但没有组件调用的函数：addTermRelation、removeTer
 | 后端 | CRUD 走 EntityResource；importRdf 需 EDIT_ALL（G:696-697）；moveAsync、资产增删需 EDIT_GLOSSARY_TERMS（T:1092,898,952）；关系增删 EDIT_ALL（T:1269,1311）；relationsGraph VIEW_ALL（T:1350） |
 | 关系类型设置 | 读：任何用户（`SystemResource.java:135-141,280`；list relationTypes 无授权调用）；写：authorizeAdmin（:332,355,389） |
 
+【2.1.1 核对】权限已变：关系类型实体走 EntityResource 的策略授权（`RelationshipTypeResource.java:68-69` @2.1.1，资源 `relationshipType`），不再是 authorizeAdmin；
+系统定义的不可删、systemDefined 不可改（`openmetadata-service/src/main/java/org/openmetadata/service/jdbi3/RelationshipTypeRepository.java:250-253,322-323` @2.1.1）。旧设置接口的写操作仍为 authorizeAdmin
+（`SystemResource.java:432,455,489` @2.1.1）。`/relations` 增删仍需 EDIT_ALL（`GlossaryTermResource.java:1529-1534` @2.1.1）。
+
 **依赖与未发布**：审批依赖治理工作流（种子 `GlossaryApprovalWorkflow`，见 §3.6）；新建术语的初始状态在有评审人和无评审人时分别怎样流转【未核实】。未发现隐藏术语库功能的 feature flag。
+【2.1.1 核对】术语审批仍按单个术语触发（glossaryTerm 的 Created / Updated，排除只改 entityStatus），原有节点保留，另增“自动化提案”审批分支
+（`openmetadata-service/src/main/resources/json/data/governance/workflows/GlossaryApprovalWorkflow.json:9-18` @2.1.1）。2.1 另有原生本体模型与“变更集”接口，见《本体六要素存储与演进调研》4.8 节。
 
 ### 3.2 本体浏览器（Ontology Explorer，Beta）
 
@@ -173,6 +238,7 @@ rest 中有定义、但没有组件调用的函数：addTermRelation、removeTer
 | 前端图模型 | 节点 {id, label, type, fullyQualifiedName, glossaryId, assetCount, owners…}；边 {from, to, label, relationType, inverseRelationType} | `OntologyExplorer.interface.ts:34-66` |
 
 关系类型来自 glossaryTermRelationSettings（§3.1）。
+【2.1.1 核对】已变：关系类型改读 `/v1/relationshipTypes`（`ui/src/components/OntologyExplorer/hooks/useOntologyExplorer.ts:36,994-1002` @2.1.1）。
 
 **操作 → 接口**（hook = `useOntologyExplorer.ts`；R = `svc/resources/rdf/RdfResource.java`）
 
@@ -187,6 +253,14 @@ rest 中有定义、但没有组件调用的函数：addTermRelation、removeTer
 | 导出 Turtle/RDF-XML | downloadGlossaryOntology `rdfAPI.ts:228`，仅限 scope=glossary/term | GET /v1/rdf/glossary/{id}/export · exportGlossaryAsOntology · R:847（admin） |
 | 编辑 | 页面本身不提供关系编辑；侧滑面板可能有通用编辑【推断】 | — |
 
+【2.1.1 核对】（出处 @2.1.1）
+- `/rdf/status` 不再限管理员，只要求已登录（`svc/resources/rdf/RdfResource.java:336-348`）；UI 判断方式不变，出错仍按未开启处理（`ui/src/rest/rdfAPI.ts:281-289`）。
+- 图数据**三种范围都从数据库加载**：hook 不再调用 `getGlossaryTermGraph`，改为 getGlossariesList、getGlossaryTerms、getMetrics，以及新接口
+  `GET /v1/glossaryTerms/ontology/summary`、`/ontology/data`（`useOntologyExplorer.ts:24-40,810,884-900,1005-1016`；`ui/src/rest/glossaryAPI.ts:371,383`）。
+  2.0.3 中术语库 / 术语范围在 RDF 开启时先走 RDF（历史）。
+- RDF 状态仍只用于决定是否显示 Turtle / RDF-XML 导出（`useOntologyExplorer.ts:38-40`）；`GET /v1/rdf/glossary/graph` 仍为 authorizeAdmin（`RdfResource.java:1551-1596`）。
+- 页面新增推理解释面板（`components/OntologyExplorer/OntologyInferenceExplanationPanel.tsx`）与关系类型选择器（`RelationshipTypePicker.component.tsx`），交互未细读【未核实】。
+
 **状态**
 
 | 状态 | 依据 |
@@ -196,21 +270,36 @@ rest 中有定义、但没有组件调用的函数：addTermRelation、removeTer
 | 全局空（引导） | `message.ontology-empty-title/description`，三张特性卡，按钮“浏览术语库” `OntologyExplorer.tsx:82-125,342-344` |
 | 过滤 / 搜索为空 | `message.no-hierarchical-relations-found` :306、`no-relations-for-selected-filter` :320、`no-data-available-for-selected-filter` :333 |
 | 需配置（RDF 未开启） | **没有专门提示**：只隐藏 Turtle/RDF-XML 导出（`OntologyExplorer.tsx:549-560`），glossary/term 范围改走数据库 |
-| 权限不足 | 页面没有权限占位；非管理员调用 /rdf/status 得到 403，被当作“未开启”（`rdfAPI.ts:40-47`）→ **非管理员永远走未开启分支** |
+| 权限不足 | 页面没有权限占位；非管理员调用 /rdf/status 得到 403，被当作“未开启”（`rdfAPI.ts:40-47`）→ **非管理员永远走未开启分支**。【2.1.1 核对】已变：/rdf/status 对已登录用户都返回真实状态，非管理员不再走“未开启”分支；导出 Turtle / RDF-XML 仍调用 `GET /v1/rdf/glossary/{id}/export`（authorizeAdmin），非管理员看到导出入口但调用会 403【推断，未运行】（`RdfResource.java:336-348,1670-1704`；`ui/src/rest/rdfAPI.ts:420-428,469-474` @2.1.1） |
 
 **权限**：UI 侧未见权限检查（OntologyExplorer 目录中没有 permission 相关调用）；数据可见性取决于后端对 glossary/term/metric 的 VIEW 授权【推断】。
 
-**RDF 授权全表**：`RdfResource` 的 14 个端点（status、debug/glossary-relations、entity/{type}/{id}、graph/explore、graph/explore/export、
+**RDF 授权全表（2.0.3，历史；2.1.1 见本段后的核对）**：`RdfResource` 的 14 个端点（status、debug/glossary-relations、entity/{type}/{id}、graph/explore、graph/explore/export、
 sparql GET/POST、sparql/update、inference/lineage/{id}、glossary/graph、search/semantic、search/similar、glossary/{id}/export、
 search/recommendations/{userId}）在方法体开头都调用 `authorizeAdmin`（R:127,178,218,292,354,459,479,501,610,742,786,828,881,942）；
 `svc/resources/rdf/RdfReindexResource.java:120`（GET /v1/rdf/reindex/failures）同样只限管理员。**例外**：`svc/resources/rdf/RdfSqlResource.java`
 注入了 Authorizer（:31），但 POST /v1/rdf/sql/query（:54，executeSqlOverRdf）和 POST /translate（:104，translateSqlToSparql）都没有调用授权，
 也不接收 SecurityContext；RDF 开启时任何已登录用户都能执行。
 
+【2.1.1 核对】已变，上段为 2.0.3 的历史事实。2.1.1 的 `RdfResource` 有 41 个端点（`svc/resources/rdf/RdfResource.java` @2.1.1，行号为方法注解行）：
+- 仅管理员（authorizeAdmin）：validate、rules（列表、读、写、删、materialize、validate）、insights（important、recompute-centrality、recompute-communities、communities、
+  path、recommendations、tag-cooccurrence、glossary-reach、tag-popularity）、ontology/extensions（列表、读、写、删、validate）、debug/glossary-relations、
+  entity/{type}/{id}/diff、graph/explore、graph/explore/export、queries/templates、sparql GET/POST、sparql/update、inference/lineage/{id}、glossary/graph、
+  search/semantic、search/similar、glossary/{id}/export、search/recommendations/{userId}（:385-1737）。
+- 非仅管理员：`GET /status`（已登录即可，:336-348）；`GET /ontology`（返回 OM 规范本体，未调用授权，:920-954）；`GET/PUT /queries/saved`（本人的保存查询，:1163-1195）；
+  `GET /entity/{type}/{id}`（该实体 VIEW_ALL，:974-1004）；`POST /sparql/agent`（`EXECUTE_SPARQL_QUERY` 策略，:1331-1405；路径见 `AgentSparqlTransport.java:39`）。
+- `RdfSqlResource` 两个端点改为 authorizeAdmin（`RdfSqlResource.java:87,128`）；`RdfReindexResource` 只改了 import。
+- 另新增 `/v1/lod/entity/{entityType}/{id}`（`svc/resources/rdf/LodResource.java:41,61-62`），返回到有权限的 RDF 表示的 303 跳转；
+  以及按术语库授权、RDF 关闭也可用的 `/v1/glossaries/{id}/exportOntology`、`/{id}/sparql`（§3.1 核对）。
+
 **依赖**：`conf/openmetadata.yaml:857-878`：`rdf.enabled`（RDF_ENABLED，默认 false）、baseUri、storageType（默认 FUSEKI，另可选 QLEVER）、
 remoteEndpoint（默认 http://localhost:3030/openmetadata）、推理开关（默认关闭）、批量与重试参数。/rdf/status 返回 enabled、inference
 （级别 NONE/RDFS/OWL_LITE/OWL_DL/CUSTOM）、storageType、projectionState（R:128-160）。页面标注 BETA（`OntologyExplorerPage.tsx:73-77`），
 没有 feature flag。SPARQL、语义搜索、相似实体、推荐、推理血缘等后端已有，本页未使用。
+【2.1.1 核对】配置移到 `conf/openmetadata.yaml:953-997`，新增：`shaclValidationMode`（OFF / REPORT / ENFORCE_IMPORTS，默认 REPORT）、`materializedInferenceEnabled`
+（在 Fuseki 内物化推理规则，默认 false）、`strictOwlProfile`（默认 true）、`dereferenceableIris`、`aiEnabled`、`federation`、`storageMaintenance` 等；
+`inferenceEnabled`、`defaultInferenceLevel` 标为弃用且被忽略，OM 不再在自身进程内运行推理机（`spec/api/configuration/rdfConfiguration.json:21-31,155-197` @2.1.1）。
+SPARQL 现有独立页面 `/governance/sparql`（§1 第 1 条）。Fuseki 改用上游发布镜像，见 031 research R5。
 
 ### 3.3 分类（含标签详情）
 
@@ -254,6 +343,11 @@ remoteEndpoint（默认 http://localhost:3030/openmetadata）、推理开关（�
 `add-tags-inside-it`、`tag-your-assets`，:796-826）；详情读取失败时显示 ErrorPlaceHolder（`TagPage.tsx:814-819`）；标签不存在时显示 NO_DATA（:822-832）；
 权限不足时路由层显示 PERMISSION 占位，表格操作列提示 `message.no-permission-for-action`；分类禁用后编辑和导入不可用，并提示 `message.disabled-classification-actions-message`
 （`ui/src/utils/ClassificationUtils.tsx:168-170`；`ClassificationDetails.tsx:270-300`）。
+
+【2.1.1 核对】分类与标签的接口路径未变：`ClassificationResource.java` 无变化；`TagResource.java` 只给原先没有授权调用的接口补了授权：标签资产列表、
+资产计数、识别器反馈等改为按策略授权（具体操作类型未逐个核对），`GET /feedback/pending` 改为 authorizeAdmin（`svc/resources/tags/TagResource.java` 2.0.3→2.1.1 diff 的 7 处改动，
+2.1.1 行号约 :660-968）。
+两个 schema 只改为 JSON Schema 2020-12。UI 删除仍为硬删（`ui/src/rest/tagAPI.ts:109-111,167-173` @2.1.1）。
 
 **权限**：路由 hasViewPermissions(CLASSIFICATION)；新建分类需 Create(CLASSIFICATION)（`TagsPage.tsx:118-125`）；标签操作看 TAG 权限或所在分类的 EditAll
 （:535-566）；导出需 ViewAll、导入需 EditAll（`ClassificationDetails.tsx:279-300`）；标签详情用 getEntityPermission(TAG)（`TagPage.tsx:316-318`）。
@@ -306,6 +400,17 @@ lineage、custom_properties；概览部件包括相关指标、维度、度量�
 
 **权限**：getResourcePermission(METRIC)（`MetricListPage.tsx:209-213`），按钮分别判断 Create、EditAll（导入导出）、Delete；详情用 getEntityPermissionByFqn；
 后端走基类授权；没有 AdminProtectedRoute。**依赖**：列表依赖 ES/OpenSearch。没有 feature flag。
+
+【2.1.1 核对】指标变化较大（出处 @2.1.1）：
+- 路由：`/metrics/add-metric` 与 AddMetricPage 已删除，新建改为列表页抽屉，表单字段取自 Intake Form（`components/Metric/AddMetric/useMetricCreateDrawer.tsx`、
+  `useMetricIntakeForm.ts:17-24`；列表页调用 :395-396,1306）。
+- 列表仍用搜索接口（`pages/MetricsPage/MetricListPage/MetricListPage.tsx:350-357`），新增状态列与按 entityStatus 过滤（:191-201,1058-1062），并按层级展示。
+- Schema 新增 `parent`、`metricGroup`、`children`、`childrenCount`（指标变体层级，FQN 保持扁平）、`createdAt`、`createdBy`、`experts`（`spec/entity/data/metric.json`）；
+  升级迁移给已有指标补 `entityStatus=Approved`（031 research R7）。
+- 新增接口：`GET /v1/metrics/hierarchy`、`/{id}/hierarchy`、`PATCH /name/{fqn}`、`DELETE /name/{fqn}`、`PUT /{name}/assets/add|remove`、`GET /{id}/assets`、
+  `GET /{id}/observability`、`GET /documentation/csv`（`svc/resources/metrics/MetricResource.java:140-142,476-478,843,1061,1126-1256,680`）；新增指标组实体
+  `/v1/metricGroups`（`MetricGroupResource.java:79`，含成员增删）。上表行号为 2.0.3 的。
+- 新增种子工作流 `MetricApprovalWorkflow`（metric 的事件触发审批，见 §3.6 核对）。
 
 ### 3.5 列批量操作（Beta）
 
@@ -362,6 +467,11 @@ schemaName、domainId，统一设置 displayName、description、tags（空数�
 种子工作流共 18 个（`openmetadata-service/src/main/resources/json/data/governance/workflows/`）。其中 eventBasedEntity 触发的 3 个：GlossaryApprovalWorkflow（glossaryTerm）、
 AIAssetApprovalWorkflow、RecognizerFeedbackReviewWorkflow；其余 15 个是 noOp 触发的任务类工作流，如 DescriptionUpdate、TagUpdate、OwnershipUpdate、RequestApproval、IncidentLifecycle 等。
 
+【2.1.1 核对】（出处 @2.1.1）种子工作流变为 19 个，新增 `MetricApprovalWorkflow`（eventBasedEntity，实体类型 metric），事件触发的变为 4 个，noOp 的 15 个不变
+（`openmetadata-service/src/main/resources/json/data/governance/workflows/MetricApprovalWorkflow.json`）。Schema：`nodeSubType` 新增 `collectMetadataTask`
+（`spec/governance/workflows/elements/nodeSubType.json`）；`workflowInstance.status` 新增 `CANCELLED`（`spec/governance/workflows/workflowInstance.json:10-20`）；
+`workflowDefinition.json` 字段、`nodeType`、触发器类型未变（触发器目录仍只有 eventBasedEntity、periodicBatchEntity、noOp）。
+
 **操作 → 接口**（UI `ui/src/rest/workflowDefinitionsAPI.ts`；WD = `svc/resources/governance/WorkflowDefinitionResource.java`）
 
 | 操作 | UI | 后端 |
@@ -377,19 +487,28 @@ AIAssetApprovalWorkflow、RecognizerFeedbackReviewWorkflow；其余 15 个是 no
 | 实例阶段 | getWorkflowInstanceDetails :88 | GET /v1/governance/workflowInstanceStates/{defName}/{instanceId}（`WorkflowInstanceStateResource.java:117`） |
 | 暂停、恢复、重新部署、版本、恢复删除 | UI 未调用 | PUT /name/{fqn}/suspend · WD:662、/resume · WD:710（EDIT_ALL）；POST /{id}/redeploy · WD:206；GET versions · WD:135/288；PUT /restore · WD:519 |
 
+【2.1.1 核对】接口路径未变，行号为 2.0.3 的（2.1.1：list WD:103、get by name :262、create :344、PUT :428、PATCH /{id} :369、validate :567、trigger :612、
+delete by name :513、suspend :692、resume :740、redeploy :226、restore :545，均为 operationId 行）。新增：`PATCH /name/{fqn}`（:399）、`DELETE /async/{id}`（:483）、
+`POST /v1/governance/workflowInstances/{id}/terminate`（authorizeAdmin，`WorkflowInstanceResource.java:164-166`），以及 `/v1/changeRequests`（`ChangeRequestResource.java:54`，6 个 GET、3 个 POST，用途未细读【未核实】）。
+`svc/resources/governance/WorkflowDefinitionResource.java` @2.1.1。
+
 **状态**：加载时显示 Loader；列表为空时显示 `message.put-your-data-operations-on-autopilot`、`message.workflow-empty-description` 和三步引导（`label.pick-a-trigger`、
 `define-the-action`、`sit-back`，`WorkflowsPage.tsx:93-110,285-302`）；执行历史为空时显示 NO_DATA；有未保存改动时弹 UnsavedChangesModal；运行成功提示 `message.workflow-triggered-successfully`；
 实例状态徽标映射见 `WorkflowExecutionHistory.tsx:60-73`；非管理员看到 PERMISSION 占位。
 
 **权限**：UI 仅限管理员。后端：定义 CRUD 走基类策略授权，validate 需 VIEW_ALL，suspend/resume 需 EDIT_ALL，实例和实例状态需 WORKFLOW_DEFINITION 的 VIEW_ALL
-（`WorkflowInstanceResource.java:117-120`；`WorkflowInstanceStateResource.java:110,174,202`）。**trigger（WD:586-661）和 redeploy（WD:206-238）没有授权调用**，
+（`WorkflowInstanceResource.java:117-120`；`WorkflowInstanceStateResource.java:110,174,202`）。2.0.3 中 **trigger（WD:586-661）和 redeploy（WD:206-238）没有授权调用**，
 任何已登录用户都能调用（见 §2 的认证说明）。
+【2.1.1 核对】已变：trigger 与 redeploy 都改为要求该工作流定义的 EDIT_ALL（`WorkflowDefinitionResource.java:243-246,636-639` @2.1.1）；PATCH 另对 copy / move
+操作按目标路径授权（:392,422,800-807）。
 
 **依赖与开源限制**：Flowable `flowable-engine 7.2.0`（`openmetadata-service/pom.xml:959-961`），复用 OM 数据库连接（`svc/governance/workflows/WorkflowHandler.java:248-270`）；
 运行参数来自系统设置 WorkflowSettings（`spec/configuration/workflowSettings.json`：执行器线程池、历史清理默认 7 天等）。**开源 UI 能力开关**（`ui/src/utils/WorkflowClassBase.ts:26-37`）：
 allowCreateWorkflow、allowDeleteWorkflow、allowStructuralGraphEdits、showWorkflowNodePalette、allowFullStartNodeConfiguration、allowScheduledTrigger 均为 false，
 只有 allowStartNodeFilterScheduleAndBatchEdit、allowViewModeDrag 为 true；e2e `pw/Features/Workflows/WorkflowOssRestrictions.spec.ts` 覆盖这些限制。
 【推断】完整的可视化构建器是 Collate 商业扩展；后端接口本身不受这些开关限制。
+【2.1.1 核对】开关与取值未变，改由 `getCapabilities()` 返回（`ui/src/utils/WorkflowClassBase.ts:18-25,53-64` @2.1.1）；新增扩展点：列表页顶部区块、卡片页脚、
+列表页标签页、外部编辑器链接、工作流路径（:66-90），开源实现均为空或默认。Flowable 仍为 7.2.0（`openmetadata-service/pom.xml:959-961` @2.1.1）。
 
 ## 4. 上下文中心
 
@@ -403,6 +522,11 @@ allowCreateWorkflow、allowDeleteWorkflow、allowStructuralGraphEdits、showWork
 | UI 权限资源 | UI 的 ResourceEntity 只有 `KNOWLEDGE_PAGE='page'` 和 `CONTEXT_MEMORY='contextMemory'`（`ui/src/context/PermissionProvider/PermissionProvider.interface.ts:75,99`），**没有 contextFile 和 folder**：文件页、归档页、概览页都按 page 权限控制按钮，后端却按 contextFile/folder 授权，两者可能不一致【推断，未运行验证】 |
 | 菜单外路由 | `/context-center/filter`、`/context-center/integrations`，见 §4.7 |
 
+【2.1.1 核对】四个后端基路径与实体类型名未变（`KnowledgePageResource.java:83`、`ContextFileResource.java:100`、`ContextMemoryResource.java:102` @2.1.1；
+FolderResource 只改实现，无新路径）。UI 的 ResourceEntity 移到 `ui/src/enums/permissions.enum.ts`，仍只有 `page`（:56）和 `contextMemory`（:80），没有 contextFile、folder；
+文件页仍按 page 权限控制（`ContextCenterDocumentsPage.tsx:525` @2.1.1）。新增：文件可设 `shareConfig`（与记忆同一结构），后端新增 `ContextFileVisibility.java`
+（`spec/entity/data/contextFile.json`、`svc/resources/drive/ContextFileVisibility.java` @2.1.1）；文章、文件夹、文件改为带状态类型的实体接口。
+菜单新增 AI Context，见 §1 第 1 条。
 ### 4.1 概览
 
 **路由**：`/context-center/overview` → `ui/src/pages/ContextCenterPage/ContextCenterDashboardPage/ContextCenterDashboardPage.tsx`（`ContextCenterRouter.tsx:80-82`）。
@@ -420,6 +544,8 @@ allowCreateWorkflow、allowDeleteWorkflow、allowStructuralGraphEdits、showWork
 | 新建文章 / 快捷链接 / 上传 / 新建文件夹 | `ui/src/utils/ContextCenterPureUtils.ts:107-135`；Dashboard :140-177,705-715 | postKnowledgePage 等 | POST /pages 等（见 §4.2、§4.3） |
 
 调用入口：`ContextCenterDashboardPage.tsx:268-282` 的 useEffect 并发请求上述 5 个列表接口，并同时请求权限。
+【2.1.1 核对】未变：仍是 fetchRecentArticles、fetchDocuments、fetchFolders、fetchMemories、fetchMostCitedMemories 五个列表请求加权限请求，最近浏览仍取自本地偏好
+（`ContextCenterDashboardPage.tsx:191-282,387-398` @2.1.1）。
 
 **状态**：5 个加载状态合并为一个（:117-122）；全部计数为 0 时整页显示空状态（`label.give-your-ai-something-to-know`、`message.context-center-dashboard-empty-subtitle`，:469-519）；
 卡片也各有空状态（`message.recently-viewed-empty-description`、`message.most-cited-empty-description`、`message.no-folders-yet-create-one`）；失败时只弹 toast，没有专门的失败状态。
@@ -437,7 +563,7 @@ allowCreateWorkflow、allowDeleteWorkflow、allowStructuralGraphEdits、showWork
 | --- | --- |
 | pageType | Article / QuickLink（:15） |
 | page | oneOf：`article.json`（publicationDate、relatedArticles）/ `quickLink.json`（url 必填） |
-| processingStatus | Queued / Processing / Processed / Failed（:21）；另有 processingError、extractionStats、memoryCount（**服务端没有写入代码**） |
+| processingStatus | Queued / Processing / Processed / Failed（:21）；另有 processingError、extractionStats、memoryCount（2.0.3 **服务端没有写入代码**；【2.1.1 核对】已变：由记忆抽取写入，需配置 LLM，`svc/context/center/PageContextProcessingEngine.java:40,154-160` @2.1.1；另新增 `extension`（自定义属性）与只读的 `neverExtracted`，`spec/entity/data/page.json` @2.1.1） |
 | entityStatus | 7 值；createPage 默认为 Approved |
 | 其他 | name、displayName、description（markdown 正文）、owners、reviewers、editors、followers、votes、tags、relatedEntities、parent、children、childrenCount、domains、dataProducts、attachments、version |
 
@@ -456,6 +582,9 @@ allowCreateWorkflow、allowDeleteWorkflow、allowStructuralGraphEdits、showWork
 | 删除文章 | deleteKnowledgePage(id, recursive=true, hardDelete=false)，**软删** | DELETE /pages/{id} · deleteKnowledgePage · K:829 |
 | 删除快捷链接 | deleteKnowledgePage(id, false, true)，**硬删**（`KnowledgeCard.tsx:370`） | 同上 |
 | 恢复 | **UI 无**：restoreKnowledgePage :82 有定义但没有引用 | PUT /pages/restore · K:807 |
+
+【2.1.1 核对】接口路径未变，行号为 2.0.3 的（2.1.1：list K:124、create :604、patch :652、restore :872、delete :894，operationId 行）；新增 `POST /pages/{id}/extract`
+（抽取或重试文章的记忆，仅 owner 或管理员，`svc/resources/context/MemoryExtractionAccess.java`）。restoreKnowledgePage 仍无组件引用。`svc/resources/knowledge/KnowledgePageResource.java` @2.1.1。
 
 **状态**：列表为空时显示 `label.write-it-once-let-ai-answer-it-forever`；详情头部显示“已保存/未保存”草稿状态（`ArticleDetailHeader.component.tsx:285,301`）；UI 不展示 processingStatus。
 **权限**：列表页 getResourcePermission(KNOWLEDGE_PAGE)，Create 控制新建；详情页按实体权限：EditAll 才能编辑域，EditAll 或 EditOwners 才能编辑负责人，Delete 控制删除
@@ -491,6 +620,11 @@ allowCreateWorkflow、allowDeleteWorkflow、allowStructuralGraphEdits、showWork
 | 版本 | **无**：两个 Resource 都没有 `/versions` 端点，UI 也没有入口；内容版本只以 contextFileContent/headContentId 形式存储 | — |
 | 重命名、修改属性 | UI 未调用 | PATCH /drive/files/{id} · F:255；PATCH /folders/{id} · Fo:185 |
 
+【2.1.1 核对】接口路径未变，行号为 2.0.3 的（2.1.1：list F:172、get :308、PATCH :363、upload :392、download :540、bulk delete :612、bulk move :640、bulk download :680、
+delete :783、restore :809、move :822，`svc/resources/drive/ContextFileResource.java` @2.1.1）。新增：`GET /drive/files/name/{fqn}`（:323）；`POST /drive/files/{id}/extract`
+（抽取或重试文件记忆，仅 owner、所属团队成员或管理员，抽取不可用时 409，:855-893）。UI 新增 extractFileMemories、updateContextFile（`ui/src/rest/assetAPI.ts:151-172` @2.1.1），
+UI 现会调用 PATCH 修改文件。
+
 **状态**：整页空状态 `label.your-files-ready-for-ai-retrieval`；文件夹为空 `label.folder-name-is-empty`；搜索无结果 `label.no-matching-results`；`?document=` 找不到 → `message.no-entity-available-with-name`。
 **需配置**：对象存储未配置时，上传、下载、批量下载都返回 **503** “Object storage is not configured”（F:306-309,429-430,560-561）；文件超限返回 **413**（:397-404）。
 UI 没有“需配置”状态，只弹通用的 `message.upload-failed`。**UI 不展示 processingStatus 和 extractionStats**；预览面板只显示名称、文件夹、大小、更新人、更新时间、复制链接，**不渲染文件内容**
@@ -500,8 +634,11 @@ UI 没有“需配置”状态，只弹通用的 `message.upload-failed`。**UI 
 
 **依赖与未发布**：`conf/openmetadata.yaml:402-427` objectStorage：enabled（ASSET_UPLOADER_ENABLE，默认 false）；provider 可选 s3/azure/inmemory（MinIO 使用 s3 并配置 endpoint）；
 maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java`（独立线程池）和 `ContextFileTextExtractor.java` 完成：PDF、表格、Office、CSV、文本用 Tika 抽纯文本；图片需要 tesseract，
-否则状态为 Unsupported（:144-145）；Archive/Other 直接 Unsupported。**`ExtractingContext`、`pillsCreated`、记忆来源 FileExtraction 在服务端都没有写入代码** → 2.0.3 不做 LLM 知识片
+否则状态为 Unsupported（:144-145）；Archive/Other 直接 Unsupported。2.0.3 中 **`ExtractingContext`、`pillsCreated`、记忆来源 FileExtraction 在服务端都没有写入代码** → 2.0.3 不做 LLM 知识片
 或记忆生成；DriveSync/Confluence/Notion 来源也没有实现。contextFile **不在**向量检索实体列表中（`AvailableEntityTypes.java:25-50`）。
+【2.1.1 核对】已变：2.1.1 在文本抽取之后增加 LLM 知识片抽取（`ExtractingContext`），写 `pillsCreated`，生成来源为 FileExtraction 的记忆；相同校验和的新文件复用已有记忆；
+需 `llmConfiguration` 开启记忆抽取，否则不可用（`svc/context/center/ContextFileProcessingService.java:47,121,227`、`FileContextProcessingEngine.java:16-19`、
+`svc/context/center/AiProvider.java:55-65`、`conf/openmetadata.yaml:672-681` @2.1.1）。DriveSync / Confluence / Notion 仍无实现。contextFile 是否进入向量检索列表【未核实】。
 
 ### 4.4 记忆
 
@@ -514,7 +651,8 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 | --- | --- |
 | memoryType | Preference / UseCase / Note / Runbook / Faq（:15）；UI 列出全部 5 个选项 |
 | memoryScope | UserGlobal / EntityScoped（:29） |
-| status | Draft / Active / Archived（:40）；后端状态机 Draft→Active/Archived、Active→Archived、Archived→Active（`svc/jdbi3/ContextMemoryRepository.java:371-385`）；**UI 不使用** |
+| status（2.0.3，历史） | Draft / Active / Archived（:40）；后端状态机 Draft→Active/Archived、Active→Archived、Archived→Active（`svc/jdbi3/ContextMemoryRepository.java:371-385`）；**UI 不使用**。【2.1.1 核对】已变：字段改为 `entityStatus`，见下行 |
+| entityStatus（2.1.1） | `spec/entity/context/contextMemoryStatus.json`：Draft / Approved / Archived / Superseded / Invalidated / Unprocessed / Deprecated / Rejected；创建时不填，开源版初始为 Approved，只有 Approved 的记忆用于后续生成与 Agent 回答；Superseded、Deprecated 必须带 `supersededBy`（`spec/entity/context/contextMemory.json:297-330` @2.1.1）。状态转换表见 `svc/jdbi3/ContextMemoryRepository.java:122-` @2.1.1（`LIFECYCLE`）。升级迁移把旧 `status` 改写到 `entityStatus`（031 research R7）。**UI 已使用**：列表与详情显示状态，管理员可批准 / 驳回、批量批准待审记忆、处理冲突评审（`MemoriesView.component.tsx:407-441`、`CreateMemoryModal.component.tsx:697-707,760-773,1440`、`ContextCenterMemoriesPage.tsx:57-58,383,1209,1275` @2.1.1） |
 | sourceType | Manual / ChatPromotion / RememberRequest / FileExtraction / PageExtraction（:52） |
 | shareConfig.visibility | Private / Entity / Shared（:66）；sharedWith[{principal, role: Viewer/Editor}]；UI 三选一，默认 Shared |
 | machineRepresentation.status | Pending / Ready / Stale / Failed（:124） |
@@ -534,11 +672,26 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 | 删除 | deleteContextMemory :61 | DELETE /{id} · Me:631；hardDelete 默认 false，**实为软删**，但 UI 文案称永久删除（MemoriesPage :957 `message.delete-entity-permanently`） |
 | 恢复 / 版本 | UI 无 | PUT /memories/restore · Me:684；GET /{id}/versions · Me:444 |
 
+【2.1.1 核对】（出处 @2.1.1，Me = `svc/resources/context/ContextMemoryResource.java`）
+- 字段与枚举：memoryType 新增 `Learning`（:15）；sourceType 新增 `ConversationExtraction`（:41）；shareConfig.visibility 新增 `Public`（:56）；新增 `statusReason`、
+  `lastReviewedAt`、`lastContentUpdatedAt`（只读）、`supersededBy`、`disputes`（冲突记录，只在 Draft 上）、`outcomes`（应用次数与正负反馈计数，只读）、`impersonatedBy`
+  （`spec/entity/context/contextMemory.json`）；新增 schema `memoryDerivation.json`（Agent 从记忆派生的实体及证据：agent、confidence、reasons、derivedAt）。
+  memoryScope、machineRepresentation、memoryStats 的枚举未变。仍没有有效期字段。
+- 接口路径：上表接口都在，行号为 2.0.3 的（2.1.1：list Me:171、get :648、versions :725、create :799、patch :869、pin :899、unpin :923、delete :1148、restore :1203）；
+  删除仍默认 `hardDelete=false`（:1159-1165）。新增 `GET /name/{fqn}`（:687）、`GET /derivations`（:564）、`PUT /{id}/outcomes`（:947）、`GET /extractionAvailability`
+  （:988，任何已登录用户）、`GET|PUT /extractedApproval`（预览与批量批准抽取出的记忆，:1009,1055）、`DELETE /name/{fqn}`（:1176）。UI 新增对应 rest 函数
+  （`ui/src/rest/contextMemoryAPI.ts:110-173`）。
+- 可见性规则已变：管理员与 owner 全部可见；`Entity` 与新增的 `Public` 只对**能查看锚定资产（primaryEntity）的用户**可见，没有锚定资产时全员可见；`Shared` 只对 sharedWith
+  可见；其余只对 owner 可见（`svc/resources/context/ContextMemoryVisibility.java:144-173`）。2.0.3 中 Entity 对所有人可见（历史）。另新增写权限、证据、文档访问等访问规则类
+  （`ContextMemoryWriteAccess.java`、`ContextMemoryEvidenceAccess.java`、`ContextMemoryDocumentAccess.java`、`ContextMemoryAnchorAccess.java`），细则【未核实】。
+
 **状态**：空状态 `label.teach-the-ai-once-it-remembers-for-everyone`；不可编辑时提示 `label.cant-edit-this-memory`；来源显示 `label.extracted-from`；失败时只弹 toast。
 **权限**：UI getResourcePermission(CONTEXT_MEMORY)；只有 owner 或管理员能编辑。后端还有一层可见性规则（`svc/resources/context/ContextMemoryVisibility.java:58-76`）：
 管理员全部可见；owner 可见自己的；Entity 对所有人可见；Shared 只对 sharedWith 中的人可见；Private 或无 shareConfig 只对 owner 可见。列表结果会再按这些规则过滤（Me:209）。
 **依赖**：搜索引擎；contextMemory 在向量检索实体列表中，但 UI 不调用 `/v1/search/vector`。machineRepresentation、memoryStats 以及非 Manual 来源在服务端没有生成逻辑
 【推断：由外部写入或尚未实现】。
+【2.1.1 核对】部分已变：FileExtraction、PageExtraction 来源由 2.1.1 的 LLM 抽取生成（§4.3 核对）；ChatPromotion、RememberRequest、ConversationExtraction 的写入方【未核实】；
+memoryStats 仍无写入代码，machineRepresentation 的生成【未核实】（§1 第 6 条核对）。
 
 ### 4.5 归档
 
@@ -556,6 +709,9 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 **状态**：加载时显示骨架行；空状态 `label.no-archived-item-plural-yet`、`message.archived-items-appear-here`；失败时弹 toast。e2e 覆盖了“删除→归档→恢复→再删除→永久删除”的完整流程
 （`pw/ContextCenterArchive.spec.ts:67-260`）；删除文件夹后，其中的文件不出现在归档中（:328-360）。**权限**：UI 用 page 资源的 Delete（永久删除）和 EditAll（恢复）判断；后端按 contextFile 授权。
 
+【2.1.1 核对】未变：归档页仍只列出已删除文件（行项类型固定为 document），恢复与永久删除的调用不变（`ContextCenterArchivePage.tsx:34-37,122-134,185,218`；
+`ui/src/rest/assetAPI.ts:256,281,292` @2.1.1）。文章、记忆仍不进入归档页；记忆的 `Archived` 现为 entityStatus 的一个值（§4.4 核对），同样不参与归档页。
+
 ### 4.6 两个推断的核实结论
 
 | 推断 | 结论 | 证据 |
@@ -567,7 +723,7 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 
 | 常量 | 是什么 | 为何不在菜单中 |
 | --- | --- | --- |
-| `CONTEXT_CENTER_INTEGRATIONS` `/context-center/integrations` | **只有常量**：ContextCenterRouter（:73-116）中没有对应的 Route，常量只出现在侧栏高亮映射里（`LeftSidebar.constants.ts:63`），UI 中没有任何页面组件 | 尚未实现；访问时实际渲染什么【未核实】。【推断】为外部知识源同步预留，对应 contextFile.sourceType 中的 DriveSync/Confluence/Notion（后端同样没有实现） |
+| `CONTEXT_CENTER_INTEGRATIONS` `/context-center/integrations` | **只有常量**：ContextCenterRouter（:73-116）中没有对应的 Route，常量只出现在侧栏高亮映射里（`LeftSidebar.constants.ts:63`），UI 中没有任何页面组件。【2.1.1 核对】未变，仍只有常量（`constants.ts:178`、`LeftSidebar.constants.ts:67` @2.1.1） | 尚未实现；2.0.3 中访问时实际渲染什么【未核实】。【2.1.1 核对】2.1.1 的 ContextCenterRouter 新增兜底路由，访问该地址会跳转 NOT_FOUND（`ContextCenterRouter.tsx:148` @2.1.1）。【推断】为外部知识源同步预留，对应 contextFile.sourceType 中的 DriveSync/Confluence/Notion（后端同样没有实现） |
 | `CONTEXT_CENTER_FILTER` `/context-center/filter` | 有路由，渲染 `ui/src/pages/KnowledgeCenterFilterPage/KnowledgeCenterFilterPage.tsx`：按 `?entityId&entityType` 列出与某个数据资产关联的文章（GET /pages?entityId&entityType），面包屑为“上下文中心 / 相关文章” | 它是资产详情右侧“知识页”部件中“查看全部”链接的目标页（`ui/src/components/KnowledgeCenter/KnowledgePages/KnowledgePages.tsx:75`），离开 entityId 参数没有意义 |
 
 ## 5. 汇总
@@ -588,6 +744,11 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 | 记忆 | `/v1/contextCenter/memories` | 搜索 | 低–中 | 列表加弹窗；注意可见性规则，删除实为软删 |
 | 归档 | `/drive/files?include=deleted`、`/restore`、`hardDelete` | 无 | 低 | 只覆盖文件；扩展到文章和记忆需另做产品决定（底座接口具备） |
 
+【2.1.1 核对】上表需按 2.1.1 调整的行：**指标**增加层级、指标组、资产关联与审批工作流，新建改为抽屉加 Intake Form（§3.4 核对），难度仍为中但范围变大；**记忆**增加 8 值状态、
+审批与冲突评审、可见性规则变化（§4.4 核对），难度由“低–中”上调为“中”【推断】；**文件**增加记忆抽取（依赖 LLM 配置）与共享设置（§4.3 核对）；**本体浏览器**三种范围都走数据库，
+不再需要 RDF 回退逻辑（§3.2 核对）；**工作流** trigger / redeploy 已有授权（§3.6 核对）；上下文中心新增 **AI Context** 页（§1 第 1 条），是否纳入复刻范围需负责人决定。
+其余行未变。
+
 ### 5.2 许可与安全注意
 
 | 事项 | 说明 |
@@ -600,6 +761,17 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 | UI 权限与后端不一致 | OM UI 用 page 权限控制文件按钮，后端按 contextFile/folder 授权；复刻时应直接按后端资源类型取权限（`/v1/permissions/{resource}/{id}`，路径【未核实】） |
 | 多租户 | 关系类型、工作流定义、分类是全局的（见上一份调研 §1）；RDF 不按 Domain 过滤 |
 | 平台通用（AGENTS.md） | 本文列出的都是 OM 通用能力，没有针对具体数据的规则；宪法文件中没有找到编号为 VIII 的条款，“平台通用”要求以 AGENTS.md 的表述为准 |
+
+【2.1.1 核对】（出处 @2.1.1）
+- 仅管理员的接口：`/v1/rdf/*` 不再全部仅管理员，清单见 §3.2 核对；关系类型改为实体后按策略授权（§3.1 核对），旧设置接口的写操作仍为 authorizeAdmin；
+  新增 Persona AI 上下文写接口为 authorizeAdmin（`svc/resources/teams/PersonaResource.java:341-508`）；`IntakeFormResource` 只增加 6 行，未复核。
+- 没有授权调用的接口：`POST /v1/rdf/sql/query`、`/translate` 已改为 authorizeAdmin（`RdfSqlResource.java:87,128`）；workflowDefinitions 的 trigger、redeploy 已改为 EDIT_ALL
+  （`WorkflowDefinitionResource.java:243-246,636-639`）；`GET /v1/columns/grid`、`/search` 在 2.1.1 中是否仍无授权【未核实】（列批量不在复刻范围）。
+  新增的 `GET /v1/rdf/ontology`、`GET /v1/contextCenter/memories/extractionAvailability` 只要求登录，返回的是规范本体文档与可用性状态。
+- 权限接口路径已核实：`GET /v1/permissions`、`/{resource}`、`/{resource}/{id}`、`/{resource}/name/{name}`、`/view/{entityType}`、`/policies`；debug 接口中
+  `/debug/user/{username}`、`/debug/evaluate` 为 authorizeAdmin（`svc/resources/permissions/PermissionsResource.java:53,70-159,203-228,259-362`；该文件 2.0.3→2.1.1 无改动）。
+  UI 对应 `ui/src/rest/permissionAPI.ts:22-59`。
+- UI 权限与后端不一致：仍存在（§4.0 核对）。
 
 ### 5.3 未能核实的问题
 
@@ -616,6 +788,9 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 11. 删除文件夹后其中文件不进入归档的过滤逻辑（Repository 层未读）。
 12. 标签详情 data_observability 标签页依赖的数据质量接口。
 13. 本体浏览器侧滑面板是否允许编辑实体。
+
+【2.1.1 核对】第 7 项已按源码核实（权限接口路径见 §5.2 核对，非管理员表现仍待技术验证）；第 9 项在 2.1.1 中为跳转 NOT_FOUND（§4.7 核对）；
+第 6 项在 2.1.1 中不再成立（`/rdf/status` 对非管理员不再 403，§3.2 核对）；第 10 项部分解答（文件、文章来源的记忆由 LLM 抽取写入，§4.3、§4.4 核对）。其余项未在本次核对范围内。
 
 ### 5.4 负责人决定（2026-12-15）
 
@@ -649,13 +824,19 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 | UI 菜单 `LeftSidebar.constants.ts` | 无变化 | 上下文中心新增 “AI Context”（`ROUTES.CONTEXT_CENTER_AI_CONTEXT`） |
 | UI `WorkflowClassBase.ts` | 无变化 | 新增工作流页扩展点（分组标签、卡片页脚、外部编辑器链接）；**开源 UI 仍关闭新建、删除与改图结构** |
 
+【2.1.1 核对】“2.0.3 → 2.1.1”一列的后端 7 行与 `governance/` schema 行已用 `git diff --shortstat` 复核，数字一致。表中没有列出但与复刻相关的新增：
+`svc/resources/ontology/`（22 个文件，原生本体、变更集、发布、关系类型实体 `/v1/relationshipTypes` 等，见《本体六要素存储与演进调研》4.8 节）、
+`svc/resources/metrics/MetricGroupResource.java`、Persona AI 上下文接口（§1 第 1 条）。
+
 结论：2.1 的变化集中在要复刻的上下文中心、治理工作流、指标与术语结构上，按 2.0.3 复刻会返工。
 
 - **负责人决定**：升级到 **2.1.1**，作为独立特性按 Spec Kit 流程开分支实施。
 - 升级影响面（进入该特性的 spec）：自建镜像构建、数据库迁移与数据保留、Airflow managed-apis 版本对齐、OpenSearch 版本锁定，
   以及已验收的 005（采集）、006（搜索与摘要）与 007（OM MCP）的回归。
 - 升级完成后，按 2.1.1 源码核对本文与[本体六要素存储与演进调研](本体六要素存储与演进调研.md)中受影响的结论（菜单、记忆、工作流、术语结构、RDF），
-  修订后再做原型与 spec。本文第 1–5 节仍以 2.0.3 为准，直到核对完成。
+  修订后再做原型与 spec。**已完成**：本文第 1–5 节已于 2026-12-15 按 tag `2.1.1-release`（commit `69b4f421`）核对，结论以“【2.1.1 核对】”标在原文对应位置
+  （特性 031，任务 T040）。对第 6 节建议有影响的变化：记忆增加状态与审批（上下文中心范围变大）、指标增加层级与审批、上下文中心新增 AI Context 页、
+  RDF 与工作流若干接口补了授权；第 6.3 节的拆分与顺序是否调整由负责人决定。
 
 ### 6.2 与 Phase 1 现有特性的重叠（待负责人决定）
 
@@ -702,7 +883,12 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 
 ## 7. 来源
 
-第 1–5 节全部基于 OpenMetadata tag `2.0.3-release`（HEAD `b76076b`）源码，只读；第 6.1 节的版本对比另用了 tag `2.0.11-release`、`2.1.1-release`：
+第 1–5 节全部基于 OpenMetadata tag `2.0.3-release`（HEAD `b76076b`）源码，只读；第 6.1 节的版本对比另用了 tag `2.0.11-release`、`2.1.1-release`。
+2026-12-15 的“【2.1.1 核对】”依据 tag `2.1.1-release`（commit `69b4f4211cb35ae92d48a50c3f1d3da073520db7`），以 `git show` / `git diff 2.0.3-release 2.1.1-release` 只读比对，
+另读了 `svc/resources/ontology/`、`svc/resources/teams/PersonaResource.java`、`svc/resources/permissions/PermissionsResource.java`、`svc/context/center/`、
+`svc/resources/metrics/MetricGroupResource.java`、`svc/resources/rdf/LodResource.java`、`spec/entity/data/relationshipType.json`、`spec/entity/context/contextMemoryStatus.json`、
+`memoryDerivation.json`、`spec/type/conceptMapping.json`、`spec/api/configuration/rdfConfiguration.json`、`ui/src/pages/ContextCenterPage/ContextCenterAIContextPage/`、
+`ui/src/rest/PersonaAPI.ts`、`ui/src/rest/ontologyAPI.ts`、`ui/src/enums/permissions.enum.ts`。下列清单为 2.0.3 的阅读范围：
 
 - 菜单与路由：`ui/src/constants/LeftSidebar.constants.ts`、`ui/src/constants/constants.ts`、`ui/src/components/AppRouter/`（AuthenticatedAppRouter、GlossaryRouter、GlossaryTermRouter、ClassificationRouter、ContextCenterRouter、SettingsRouter、EntityRouter、AdminProtectedRoute）
 - 前端 rest：`ui/src/rest/` 下的 glossaryAPI、importExportAPI、tasksAPI、rdfAPI、settingConfigAPI、tagAPI、metricsAPI、columnAPI、workflowDefinitionsAPI、knowledgeCenterAPI、assetAPI、contextMemoryAPI、searchAPI、miscAPI

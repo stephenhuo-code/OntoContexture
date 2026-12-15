@@ -28,22 +28,22 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 **Purpose**：仓库内的版本锁定与镜像构建切到 2.1.1。只改文件，不需要集群。
 
-- [ ] T001 ⚠ 在织境 OM 仓库 `stephenhuo-code/OpenMetadata` 上同步上游 tag `2.1.1-release`，基于它新建发布分支 `ctx/2.1.1` 并推送。
+- [X] T001 ⚠ 在织境 OM 仓库 `stephenhuo-code/OpenMetadata` 上同步上游 tag `2.1.1-release`，基于它新建发布分支 `ctx/2.1.1` 并推送。
   - 不带任何织境提交。
   - 本仓库子仓库 `third_party/openmetadata/src` 切到该分支头（`69b4f4211cb35ae92d48a50c3f1d3da073520db7`）；`.gitmodules` 的 `branch` 改为 `ctx/2.1.1`。
   - 对应：FR-003、R1。
   - 完成判定：`git -C third_party/openmetadata/src rev-parse HEAD` 等于上游 tag 提交。
-- [ ] T002 [P] 更新 `third_party/openmetadata/UPSTREAM.yaml`（tag、commit、`release_branch`、`image_version: 2.1.1-ctx.1`）与 `third_party/openmetadata/PATCHES.md` 首段的版本。补丁表保持为空。
+- [X] T002 [P] 更新 `third_party/openmetadata/UPSTREAM.yaml`（tag、commit、`release_branch`、`image_version: 2.1.1-ctx.1`）与 `third_party/openmetadata/PATCHES.md` 首段的版本。补丁表保持为空。
   - 对应：FR-013、data-model §1。
   - 完成判定：`make patches-check` 通过。
-- [ ] T003 [P] 修改 `third_party/openmetadata/build/Dockerfile.server`：Node 升到 22.23.5；UI 构建命令跟随上游（`yarn install --ignore-scripts`、`build-check`、`build:release`）；保留 alpine 运行阶段。
+- [X] T003 [P] 修改 `third_party/openmetadata/build/Dockerfile.server`：Node 升到 22.23.5；UI 构建命令跟随上游（`yarn install --ignore-scripts`、`build-check`、`build:release`）；保留 alpine 运行阶段。
   - 对应：R3。
-- [ ] T004 [P] 修改 `third_party/openmetadata/build/Dockerfile.airflow`：
+- [X] T004 [P] 修改 `third_party/openmetadata/build/Dockerfile.airflow`：
   - 依赖跟随上游：`setuptools>=83`；删除 cx_Oracle 预装，改用 `oracledb>=3.4.2,<4`；`datamodel-code-generator==0.83.0` 与 `ruff==0.15.22`；provider 保留名单加入 `smtp`；
   - 不引入 adbc-flightsql 构建阶段；
   - 版本注释改为 `ctx/2.1.1`。
   - 对应：R4。
-- [ ] T005 [P] 删除 `third_party/openmetadata/build/build.sh` 中的 `fuseki` 目标，同步修改 `third_party/openmetadata/build/README.md`；删除 `.github/workflows/cloud-images.yml` 中推导 Fuseki 版本和构建 Fuseki 的步骤。
+- [X] T005 [P] 删除 `third_party/openmetadata/build/build.sh` 中的 `fuseki` 目标，同步修改 `third_party/openmetadata/build/README.md`；删除 `.github/workflows/cloud-images.yml` 中推导 Fuseki 版本和构建 Fuseki 的步骤。
   - 对应：R5。
   - 完成判定：`tools/cloud/tests/run.sh` 中镜像相关测试通过；如有断言 Fuseki 构建的测试，先改测试。
 
@@ -55,56 +55,56 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 ### 部署配置
 
-- [ ] T006 先修改 `deploy/components/openmetadata/tests/smoke.sh`，让它断言服务端和 managed-apis 的版本都是 2.1.1（FR-012）。再修改 `tools/cloud/tests/test_component_smoke.sh` 的夹具标签。
+- [X] T006 先修改 `deploy/components/openmetadata/tests/smoke.sh`，让它断言服务端和 managed-apis 的版本都是 2.1.1（FR-012）。再修改 `tools/cloud/tests/test_component_smoke.sh` 的夹具标签。
   - 在 2.0.3 环境下，该断言应失败（Red，由 T031 在集群上确认）。
-- [ ] T007 OM 与 Airflow 的部署配置改到 2.1.1：
+- [X] T007 OM 与 Airflow 的部署配置改到 2.1.1：
   - `deploy/helmfile.yaml.gotmpl` 中 OM Chart 的 `version: 2.1.1`；
   - `deploy/components/openmetadata/component.yaml` 与 `values/base.yaml` 的镜像标签（含 truststore 初始化容器），改为 `2.1.1-ctx.1`；
   - `deploy/components/airflow/component.yaml` 与 `values/base.yaml` 的标签，改为 `2.1.1-ctx.1`；
   - `deploy/components/opensearch/component.yaml` 的注释。
   - 对应：FR-001、FR-002、R2、R6。
-- [ ] T008 Fuseki 改为上游发布镜像（负责人已确认）：
+- [X] T008 Fuseki 改为上游发布镜像（负责人已确认）：
   - `deploy/components/fuseki/component.yaml`：`source: official`，refs 为 `openmetadata/fuseki:6.2.0-91a23ac@sha256:f1ea04940de6665b111c10a673d5aec0543034b7d65216391bab38a96b666aa2`；
   - `chart/Chart.yaml`、`chart/values.yaml`、`chart/templates/fuseki.yaml`：环境变量改为 `ADMIN_PASSWORD`、`FUSEKI_DATASETS`、`FUSEKI_UNION_DEFAULT_GRAPH=true`、查询与更新超时、`OPENMETADATA_EXTENSION_ENABLED=true`、`JVM_ARGS`；数据卷挂到 `/fuseki`，使用新卷；
   - `values/cloud.yaml.gotmpl`；
   - `tools/up.sh:105,111` 改为拉取锁定的镜像。
   - 如果 `deploy/components/fuseki/tests/smoke.sh` 依赖新镜像里没有的 `wget`，改为在新镜像中可用的探测方式【T030 实测】。
   - 对应：R5。
-- [ ] T009 用 `tools/cloud/tests/render-compare.sh` 的更新模式重新生成 `tools/cloud/tests/baseline/local.yaml` 与 `lite.yaml`，并人工检查差异。差异应只包括：OM 与 Airflow 的镜像和 Chart 版本、Fuseki 的镜像、环境变量与挂载、Chart 2.1.1 新增的默认字段。
+- [X] T009 用 `tools/cloud/tests/render-compare.sh` 的更新模式重新生成 `tools/cloud/tests/baseline/local.yaml` 与 `lite.yaml`，并人工检查差异。差异应只包括：OM 与 Airflow 的镜像和 Chart 版本、Fuseki 的镜像、环境变量与挂载、Chart 2.1.1 新增的默认字段。
   - 运行 `make components-check`、`make patches-check`、`make cloud-unit`。
   - 对应：FR-007、FR-013、R13。
 
 ### 云端运维工具（测试先行）
 
-- [ ] T010 [P] 写 `tools/tests/test_om_inventory.py`（Red）：
+- [X] T010 [P] 写 `tools/tests/test_om_inventory.py`（Red）：
   - 导出：分页读取全量，按 FQN 排序；`tables` 的标签不含 `labelType=Derived`；`searchCounts` 记录各实体类型在搜索索引中的数量（FR-006）；输出符合 `specs/031-om-upgrade-2-1-1/contracts/om-inventory.schema.json`；
   - 比对：输出 `missing`、`duplicated`、`changed`、`added` 四类差异；`searchCounts` 数量不一致且差额不能由种子数据解释时计入 `changed` 并失败；已登记的迁移改写（术语关系类型标识、entityReference 自定义属性存储、Oracle scheme）不算失败；`added` 标注来源类别；`missing` 或 `duplicated` 非空时退出码非 0；
   - 用 fixture JSON，不连集群。
   - 对应：FR-004、FR-006、data-model §2。
-- [ ] T011 实现 `tools/om_inventory.py` 的 `export`、`compare` 子命令。
+- [X] T011 实现 `tools/om_inventory.py` 的 `export`、`compare` 子命令。
   - 接口见 research R10；令牌复用 `testdata/mockfactory` 的 provisioner 取令牌方式；
   - 日志用 `contexture_core.telemetry`，不打印令牌。
   - 完成判定：T010 通过。
-- [ ] T012 [P] 写 `tools/tests/test_om_upgrade_post.py`（Red）：
+- [X] T012 [P] 写 `tools/tests/test_om_upgrade_post.py`（Red）：
   - 依次调用：触发 SearchIndexingApplication 并等待完成、触发 RdfIndexApp 并等待完成、`bulk/deploy` 重新部署全部采集任务、触发一个指定的采集任务并等待完成；
   - 每步记录耗时；任一步失败即退出、非 0；
   - 用 httpx mock，不连集群。
   - 对应：FR-006、R9。
-- [ ] T013 实现 `tools/om_upgrade_post.py`。完成判定：T012 通过。
-- [ ] T014 [P] 写 `tools/tests/test_om_mcp_check.py`（Red）：
+- [X] T013 实现 `tools/om_upgrade_post.py`。完成判定：T012 通过。
+- [X] T014 [P] 写 `tools/tests/test_om_mcp_check.py`（Red）：
   - 按 MCP 协议依次执行 initialize、tools/list、调用 `search_metadata`；
   - 区分 404（MCP 应用未启用）、401（令牌不被接受）、成功三种结果，输出明确的结论文字；
   - 交换令牌得到 401 时，改用测试用户在 OM 中的个人访问令牌（PAT，从环境变量读取，不打印）重试一次，两种结果都输出；两种都失败时退出码非 0；
   - 对应：FR-011、R12。
-- [ ] T015 实现 `tools/om_mcp_check.py`，先以测试用户经令牌交换得到的令牌连接 OM 的 `/mcp`，被拒时按 T014 用 PAT 重试。两种都失败时 FR-011 判为未满足，写入 acceptance.md 交负责人决定，不改 OM。完成判定：T014 通过。
-- [ ] T016 [P] 写 `tools/cloud/tests/test_om_backup.sh`（Red）：
+- [X] T015 实现 `tools/om_mcp_check.py`，先以测试用户经令牌交换得到的令牌连接 OM 的 `/mcp`，被拒时按 T014 用 PAT 重试。两种都失败时 FR-011 判为未满足，写入 acceptance.md 交负责人决定，不改 OM。完成判定：T014 通过。
+- [X] T016 [P] 写 `tools/cloud/tests/test_om_backup.sh`（Red）：
   - `backup`：在 `pg` 主实例 Pod 内对 `openmetadata`、`airflow` 两库执行 `pg_dump -Fc`，输出到 `$CTX_OM_BACKUP_DIR/<时间戳>/`（目录权限 700，文件 600），并生成 `manifest.json`（版本、镜像、Chart、大小、SHA-256）；
   - `restore`：要求输入 yes；只做两件事：把 OM 与 Airflow 缩到 0，再执行 `pg_restore --clean`。切回 2.0.3 与重建不在脚本内（见 T035、quickstart 第 5 步）；
   - 不输出凭证；
   - 用现有 `tools/cloud/tests/lib.sh` 的 kubectl 桩。
   - 对应：FR-005、data-model §3、R8。
-- [ ] T017 实现 `tools/cloud/om_backup.sh`，在 `tools/cloud/tests/run.sh` 中登记 T016。完成判定：T016 通过。
-- [ ] T018 在 `tools/cloud/toolbox.sh` 中增加目标 `om-inventory`、`om-post-upgrade`（后者最后一步运行 MCP 检查）；在 `Makefile` 中增加 `cloud-om-backup`、`cloud-om-restore`、`cloud-om-inventory`（ACTION、OUT、BEFORE、AFTER）、`cloud-om-post-upgrade`，附中文说明注释。
+- [X] T017 实现 `tools/cloud/om_backup.sh`，在 `tools/cloud/tests/run.sh` 中登记 T016。完成判定：T016 通过。
+- [X] T018 在 `tools/cloud/toolbox.sh` 中增加目标 `om-inventory`、`om-post-upgrade`（后者最后一步运行 MCP 检查）；在 `Makefile` 中增加 `cloud-om-backup`、`cloud-om-restore`、`cloud-om-inventory`（ACTION、OUT、BEFORE、AFTER）、`cloud-om-post-upgrade`，附中文说明注释。
   - 先在 `tools/cloud/tests/test_toolbox_targets.sh`、`test_makefile_hint.sh` 中补测试。
   - 对应：contracts/README.md 运维命令。
 
@@ -122,8 +122,8 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 ### C1 令牌受众
 
-- [ ] T019 [P] [US2] 新建集成测试 `services/bff/tests/integration/test_provisioner_audience_cluster.py`（Red，`-m cluster`）：用 `contexture-provisioner` 的令牌调用 OM，断言请求被接受。在 2.1.1 上未修复时应得到 401。
-- [ ] T020 [US2] 在 `deploy/components/keycloak/chart/templates/import-job.yaml` 中给 `contexture-provisioner` 加 `contexture-openmetadata` 受众映射，写法参照 contexture-bff 的映射，不扩大角色。
+- [X] T019 [P] [US2] 新建集成测试 `services/bff/tests/integration/test_provisioner_audience_cluster.py`（Red，`-m cluster`）：用 `contexture-provisioner` 的令牌调用 OM，断言请求被接受。在 2.1.1 上未修复时应得到 401。
+- [X] T020 [US2] 在 `deploy/components/keycloak/chart/templates/import-job.yaml` 中给 `contexture-provisioner` 加 `contexture-openmetadata` 受众映射，写法参照 contexture-bff 的映射，不扩大角色。
   - 重新生成渲染基线（同 T009）。
   - 对应：R11 C1、FR-009。
 
@@ -192,7 +192,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
   - 执行 `make cloud-dev-metadata`，然后执行 `make cloud-test DIFF_BASE=main`（含 T019、T026 等 `-m cluster` 用例，以及 T028 的 Derived 写入行为核对）和 `make cloud-e2e`。全部通过，变更行覆盖率不低于 80%。
   - 对应：FR-004、FR-009、FR-010、SC-001、SC-002。
 - [ ] T035 ⚠ [US1] 回滚演练：
-  - 按 quickstart 第 5 步：`make cloud-om-restore BACKUP=<时间戳>` 恢复两个库；在 `main` 的临时工作树（2.0.3 部署配置，不提交）中执行 `make cloud-deploy` 切回 2.0.3 的 Chart、镜像与旧 Fuseki 配置；再执行 `make cloud-om-post-upgrade` 用 2.0.3 重建索引与 RDF、重新部署采集任务；
+  - 按 quickstart 第 5 步：`make cloud-om-restore DIR=<备份目录>` 恢复两个库；在 `main` 的临时工作树（2.0.3 部署配置，不提交）中执行 `make cloud-deploy` 切回 2.0.3 的 Chart、镜像与旧 Fuseki 配置；再执行 `make cloud-om-post-upgrade` 用 2.0.3 重建索引与 RDF、重新部署采集任务；
   - 导出 `rollback.json` 与 `before.json` 比对，四类差异须全部为空；
   - 记录每步耗时；如 2.0.3 无法接管 2.1 留下的索引，先删除索引再重建，并把这一步写入升级说明；
   - 然后重复 T032–T034，再次升级到 2.1.1。
@@ -230,12 +230,12 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 - [ ] T039 [P] [US4] 更新 `docs/adr/0011-OpenMetadata的构建与部署.md`：发布分支示例改为 `ctx/2.1.1`；补记 Fuseki 镜像改为上游发布镜像并按 digest 锁定（R5，负责人 2026-12-15 确认）。
   - 更新 `docs/architecture/platform-architecture.md` 第 4 节的组件清单。
   - 对应：FR-013。
-- [ ] T040 [P] [US4] 按 2.1.1 源码核对 `docs/research/OM治理与上下文中心复刻调研.md`。
+- [X] T040 [P] [US4] 按 2.1.1 源码核对 `docs/research/OM治理与上下文中心复刻调研.md`。
   - 以第 6.1 节的差异表为清单，逐项核对：菜单与路由、上下文中心（含新增的 AI Context 与记忆状态）、治理工作流、指标、术语结构、RDF、权限接口；
   - 在原文对应位置写“2.1.1 核对”的结论与出处；
   - 修改文档开头的版本说明。
   - 对应：FR-015、SC-005、R14。
-- [ ] T041 [P] [US4] 按 2.1.1 源码核对 `docs/research/本体六要素存储与演进调研.md`：术语与关系（关系类型实体化）、自定义属性（entityReference 改存独立表）、RDF 与 SHACL（2.1 新增校验与推理配置）。修改版本说明。
+- [X] T041 [P] [US4] 按 2.1.1 源码核对 `docs/research/本体六要素存储与演进调研.md`：术语与关系（关系类型实体化）、自定义属性（entityReference 改存独立表）、RDF 与 SHACL（2.1 新增校验与推理配置）。修改版本说明。
   - 对应：FR-015、SC-005、R14。
 - [ ] T042 [P] [US4] 在 `docs/Phase1-特性列表与开发计划.md` 中登记 031：编号、名称、依赖（001、005、006、030）、暂估工期、与后续复刻特性的关系。
   - 对应：FR-016。
