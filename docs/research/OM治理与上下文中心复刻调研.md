@@ -4,6 +4,8 @@
 `openmetadata-spec`、`openmetadata-ui`（含 Playwright e2e）、`conf`、`bootstrap`。只读源码，未运行 OM 实例。
 上一份总体调研见 [OpenMetadata能力调研.md](OpenMetadata能力调研.md)。
 
+**版本说明**：负责人已决定先把 OM 升级到 2.1.1 再复刻（第 6.1 节）。升级完成并按 2.1.1 核对前，第 1–5 节的结论以 2.0.3 为准。
+
 **用途**：负责人计划在织境 Web 中复刻 OM 的“治理（Govern）”“本体浏览器”“上下文中心（Context Center）”三块界面：
 织境用 React 自写页面，经 BFF 调 OM 的 Apache 2.0 REST 接口。本文是后续原型与 spec 的出处依据（AGENTS.md
 “概念、字段、选项、交互必须有可核查出处”）。
@@ -623,9 +625,84 @@ maxFileSize 默认 5 MB。抽取由 `svc/drive/ContextFileExtractionService.java
 | 工作流 | **做完整的流程编辑器**（新建、删除、修改流程图），不只做 OM 开源界面开放的部分 | 后端 CRUD 与校验接口完整（第 3.6 节），但 OM 开源界面关闭了新建、删除与改图结构（`WorkflowClassBase.ts:26-37`），这些接口未经 OM 自身界面使用；原型前先用接口实测新建、修改、校验、触发一个自定义流程 |
 | 尚未决定 | 文件功能的对象存储选型；BFF 访问 OM 的身份（建议复刻页面一律按当前用户身份访问，见第 5.2 节）；特性编号与拆分 | 进入原型与 spec 前确定 |
 
-## 6. 来源
+## 6. 执行建议（2026-12-15 讨论记录）
 
-全部基于 OpenMetadata tag `2.0.3-release`（HEAD `b76076b`）源码，只读：
+本节记录调研完成后与负责人讨论的复刻执行方式。除标明“负责人决定”的内容外，均为建议，进入原型与 spec 前仍需负责人确认。
+
+### 6.1 前置条件：先升级 OM（负责人决定）
+
+织境锁定 OM 2.0.3（`deploy/components/openmetadata/component.yaml`），补丁登记为空，此时升级成本最低。上游当时有两条线：
+2.0.11（2026-12-11，2.0 线修复版）与 2.1.1（2026-11-24，GitHub latest；2.1.0 发布于 2026-11-20）。
+对比 tag `2.0.3-release` 与两个目标版本在复刻范围内的源码差异（`git diff --shortstat`，只读）：
+
+| 范围 | 2.0.3 → 2.0.11 | 2.0.3 → 2.1.1 |
+| --- | --- | --- |
+| 后端 glossary 资源 | 1 个文件，+72/−8 | 3 个文件，+639/−113 |
+| 后端 tags 资源 | 2 个文件，+30/−1 | 3 个文件，+199/−25 |
+| 后端 metrics 资源 | 无变化 | 4 个文件，+1396/−16 |
+| 后端 governance 资源 | 2 个文件，+164/−16 | 5 个文件，+421/−26 |
+| 后端 context 资源 | 1 个文件，+22/−26 | 8 个文件，+1744/−112 |
+| 后端 rdf 资源 | 无变化 | 6 个文件，+1556/−455 |
+| Schema `governance/` | 2 个文件，+2/−2 | 42 个文件，+803/−95 |
+| Schema `entity/context/` | 无变化 | 新增 `contextMemoryStatus.json`、`memoryDerivation.json`；`contextMemory.json` 改动 139 行 |
+| Schema `glossaryTerm.json` | 无变化 | 改用 JSON Schema 2020-12；外部概念映射拆为 `type/conceptMapping.json` |
+| UI 菜单 `LeftSidebar.constants.ts` | 无变化 | 上下文中心新增 “AI Context”（`ROUTES.CONTEXT_CENTER_AI_CONTEXT`） |
+| UI `WorkflowClassBase.ts` | 无变化 | 新增工作流页扩展点（分组标签、卡片页脚、外部编辑器链接）；**开源 UI 仍关闭新建、删除与改图结构** |
+
+结论：2.1 的变化集中在要复刻的上下文中心、治理工作流、指标与术语结构上，按 2.0.3 复刻会返工。
+
+- **负责人决定**：升级到 **2.1.1**，作为独立特性按 Spec Kit 流程开分支实施。
+- 升级影响面（进入该特性的 spec）：自建镜像构建、数据库迁移与数据保留、Airflow managed-apis 版本对齐、OpenSearch 版本锁定，
+  以及已验收的 005（采集）、006（搜索与摘要）与 007（OM MCP）的回归。
+- 升级完成后，按 2.1.1 源码核对本文与[本体六要素存储与演进调研](本体六要素存储与演进调研.md)中受影响的结论（菜单、记忆、工作流、术语结构、RDF），
+  修订后再做原型与 spec。本文第 1–5 节仍以 2.0.3 为准，直到核对完成。
+
+### 6.2 与 Phase 1 现有特性的重叠（待负责人决定）
+
+| 复刻部分 | 已有特性 | 建议 |
+| --- | --- | --- |
+| 术语库、本体浏览器 | 016 工业本体建模 | 复刻页面作为 016 的界面基础，016 在其上增加工业语义 |
+| 指标 | 015 指标语义模型与审批流 | 同上，015 在复刻的指标页上增加口径与审批 |
+| 工作流 | 008 审批中心、015 审批流 | 008 处理待办，工作流编辑器负责定义流程，两者分开但需衔接 |
+| 文章、文件 | 023 企业文档知识 | 023 改为在上下文中心之上做审批与追溯 |
+
+确定后修订 `docs/Phase1-特性列表与开发计划.md`；新特性从 031 起编号，或并入上述特性。
+
+### 6.3 建议拆分与顺序
+
+| 顺序 | 特性 | 内容 | 难度 | 理由 |
+| --- | --- | --- | --- | --- |
+| 1 | 治理基础：分类与标签（可含指标） | 列表、详情、表单，加 BFF 用户身份与权限公共层 | 中 | 风险最低；定下公共做法（OM 接口契约子集、权限、硬删除确认、空状态与错误状态） |
+| 2 | 上下文中心 | 概览、文章、记忆、归档，文件最后 | 低–中 | 不依赖治理部分；对象存储未定时先交付文件以外的页面 |
+| 3 | 术语库 | 树表、详情、审批、相关术语、CSV 导入导出 | 高 | 本体页面与 016 的前置 |
+| 4 | 本体浏览器 | 图视图、过滤、导出 | 高 | 依赖术语库；图渲染库需另行选型并登记许可（宪法 III） |
+| 5 | 工作流编辑器 | 定义、实例、状态与完整流程图编辑 | 高 | 风险最大；接口实测通过后才进入原型 |
+
+工期粗估每个特性 1.5–2.5 周，合计约 9–11 周（暂估，技术验证后复核）。
+
+### 6.4 共同做法
+
+- 每个特性先做可离线打开的 HTML 高保真原型，负责人确认后写 spec（AGENTS.md）；第 1 个特性之前，先做一份只含导航与信息架构的原型，
+  定下“治理”“上下文中心”两个菜单的整体结构。
+- 只复用 OM 的 REST 契约与 JSON Schema（Apache 2.0）；界面、文案、图标自写，不复制 CCL 许可的 UI 代码（第 5.2 节）。
+- BFF 按页面需要逐个封装 OM 接口并先写契约测试，不做透传；OM 不做授权的接口（第 5.2 节）由织境服务层自行鉴权。
+- 只复刻 OM 页面已有能力加负责人明确要求的能力（完整工作流编辑器）；“文章、记忆也能归档”等扩展另行决定。
+
+### 6.5 待决事项与技术验证
+
+| 事项 | 建议 | 时机 |
+| --- | --- | --- |
+| BFF 访问 OM 的身份 | 复刻页面一律按当前用户身份（令牌交换），在第 1 个特性中做成公共能力 | 第 1 个特性 spec 前 |
+| 对象存储 | 考虑离线交付，倾向集群内的 S3 兼容存储，选型时核对许可 | 上下文中心“文件”页之前 |
+| 特性编号与重叠处理 | 见第 6.2 节 | 修订 Phase 1 计划时 |
+| 技术验证：工作流接口 | 用接口新建、修改、校验并触发一个自定义流程；不通过则重新评估“完整编辑器”范围 | OM 升级后，工作流原型前 |
+| 技术验证：权限接口 | 按用户身份调 OM 权限接口，核实路径与非管理员时的表现（第 5.3 节第 7 项） | OM 升级后，第 1 个特性 spec 前 |
+
+建议的整体顺序：**OM 升级到 2.1.1 → 按 2.1.1 核对调研 → 定待决事项、修订计划 → 技术验证 → 导航原型 → 第 1 个复刻特性**。
+
+## 7. 来源
+
+第 1–5 节全部基于 OpenMetadata tag `2.0.3-release`（HEAD `b76076b`）源码，只读；第 6.1 节的版本对比另用了 tag `2.0.11-release`、`2.1.1-release`：
 
 - 菜单与路由：`ui/src/constants/LeftSidebar.constants.ts`、`ui/src/constants/constants.ts`、`ui/src/components/AppRouter/`（AuthenticatedAppRouter、GlossaryRouter、GlossaryTermRouter、ClassificationRouter、ContextCenterRouter、SettingsRouter、EntityRouter、AdminProtectedRoute）
 - 前端 rest：`ui/src/rest/` 下的 glossaryAPI、importExportAPI、tasksAPI、rdfAPI、settingConfigAPI、tagAPI、metricsAPI、columnAPI、workflowDefinitionsAPI、knowledgeCenterAPI、assetAPI、contextMemoryAPI、searchAPI、miscAPI
