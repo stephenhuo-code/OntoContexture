@@ -191,7 +191,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
   - 专项核对：术语关系（`hasProperty` 的关系类型与方向）、entityReference 类自定义属性的值、Oracle 服务 scheme。
   - 执行 `make cloud-dev-metadata`，然后执行 `make cloud-test DIFF_BASE=main`（含 T019、T026 等 `-m cluster` 用例，以及 T028 的 Derived 写入行为核对）和 `make cloud-e2e`。全部通过，变更行覆盖率不低于 80%。
   - 对应：FR-004、FR-009、FR-010、SC-001、SC-002。
-- [ ] T035 ⚠ [US1] 回滚演练：
+- [X] T035 ⚠ [US1] 回滚演练：
   - 按 quickstart 第 5 步：`make cloud-om-restore DIR=<备份目录>` 恢复两个库；在 `main` 的临时工作树（2.0.3 部署配置，不提交）中执行 `make cloud-deploy` 切回 2.0.3 的 Chart、镜像与旧 Fuseki 配置；再执行 `make cloud-om-post-upgrade` 用 2.0.3 重建索引与 RDF、重新部署采集任务；
   - 导出 `rollback.json` 与 `before.json` 比对，四类差异须全部为空；
   - 记录每步耗时；如 2.0.3 无法接管 2.1 留下的索引，先删除索引再重建，并把这一步写入升级说明；
@@ -208,7 +208,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 **Independent Test**：quickstart 第 1 步，加上 T036 的空环境部署。
 
-- [ ] T036 ⚠ [US3] 在云端验证全新部署：
+- [X] T036 ⚠ [US3] 在云端验证全新部署：
   - 只针对 OM、Airflow、Fuseki 三个组件：备份后清空它们的数据（删 PVC 与 OM、airflow 两个库），重新部署并执行 `make cloud-seed`，全部冒烟测试通过，OM 版本为 2.1.1；
   - 验证完用 T031 的备份恢复原有数据，并重新比对清单；
   - 负责人 2026-12-15 已同意在云端环境上清空这三个组件的数据（先备份，验证后恢复）；执行前仍按 ⚠ 规则再确认一次。
@@ -246,7 +246,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 ## Phase 7: Polish & 验收
 
-- [ ] T044 新建 `docs/operations/OM升级说明.md`：备份、升级、索引与 RDF 重建、采集任务重新部署、清单比对、回滚各步骤的命令与实测耗时（取自 T031–T035），以及已知坑（Fuseki 环境变量、令牌受众、迁移只能向前）。
+- [X] T044 新建 `docs/operations/OM升级说明.md`：备份、升级、索引与 RDF 重建、采集任务重新部署、清单比对、回滚各步骤的命令与实测耗时（取自 T031–T035），以及已知坑（Fuseki 环境变量、令牌受众、迁移只能向前）。
   - 对应：FR-017。
 - [ ] T045 运行全部自动化验证：`make lint`、`make cloud-test DIFF_BASE=main`（含覆盖率）、`make cloud-e2e`、`make cloud-unit`、`make components-check`、`make patches-check`。结果全部通过，或如实记录环境原因。
 - [ ] T046 编写 `specs/031-om-upgrade-2-1-1/acceptance.md`，内容包括：
