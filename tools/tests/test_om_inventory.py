@@ -196,7 +196,9 @@ def test_cli_rejects_incomplete_arguments(argv: list[str]) -> None:
         inv.main(argv)
 
 
-def test_cli_compare_exit_code_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_compare_exit_code_and_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     a, b = tmp_path / "a.json", tmp_path / "b.json"
     a.write_text(json.dumps(snap(tables=[item("t1")])), encoding="utf-8")
     b.write_text(json.dumps(snap()), encoding="utf-8")
