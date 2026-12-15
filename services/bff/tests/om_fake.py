@@ -11,6 +11,8 @@ from typing import Any
 import httpx
 
 MASK = "*********"
+# OM 2.1.1 ConnectionSecretsGuard.SECRETS_REQUIRED 原文
+SECRETS_REQUIRED = "The connection now points somewhere else, so enter its secrets again."
 TEST_STEPS = {
     "Mysql": [
         ("CheckAccess", True),
@@ -57,6 +59,27 @@ def _mask(config: dict[str, Any]) -> dict[str, Any]:
     if isinstance(out.get("authType"), dict) and "password" in out["authType"]:
         out["authType"]["password"] = MASK
     return out
+
+
+def _exempt(key: str) -> bool:
+    lower = key.lower()  # ConnectionSecretsGuard.isExemptField
+    return lower.startswith("supports") or lower.endswith(("filterpattern", "description"))
+
+
+def _target(config: dict[str, Any]) -> Any:
+    """连接配置去掉密码与豁免字段后的内容；不同即视为连接目标变化。"""
+
+    def strip(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: strip(v) for k, v in node.items() if k != "password" and not _exempt(k)}
+        return node
+
+    return strip(config)
+
+
+def _masked_password(config: dict[str, Any]) -> bool:
+    pw = config.get("password") or (config.get("authType") or {}).get("password")
+    return pw == MASK
 
 
 def _asset(fqn: str) -> dict[str, Any]:
@@ -119,6 +142,9 @@ class FakeOM:
         self.test_connection_ok = True
         self.test_steps_override: list[dict[str, Any]] | None = None
         self.down = False
+        # 031：OM 2.1.1 的 ConnectionSecretsGuard 只对非管理员、非 bot 调用者生效
+        self.caller_admin = False
+        self.reject_service_put: str | None = None
         # 006 搜索：索引文档（_source）、术语与标签实体、故障注入、请求记录
         self.search_docs: list[dict[str, Any]] = []
         self.glossary_terms: dict[str, dict[str, Any]] = {}
@@ -252,6 +278,10 @@ class FakeOM:
             assert body is not None
             name = body["name"]
             cfg = body["connection"]["config"]
+            if self.reject_service_put:
+                return httpx.Response(400, json={"code": 400, "message": self.reject_service_put})
+            if guard := self._secrets_guard(name, cfg):
+                return guard
             pw = cfg.get("password") or (cfg.get("authType") or {}).get("password")
             if pw and pw != MASK:
                 self.secrets[name] = pw
@@ -331,6 +361,13 @@ class FakeOM:
 
         if path == "/automations/workflows" and m == "POST":
             assert body is not None
+            request = body.get("request") or {}
+            if request.get("serviceName") and (
+                guard := self._secrets_guard(
+                    request["serviceName"], request["connection"]["config"]
+                )
+            ):
+                return guard
             wid = str(uuid.uuid4())
             self.workflows[wid] = {**body, "id": wid, "status": "Pending"}
             return self._ok(self.workflows[wid], 201)
@@ -549,6 +586,14 @@ class FakeOM:
             if not out.get(field) and parent.get(field):
                 out[field] = [{**r, "inherited": True} for r in parent[field]]
         return out
+
+    def _secrets_guard(self, name: str, cfg: dict[str, Any]) -> httpx.Response | None:
+        stored = self.services.get(name)
+        if self.caller_admin or stored is None or not _masked_password(cfg):
+            return None
+        if _target(cfg) == _target(stored["connection"]["config"]):
+            return None
+        return httpx.Response(400, json={"code": 400, "message": SECRETS_REQUIRED})
 
     def _service_view(self, svc: dict[str, Any]) -> dict[str, Any]:
         out = json.loads(json.dumps(svc))

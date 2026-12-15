@@ -68,3 +68,36 @@ def test_upstream_unavailable_is_502_without_data() -> None:
 def test_business_user_forbidden(method: str, path: str) -> None:
     resp = make(FakeOM(), roles=("business-user",)).request(method, path, json=upsert())
     assert resp.status_code == 403
+
+
+def test_secret_required_matches_contract() -> None:
+    """031 C2（FR-018）：改连接目标但未重填密码 → 400 source.secret_required（bff.yaml 0.3.1）。"""
+    om = FakeOM()
+    c = make(om)
+    assert c.post("/bff/v1/sources", json=upsert()).status_code == 201
+    conn = {**upsert()["connection"], "hostPort": "other:3306", "password": "*********"}
+    resp = c.put("/bff/v1/sources/mock-mes", json=upsert(connection=conn))
+    assert resp.status_code == 400
+    jsonschema.validate(resp.json(), ERROR)
+    assert resp.json()["code"] == "source.secret_required"
+    tc = c.post(
+        "/bff/v1/sources/test-connection",
+        json={"serviceName": "mock-mes", "serviceType": "Mysql", "connection": conn},
+    )
+    assert tc.status_code == 400 and tc.json()["code"] == "source.secret_required"
+
+
+def test_contract_documents_secret_required() -> None:
+    from contract_helpers import SPEC
+
+    assert SPEC["info"]["version"] == "0.3.1"
+    assert "source.secret_required" in SPEC["info"]["description"]
+    for path, op in (
+        ("/bff/v1/sources/{name}", "put"),
+        ("/bff/v1/sources/test-connection", "post"),
+    ):
+        assert "source.secret_required" in SPEC["paths"][path][op]["responses"]["400"].get(
+            "description", ""
+        )
+    pw = SPEC["components"]["schemas"]["ConnectionInput"]["properties"]["password"]
+    assert "连接目标不变" in pw["description"]
