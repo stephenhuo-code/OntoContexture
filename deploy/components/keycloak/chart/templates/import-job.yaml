@@ -29,6 +29,15 @@ data:
         standardFlowEnabled: false
         directAccessGrantsEnabled: false
         serviceAccountsEnabled: true
+        protocolMappers:
+          # 031：OM 2.1 起校验令牌受众（ProviderTokenValidator，research C1）；写法同 contexture-bff，不扩大角色
+          - name: aud-contexture-openmetadata
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.client.audience: contexture-openmetadata
+              access.token.claim: "true"
+              id.token.claim: "false"
     users:
       - username: service-account-contexture-provisioner
         enabled: true
@@ -44,6 +53,8 @@ metadata:
   {{- /* 自带 Keycloak 时导入内容多了 00-realm.yaml，计入名称使已部署环境重新导入；使用既有 Keycloak 时名称不变 */}}
   {{- $hash := .Values.import.files }}
   {{- if .Values.keycloak.enabled }}{{ $hash = list .Values.import.files "realm-enabled" }}{{ end }}
+  {{- /* 031：导入服务账号加了受众映射，计入名称使已部署环境重新导入 */}}
+  {{- if .Values.import.provisionerSecret }}{{ $hash = list $hash "provisioner-aud-om" }}{{ end }}
   name: {{ .Release.Name }}-import-{{ $hash | toJson | sha256sum | trunc 8 }}
   labels: { app.kubernetes.io/name: keycloak-import, app.kubernetes.io/part-of: contexture }
 spec:
