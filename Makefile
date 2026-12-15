@@ -2,7 +2,7 @@
 .PHONY: test lint up down seed e2e e2e-mock-data coverage-check ports components-check patches-check offline-package mock-data dev-metadata dev-metadata-remove \
 	cloud-unit cloud-tools cloud-deploy cloud-info cloud-uninstall cloud-build cloud-images cloud-dev-metadata cloud-dev-metadata-remove \
 	cloud-lint cloud-test cloud-e2e cloud-seed cloud-mock-data cloud-dev cloud-dev-reset \
-	cloud-stop cloud-start cloud-status
+	cloud-stop cloud-start cloud-status cloud-om-backup cloud-om-restore cloud-om-inventory cloud-om-post-upgrade
 
 # 开发机没有 uv 时（如 DOKS 上的 devbox）提示改用集群内运行（030 FR-001a）
 define require_uv
@@ -137,6 +137,27 @@ cloud-seed:
 	tools/cloud/toolbox.sh seed
 cloud-mock-data:
 	MONTHS=$(MONTHS) SEED=$(SEED) tools/cloud/toolbox.sh mock-data
+
+# OM 升级与回滚（031，步骤见 specs/031-om-upgrade-2-1-1/quickstart.md 与 docs/operations/OM升级说明.md）
+# 备份 OM 与 Airflow 元数据库到开发机 ~/.cache/contexture/om-backups/<时间戳>/（CTX_OM_BACKUP_DIR 可改）
+cloud-om-backup:
+	tools/cloud/om_backup.sh backup
+# 用备份覆盖两库（须输入 yes）：DIR=<备份目录>；只停服务并恢复数据，之后按 quickstart 第 5 步切回旧版本并重建
+cloud-om-restore:
+	@[ -n "$(DIR)" ] || { echo "用法：make cloud-om-restore DIR=<备份目录>"; exit 2; }
+	tools/cloud/om_backup.sh restore $(DIR)
+# 元数据清单快照：ACTION=export OUT=<文件>（在集群内导出）；ACTION=compare BEFORE=<文件> AFTER=<文件>（在本机比对）
+cloud-om-inventory:
+ifeq ($(ACTION),compare)
+	@[ -n "$(BEFORE)" ] && [ -n "$(AFTER)" ] || { echo "用法：make cloud-om-inventory ACTION=compare BEFORE=<文件> AFTER=<文件>"; exit 2; }
+	uv run python -m tools.om_inventory compare $(BEFORE) $(AFTER)
+else
+	@[ "$(ACTION)" = export ] && [ -n "$(OUT)" ] || { echo "用法：make cloud-om-inventory ACTION=export OUT=<文件>"; exit 2; }
+	tools/cloud/toolbox.sh om-inventory > $(OUT)
+endif
+# 升级（或回滚）后的重建：全量搜索索引、RDF、重新部署并触发采集任务，最后检查 OM MCP
+cloud-om-post-upgrade:
+	tools/cloud/toolbox.sh om-post-upgrade
 
 # 开发模式：bff / web 换成开发机工作区的代码（保存后几秒生效），Ctrl+C 结束并恢复稳定版本；TARGET=bff|web|all
 cloud-dev:
