@@ -2,7 +2,7 @@
 .PHONY: test lint up down seed e2e e2e-mock-data coverage-check ports components-check patches-check offline-package mock-data dev-metadata dev-metadata-remove \
 	cloud-unit cloud-tools cloud-deploy cloud-info cloud-uninstall cloud-build cloud-images cloud-dev-metadata cloud-dev-metadata-remove \
 	cloud-lint cloud-test cloud-e2e cloud-seed cloud-mock-data cloud-dev cloud-dev-reset \
-	cloud-stop cloud-start cloud-status cloud-om-backup cloud-om-restore cloud-om-inventory cloud-om-post-upgrade
+	cloud-stop cloud-start cloud-status cloud-om-backup cloud-om-restore cloud-om-inventory cloud-om-post-upgrade cloud-om-fuseki-reset
 
 # 开发机没有 uv 时（如 DOKS 上的 devbox）提示改用集群内运行（030 FR-001a）
 define require_uv
@@ -155,6 +155,9 @@ else
 	@[ "$(ACTION)" = export ] && [ -n "$(OUT)" ] || { echo "用法：make cloud-om-inventory ACTION=export OUT=<文件>"; exit 2; }
 	tools/cloud/toolbox.sh om-inventory > $(OUT)
 endif
+# 升级与回滚部署前清空 Fuseki 数据卷（两版镜像的数据布局不同；RDF 之后重建；须输入 yes）
+cloud-om-fuseki-reset:
+	tools/cloud/om_backup.sh fuseki-reset
 # 升级（或回滚）后的重建：全量搜索索引、RDF、重新部署并触发采集任务，最后检查 OM MCP
 cloud-om-post-upgrade:
 	tools/cloud/toolbox.sh om-post-upgrade

@@ -4,6 +4,7 @@
 #           $CTX_OM_BACKUP_DIR/<时间戳>/（目录 700、文件 600），并生成 manifest.json（版本、镜像、Chart、大小、SHA-256）。
 #   restore <目录>：须确认；校验 SHA-256 后把 OM 与 Airflow 缩到 0，再 pg_restore --clean。
 #           切回 2.0.3 配置与升级后重建不在本脚本内（quickstart 第 5 步）。
+#   fuseki-reset：须确认；停止 Fuseki 并删除其数据卷（升级与回滚部署前执行）。
 # 数据库连接走 Pod 内本地套接字（postgres 用户），不读取、不输出任何凭证。
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$HERE/common.sh"
@@ -67,6 +68,16 @@ ctx_om_restore() {
   ctx_log "恢复完成。下一步：在 2.0.3 的工作树执行 make cloud-deploy，再执行 make cloud-om-post-upgrade（quickstart 第 5 步）"
 }
 
+# 升级到 2.1.1 与回滚到 2.0.3 前执行：两版 Fuseki 镜像的数据目录布局与挂载路径不同（031 research R5），
+# 旧数据卷不能直接沿用。RDF 是派生数据，部署后由 make cloud-om-post-upgrade 的 RdfIndexApp 重建，无需备份。
+ctx_om_fuseki_reset() {
+  ctx_confirm "将停止 Fuseki 并删除其数据卷 data-fuseki-0（RDF 派生数据，之后由 make cloud-om-post-upgrade 重建）。"
+  ctx_kubectl scale sts fuseki --replicas=0
+  ctx_kubectl wait --for=delete pod/fuseki-0 --timeout=300s || true
+  ctx_kubectl delete pvc data-fuseki-0 --ignore-not-found
+  ctx_log "已删除 Fuseki 数据卷；make cloud-deploy 会恢复副本并新建数据卷"
+}
+
 ctx_om_backup_main() {
   local action=${1:-}
   case $action in
@@ -74,7 +85,8 @@ ctx_om_backup_main() {
     restore)
       [[ -n ${2:-} ]] || ctx_die "$CTX_EXIT_CONFIG" "用法：tools/cloud/om_backup.sh restore <备份目录>"
       ctx_load_config; ctx_om_restore "$2" ;;
-    *) ctx_die "$CTX_EXIT_CONFIG" "用法：tools/cloud/om_backup.sh <backup|restore <备份目录>>" ;;
+    fuseki-reset) ctx_load_config; ctx_om_fuseki_reset ;;
+    *) ctx_die "$CTX_EXIT_CONFIG" "用法：tools/cloud/om_backup.sh <backup|restore <备份目录>|fuseki-reset>" ;;
   esac
 }
 
