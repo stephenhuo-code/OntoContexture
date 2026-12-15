@@ -60,9 +60,13 @@ cloud_assertions() {
     grep -qF -- "$expect" "$file" || report "cloud 渲染中缺少 $expect"
   done
   # 031：OM 2.1 拒绝 email_verified=false 的令牌（SecurityUtil.validateEmailVerifiedClaim），导入服务账号须标记邮箱已验证
-  awk '/username: service-account-contexture-provisioner/{f=1} f && /emailVerified: true/{found=1}
-    f && /clientRoles:/{f=0} END{exit !found}' "$file" ||
-    report "导入服务账号缺少 emailVerified: true"
+  # 云端实测：BFF 登录时以 contexture-bff 服务账号在 OM 建档，同样被拒，织境无法登录
+  local account
+  for account in contexture-provisioner contexture-bff; do
+    awk -v u="username: service-account-$account" 'index($0, u){f=1; n=0} f && /emailVerified: true/{found=1}
+      f && ++n > 6 {f=0} END{exit !found}' "$file" ||
+      report "服务账号 $account 缺少 emailVerified: true"
+  done
   # Airflow 共用 RWO 卷须同节点：以必需反亲和独占一个节点，避免与其他组件争内存（T052 实测：调度器落在满载节点，其余 Pod 无法调度）
   # 只用 awk 判断：grep -q 提前退出会让 awk 收到 SIGPIPE，在 pipefail 下误报
   awk '/^# Source: airflow\/templates\/scheduler\/scheduler-deployment/{f=1} /^---$/{f=0}
