@@ -19,6 +19,8 @@ from contexture_bff.adapters.om_client import MASK, OmClient
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
+# OM 2.1.1 ConnectionSecretsGuard.SECRETS_REQUIRED 原文（031 C2）
+OM_SECRETS_REQUIRED = "The connection now points somewhere else, so enter its secrets again."
 RESERVED_NAMES = ("test-connection",)  # 与 /bff/v1/sources/test-connection 冲突
 SERVICE_TYPES = ("Mysql", "Postgres", "Oracle", "Mssql", "Doris")
 KINDS = ("metadata", "lineage")
@@ -342,6 +344,20 @@ class SourcesService:
 
     # ---------- 保存（FR-002 / FR-004） ----------
 
+    @staticmethod
+    def _secret_required(exc: ContextureError) -> ContextureError:
+        """OM 2.1 的 ConnectionSecretsGuard：非管理员把已保存的密码带到新的连接目标时返回 400，
+        原文见 SECRETS_REQUIRED（031 C2，FR-018）。只映射这一种 400，不透传 OM 原文。"""
+        if (
+            exc.code == "upstream.rejected"
+            and exc.status_code == 400
+            and (OM_SECRETS_REQUIRED in exc.message)
+        ):
+            return ContextureError(
+                "source.secret_required", "连接信息已变化，请重新输入密码", status_code=400
+            )
+        return exc
+
     def _validate(self, req: dict[str, Any]) -> None:
         if req["name"] in RESERVED_NAMES:
             raise _invalid(f"{req['name']} 为保留名，不可用作服务标识")
@@ -362,7 +378,12 @@ class SourcesService:
         }
         if existing and existing.get("description"):
             body["description"] = existing["description"]
-        return dict(await self.om.request(ctx, "PUT", "/services/databaseServices", json_body=body))
+        try:
+            return dict(
+                await self.om.request(ctx, "PUT", "/services/databaseServices", json_body=body)
+            )
+        except ContextureError as exc:
+            raise self._secret_required(exc) from exc
 
     async def _put_pipeline(
         self,
@@ -463,16 +484,19 @@ class SourcesService:
         }
         if req.get("serviceName"):
             request["serviceName"] = req["serviceName"]
-        wf = await self.om.request(
-            ctx,
-            "POST",
-            "/automations/workflows",
-            json_body={
-                "name": f"ctx-test-connection-{uuid.uuid4().hex[:12]}",
-                "workflowType": "TEST_CONNECTION",
-                "request": request,
-            },
-        )
+        try:
+            wf = await self.om.request(
+                ctx,
+                "POST",
+                "/automations/workflows",
+                json_body={
+                    "name": f"ctx-test-connection-{uuid.uuid4().hex[:12]}",
+                    "workflowType": "TEST_CONNECTION",
+                    "request": request,
+                },
+            )
+        except ContextureError as exc:
+            raise self._secret_required(exc) from exc
         await self.om.request(ctx, "POST", f"/automations/workflows/trigger/{wf['id']}")
         return {"workflowId": wf["id"], "status": "Running", "steps": []}
 

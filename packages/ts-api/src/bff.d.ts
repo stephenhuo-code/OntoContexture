@@ -537,7 +537,7 @@ export interface components {
             /** @example mes.mock-sources.svc:3306 */
             hostPort: string;
             username: string;
-            /** @description "*********" 表示保留已保存的密码 */
+            /** @description "*********" 表示保留已保存的密码；仅在连接目标不变时可传掩码，连接目标变化须重新输入（否则 400 source.secret_required，031） */
             password: string;
             /** @description MySQL / Doris 选填（databaseSchema）；PostgreSQL / SQL Server 必填（database）；Oracle 为 Service Name */
             database?: string | null;
@@ -1296,6 +1296,7 @@ export interface operations {
                     "application/json": components["schemas"]["SourceDetail"];
                 };
             };
+            /** @description source.immutable_field；source.secret_required（连接目标变化但密码传 "*********"，031） */
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -1332,6 +1333,7 @@ export interface operations {
                     "application/json": components["schemas"]["TestConnectionResult"];
                 };
             };
+            /** @description source.secret_required（对已有数据源测试新的连接目标但密码传 "*********"，031） */
             400: components["responses"]["Error"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

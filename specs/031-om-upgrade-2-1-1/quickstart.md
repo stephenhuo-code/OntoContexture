@@ -58,7 +58,7 @@ make cloud-e2e                    # 004、005、006 端到端
 ## 5. ⚠ 回滚演练（SC-003）
 
 ```bash
-make cloud-om-restore BACKUP=<时间戳>     # 输入 yes；只做：OM、Airflow 缩到 0 → pg_restore 恢复两库
+make cloud-om-restore DIR=<备份目录> # 输入 yes；只做：OM、Airflow 缩到 0 → pg_restore 恢复两库
 git worktree add ../ctx-rollback-203 main # main 上是 2.0.3 的部署配置（含旧 Fuseki），只用于回滚，不提交
 make -C ../ctx-rollback-203 cloud-deploy  # 切回 2.0.3 的 Chart 与镜像，沿用稳定版本
 make cloud-om-post-upgrade                # 在 2.0.3 上重建搜索索引与 RDF、重新部署采集任务（如 2.0.3 无法接管 2.1 的索引，先删索引再重建）
