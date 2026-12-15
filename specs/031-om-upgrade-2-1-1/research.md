@@ -71,7 +71,8 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
   RDF 数据可由 OM 全量重建，不需要迁移旧卷。
 - **Alternatives**：从 `open-metadata/jena` 的 `release/6.2.0@91a23ac4` 自建——供应链更可控，但要新增构建流水线；保留旧自建镜像——
   不满足新环境变量与 union graph 要求，不采用。
-- **待实测**：新镜像是否带 `wget`（现 `fuseki` 冒烟用 `wget` 探 `/$/ping`）；lite 环境 1Gi 内存是否够用（上游建议 8Gi）。
+- **实测结论**：上游发布镜像不保证带 `wget`，冒烟改由集群内 curl 探测 `/$/ping`（云端通过）。lite 环境内存（limits 896Mi）
+  未实测：开发机没有 Docker 与 kind（见 R13），列为已知限制。
 - **文档**：ADR-0011 补记 Fuseki 镜像来源变化。
 
 ## R6 OM Chart 与服务端配置
@@ -152,7 +153,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 | # | 变化 | 证据 | 影响 | Decision |
 | --- | --- | --- | --- | --- |
 | C1 | **外部令牌受众检查**：非 OM 签发的令牌，`aud` 必须包含 OM 配置的 clientId，否则 401；2.0.3 不检查 | `S/security/ProviderTokenValidator.java:26,76-85`（2.0.3 无此类） | 令牌交换得到的令牌与 contexture-bff 服务账号令牌带 `aud=contexture-openmetadata`，可通过；**`contexture-provisioner` 客户端没有受众映射**（`deploy/components/keycloak/chart/templates/import-job.yaml:24-31`），`tools/om_config.py`、`tools/seed.py` 的 provisioner 令牌大概率被拒【实测】 | Keycloak 导入给 contexture-provisioner 加 `contexture-openmetadata` 受众映射；先补失败的集成测试 |
-| C1b | **邮箱未验证的令牌被拒**（2026-12-15 云端升级实测发现，C1 修复后仍 401：`email 'service-account-contexture-provisioner@contexture.local' is not verified by the identity provider`）：令牌带 `email_verified=false` 时拒绝；缺省该声明则放行 | `S/security/SecurityUtil.java:299-318`（`validateEmailVerifiedClaim`） | Keycloak 服务账号无邮箱，令牌带 `email_verified=false`；OM 按主体域拼出邮箱后拒绝。测试用户已是 `emailVerified: true`，不受影响 | Keycloak 导入给 `service-account-contexture-provisioner` 设 `emailVerified: true`（导入任务名计入标记以重新导入）；本地手工创建的导入服务账号须在 Keycloak 中同样勾选“邮箱已验证” |
+| C1b | **邮箱未验证的令牌被拒**（2026-12-15 云端升级实测发现，C1 修复后仍 401：`email 'service-account-contexture-provisioner@contexture.local' is not verified by the identity provider`）：令牌带 `email_verified=false` 时拒绝；缺省该声明则放行 | `S/security/SecurityUtil.java:299-318`（`validateEmailVerifiedClaim`） | Keycloak 服务账号无邮箱，令牌带 `email_verified=false`；OM 按主体域拼出邮箱后拒绝。测试用户已是 `emailVerified: true`，不受影响 | Keycloak 导入给 `service-account-contexture-provisioner` 设 `emailVerified: true`（导入任务名计入标记以重新导入）；本地手工创建的导入服务账号须在 Keycloak 中同样勾选“邮箱已验证”。云端 e2e 又发现 BFF 登录时以 `service-account-contexture-bff` 在 OM 建档同样被拒（织境无法登录），织境 realm 配置同样为它设 `emailVerified: true` |
 | C1c | **managed-apis 的 `health-auth` 要求认证**（2026-12-15 云端升级实测：未带认证返回 `Authentication required to access this resource`） | `openmetadata-airflow-apis/.../routes/health_auth.py:52-55`（`requires_access_decorator`） | OM 自身以 Basic 认证调用（`AirflowRESTClient.java:195-201`），不受影响；织境 OM 冒烟测试原先不带认证 | 冒烟测试在 OM 容器内用 `AIRFLOW_USERNAME` / `AIRFLOW_PASSWORD` 做 Basic 认证 |
 | C2 | **修改连接需重填密码**：调用者不是 admin 也不是 bot、连接目标（host、用户名、库等）变化、密码仍是掩码时，返回 400 | `S/secrets/masker/ConnectionSecretsGuard.java`（2.0.3 无此类） | 织境“编辑数据源”与“对已有数据源测试连接”允许以掩码保留密码（`contracts/openapi/bff.yaml` `ConnectionInput.password`） | 契约新增错误码（连接目标变化时须重新输入密码），BFF 映射 OM 的 400；契约测试、单测与 `om_fake` 先行；admin 与非 admin 各测一次 |
 | C3 | **表与 Schema 返回继承标签**：上级标签以 `labelType=Derived` 合并进本级 tags | `S/jdbi3/DatabaseSchemaRepository`、`TableRepository` `setInheritedFields` 新增 `inheritTags` | `om_sources.py` 的 governance 视图（`_merge_tags`、`_tag_fqns`、`split_tags`）会把继承标签当作本级；PATCH 时可能把继承标签写回本级 | 读取时区分 Derived；PATCH 前过滤 Derived；单测先行，集群上核对【OM 对写入 Derived 的处理未核实】 |
@@ -175,8 +176,8 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
   工具名是 2.0.3 的超集（原 15 个不变，新增 6 个）。
 - **Decision**：FR-011 的检查脚本 `tools/om_mcp_check.py`：以测试用户经令牌交换取得的令牌连接 `/mcp`，执行 initialize、tools/list，
   再调用 `search_metadata` 做一次只读查询；入口并入 `make cloud-om-post-upgrade` 的最后一步。
-- **待实测**：MCP 是否接受经 Keycloak 交换的令牌（认证链未读完）；MCP 应用在升级后是否默认启用。若不接受，如实写入 acceptance.md，
-  不改 OM。
+- **实测结论（2026-12-15 云端，T033、T035）**：MCP 接受经 Keycloak 交换给 OM 受众的用户令牌；升级后 MCP 应用默认可用，
+  admin1 列出 21 个工具并成功调用 `search_metadata`。回滚到 2.0.3 后同一检查列出 15 个工具，同样成功。
 
 ## R13 本地 kind 与离线包
 
