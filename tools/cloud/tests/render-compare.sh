@@ -59,6 +59,10 @@ cloud_assertions() {
     "clientId: contexture-provisioner" "included.client.audience: contexture-openmetadata"; do  # realm 启用（T052）；SeaweedFS 卷上限、工具箱读证书与扩缩（T068）；导入服务账号的 OM 受众（031 C1）
     grep -qF -- "$expect" "$file" || report "cloud 渲染中缺少 $expect"
   done
+  # 031：OM 2.1 拒绝 email_verified=false 的令牌（SecurityUtil.validateEmailVerifiedClaim），导入服务账号须标记邮箱已验证
+  awk '/username: service-account-contexture-provisioner/{f=1} f && /emailVerified: true/{found=1}
+    f && /clientRoles:/{f=0} END{exit !found}' "$file" ||
+    report "导入服务账号缺少 emailVerified: true"
   # Airflow 共用 RWO 卷须同节点：以必需反亲和独占一个节点，避免与其他组件争内存（T052 实测：调度器落在满载节点，其余 Pod 无法调度）
   # 只用 awk 判断：grep -q 提前退出会让 awk 收到 SIGPIPE，在 pipefail 下误报
   awk '/^# Source: airflow\/templates\/scheduler\/scheduler-deployment/{f=1} /^---$/{f=0}
