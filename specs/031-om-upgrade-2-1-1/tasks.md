@@ -213,9 +213,9 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
   - 验证完用 T031 的备份恢复原有数据，并重新比对清单；
   - 负责人 2026-12-15 已同意在云端环境上清空这三个组件的数据（先备份，验证后恢复）；执行前仍按 ⚠ 规则再确认一次。
   - 对应：FR-007、SC-004。
-- [ ] T037 [P] [US3] 本地 kind：确认 T009 的 `local`、`lite` 渲染基线中 OM 相关镜像与云端一致；`tools/up.sh` 的改动通过 `tools/tests` 中的相关测试。开发机没有 Docker，实际运行一项如实记入 acceptance.md。
+- [X] T037 [P] [US3] 本地 kind：确认 T009 的 `local`、`lite` 渲染基线中 OM 相关镜像与云端一致；`tools/up.sh` 的改动通过 `tools/tests` 中的相关测试。开发机没有 Docker，实际运行一项如实记入 acceptance.md。
   - 对应：FR-007、R13。
-- [ ] T038 [P] [US3] 运行 `tools/offline_package.py` 的清单生成（不打完整包），确认包含 `openmetadata-server:2.1.1-ctx.1`、`openmetadata-ingestion-airflow:2.1.1-ctx.1`、`openmetadata/fuseki@sha256:f1ea0494…` 与 OM Chart 2.1.1。
+- [X] T038 [P] [US3] 运行 `tools/offline_package.py` 的清单生成（不打完整包），确认包含 `openmetadata-server:2.1.1-ctx.1`、`openmetadata-ingestion-airflow:2.1.1-ctx.1`、`openmetadata/fuseki@sha256:f1ea0494…` 与 OM Chart 2.1.1。
   - 如有断言版本的测试，在 `tools/tests/test_offline_package.py` 中同步。
   - 对应：FR-008。
 
@@ -227,7 +227,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 **Independent Test**：在仓库中检索 `2.0.3`，除历史记录外不再出现版本锁定；调研文档的受影响条目都有核对结论与出处。
 
-- [ ] T039 [P] [US4] 更新 `docs/adr/0011-OpenMetadata的构建与部署.md`：发布分支示例改为 `ctx/2.1.1`；补记 Fuseki 镜像改为上游发布镜像并按 digest 锁定（R5，负责人 2026-12-15 确认）。
+- [X] T039 [P] [US4] 更新 `docs/adr/0011-OpenMetadata的构建与部署.md`：发布分支示例改为 `ctx/2.1.1`；补记 Fuseki 镜像改为上游发布镜像并按 digest 锁定（R5，负责人 2026-12-15 确认）。
   - 更新 `docs/architecture/platform-architecture.md` 第 4 节的组件清单。
   - 对应：FR-013。
 - [X] T040 [P] [US4] 按 2.1.1 源码核对 `docs/research/OM治理与上下文中心复刻调研.md`。
@@ -237,9 +237,9 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
   - 对应：FR-015、SC-005、R14。
 - [X] T041 [P] [US4] 按 2.1.1 源码核对 `docs/research/本体六要素存储与演进调研.md`：术语与关系（关系类型实体化）、自定义属性（entityReference 改存独立表）、RDF 与 SHACL（2.1 新增校验与推理配置）。修改版本说明。
   - 对应：FR-015、SC-005、R14。
-- [ ] T042 [P] [US4] 在 `docs/Phase1-特性列表与开发计划.md` 中登记 031：编号、名称、依赖（001、005、006、030）、暂估工期、与后续复刻特性的关系。
+- [X] T042 [P] [US4] 在 `docs/Phase1-特性列表与开发计划.md` 中登记 031：编号、名称、依赖（001、005、006、030）、暂估工期、与后续复刻特性的关系。
   - 对应：FR-016。
-- [ ] T043 [US4] 在全仓库检索 `2\.0\.3`，逐处判断：历史记录（已关闭特性的文档、调研来源说明）保留；版本锁定和现行说明全部改为 2.1.1。
+- [X] T043 [US4] 在全仓库检索 `2\.0\.3`，逐处判断：历史记录（已关闭特性的文档、调研来源说明）保留；版本锁定和现行说明全部改为 2.1.1。
   - 对应：SC-006。
 
 ---

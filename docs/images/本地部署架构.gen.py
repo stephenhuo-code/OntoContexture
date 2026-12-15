@@ -76,9 +76,9 @@ box(1150, 332, 380, 74, "mcp-toolbox 1.14.0", "MCP 工具 list_objects（参数�
 
 # Row B：本体与数据
 group(56, 432, 620, 172, "本体与元数据")
-box(76, 460, 580, 54, "openmetadata 2.0.3（自建镜像，源码构建）", "本体：术语库 quality（设备对象与属性，已审批）· 自定义属性 ctx_* · 关系 hasProperty")
+box(76, 460, 580, 54, "openmetadata 2.1.1（自建镜像，源码构建）", "本体：术语库 quality（设备对象与属性，已审批）· 自定义属性 ctx_* · 关系 hasProperty")
 box(76, 526, 285, 64, "opensearch 3.4.0", "OM 搜索索引 · 服务日志 ctx-logs")
-box(371, 526, 285, 64, "fuseki 6.2.0", "OM 的 RDF 存储")
+box(371, 526, 285, 64, "fuseki 6.2.0", "OM 的 RDF 存储（上游发布镜像）")
 group(696, 432, 848, 172, "数据存储")
 box(716, 460, 250, 54, "doris-fe 4.1.5", "查询入口（MySQL 协议 9030）")
 box(716, 522, 250, 72, "doris-be 4.1.5", "本体实例库 ctx_local\n表 equipment（10 行示例）")
