@@ -69,8 +69,8 @@ test_restore_scales_down_then_restores_both_databases() {
   assert_not_contains "$c" "helm"
 }
 
-# 031 T035 云端实测：--clean 只删备份里有的对象，新版本迁移新建 / 改名的表（如 2.1 的 thread_entity_legacy、
-# 分区表 activity_stream）留在库里与备份冲突，pg_restore 失败。须先重建 public schema（权限同 PostgreSQL 15+ 默认）
+# 031 T035 云端实测：--clean 按备份逐个删除对象，新版本迁移改动过的约束与分区（如 thread_entity_legacy 上的约束、
+# 分区表 activity_stream 的继承约束）与备份冲突，pg_restore 失败。须先重建 public schema（权限同 PostgreSQL 15+ 默认）
 test_restore_recreates_public_schema_before_each_restore() {
   export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
   local d; d=$(backup_dir); : > "$STUB_LOG"

@@ -64,8 +64,8 @@ ctx_om_restore() {
   pod=$(ctx_om_pg_primary)
   for db in "${CTX_OM_DATABASES[@]}"; do
     ctx_log "恢复数据库 $db"
-    # 先重建 public schema（权限同 PostgreSQL 15+ 默认）：新版本迁移新建或改名的对象不在备份里，pg_restore --clean 删不掉，
-    # 会与备份冲突（T035 实测：2.1 的 thread_entity_legacy、分区表 activity_stream）
+    # 先重建 public schema（权限同 PostgreSQL 15+ 默认）：新版本迁移改动过的约束与分区与备份不一致，pg_restore --clean
+    # 按备份逐个删除时失败（T035 实测：分区表 activity_stream 的继承约束、thread_entity_legacy 上已存在的约束）
     ctx_kubectl exec -i "$pod" -c postgres -- psql -v ON_ERROR_STOP=1 -d "$db" -c \
       "DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;" \
       >/dev/null || ctx_die "$CTX_EXIT_FAILED" "重建 $db 的 public schema 失败"

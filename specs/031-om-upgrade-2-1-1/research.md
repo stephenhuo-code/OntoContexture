@@ -106,7 +106,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 - **Decision**：
   - 备份：升级前在 `pg` 主实例 Pod 内对 `openmetadata`、`airflow` 两个库执行 `pg_dump -Fc`，拷到开发机集群外的目录
     （不在仓库内，权限 600；备份内含 OM 加密后的连接凭证，不提交、不外传）。记录各镜像、Chart 版本与清单快照。
-  - 回滚：OM、Airflow 缩到 0 → 重建 public schema 后 `pg_restore` 恢复两个库（`--clean` 删不掉新版本迁移新建或改名的对象，T035 实测）→ helmfile 切回 2.0.3 的 Chart 与镜像（含旧 Fuseki）→ 用 2.0.3 重建
+  - 回滚：OM、Airflow 缩到 0 → 重建 public schema 后 `pg_restore` 恢复两个库（`--clean` 按备份逐个删除时与新版本迁移改动过的约束、分区冲突，T035 实测）→ helmfile 切回 2.0.3 的 Chart 与镜像（含旧 Fuseki）→ 用 2.0.3 重建
     搜索索引与 RDF → 重新部署采集任务 → 清单比对。
   - OpenSearch、Fuseki 不备份，由 OM 重建（R9）。
   - **演练**：在云端环境上完整执行一次“备份 → 升级 → 回滚到 2.0.3 → 比对 → 再次升级”（spec SC-003）。
