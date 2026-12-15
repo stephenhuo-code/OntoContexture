@@ -60,12 +60,14 @@ apiSecretKeySecretName: airflow-secrets
 jwtSecretName: airflow-secrets
 
 # 只保留 OM 使用的 openmetadata 账号（Admin 角色），密码取自 om-secrets；删除 Chart 默认的 admin/admin
+# 031 T036：不用 Helm 钩子时本任务与迁移任务并行，空库上须先等迁移完成；建用户失败须让任务失败，不得被吞掉
 createUserJob:
   useHelmHooks: false
   applyCustomEnv: true
   command: [bash, -c]
   args:
     - >-
+      set -e; airflow db check-migrations --migration-wait-timeout 600;
       airflow users create -r Admin -u openmetadata -e openmetadata@contexture.local -f OpenMetadata -l Service
       -p "$OM_AIRFLOW_PASSWORD" || airflow users reset-password -u openmetadata -p "$OM_AIRFLOW_PASSWORD";
       airflow users delete -u admin || true

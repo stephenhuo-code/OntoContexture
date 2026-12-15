@@ -27820,9 +27820,10 @@ spec:
             - bash
             - -c
           args: 
-            - airflow users create -r Admin -u openmetadata -e openmetadata@contexture.local -f
-              OpenMetadata -l Service -p "$OM_AIRFLOW_PASSWORD" || airflow users reset-password
-              -u openmetadata -p "$OM_AIRFLOW_PASSWORD"; airflow users delete -u admin || true
+            - set -e; airflow db check-migrations --migration-wait-timeout 600; airflow users
+              create -r Admin -u openmetadata -e openmetadata@contexture.local -f OpenMetadata
+              -l Service -p "$OM_AIRFLOW_PASSWORD" || airflow users reset-password -u openmetadata
+              -p "$OM_AIRFLOW_PASSWORD"; airflow users delete -u admin || true
           envFrom:          
             []
           env:          
