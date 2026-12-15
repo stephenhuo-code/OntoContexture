@@ -5,25 +5,26 @@ import asyncio
 import pytest
 from cluster_assets import CTX, om
 
-from contexture_core.errors import ContextureError, UpstreamUnavailable
+from contexture_core.errors import ContextureError
 
 pytestmark = pytest.mark.cluster
 
 
 def test_result_window() -> None:
-    """from + size 超过 10000：OM 返回 500（Result window is too large）；BFF 先行返回 422。"""
+    """from + size 超过 10000：OM 2.0.3 返回 500、2.1.1 返回 400（031 实测），
+    均为 Result window is too large；BFF 先行返回 422。"""
 
     async def run() -> None:
         with om() as (svc, _, client):
-            with pytest.raises(UpstreamUnavailable) as ei:
+            with pytest.raises(ContextureError) as ei:
                 await client.request(
                     CTX,
                     "GET",
                     "/search/query",
                     params={"q": "*", "index": "dataAsset", "from": 9995, "size": 15},
                 )
-            message = str((ei.value.details or {}).get("message"))
-            print(f"\n[006 实测] from=9995,size=15 → HTTP 500：{message[:160]}")
+            message = str(ei.value.message) + str((ei.value.details or {}).get("message"))
+            print(f"\n[031 实测] from=9995,size=15 → {ei.value.code}：{message[:160]}")
             assert "Result window is too large" in message
             with pytest.raises(ContextureError) as bff:
                 await svc.search(CTX, {"page": 668, "pageSize": 15})

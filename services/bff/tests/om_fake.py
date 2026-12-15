@@ -530,8 +530,13 @@ class FakeOM:
             }
         }
         if path == "/search/entityTypeCounts":
+            # 2.1.1 实测（031）：该接口的聚合名为 entityType（2.0.3 为 sterms#entityType）；
+            # /search/query 仍带 sterms# 前缀
             return self._ok(
-                {"hits": {"total": {"value": len(docs)}, "hits": []}, "aggregations": aggs}
+                {
+                    "hits": {"total": {"value": len(docs)}, "hits": []},
+                    "aggregations": {"entityType": aggs["sterms#entityType"]},
+                }
             )
         start, size = int(q.get("from", 0)), int(q.get("size", 10))
         hits = []

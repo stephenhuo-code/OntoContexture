@@ -59,7 +59,9 @@ def test_type_counts_equal_direct_om_counts() -> None:
                     ),
                 },
             )
-            buckets = direct["aggregations"]["sterms#entityType"]["buckets"]
+            # 聚合名：2.0.3 为 sterms#entityType，2.1.1 为 entityType（031 实测）
+            aggs = direct["aggregations"]
+            buckets = (aggs.get("sterms#entityType") or aggs["entityType"])["buckets"]
             assert {c["entityType"]: c["count"] for c in ours["counts"]} == {
                 b["key"]: b["doc_count"] for b in buckets if b["doc_count"] > 0
             }
