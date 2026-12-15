@@ -6,7 +6,10 @@ from typing import Any
 import pytest
 
 from contexture_bff.adapters.om_search import (
+    BROWSE_ROOTS,
     ENTITY_TYPES,
+    FACETS,
+    NONE_DIMENSIONS,
     SORT_FIELDS,
     build_query_filter,
     escape_keyword,
@@ -88,3 +91,70 @@ def test_result_window() -> None:
     e = _err({"page": 668, "pageSize": 15})
     assert (e.code, e.status_code) == ("search.window_exceeded", 422)
     assert _err({"page": 0}).code == "search.invalid_criteria"
+
+
+# 031 C4：OM 2.1.1 对 query_filter 做形状校验，不合法时返回 400（不再静默忽略）。
+# 以下为 QueryFilterShape.requireQueryDsl（2.1.1-release）的等价实现，用于检查 BFF 生成的全部 DSL。
+_BOOL_CLAUSES = ("must", "should", "filter", "must_not")
+
+
+def _clause_value(v: Any) -> bool:
+    return isinstance(v, dict) or (isinstance(v, list) and all(isinstance(e, dict) for e in v))
+
+
+def _children_ok(v: Any) -> bool:
+    if isinstance(v, dict):
+        return _clauses_ok(v)
+    if isinstance(v, list):
+        return all(_clauses_ok(e) for e in v if isinstance(e, dict))
+    return True
+
+
+def _clauses_ok(node: dict[str, Any]) -> bool:
+    for key, value in node.items():
+        if key == "bool" and not (
+            isinstance(value, dict)
+            and all(_clause_value(c) for k, c in value.items() if k in _BOOL_CLAUSES)
+        ):
+            return False
+        if not _children_ok(value):
+            return False
+    return True
+
+
+def require_query_dsl(text: str) -> None:
+    root = json.loads(text)
+    query = root.get("query", root) if isinstance(root, dict) else root
+    assert isinstance(query, dict) and _clauses_ok(query), text
+
+
+def test_om_shape_checker_rejects_malformed_bool() -> None:
+    with pytest.raises(AssertionError):
+        require_query_dsl('{"query": {"bool": {"must": "x"}}}')
+    with pytest.raises(AssertionError):
+        require_query_dsl('{"query": {"bool": {"must": [1]}}}')
+    require_query_dsl('{"query": {"bool": {"must_not": {"exists": {"field": "a"}}}}}')
+
+
+ALL_FILTERS = {
+    dim: {"values": ["v1", "v2"], "includeNone": dim in NONE_DIMENSIONS} for dim in FACETS
+}
+
+
+@pytest.mark.parametrize("exclude", [None, *FACETS])
+def test_every_generated_query_filter_passes_om_shape_check(exclude: str | None) -> None:
+    c = parse_criteria({"entityType": "table", "keyword": "工单", "filters": ALL_FILTERS})
+    require_query_dsl(json.dumps(build_query_filter(c, exclude=exclude), ensure_ascii=False))
+    require_query_dsl(query_params(c)["query_filter"])
+
+
+@pytest.mark.parametrize("root", list(BROWSE_ROOTS))
+def test_browse_query_filters_pass_om_shape_check(root: str) -> None:
+    levels = BROWSE_ROOTS[root][2]
+    path = [{"level": "root", "value": root}] + [
+        {"level": lvl, "value": f"x-{i}"} for i, lvl in enumerate(levels)
+    ]
+    c = parse_criteria({"browsePath": path})
+    for depth in range(len(path) + 1):
+        browse = tuple((p["level"], p["value"]) for p in path[:depth])
+        require_query_dsl(json.dumps(build_query_filter(c, browse=browse), ensure_ascii=False))
