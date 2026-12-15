@@ -73,8 +73,8 @@ migrateDatabaseJob:
   useHelmHooks: false
   applyCustomEnv: false
 
-# managed-apis 在 Airflow 3 下不校验凭证（上游 security_compat.py 为放行装饰器；2026-11-07 实测不带凭证可调用），
-# 以网络策略限制 api-server 的访问方：只允许 Airflow 自身组件（含任务 Pod，经执行接口回报）与 OpenMetadata（research R3）
+# managed-apis 在 Airflow 3 下不校验凭证（上游 security_compat.py 为放行装饰器；2026-11-07 实测不带凭证可调用；
+# 031：2.1.1 起 health-auth 等接口要求认证，OM 以 Basic 认证调用），仍以网络策略限制 api-server 的访问方：只允许 Airflow 自身组件（含任务 Pod，经执行接口回报）与 OpenMetadata（research R3）
 networkPolicies:
   enabled: true
 
@@ -94,9 +94,11 @@ apiServer:
             matchLabels: { tier: airflow, release: airflow }
         - podSelector:
             matchLabels: { app.kubernetes.io/name: openmetadata }
+  # 031：2.1.1 的 managed-apis 部署采集任务时在 api-server 进程内解析 DAG（deploy.py refresh_session_dag → DagBag.process_file，
+  # 载入采集框架），云端实测空闲约 530 MiB，部署一次即超过 1Gi 被 OOMKilled；放宽到 2Gi 后连续部署峰值约 2 GiB（含页缓存），取 3Gi
   resources:
-    requests: { cpu: 100m, memory: 512Mi }
-    limits: { memory: 1Gi }
+    requests: { cpu: 100m, memory: 1Gi }
+    limits: { memory: 3Gi }
 scheduler:
   resources:
     requests: { cpu: 100m, memory: 384Mi }

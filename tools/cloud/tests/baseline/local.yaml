@@ -26793,10 +26793,10 @@ spec:
         - name: wait-for-airflow-migrations
           resources:
             limits:
-              memory: 1Gi
+              memory: 3Gi
             requests:
               cpu: 100m
-              memory: 512Mi
+              memory: 1Gi
           image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
@@ -26875,10 +26875,10 @@ spec:
             - exec airflow api-server
           resources:
             limits:
-              memory: 1Gi
+              memory: 3Gi
             requests:
               cpu: 100m
-              memory: 512Mi
+              memory: 1Gi
           volumeMounts:
             - name: config
               mountPath: "/opt/airflow/airflow.cfg"
