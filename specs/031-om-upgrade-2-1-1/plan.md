@@ -12,7 +12,7 @@
 - 镜像版本为 `2.1.1-ctx.1`，从织境 OM 仓库新建的发布分支 `ctx/2.1.1` 构建；该分支没有补丁。
 - 服务端保留织境自维护的 alpine 运行镜像，只升 Node（R3）。
 - 采集镜像按上游 `Dockerfile.ci` 调整依赖（R4）。
-- Fuseki 不再能从 OM 仓库自建，建议改用上游发布、按 digest 锁定的镜像，RDF 数据在升级后重建（R5，待负责人确认）。
+- Fuseki 不再能从 OM 仓库自建，改用上游发布、按 digest 锁定的镜像，RDF 数据在升级后重建（R5，负责人已确认）。
 
 **云端怎么升**
 - 先导出清单快照并备份数据库。
@@ -38,7 +38,7 @@
 
 **Primary Dependencies**：
 - OM Server、managed-apis 与采集框架 2.1.1（`2.1.1.0`）；OM Helm Chart 2.1.1；
-- Fuseki 6.2.0（`openmetadata/fuseki:6.2.0-91a23ac`，待确认）；
+- Fuseki 6.2.0（`openmetadata/fuseki:6.2.0-91a23ac`）；
 - 不变的组件：OpenSearch 3.4.0、Airflow 3.3.2、CNPG PostgreSQL、Keycloak。
 
 **Storage**：
@@ -77,7 +77,7 @@
 | --- | --- | --- |
 | I 测试驱动 | PASS | 每处行为变化先写失败测试再修：C1 令牌受众用集成测试；C2 补契约测试、单测，并更新 `om_fake` 的行为；C3 继承标签、C4 查询过滤用单测。新工具（清单导出与比对、升级后步骤、MCP 检查）先写单测。回归使用真实依赖：集群上的 OM、Airflow、Keycloak。新增和修改代码的行覆盖率不低于 80%。保留测试先行的提交顺序 |
 | II 微服务与契约优先 | PASS | 不新增服务。`bff.yaml` 从 0.3.0 升到 0.3.1，只增加错误码 `source.secret_required`，向后兼容；先改契约、写契约测试，再改实现并重新生成 `packages/ts-api`。只调用 OM 的公开 REST 接口。备份走 PostgreSQL 标准工具，由运维脚本在数据库 Pod 内执行，不是服务之间的数据访问 |
-| III 开源优先与许可 | PASS（有一项待确认） | 只升级已有组件，不新增依赖。各组件许可不变：OM Server Apache-2.0；采集框架、MCP、UI 是 CCL，属已批准的例外（ADR-0011、0012）。Fuseki 由自建改为上游发布镜像（R5）：Jena 与 OM 扩展都是 Apache-2.0【构建时以镜像内 LICENSE 与 SBOM 核实】，按 digest 锁定，SBOM、许可与漏洞扫描照常执行。组件清单见下表 |
+| III 开源优先与许可 | PASS | 只升级已有组件，不新增依赖。各组件许可不变：OM Server Apache-2.0；采集框架、MCP、UI 是 CCL，属已批准的例外（ADR-0011、0012）。Fuseki 由自建改为上游发布镜像（R5）：Jena 与 OM 扩展都是 Apache-2.0【构建时以镜像内 LICENSE 与 SBOM 核实】，按 digest 锁定，SBOM、许可与漏洞扫描照常执行。组件清单见下表 |
 | IV 最小权限与审计 | PASS | C1 只给 `contexture-provisioner` 加受众映射，不扩大它的角色。C2 跟随 OM 收紧：非管理员修改连接目标时必须重填密码，比 2.0.3 更严格。备份文件权限 600，存放在仓库外，不外传 |
 | V 可观测性 | PASS | 新工具使用 `contexture_core.telemetry` 输出结构化日志，每一步都记录耗时与结果；不输出凭证 |
 | VI 以服务集成、定制分级 | PASS | 按上游镜像仓库方式，新建 `ctx/2.1.1`，内容等于上游 tag，没有织境提交，`PATCHES.md` 为空。CI 照常核对差异与登记一致。只调配置（values、Keycloak 导入），不打补丁；需要打补丁时停下来报告（FR-014）。宪法要求“升级上游版本走 PR 并附回归结果”，PR 和合入方式在验收时由负责人定 |
@@ -89,7 +89,7 @@
 
 **Post-design re-check（Phase 1 后）**：结论不变。
 - 契约只增加一个错误码；数据模型不新增持久化内容；quickstart 不使用示例数据。
-- 唯一待确认项是 Fuseki 镜像来源（R5）。负责人如果选择自建，第 III、VI 条结论不变，只是 tasks 要增加 jena 构建流水线。
+- Fuseki 镜像来源（R5）负责人已确认采用上游发布镜像。
 
 ### 开源服务与组件清单（宪法 III，本特性涉及部分）
 

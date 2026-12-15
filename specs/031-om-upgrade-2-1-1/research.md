@@ -55,7 +55,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 
 - **服务端要求采集端主次版本一致**（`S/.../PipelineServiceClient.java:155-171`），所以 Airflow 镜像必须与 OM 同时升级；冒烟测试改为断言 2.1.1。
 
-## R5 Fuseki 镜像来源（需负责人确认）
+## R5 Fuseki 镜像来源（负责人已确认）
 
 - **事实**：2.1.1 删除了 `docker/rdf-store/` 下除 `kubernetes/` 以外的全部构建文件；上游 `docs/rdf-fuseki-image-release.md`：
   “This repository no longer builds a Fuseki image”，钉住 `openmetadata/fuseki:6.2.0-91a23ac`（index digest
@@ -65,7 +65,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
   `FUSEKI_DATASETS=openmetadata,openmetadata_a,openmetadata_b`、`FUSEKI_UNION_DEFAULT_GRAPH=true`、查询与更新超时、
   `OPENMETADATA_EXTENSION_ENABLED=true`、`JVM_ARGS`；数据卷挂到 `/fuseki`。旧变量 `FUSEKI_ADMIN_PASSWORD` 不再识别（容器启动即退出）；
   没有 union default graph 时 RDF 索引无法运行（`S/.../FusekiWriteCapabilities.java:30-32`）。
-- **Decision（建议，待负责人确认）**：采用上游发布镜像，**按 digest 锁定**，`component.yaml` 的 `source` 改为 `official`，与 OpenSearch
+- **Decision（负责人 2026-12-15 确认）**：采用上游发布镜像，**按 digest 锁定**，`component.yaml` 的 `source` 改为 `official`，与 OpenSearch
   等官方镜像组件同样处理（SBOM、许可与漏洞扫描、纳入离线包）；Fuseki 数据卷新建为空，升级后用 RdfIndexApp 重建（R9）。
 - **Rationale**：Fuseki 不再属于 OM 仓库，ADR-0011 “从织境维护的 OM 仓库构建”已无对象；织境不改 Fuseki，自建只增加流水线负担。
   RDF 数据可由 OM 全量重建，不需要迁移旧卷。

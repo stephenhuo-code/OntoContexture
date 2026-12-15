@@ -11,7 +11,7 @@
 | 子仓库锁定提交 | `third_party/openmetadata/src`（gitlink） | `ctx/2.0.3` 头 | `ctx/2.1.1` 头（= 上游 tag 提交） |
 | 镜像版本 | `UPSTREAM.yaml` `image_version`；`deploy/components/{openmetadata,airflow}/component.yaml`、`values/base.yaml` | `2.0.3-ctx.1` | `2.1.1-ctx.1` |
 | Chart 版本 | `deploy/helmfile.yaml.gotmpl`（openmetadata release） | `2.0.3` | `2.1.1` |
-| Fuseki 镜像 | `deploy/components/fuseki/component.yaml` 等 | `contexture/openmetadata-fuseki:6.2.0-ctx.0`（self-built） | `openmetadata/fuseki:6.2.0-91a23ac@sha256:f1ea0494…`（official，research R5，待确认） |
+| Fuseki 镜像 | `deploy/components/fuseki/component.yaml` 等 | `contexture/openmetadata-fuseki:6.2.0-ctx.0`（self-built） | `openmetadata/fuseki:6.2.0-91a23ac@sha256:f1ea0494…`（official，research R5，负责人已确认） |
 
 **一致性规则**：`make components-check` 与 `make patches-check` 通过；`UPSTREAM.yaml`、子仓库、组件清单三处版本一致；
 补丁登记为空且与发布分支差异一致（发布分支 = 上游 tag）。
