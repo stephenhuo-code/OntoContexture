@@ -80,3 +80,18 @@ test_restore_without_directory_is_usage_error() {
   CONFIRM=yes assert_status 2 ctx_om_backup_main restore
   assert_status 2 ctx_om_backup_main bogus
 }
+
+# 031：升级与回滚前清空 Fuseki 数据卷（2.1 起镜像与挂载路径改变；RDF 由 OM 的 RdfIndexApp 重建）
+test_fuseki_reset_requires_confirmation() {
+  CONFIRM= assert_status 3 ctx_om_backup_main fuseki-reset
+  assert_not_contains "$(stub_calls)" "delete"
+}
+
+test_fuseki_reset_scales_down_and_deletes_volume() {
+  CONFIRM=yes ctx_om_backup_main fuseki-reset >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" "scale sts fuseki --replicas=0"
+  assert_contains "$c" "delete pvc data-fuseki-0 --ignore-not-found"
+  [[ $(grep -n 'scale sts fuseki' <<< "$c" | cut -d: -f1) -lt $(grep -n 'delete pvc' <<< "$c" | cut -d: -f1) ]] ||
+    fail "须先缩容再删除数据卷"
+}
