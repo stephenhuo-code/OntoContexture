@@ -10,6 +10,7 @@ ctx_kubectl() {
     *"pg_dump"*"-d openmetadata"*) printf 'OMDUMP' ;;
     *"pg_dump"*"-d airflow"*) printf 'AFDUMP' ;;
     *"pg_restore"*) cat >/dev/null ;;
+    *"psql"*) : ;;
     "get deploy openmetadata -o jsonpath={.metadata.labels.helm\.sh/chart}") echo "openmetadata-2.0.3" ;;
     "get deploy openmetadata -o jsonpath="*) echo "registry/contexture/openmetadata-server:2.0.3-ctx.2" ;;
   esac
@@ -61,11 +62,37 @@ test_restore_scales_down_then_restores_both_databases() {
   local c; c=$(stub_calls)
   assert_contains "$c" "scale deploy openmetadata --replicas=0"
   assert_contains "$c" "scale deploy,sts -l release=airflow --replicas=0"
-  assert_contains "$c" "pg_restore --clean --if-exists -d openmetadata"
-  assert_contains "$c" "pg_restore --clean --if-exists -d airflow"
+  assert_contains "$c" "pg_restore -d openmetadata"
+  assert_contains "$c" "pg_restore -d airflow"
   [[ $(grep -n 'scale deploy openmetadata' <<< "$c" | cut -d: -f1) -lt $(grep -n pg_restore <<< "$c" | head -1 | cut -d: -f1) ]] ||
     fail "须先缩容再恢复"
   assert_not_contains "$c" "helm"
+}
+
+# 031 T035 云端实测：--clean 只删备份里有的对象，新版本迁移新建 / 改名的表（如 2.1 的 thread_entity_legacy、
+# 分区表 activity_stream）留在库里与备份冲突，pg_restore 失败。须先重建 public schema（权限同 PostgreSQL 15+ 默认）
+test_restore_recreates_public_schema_before_each_restore() {
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
+  local d; d=$(backup_dir); : > "$STUB_LOG"
+  CONFIRM=yes ctx_om_backup_main restore "$d" >/dev/null
+  local c db reset; c=$(stub_calls)
+  for db in openmetadata airflow; do
+    reset="exec -i pg-1 -c postgres -- psql -v ON_ERROR_STOP=1 -d $db -c DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;"
+    assert_contains "$c" "$reset"
+    [[ $(grep -nF -- "$reset" <<< "$c" | cut -d: -f1) -lt $(grep -n "pg_restore -d $db" <<< "$c" | cut -d: -f1) ]] ||
+      fail "$db 须先重建 schema 再恢复"
+  done
+  assert_not_contains "$c" "--clean"
+}
+
+# 031 T035 云端实测：OM 的 cron-reindex 等任务 Pod 完成后不删除，按标签等待删除会一直超时（300 秒）；只等仍在运行的 Pod
+test_restore_waits_only_for_pods_still_running() {
+  export CTX_OM_BACKUP_DIR; CTX_OM_BACKUP_DIR=$(tmpdir)/b; ctx_om_backup_main backup >/dev/null
+  local d; d=$(backup_dir); : > "$STUB_LOG"
+  CONFIRM=yes ctx_om_backup_main restore "$d" >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" "wait --for=delete pod -l app.kubernetes.io/name=openmetadata --field-selector=status.phase!=Succeeded,status.phase!=Failed"
+  assert_contains "$c" "wait --for=delete pod -l release=airflow --field-selector=status.phase!=Succeeded,status.phase!=Failed"
 }
 
 test_restore_rejects_tampered_backup() {
