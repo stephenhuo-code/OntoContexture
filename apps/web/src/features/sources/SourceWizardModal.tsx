@@ -97,6 +97,8 @@ function initial(source?: SourceDetail): Draft {
   };
 }
 
+const SECRET_REQUIRED = "source.secret_required";
+const SECRET_REQUIRED_TEXT = "连接信息已变化，请重新输入密码";
 const STEPS = ["选择连接器", "连接验证", "采集范围", "调度与确认"];
 const POLL_MS = 1000;
 
@@ -123,6 +125,22 @@ export function SourceWizardModal({
   const [saving, setSaving] = useState(false);
   const runId = useRef(0);
   useEffect(() => () => void (runId.current += 1), []);
+  // 031 FR-018：OM 2.1.1 要求改连接目标时重新输入密码；被拒时回到连接步骤、提示并聚焦密码框
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const [focusPassword, setFocusPassword] = useState(false);
+  useEffect(() => {
+    if (focusPassword && step === 2) {
+      passwordRef.current?.focus();
+      setFocusPassword(false);
+    }
+  }, [focusPassword, step]);
+  function secretRequired(e: ApiError): boolean {
+    if (e.code !== SECRET_REQUIRED) return false;
+    setStep(2);
+    setError(SECRET_REQUIRED_TEXT);
+    setFocusPassword(true);
+    return true;
+  }
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setD((x) => ({ ...x, [k]: v }));
@@ -194,7 +212,10 @@ export function SourceWizardModal({
       }
       if (id === runId.current) setTest(result);
     } catch (e) {
-      if (id === runId.current) setTestError(asApiError(e));
+      if (id === runId.current) {
+        const err = asApiError(e);
+        if (!secretRequired(err)) setTestError(err);
+      }
     } finally {
       if (id === runId.current) setTesting(false);
     }
@@ -263,7 +284,8 @@ export function SourceWizardModal({
         editing ? await updateSource(d.name, body) : await createSource(body),
       );
     } catch (e) {
-      setSaveError(asApiError(e));
+      const err = asApiError(e);
+      if (!secretRequired(err)) setSaveError(err);
     } finally {
       setSaving(false);
     }
@@ -422,6 +444,7 @@ export function SourceWizardModal({
                     <input
                       {...p}
                       className="ctx-input mono"
+                      ref={passwordRef}
                       type="password"
                       value={d.password}
                       onChange={(e) => set("password", e.target.value)}
