@@ -1,19 +1,43 @@
-// 侧栏一级项：按会话中的侧栏定制顺序显示已登记模块（US2 起加入“更多”）
+// 侧栏一级项：按会话中的侧栏定制显示（FR-042），含“更多”弹出层
 import type { ShellNavigation } from "@contexture/ts-api";
 import { Tooltip } from "@contexture/ui";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { zh } from "../i18n/zh-CN";
 import { NavIcon } from "./icons";
 import { moduleById, type ShellModule } from "./modules";
 
-export function visibleModules(navigation: ShellNavigation): ShellModule[] {
-  return navigation.items.flatMap((item) => {
-    if (item.type !== "module") return [];
-    const module = moduleById(item.id);
-    return module ? [module] : [];
+export type NavEntry =
+  | { kind: "module"; module: ShellModule }
+  | { kind: "more"; modules: ShellModule[] };
+
+const known = (ids: string[]) =>
+  ids.flatMap((id) => {
+    const m = moduleById(id);
+    return m ? [m] : [];
+  });
+
+export function navEntries(navigation: ShellNavigation): NavEntry[] {
+  return navigation.items.flatMap((item): NavEntry[] => {
+    if (item.type === "more") {
+      const modules = known(item.children);
+      return modules.length ? [{ kind: "more", modules }] : [];
+    }
+    const [module] = known([item.id]);
+    return module ? [{ kind: "module", module }] : [];
   });
 }
 
-export function ModuleLink({
+/** 侧栏中可达的模块（一级或“更多”内）：被隐藏的模块深链时无一级项选中 */
+export function reachable(entries: NavEntry[]): Set<string> {
+  return new Set(
+    entries.flatMap((e) =>
+      e.kind === "module" ? [e.module.id] : e.modules.map((m) => m.id),
+    ),
+  );
+}
+
+function ModuleLink({
   module,
   current,
   rail,
@@ -36,5 +60,120 @@ export function ModuleLink({
   );
   return (
     <li>{rail ? <Tooltip content={module.label}>{link}</Tooltip> : link}</li>
+  );
+}
+
+function MoreButton({
+  modules,
+  current,
+  rail,
+}: {
+  modules: ShellModule[];
+  current: string | null;
+  rail: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLLIElement>(null);
+  const active = modules.some((m) => m.id === current);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent
+          ? e.key === "Escape"
+          : !ref.current?.contains(e.target as Node)
+      )
+        setOpen(false);
+    };
+    document.addEventListener("keydown", close);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, [open]);
+  const button = (
+    <button
+      type="button"
+      className="shell-item more-button"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      aria-current={active ? "page" : undefined}
+      aria-label={rail ? zh.shell.more : undefined}
+      onClick={() => setOpen(!open)}
+    >
+      <NavIcon name="more" strokeWidth={1.5} />
+      {!rail && <span className="ellipsis">{zh.shell.more}</span>}
+    </button>
+  );
+  return (
+    <li ref={ref} className="more-entry">
+      {rail ? <Tooltip content={zh.shell.more}>{button}</Tooltip> : button}
+      {open && (
+        <div role="menu" aria-label={zh.shell.more} className="more-menu">
+          {modules.map((m) => (
+            <Link
+              key={m.id}
+              role="menuitem"
+              to={m.entry}
+              className="shell-menu-item"
+              data-module={m.id}
+              aria-current={m.id === current ? "page" : undefined}
+              onClick={() => setOpen(false)}
+            >
+              <NavIcon name={m.icon} strokeWidth={1.5} />
+              <span className="ellipsis">{m.label}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function NavList({
+  entries,
+  current,
+  rail,
+  loading,
+}: {
+  entries: NavEntry[];
+  current: string | null;
+  rail: boolean;
+  loading: boolean;
+}) {
+  if (loading)
+    return (
+      <div
+        role="status"
+        aria-label={zh.shell.navLoading}
+        aria-busy="true"
+        className="shell-list nav-loading"
+      >
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className="nav-skeleton" aria-hidden="true" />
+        ))}
+      </div>
+    );
+  return (
+    <ul className="shell-list" aria-label={zh.shell.navList}>
+      {entries.map((e) =>
+        e.kind === "module" ? (
+          <ModuleLink
+            key={e.module.id}
+            module={e.module}
+            current={e.module.id === current}
+            rail={rail}
+          />
+        ) : (
+          <MoreButton
+            key="more"
+            modules={e.modules}
+            current={current}
+            rail={rail}
+          />
+        ),
+      )}
+    </ul>
   );
 }

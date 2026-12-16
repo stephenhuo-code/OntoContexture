@@ -1,38 +1,57 @@
-// 用户卡片（FR-027）：头像、显示名、当前领域；右侧为个人空间按钮。点击头像与名称打开用户菜单（FR-028，US2 补全）
+// 用户卡片（FR-027）：头像、显示名、当前领域；右侧为个人空间按钮。点击头像与名称打开用户菜单（FR-028、FR-029）
 import { Tooltip } from "@contexture/ui";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useSession } from "../auth/SessionProvider";
 import { zh } from "../i18n/zh-CN";
+import { DomainPicker } from "./DomainPicker";
 import { NavIcon } from "./icons";
 import { useShellSession } from "./ShellSessionProvider";
+import { focusPersonaRow, UserMenu } from "./UserMenu";
 
-export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
+export function UserCard({
+  rail,
+  inbox,
+  onSettings = () => {},
+}: {
+  rail: boolean;
+  inbox: boolean;
+  onSettings?: () => void;
+}) {
   const { session } = useShellSession();
-  const auth = useSession();
   const user = session.user;
   const name = user.display_name || user.user_id;
   const domain = session.currentDomain?.name ?? zh.shell.allDomains;
-  const roles = user.roles.filter((role) => Object.hasOwn(zh.roles, role));
   const [open, setOpen] = useState(false);
+  const [submenu, setSubmenu] = useState(false);
+  const [picker, setPicker] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    setSubmenu(false);
+  };
   useEffect(() => {
     if (!open) return;
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent
-          ? e.key === "Escape"
-          : !ref.current?.contains(e.target as Node)
-      )
-        setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (submenu) {
+        setSubmenu(false);
+        focusPersonaRow(ref.current);
+      } else {
+        close();
+        trigger.current?.focus();
+      }
     };
-    document.addEventListener("keydown", close);
-    document.addEventListener("pointerdown", close);
+    const onPointer = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
     return () => {
-      document.removeEventListener("keydown", close);
-      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
     };
-  }, [open]);
+  }, [open, submenu]);
   const personal = (
     <Link
       to="/inbox"
@@ -47,16 +66,19 @@ export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
     <div className={rail ? "user-card is-rail" : "user-card"} ref={ref}>
       <button
         type="button"
+        ref={trigger}
         className="user-trigger"
         aria-label={zh.currentAccount(name, user.user_id)}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         <span className="user-avatar" aria-hidden="true">
           {name.slice(0, 1)}
         </span>
-        {!rail && (
+        {rail ? (
+          <span className="visually-hidden">{domain}</span>
+        ) : (
           <span className="user-text">
             <span className="ellipsis user-name" title={name}>
               {name}
@@ -73,30 +95,21 @@ export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
         personal
       )}
       {open && (
-        <div role="menu" className="user-menu" aria-label={name}>
-          <div className="user-menu-profile">
-            <strong>{name}</strong>
-            {roles.length > 0 && (
-              <p>{roles.map((role) => zh.roles[role]).join(" · ")}</p>
-            )}
-            <p>
-              {zh.userId}：{user.user_id}
-            </p>
-            <p>
-              {zh.tenant}：{user.tenant_id}
-            </p>
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={auth.logoutPending}
-            onClick={() => void auth.logout()}
-          >
-            {zh.shell.logout}
-          </button>
-          {auth.logoutError && <p role="alert">{zh.session.logoutFailure}</p>}
-        </div>
+        <UserMenu
+          submenu={submenu}
+          setSubmenu={setSubmenu}
+          onPicked={close}
+          onDomain={() => {
+            close();
+            setPicker(true);
+          }}
+          onSettings={() => {
+            close();
+            onSettings();
+          }}
+        />
       )}
+      {picker && <DomainPicker onClose={() => setPicker(false)} />}
     </div>
   );
 }

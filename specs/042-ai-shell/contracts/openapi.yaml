@@ -1,7 +1,7 @@
 openapi: 3.1.0
 # 042 增量契约：实施时合入 contracts/openapi/bff.yaml（版本 0.3.1 → 0.4.0，只增不改），
 # 路径追加在已有段落之后（Phase 2 计划 §6），components 中的 Unauthorized / Forbidden / Unavailable / Error 引用主文件已有定义。
-# 新错误码登记到 info.description：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）；
+# 新错误码登记到 info.description：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）、shell.persona_not_current（403，非管理员读取非当前 Persona 的导航）、shell.admin_required（403，非管理员保存导航）；
 # 沿用 auth.om_forbidden（403）、upstream.unavailable（502）、upstream.rejected。
 info:
   title: 织境 bff 接口（042 增量）

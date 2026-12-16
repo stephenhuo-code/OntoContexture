@@ -6,9 +6,12 @@
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.audit import audit_write
 from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError
 
 USER_FIELDS = "personas,defaultPersona,defaultDomain,teams,inheritedPersonas"
 # 默认导航：OM AI 模式一级模块标识（research R1），无“更多”节点
@@ -85,6 +88,57 @@ def default_navigation() -> dict[str, Any]:
     return {"source": "default", "items": [{"type": "module", "id": m} for m in DEFAULT_MODULES]}
 
 
+# OM 侧栏定制中“更多”节点的标识（research R2）
+MORE = "more"
+# 领域层级每页条数（OM GET /domains/hierarchy 分页取完）
+HIERARCHY_PAGE = 100
+
+
+def apply_navigation(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """FR-042 / research R2：OM 文档 askCollateSidebar → 侧栏节点。
+
+    按保存顺序；隐藏项、未知 id 丢弃；隐藏或无可见子项的“更多”不显示；
+    从未在定制中出现（顶层或“更多”内、无论是否隐藏）的织境模块按默认顺序追加到末尾。
+    """
+    known = set(DEFAULT_MODULES)
+    seen: set[str] = set()
+    shown: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for item in items:
+        iid = str(item.get("id"))
+        if iid == MORE:
+            children = item.get("children") or []
+            seen.update(str(c.get("id")) for c in children)
+            if item.get("isHidden"):
+                continue
+            visible = [
+                c["id"]
+                for c in children
+                if c.get("id") in known and not c.get("isHidden") and c["id"] not in shown
+            ]
+            shown.update(visible)
+            if visible:
+                out.append({"type": MORE, "children": visible})
+            continue
+        seen.add(iid)
+        if iid in known and not item.get("isHidden") and iid not in shown:
+            shown.add(iid)
+            out.append({"type": "module", "id": iid})
+    out.extend({"type": "module", "id": m} for m in DEFAULT_MODULES if m not in seen)
+    return out
+
+
+def domain_node(d: dict[str, Any]) -> dict[str, Any]:
+    return {**domain_ref(d), "children": [domain_node(c) for c in d.get("children") or []]}
+
+
+@dataclass(frozen=True)
+class SwitchResult:
+    resolution: Resolution
+    saved: bool
+    reason: str | None  # write_failed / not_persisted
+
+
 class ShellService:
     def __init__(self, om: OmClient) -> None:
         self.om = om
@@ -124,3 +178,133 @@ class ShellService:
         return resolve_persona(
             user, system_default=system_default, persona_id=persona_id, persona_state=persona_state
         )
+
+    async def persona(self, ctx: RequestContext, persona_id: str) -> dict[str, Any]:
+        """读 Persona 实体（用于取 FQN）；不存在时 upstream.not_found。"""
+        entity = await self.om.request(
+            ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
+        )
+        return persona_ref(entity)
+
+    async def read_navigation(
+        self, ctx: RequestContext, persona: dict[str, Any] | None
+    ) -> dict[str, Any]:
+        """读取 Persona 的侧栏定制（research R2）：404 → 默认导航；其他错误 → 默认导航并附错误。"""
+        if persona is None:
+            return default_navigation()
+        try:
+            doc = await self.om.request(
+                ctx,
+                "GET",
+                f"/docStore/name/persona.{quote(persona['fqn'], safe='.')}",
+                allow_404=True,
+                domain_rule="none",
+            )
+        except ContextureError as exc:
+            return {
+                **default_navigation(),
+                "source": "fallback_error",
+                "error": {"code": exc.code, "message": exc.message, "trace_id": ctx.trace_id},
+            }
+        raw = ((doc or {}).get("data") or {}).get("askCollateSidebar") if doc else None
+        if not isinstance(raw, list):
+            return default_navigation()
+        return {"source": "persona", "items": apply_navigation(raw), "raw": raw}
+
+    async def _patch_user(
+        self, ctx: RequestContext, user: dict[str, Any], ops: list[dict[str, Any]]
+    ) -> None:
+        path = f"/users/{user['id']}"
+        audit_write(ctx, method="PATCH", path=f"openmetadata:{path}")
+        await self.om.request(ctx, "PATCH", path, patch=ops, persona=False, domain_rule="none")
+
+    async def switch_persona(
+        self, ctx: RequestContext, persona_id: str
+    ) -> tuple[dict[str, Any], SwitchResult]:
+        """data-model 3.2：核对最新持有 → 写默认 Persona → 读回。返回（最新用户, 结果）。
+
+        持有核对失败抛 shell.persona_not_held（409，details.personas 为最新列表），不写 OM。
+        写入失败或读回不一致时仍切换（savedAsDefault = false）。
+        """
+        user = await self.load_user(ctx)
+        held = holdings(user)
+        target = next((p for p in held if p["id"] == persona_id), None)
+        if target is None:
+            raise ContextureError(
+                "shell.persona_not_held",
+                "你已不再持有所选 Persona",
+                status_code=409,
+                details={"personas": held},
+            )
+        resolution = Resolution({"state": "selected", "persona": target}, persona_id, "selected")
+        op = {
+            "op": "add",
+            "path": "/defaultPersona",
+            "value": {"id": persona_id, "type": "persona"},
+        }
+        try:
+            await self._patch_user(ctx, user, [op])
+            user = await self.load_user(ctx)
+        except ContextureError:
+            return user, SwitchResult(resolution, False, "write_failed")
+        # OM 读取时把“无本人默认值”回落为系统默认，读回无法区分是否真正保存；
+        # 且系统默认 Persona 按 FR-036 视为无默认值，因此所选为系统默认时一律视为未保存。
+        saved = (user.get("defaultPersona") or {}).get(
+            "id"
+        ) == persona_id and not await self.is_system_default(ctx, persona_id)
+        return user, SwitchResult(resolution, saved, None if saved else "not_persisted")
+
+    async def list_domains(self, ctx: RequestContext) -> list[dict[str, Any]]:
+        """领域层级（research R13）：本人身份、不按领域过滤，分页取完。"""
+        out: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            page = await self.om.request(
+                ctx,
+                "GET",
+                "/domains/hierarchy",
+                params={"limit": HIERARCHY_PAGE, "offset": offset},
+                persona=False,
+                domain_rule="none",
+            )
+            data = (page or {}).get("data") or []
+            out.extend(domain_node(d) for d in data)
+            total = ((page or {}).get("paging") or {}).get("total", 0)
+            offset += len(data)
+            if not data or offset >= total:
+                return out
+
+    async def apply_domain(
+        self, ctx: RequestContext, domain_fqn: str | None
+    ) -> dict[str, Any] | None:
+        """写 defaultDomain（null 时移除）并读回确认（FR-038）；返回 DomainRef 或 None。"""
+        user = await self.load_user(ctx)
+        if domain_fqn is None:
+            ops: list[dict[str, Any]] = [{"op": "remove", "path": "/defaultDomain"}]
+        else:
+            domain = await self.om.request(
+                ctx,
+                "GET",
+                f"/domains/name/{quote(domain_fqn, safe='.')}",
+                allow_404=True,
+                persona=False,
+                domain_rule="none",
+            )
+            if not domain:
+                raise ContextureError(
+                    "shell.domain_not_found", "所选领域不存在或不可见", status_code=404
+                )
+            ops = [
+                {
+                    "op": "add",
+                    "path": "/defaultDomain",
+                    "value": {"id": domain["id"], "type": "domain"},
+                }
+            ]
+        await self._patch_user(ctx, user, ops)
+        saved = (await self.load_user(ctx)).get("defaultDomain")
+        if (saved or {}).get("fullyQualifiedName") != domain_fqn:
+            raise ContextureError(
+                "upstream.rejected", "OpenMetadata 未保存默认领域", status_code=502
+            )
+        return domain_ref(saved) if saved else None

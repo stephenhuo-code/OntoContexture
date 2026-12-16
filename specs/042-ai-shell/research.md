@@ -83,6 +83,13 @@ OM 源码均为锁定版本 `2.1.1-release`（`69b4f421`，部署镜像 `2.1.1-c
   - 每次写入记录结构化审计日志（FR-062）。
 - **Rationale**：以 OM 返回值为准，不猜测是否保存成功。
 
+## R5a 应用领域后去掉的“分页参数”（FR-038，2026-12-16 实施时核对）
+
+- **核对**：织境现有地址的查询参数只有 005 的 `tab`、`task`（`SourceDetailView.tsx`、`SourceTasks.tsx`）与登录失败页参数；
+  006 的资产搜索条件不写入地址（006 FR-015）。因此截至 042 没有需要去掉的分页参数。
+- **Decision**：`apps/web/src/shell/browser.ts` 的 `PAGING_PARAMS` 首版为空表，应用领域后以当前地址（含其余查询参数）整页重新加载；
+  后续特性在地址中引入分页参数时登记于该表。不凭 OM 或常识补造参数名。
+
 ## R6 当前 Persona 存放位置（FR-056）与会话表
 
 - **Decision**：在 BFF 自有库 `bff.sessions` 增加 3 个可空列：`persona_id`（当前 Persona ID）、`persona_state`（`selected` | `deferred` | 空）、

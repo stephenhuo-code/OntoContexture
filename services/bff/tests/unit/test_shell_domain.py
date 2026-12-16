@@ -77,21 +77,21 @@ def test_write_failure_keeps_session(status: int) -> None:
 
 def test_domains_pages_through_hierarchy_without_domain_filter() -> None:
     om = FakeOM()
-    for i in range(23):
-        om.add_domain(f"D{i:02d}")
-    om.add_domain("D00.子域")
+    for i in range(105):
+        om.add_domain(f"D{i:03d}")
+    om.add_domain("D000.子域")
     client, sessions = make_shell(om)
     sessions.sessions[SESSION_ID] = sessions.sessions[SESSION_ID].__class__(
-        **{**sessions.sessions[SESSION_ID].__dict__, "domain_fqn": "D01"}
+        **{**sessions.sessions[SESSION_ID].__dict__, "domain_fqn": "D001"}
     )
     resp = client.get("/bff/v1/shell/domains")
     assert resp.status_code == 200, resp.text
     domains = resp.json()["domains"]
-    assert len(domains) == 23
+    assert len(domains) == 105
     assert domains[0] == {
-        "fqn": "D00",
-        "name": "D00",
-        "children": [{"fqn": "D00.子域", "name": "子域", "children": []}],
+        "fqn": "D000",
+        "name": "D000",
+        "children": [{"fqn": "D000.子域", "name": "子域", "children": []}],
     }
     calls = [r for r in om.requests if r.url.path.endswith("/domains/hierarchy")]
     assert len(calls) >= 2

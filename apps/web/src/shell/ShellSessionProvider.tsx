@@ -3,11 +3,19 @@
 import type { ShellSession } from "@contexture/ts-api";
 import { Button } from "@contexture/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ApiFailure } from "../api";
 import { useSession } from "../auth/SessionProvider";
 import { zh } from "../i18n/zh-CN";
-import { loadShellSession } from "./api";
+import { choosePersona, loadShellSession } from "./api";
 
 /**
  * 按登录用户区分：身份核验后换了用户时重新初始化。
@@ -19,8 +27,13 @@ export const shellSessionKey = (userId: string) =>
 
 interface ShellContextValue {
   session: ShellSession;
-  /** 用写接口返回的结果更新当前会话（US2 起使用），不重新初始化 */
+  /** 用写接口返回的结果更新当前会话，不重新初始化 */
   update: (change: Partial<ShellSession>) => void;
+  /** 切换 Persona 期间侧栏导航显示加载状态（FR-035） */
+  navLoading: boolean;
+  /** 选择 Persona（action = select）或“稍后”（personaId 为 null） */
+  choose: (personaId: string | null) => Promise<void>;
+  notify: (message: string) => void;
 }
 
 const ShellContext = createContext<ShellContextValue | null>(null);
@@ -47,18 +60,23 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const update = useCallback(
+    (change: Partial<ShellSession>) =>
+      client.setQueryData<ShellSession>(shellSessionKey(userId), (old) =>
+        old ? { ...old, ...change } : old,
+      ),
+    [client, userId],
+  );
+  const ui = useShellUi(update);
   if (query.data)
     return (
-      <ShellContext.Provider
-        value={{
-          session: query.data,
-          update: (change) =>
-            client.setQueryData<ShellSession>(key, (old) =>
-              old ? { ...old, ...change } : old,
-            ),
-        }}
-      >
+      <ShellContext.Provider value={{ session: query.data, update, ...ui }}>
         {children}
+        {ui.toast && (
+          <div className="shell-toast" role="status">
+            {ui.toast}
+          </div>
+        )}
       </ShellContext.Provider>
     );
   if (query.isError)
@@ -75,6 +93,49 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
       <p>{zh.shell.loading}</p>
     </div>
   );
+}
+
+const t = zh.shell;
+
+function useShellUi(update: (change: Partial<ShellSession>) => void) {
+  const [navLoading, setNavLoading] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const notify = useCallback((message: string) => {
+    setToast(message);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setToast(null), 6000);
+  }, []);
+  const choose = useCallback(
+    async (personaId: string | null) => {
+      setNavLoading(true);
+      try {
+        const result = await choosePersona(
+          personaId ? { action: "select", personaId } : { action: "defer" },
+        );
+        update({
+          currentPersona: result.currentPersona,
+          navigation: result.navigation,
+        });
+        const persona = result.currentPersona.persona;
+        if (personaId && persona)
+          notify(t.persona.switched(persona.name, result.savedAsDefault));
+        else notify(t.persona.deferred);
+      } catch (error) {
+        const failure = error instanceof ApiFailure ? error : null;
+        const latest = failure?.error.details?.personas;
+        if (failure?.error.code === "shell.persona_not_held" && latest) {
+          update({ personas: latest as ShellSession["personas"] });
+          notify(t.persona.notHeld);
+        } else notify(failure?.error.message ?? t.persona.failed);
+      } finally {
+        setNavLoading(false);
+      }
+    },
+    [notify, update],
+  );
+  return { navLoading, choose, notify, toast };
 }
 
 function ShellLoadFailure({

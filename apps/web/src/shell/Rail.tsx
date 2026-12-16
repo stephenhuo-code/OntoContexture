@@ -5,12 +5,13 @@ import { zh } from "../i18n/zh-CN";
 import { AgentSlot } from "./AgentSlot";
 import { NavIcon } from "./icons";
 import type { PrimaryProps } from "./MainPanel";
-import { ModuleLink } from "./nav-items";
+import { NavList } from "./nav-items";
 import { UserCard } from "./UserCard";
 
 export function Rail({
-  modules,
+  entries,
   current,
+  loading,
   inbox,
   expand,
 }: PrimaryProps & { expand: () => void }) {
@@ -34,11 +35,7 @@ export function Rail({
       <div className="shell-scroll">
         <AgentSlot rail />
         <span className="rail-divider" aria-hidden="true" />
-        <ul className="shell-list" aria-label={zh.shell.navList}>
-          {modules.map((m) => (
-            <ModuleLink key={m.id} module={m} current={m.id === current} rail />
-          ))}
-        </ul>
+        <NavList entries={entries} current={current} rail loading={loading} />
       </div>
       <UserCard rail inbox={inbox} />
     </nav>

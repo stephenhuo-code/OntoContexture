@@ -2,6 +2,8 @@
 import type { ReactNode } from "react";
 import { Outlet } from "react-router";
 import { AssetsCriteriaProvider } from "../features/assets/criteria";
+import { NavNotice } from "./NavNotice";
+import { PersonaPicker } from "./PersonaPicker";
 import { Sidebar } from "./Sidebar";
 import "./shell.css";
 
@@ -12,8 +14,10 @@ export function ShellLayout() {
       <div className="app-shell">
         <Sidebar />
         <main className="shell-main">
+          <NavNotice />
           <Outlet />
         </main>
+        <PersonaPicker />
       </div>
     </AssetsCriteriaProvider>
   );

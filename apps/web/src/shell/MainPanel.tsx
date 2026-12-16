@@ -3,14 +3,14 @@ import { Link } from "react-router";
 import { zh } from "../i18n/zh-CN";
 import { AgentSlot } from "./AgentSlot";
 import { NavIcon } from "./icons";
-import type { ShellModule } from "./modules";
-import { ModuleLink } from "./nav-items";
+import { NavList, type NavEntry } from "./nav-items";
 import { UserCard } from "./UserCard";
 
 export interface PrimaryProps {
-  modules: ShellModule[];
+  entries: NavEntry[];
   current: string | null;
   inbox: boolean;
+  loading: boolean;
 }
 
 export function BrandLink() {
@@ -27,8 +27,9 @@ export function BrandLink() {
 }
 
 export function MainPanel({
-  modules,
+  entries,
   current,
+  loading,
   inbox,
   collapse,
 }: PrimaryProps & { collapse: () => void }) {
@@ -48,16 +49,12 @@ export function MainPanel({
       </div>
       <div className="shell-scroll">
         <AgentSlot rail={false} />
-        <ul className="shell-list" aria-label={zh.shell.navList}>
-          {modules.map((m) => (
-            <ModuleLink
-              key={m.id}
-              module={m}
-              current={m.id === current}
-              rail={false}
-            />
-          ))}
-        </ul>
+        <NavList
+          entries={entries}
+          current={current}
+          rail={false}
+          loading={loading}
+        />
       </div>
       <UserCard rail={false} inbox={inbox} />
     </nav>

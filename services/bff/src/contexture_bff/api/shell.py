@@ -3,12 +3,14 @@
 import json
 import logging
 import time
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Body, Request
+from pydantic import BaseModel, Field
 
 from contexture_bff.adapters.om_client import OmScope, current_om_scope
-from contexture_bff.adapters.om_shell import ShellService, default_navigation, domain_ref, holdings
+from contexture_bff.adapters.om_shell import ShellService, domain_ref, holdings
+from contexture_bff.adapters.sessions import SessionRecord
 from contexture_bff.api.deps import services, session_row
 from contexture_bff.api.sources import WebContext
 from contexture_core.auth import RequestContext
@@ -75,7 +77,7 @@ async def get_shell_session(request: Request, ctx: WebContext) -> dict[str, Any]
             domain_fqn=domain_fqn,
         )
     current_om_scope.set(OmScope(persona_id=resolution.persona_id, domain_fqn=domain_fqn))
-    navigation = default_navigation()
+    navigation = _public(await svc.read_navigation(ctx, resolution.current.get("persona")))
     _log(
         ctx,
         "shell.session",
@@ -94,3 +96,157 @@ async def get_shell_session(request: Request, ctx: WebContext) -> dict[str, Any]
         "navigation": navigation,
         "permissions": {},
     }
+
+
+def _public(navigation: dict[str, Any]) -> dict[str, Any]:
+    """raw 只在管理员读取导航时返回。"""
+    return {k: v for k, v in navigation.items() if k != "raw"}
+
+
+async def _save_shell(
+    request: Request,
+    row: tuple[str, SessionRecord] | None,
+    *,
+    persona_id: str | None,
+    persona_state: str | None,
+    domain_fqn: str | None,
+) -> None:
+    if row is not None:
+        await services(request).sessions.update_shell_state(
+            row[0], persona_id=persona_id, persona_state=persona_state, domain_fqn=domain_fqn
+        )
+    current_om_scope.set(OmScope(persona_id=persona_id, domain_fqn=domain_fqn))
+
+
+class SelectPersona(BaseModel):
+    action: Literal["select"]
+    personaId: Annotated[str, Field(pattern=r"^[0-9a-fA-F-]{36}$")]  # noqa: N815 契约字段名
+
+
+class DeferPersona(BaseModel):
+    action: Literal["defer"]
+
+
+PersonaChoiceBody = Annotated[SelectPersona | DeferPersona, Body(discriminator="action")]
+
+
+@router.put("/persona")
+async def put_persona(
+    request: Request, ctx: WebContext, choice: PersonaChoiceBody
+) -> dict[str, Any]:
+    """选择当前 Persona 或“稍后”（data-model 3.2，FR-032–FR-036）。"""
+    started = time.monotonic()
+    svc = shell_service(request)
+    row = await session_row(request)
+    domain_fqn = row[1].domain_fqn if row else None
+    if isinstance(choice, DeferPersona):
+        user = await svc.load_user(ctx)
+        resolution = await svc.resolve(ctx, user, persona_id=None, persona_state="deferred")
+        await _save_shell(
+            request,
+            row,
+            persona_id=resolution.persona_id,
+            persona_state=resolution.persona_state,
+            domain_fqn=domain_fqn,
+        )
+        navigation = await svc.read_navigation(ctx, resolution.current.get("persona"))
+        _log(ctx, "shell.persona.defer", started, outcome="ok")
+        return {
+            "currentPersona": resolution.current,
+            "savedAsDefault": False,
+            "navigation": _public(navigation),
+        }
+    try:
+        _, result = await svc.switch_persona(ctx, choice.personaId)
+    except ContextureError as exc:
+        _log(
+            ctx,
+            "shell.persona.select",
+            started,
+            target=choice.personaId,
+            outcome="error",
+            error_code=exc.code,
+        )
+        raise
+    resolution = result.resolution
+    await _save_shell(
+        request,
+        row,
+        persona_id=resolution.persona_id,
+        persona_state=resolution.persona_state,
+        domain_fqn=domain_fqn,
+    )
+    navigation = await svc.read_navigation(ctx, resolution.current["persona"])
+    _log(
+        ctx,
+        "shell.persona.select",
+        started,
+        target=choice.personaId,
+        outcome="saved" if result.saved else result.reason,
+        navigation_source=navigation["source"],
+    )
+    body: dict[str, Any] = {
+        "currentPersona": resolution.current,
+        "savedAsDefault": result.saved,
+        "navigation": _public(navigation),
+    }
+    if result.reason:
+        body["notSavedReason"] = result.reason
+    return body
+
+
+@router.get("/domains")
+async def get_domains(request: Request, ctx: WebContext) -> dict[str, Any]:
+    """领域选择器（FR-037）：本人身份读取，不按领域过滤。"""
+    return {"domains": await shell_service(request).list_domains(ctx)}
+
+
+class DomainChoice(BaseModel):
+    domainFqn: Annotated[str | None, Field(max_length=512)]  # noqa: N815 契约字段名
+
+
+@router.put("/domain")
+async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) -> dict[str, Any]:
+    """应用当前领域（FR-038）：写读回成功后更新会话；失败不改变当前领域。"""
+    started = time.monotonic()
+    svc = shell_service(request)
+    row = await session_row(request)
+    try:
+        current = await svc.apply_domain(ctx, choice.domainFqn)
+    except ContextureError as exc:
+        _log(
+            ctx,
+            "shell.domain.apply",
+            started,
+            target=choice.domainFqn,
+            outcome="error",
+            error_code=exc.code,
+        )
+        raise
+    await _save_shell(
+        request,
+        row,
+        persona_id=row[1].persona_id if row else None,
+        persona_state=row[1].persona_state if row else None,
+        domain_fqn=current["fqn"] if current else None,
+    )
+    _log(ctx, "shell.domain.apply", started, target=choice.domainFqn, outcome="saved")
+    return {"currentDomain": current}
+
+
+@router.get("/navigation/{persona_id}")
+async def get_navigation(request: Request, ctx: WebContext, persona_id: str) -> dict[str, Any]:
+    """读取某 Persona 的侧栏定制：非管理员只能读当前 Persona；管理员附 raw。"""
+    svc = shell_service(request)
+    admin = "admin" in ctx.roles
+    if not admin:
+        row = await session_row(request)
+        if row is None or row[1].persona_id != persona_id:
+            raise ContextureError(
+                "shell.persona_not_current", "只能读取当前 Persona 的导航", status_code=403
+            )
+    persona = await svc.persona(ctx, persona_id)
+    navigation = await svc.read_navigation(ctx, persona)
+    if admin:
+        return {**navigation, "raw": navigation.get("raw", [])}
+    return _public(navigation)

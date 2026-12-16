@@ -16,7 +16,7 @@ info:
     006 资产搜索与摘要错误码：search.invalid_criteria（422）、search.window_exceeded（422）、search.index_missing（503）、
     search.timeout（504）；沿用 upstream.unavailable、catalog.not_found、auth.om_forbidden。浏览器只提交结构化条件，
     BFF 生成并校验 OM 查询；数据全部来自 OpenMetadata，不返回示例数据。
-    042 AI 视图外壳错误码：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）；
+    042 AI 视图外壳错误码：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）、shell.persona_not_current（403，非管理员读取非当前 Persona 的导航）、shell.admin_required（403，非管理员保存导航）；
     沿用 auth.om_forbidden、upstream.unavailable、upstream.rejected。写操作结果统一用 WriteOutcome 表达（各特性复用），
     BFF 调用 OM 的公共规则（Persona 请求头、领域过滤、写结果识别）见 specs/042-ai-shell/contracts/om-client-rules.md。
 servers:
