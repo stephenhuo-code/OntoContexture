@@ -26,10 +26,10 @@ description: "042 AI 视图外壳与信息架构的任务清单"
 
 **Purpose**: 合入契约、生成类型、准备测试替身
 
-- [ ] T001 把 `specs/042-ai-shell/contracts/openapi.yaml` 的 6 个 `/bff/v1/shell/*` 路径与 12 个 schema 追加到 `contracts/openapi/bff.yaml`（006 段之后，不重排已有路径），`info.version` 0.3.1 → 0.4.0，在 `info.description` 登记 `shell.persona_not_held`（409）、`shell.navigation_all_hidden`（422）、`shell.domain_not_found`（404）
-- [ ] T002 运行 `corepack pnpm --filter @contexture/ts-api generate` 与 `check`，在 `packages/ts-api/src/index.ts` 导出 `ShellSession`、`CurrentPersona`、`PersonaRef`、`DomainRef`、`DomainNode`、`ShellNavigation`、`NavNode`、`NavigationItem`、`PersonaChoice`、`PersonaChoiceResult`、`WriteOutcome` 类型（依赖 T001）
-- [ ] T003 [P] 扩展 `services/bff/tests/om_fake.py`：`GET /users/loggedInUser`（personas、inheritedPersonas、defaultPersona 含系统默认回落、defaultDomain）、`GET /personas/{id}`（`default` 标志）、`PATCH /users/{id}`（defaultPersona / defaultDomain；原无本人默认值且写系统默认时不保存，对应 OM `UserRepository.java:2238-2264`）、`GET /docStore/name/{fqn}`、`POST /docStore`、`PATCH /docStore/{id}`、`GET /domains/hierarchy`、`GET /tasks/visible`（`paging.total`，接受 `domain`），以及 202 + `X-OpenMetadata-Pending-Change`、批量 `{jobId}` + `X-OpenMetadata-Pending-Change-Count` 两种写信号；记录每次请求的头与参数供断言
-- [ ] T004 [P] 在 `services/bff/tests/contract/test_shell_contract.py` 写 6 个 shell 接口的契约测试（Red）：200 形状符合契约；`PersonaChoice` 的 select / defer；409 正文含 `details.personas`；422 `shell.navigation_all_hidden`；404 `shell.domain_not_found`；OM 不可用 502；未登录 401、无织境角色 403（使用 `contract_helpers.check` 与 T003）
+- [X] T001 把 `specs/042-ai-shell/contracts/openapi.yaml` 的 6 个 `/bff/v1/shell/*` 路径与 12 个 schema 追加到 `contracts/openapi/bff.yaml`（006 段之后，不重排已有路径），`info.version` 0.3.1 → 0.4.0，在 `info.description` 登记 `shell.persona_not_held`（409）、`shell.navigation_all_hidden`（422）、`shell.domain_not_found`（404）
+- [X] T002 运行 `corepack pnpm --filter @contexture/ts-api generate` 与 `check`，在 `packages/ts-api/src/index.ts` 导出 `ShellSession`、`CurrentPersona`、`PersonaRef`、`DomainRef`、`DomainNode`、`ShellNavigation`、`NavNode`、`NavigationItem`、`PersonaChoice`、`PersonaChoiceResult`、`WriteOutcome` 类型（依赖 T001）
+- [X] T003 [P] 扩展 `services/bff/tests/om_fake.py`：`GET /users/loggedInUser`（personas、inheritedPersonas、defaultPersona 含系统默认回落、defaultDomain）、`GET /personas/{id}`（`default` 标志）、`PATCH /users/{id}`（defaultPersona / defaultDomain；原无本人默认值且写系统默认时不保存，对应 OM `UserRepository.java:2238-2264`）、`GET /docStore/name/{fqn}`、`POST /docStore`、`PATCH /docStore/{id}`、`GET /domains/hierarchy`、`GET /tasks/visible`（`paging.total`，接受 `domain`），以及 202 + `X-OpenMetadata-Pending-Change`、批量 `{jobId}` + `X-OpenMetadata-Pending-Change-Count` 两种写信号；记录每次请求的头与参数供断言
+- [X] T004 [P] 在 `services/bff/tests/contract/test_shell_contract.py` 写 6 个 shell 接口的契约测试（Red）：200 形状符合契约；`PersonaChoice` 的 select / defer；409 正文含 `details.personas`；422 `shell.navigation_all_hidden`；404 `shell.domain_not_found`；OM 不可用 502；未登录 401、无织境角色 403（使用 `contract_helpers.check` 与 T003）
 
 **Checkpoint**: 契约合入、类型生成，契约测试按预期失败
 

@@ -267,10 +267,12 @@ components:
         navigation: { $ref: "#/components/schemas/ShellNavigation" }
     PersonaNotHeld:
       type: object
-      required: [code, message, details]
+      description: 统一错误格式（contracts/schemas/error.json），code = shell.persona_not_held，details.personas 为最新可选列表
+      required: [code, message, trace_id, details]
       properties:
         code: { const: shell.persona_not_held }
         message: { type: string }
+        trace_id: { type: string }
         details:
           type: object
           required: [personas]

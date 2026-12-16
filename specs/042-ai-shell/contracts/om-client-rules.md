@@ -1,7 +1,7 @@
 # BFF 调用 OM 的公共规则（`services/bff/src/contexture_bff/adapters/om_client.py`）
 
 本文件是 042 交付给其他特性的内部契约（Phase 2 计划 §6）：各特性的 BFF 适配器只经 `OmClient` 调用 OM，不各自实现以下规则。
-契约测试：`services/bff/tests/contract/test_om_client_rules.py` 对本文件每一行各有正反用例（SC-006）。依据见 [research](../research.md) R7–R9。
+测试：`services/bff/tests/unit/test_om_client_rules.py`、`test_write_outcome.py` 对本文件每一行各有正反用例（SC-006）。依据见 [research](../research.md) R7–R9。
 
 ## 1. 作用域来源
 
