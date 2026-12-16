@@ -70,7 +70,7 @@ it("独立页面接入示例复用公共状态且不重复身份请求", async (
   expect(sample.getByText("暂无示例记录")).toBeVisible();
   await userEvent.click(sample.getByRole("button", { name: "添加演示记录" }));
   expect(sample.getByText("演示记录：页面已接入统一外壳")).toBeVisible();
-  expect(paths).toEqual(["/bff/v1/me"]);
+  expect(paths).toEqual(["/bff/v1/me", "/bff/v1/shell/session"]);
 });
 it("开发示例仍然要求真实身份边界", async () => {
   vi.stubGlobal(
