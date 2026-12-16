@@ -245,3 +245,16 @@ def test_write_outcome_schema(body: dict[str, Any], valid: bool) -> None:
     else:
         with pytest.raises(jsonschema.ValidationError):
             check(body, "WriteOutcome")
+
+
+def test_personas_shape_and_admin_only() -> None:
+    om, *_ = two_personas()
+    om.add_persona("Unheld")
+    admin, _ = make_shell(om, roles=("admin",))
+    resp = admin.get("/bff/v1/shell/personas")
+    assert resp.status_code == 200, resp.text
+    for p in resp.json()["personas"]:
+        check(p, "PersonaRef")
+    assert len(resp.json()["personas"]) == 3
+    user, _ = make_shell(om)
+    error(user.get("/bff/v1/shell/personas"), 403, "shell.admin_required")

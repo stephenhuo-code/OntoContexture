@@ -14,6 +14,19 @@ const admin = {
   currentPersona: { state: "selected" as const, persona: QE },
 };
 
+type Handlers = Parameters<typeof stubShellApi>[1];
+/** 管理员：编辑器的 Persona 列表来自 OM 中的全部 Persona（与本人是否持有无关） */
+function stubAdmin(
+  session: Parameters<typeof stubShellApi>[0],
+  handlers: Handlers = {},
+  all = [QE, SQE],
+) {
+  return stubShellApi(session, {
+    "GET /bff/v1/shell/personas": () => ({ body: { personas: all } }),
+    ...handlers,
+  });
+}
+
 const raw = (
   id: string,
   isHidden = false,
@@ -69,7 +82,7 @@ it("“设置”只对管理员显示", async () => {
 });
 
 it("未定制的 Persona 显示“使用默认导航”，草稿在一级列表末尾补上“更多”", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -88,7 +101,7 @@ it("未定制的 Persona 显示“使用默认导航”，草稿在一级列表�
 });
 
 it("已定制的 Persona 按已存顺序显示，未知项不出现在编辑器", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({ body: customized }),
   });
   await openShell();
@@ -105,7 +118,7 @@ it("已定制的 Persona 按已存顺序显示，未知项不出现在编辑器"
 });
 
 it("上移、下移、移入“更多”、移回一级、隐藏与显示；“更多”只能整体移动与隐藏", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -156,7 +169,7 @@ it("上移、下移、移入“更多”、移回一级、隐藏与显示；“�
 });
 
 it("全部不可见时禁用保存并提示", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -175,7 +188,7 @@ it("全部不可见时禁用保存并提示", async () => {
 });
 
 it("恢复默认只改编辑器；取消不写入", async () => {
-  const calls = stubShellApi(admin, {
+  const calls = stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({ body: customized }),
   });
   await openShell();
@@ -204,7 +217,7 @@ it("保存当前正在使用的 Persona：写入编辑器输出并立即刷新�
       { type: "module", id: "context-center" },
     ],
   };
-  const calls = stubShellApi(admin, {
+  const calls = stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -248,7 +261,7 @@ it("保存当前正在使用的 Persona：写入编辑器输出并立即刷新�
 });
 
 it("保存其他 Persona：提示成员下次加载时生效，侧栏不变", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -282,7 +295,7 @@ it("保存其他 Persona：提示成员下次加载时生效，侧栏不变", as
 });
 
 it("已提交待审批时不显示为已保存", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -305,7 +318,7 @@ it("已提交待审批时不显示为已保存", async () => {
 });
 
 it("OM 拒绝时显示权限错误并保留编辑内容", async () => {
-  stubShellApi(admin, {
+  stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
@@ -332,11 +345,61 @@ it("OM 拒绝时显示权限错误并保留编辑内容", async () => {
   expect(rows(dialog, "一级导航").slice(0, 2)).toEqual(["explore", "home"]);
 });
 
-it("没有 Persona 时显示空状态，不显示保存", async () => {
-  stubShellApi({ isAdmin: true });
+it("本人不持有 Persona 的管理员也能编辑 OM 中的全部 Persona", async () => {
+  const calls = stubAdmin(
+    { isAdmin: true },
+    {
+      [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
+        body: { ...DEFAULT_NAV, raw: [] },
+      }),
+    },
+  );
   await openShell();
   const dialog = await openEditor();
-  expect(within(dialog).getByText("还没有 Persona")).toBeVisible();
+  const select = await within(dialog).findByRole("combobox", {
+    name: "Persona",
+  });
+  expect(
+    within(select)
+      .getAllByRole("option")
+      .map((o) => o.textContent),
+  ).toEqual(["质量工程师", "供应商质量工程师"]);
+  expect(select).toHaveValue(QE.id);
+  expect(await within(dialog).findByText("使用默认导航")).toBeVisible();
+  expect(calls.filter((c) => c.path === "/bff/v1/shell/personas")).toHaveLength(
+    1,
+  );
+});
+
+it("读取 Persona 列表失败时显示错误，不显示保存", async () => {
+  stubAdmin(
+    { isAdmin: true },
+    {
+      "GET /bff/v1/shell/personas": () => ({
+        status: 502,
+        body: {
+          code: "upstream.unavailable",
+          message: "OpenMetadata 暂时不可用",
+          trace_id: "t-2",
+        },
+      }),
+    },
+  );
+  await openShell();
+  const dialog = await openEditor();
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "upstream.unavailable",
+  );
+  expect(
+    within(dialog).queryByRole("button", { name: "保存" }),
+  ).not.toBeInTheDocument();
+});
+
+it("没有 Persona 时显示空状态，不显示保存", async () => {
+  stubAdmin({ isAdmin: true }, {}, []);
+  await openShell();
+  const dialog = await openEditor();
+  expect(await within(dialog).findByText("还没有 Persona")).toBeVisible();
   expect(
     within(dialog).queryByRole("button", { name: "保存" }),
   ).not.toBeInTheDocument();

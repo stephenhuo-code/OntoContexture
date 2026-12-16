@@ -1,7 +1,7 @@
 openapi: 3.1.0
 # 042 增量契约：实施时合入 contracts/openapi/bff.yaml（版本 0.3.1 → 0.4.0，只增不改），
 # 路径追加在已有段落之后（Phase 2 计划 §6），components 中的 Unauthorized / Forbidden / Unavailable / Error 引用主文件已有定义。
-# 新错误码登记到 info.description：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）、shell.persona_not_current（403，非管理员读取非当前 Persona 的导航）、shell.admin_required（403，非管理员保存导航）；
+# 新错误码登记到 info.description：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）、shell.persona_not_current（403，非管理员读取非当前 Persona 的导航）、shell.admin_required（403，非管理员保存导航或列出全部 Persona）；
 # 沿用 auth.om_forbidden（403）、upstream.unavailable（502）、upstream.rejected。
 info:
   title: 织境 bff 接口（042 增量）
@@ -165,6 +165,29 @@ paths:
         "502": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
+  /bff/v1/shell/personas:
+    get:
+      operationId: listShellPersonas
+      summary: 管理员在“设置 → Persona 导航”中可选的全部 Persona（FR-043、FR-044）
+      description: |
+        仅织境管理员（非管理员 403 shell.admin_required）；以管理员本人身份分页读取 OM GET /v1/personas，
+        与 OM“设置 → Personas”列出的范围一致，不按当前领域过滤。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personas]
+                properties:
+                  personas:
+                    type: array
+                    items: { $ref: "#/components/schemas/PersonaRef" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
   /bff/v1/shell/task-count:
     get:
       operationId: getShellTaskCount

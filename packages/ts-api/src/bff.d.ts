@@ -598,6 +598,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/shell/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 管理员在“设置 → Persona 导航”中可选的全部 Persona（FR-043、FR-044）
+         * @description 仅织境管理员（非管理员 403 shell.admin_required）；以管理员本人身份分页读取 OM GET /v1/personas，
+         *     与 OM“设置 → Personas”列出的范围一致，不按当前领域过滤。
+         */
+        get: operations["listShellPersonas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bff/v1/shell/task-count": {
         parameters: {
             query?: never;
@@ -2280,6 +2301,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description shell.navigation_all_hidden */
             422: components["responses"]["Error"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listShellPersonas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        personas: components["schemas"]["PersonaRef"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             502: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };

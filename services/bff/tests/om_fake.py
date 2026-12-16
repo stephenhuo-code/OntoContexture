@@ -386,6 +386,11 @@ class FakeOM:
             if mm.group(1) != self.me["id"]:
                 return httpx.Response(403, json={"message": "not allowed"})
             return self._patch_user(json.loads(req.content))
+        if path == "/personas" and m == "GET":
+            limit, offset = int(q.get("limit", "10")), int(q.get("offset", "0"))
+            everyone = list(self.personas.values())
+            page = everyone[offset : offset + limit]
+            return self._ok({"data": page, "paging": {"total": len(everyone)}})
         if (mm := re.fullmatch(r"/personas/([0-9a-f-]{36})", path)) and m == "GET":
             hit = self.personas.get(mm.group(1))
             return self._ok(hit) if hit else httpx.Response(404, json={"message": "not found"})
