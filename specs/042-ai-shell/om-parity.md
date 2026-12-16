@@ -146,3 +146,27 @@
 3. 普通用户以委托令牌调用 `GET /tasks/visible?statusGroup=open&limit=1`、`PATCH /users/{id}`（`/defaultDomain`）、`GET /domains/hierarchy` 的结果。
 4. 带 `X-OpenMetadata-Persona` 头与 `domain` 参数时，现有 005、006 页面所用接口的结果变化（回归风险）。
 5. Persona 与领域的真实数据依赖 044；在此之前原型中的 Persona、领域名称均为示例。
+
+### 5.1 接口层只读核对结果（2026-12-16 07:37:18–07:37:21 UTC，DOKS 云端环境 OM 2.1.1）
+
+方式：经主协调会话安排、负责人批准，按 OM 自身登录流程（`/api/v1/auth/login` → Keycloak 表单 → `/callback` → `#id_token=`）以测试账号登录，之后只发 GET；令牌未打印、未保存。
+登录本身会更新最近登录时间、写登录审计、建刷新令牌并按令牌同步角色（OM `AuthenticationCodeFlowHandler.java:650-682`），已事先告知主协调会话。
+admin1 共登录 2 次（第一次因核对脚本自身错误中断，发生在普通账号登录之前）；engineer1 登录 1 次；user1 在 OM 中不存在，按约定跳过，未登录。
+`t044-` 前缀数据只计数：该时间点 Persona 中 0 个、相关账号所属团队中 0 个。
+
+| 核对项 | admin1 | engineer1 | 结论 |
+| --- | --- | --- | --- |
+| 登录前后 roles / isAdmin / teams | 不变：`[]` / true / `admin` | 不变：`[]` / false / `ai-engineer` | 角色同步未改变数据；直接角色为空，角色经团队继承（`ContextureSourceManager`、`DataConsumer`） |
+| `loggedInUser` 的 personas、defaultPersona、defaultDomain、domains | 均为空 | 均为空 | 目前没有任何 Persona 与默认领域；原型中“没有 Persona”就是现状，真实数据待 044 |
+| `GET /personas` | 200，0 个（排除 t044- 后） | 200，0 个 | 无法核对 Persona docStore 文档与侧栏定制的读写（调研 §6 第 2 项仍待实测，需 044 建好 Persona 后再做） |
+| `GET /users/{id}/preferences` | 200，空 | 200，`appMode=ai` | engineer1 此前已有人勾选过“以 AI 模式打开”；与织境无关（织境不提供模式），仅供负责人目测时参考 |
+| `GET /system/settings/appConfiguration` | 200，无 `defaultAppMode` | 同左 | 组织默认未设：admin1 进入 OM 默认为 Classic，目测时需手动切到 AI 模式 |
+| `GET /domains/hierarchy` | 200：`DevTestProduction`、`DevTestQuality` | 同左 | 领域接口对普通账号可用；现有 2 个领域为既有开发数据，正式清单由 044 确定 |
+| `GET /tasks/visible?statusGroup=open&limit=1` | 200，total=0 | 200，total=0 | 待办徽标接口可用；当前无未结任务（徽标的 0 状态） |
+| 上下文中心 4 个计数（文章、文件、归档、记忆） | 均 200，均为 0 | 同左 | 计数接口对普通账号可用；文件接口在列表层面不依赖对象存储 |
+| `GET /apps/installed` | 200，8 个内置应用 | 同左 | 无插件类应用，外壳扩展点为空，与调研一致 |
+| `GET /system/version` | 2.1.1 | 2.1.1 | 一致 |
+| `GET /permissions?limit=100` | persona、document、user 等资源含 Create/EditAll | 同样含 persona、document 的 Create/EditAll，user 的 EditRole/EditTeams | **未定论**：汇总时把 `allow` 与 `conditionalAllow`（附条件，如“仅所有者”）合并统计了，不能据此判断非管理员能否写 Persona 文档。需重跑一次区分两者，或在 044 建好 Persona 后直接实测 |
+| 带 `X-OpenMetadata-Persona` 头 | 未测（无 Persona） | 未测 | 待 044 |
+
+对原型的影响：本轮核对与原型没有冲突，暂不需要回写原型。原型中 Persona 的“拥有两个”与侧栏定制为评审示意，真实效果须在 044 建好 Persona 后再核对。
