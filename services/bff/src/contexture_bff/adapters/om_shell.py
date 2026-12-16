@@ -90,7 +90,7 @@ def default_navigation() -> dict[str, Any]:
 
 # OM 侧栏定制中“更多”节点的标识（research R2）
 MORE = "more"
-# 领域层级每页条数（OM GET /domains/hierarchy 分页取完）
+# 分页读取 OM 列表（领域层级、Persona）时的每页条数
 HIERARCHY_PAGE = 100
 
 
@@ -407,3 +407,22 @@ class ShellService:
             ctx, "GET", "/tasks/visible", params={"statusGroup": "open", "limit": 1}
         )
         return int(((page or {}).get("paging") or {}).get("total", 0))
+
+    async def list_personas(self, ctx: RequestContext) -> list[dict[str, Any]]:
+        """编辑器的 Persona 列表：OM 全部 Persona（同 OM 设置 → Personas），分页取完。"""
+        out: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            page = await self.om.request(
+                ctx,
+                "GET",
+                "/personas",
+                params={"limit": HIERARCHY_PAGE, "offset": offset},
+                persona=False,
+                domain_rule="none",
+            )
+            data = (page or {}).get("data") or []
+            out.extend(persona_ref(p) for p in data)
+            offset += len(data)
+            if not data or offset >= ((page or {}).get("paging") or {}).get("total", 0):
+                return out

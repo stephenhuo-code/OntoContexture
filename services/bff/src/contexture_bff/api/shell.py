@@ -270,10 +270,7 @@ async def put_navigation(
 ) -> dict[str, Any]:
     """管理员保存某 Persona 的侧栏定制（FR-043–FR-045）。"""
     started = time.monotonic()
-    if "admin" not in ctx.roles:
-        raise ContextureError(
-            "shell.admin_required", "只有织境管理员可以编辑 Persona 导航", status_code=403
-        )
+    _require_admin(ctx, "只有织境管理员可以编辑 Persona 导航")
     items = [i.model_dump(exclude_none=True) for i in body.items]
     try:
         outcome, navigation = await shell_service(request).save_navigation(ctx, persona_id, items)
@@ -295,3 +292,15 @@ async def put_navigation(
 async def get_task_count(request: Request, ctx: WebContext) -> dict[str, int]:
     """个人空间徽标（FR-050、FR-051）；领域按当前会话注入（FR-058 第 9 行）。"""
     return {"open": await shell_service(request).open_task_count(ctx)}
+
+
+def _require_admin(ctx: Any, message: str) -> None:
+    if "admin" not in ctx.roles:
+        raise ContextureError("shell.admin_required", message, status_code=403)
+
+
+@router.get("/personas")
+async def get_personas(request: Request, ctx: WebContext) -> dict[str, Any]:
+    """设置 → Persona 导航的可选 Persona：OM 中的全部 Persona（仅管理员）。"""
+    _require_admin(ctx, "只有织境管理员可以编辑 Persona 导航")
+    return {"personas": await shell_service(request).list_personas(ctx)}

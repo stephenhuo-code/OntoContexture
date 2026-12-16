@@ -5,6 +5,7 @@ import type {
   NavigationItem,
   PersonaChoice,
   PersonaChoiceResult,
+  PersonaRef,
   ShellNavigation,
   ShellSession,
   WriteOutcome,
@@ -73,6 +74,16 @@ export const applyDomain = async (domainFqn: string | null) =>
       },
     )
   ).currentDomain;
+
+export const loadAllPersonas = async (signal?: AbortSignal) =>
+  (
+    await call<{ personas: PersonaRef[] }>(
+      "GET",
+      "/bff/v1/shell/personas",
+      undefined,
+      signal,
+    )
+  ).personas;
 
 export const loadNavigation = (personaId: string, signal?: AbortSignal) =>
   call<ShellNavigation>(

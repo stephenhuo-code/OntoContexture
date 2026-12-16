@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ApiFailure } from "../api";
 import { zh } from "../i18n/zh-CN";
-import { loadNavigation, saveNavigation } from "./api";
+import { loadAllPersonas, loadNavigation, saveNavigation } from "./api";
 import { NavIcon } from "./icons";
 import { MODULES, moduleById } from "./modules";
 import { useShellSession } from "./ShellSessionProvider";
@@ -342,13 +342,21 @@ function navRaw(nav: ShellNavigation): NavigationItem[] | undefined {
 
 export function PersonaNavEditor({ onClose }: { onClose: () => void }) {
   const { session } = useShellSession();
-  const personas = session.personas;
+  // OM 中的全部 Persona（与 OM 设置 → Personas 一致）；管理员本人通常不持有 Persona
+  const all = useQuery({
+    queryKey: ["session", "shell", "all-personas", session.user.user_id],
+    queryFn: ({ signal }) => loadAllPersonas(signal),
+    retry: false,
+    gcTime: 0,
+  });
+  const personas = all.data ?? [];
   const current = session.currentPersona.persona;
-  const [personaId, setPersonaId] = useState(
-    current && personas.some((p) => p.id === current.id)
+  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const personaId =
+    picked ??
+    (current && personas.some((p) => p.id === current.id)
       ? current.id
-      : personas[0]?.id,
-  );
+      : personas[0]?.id);
   const persona = personas.find((p) => p.id === personaId);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -383,12 +391,24 @@ export function PersonaNavEditor({ onClose }: { onClose: () => void }) {
             <p className="shell-muted">{t.sectionHint}</p>
           </nav>
           <div className="settings-main">
-            {persona ? (
+            {all.isPending ? (
+              <div className="shell-modal-body">
+                <p role="status" className="shell-muted">
+                  {t.loading}
+                </p>
+              </div>
+            ) : all.isError ? (
+              <div className="shell-modal-body">
+                <p role="alert" className="shell-warn">
+                  {failureText(all.error)}
+                </p>
+              </div>
+            ) : persona ? (
               <EditorBody
                 key={persona.id}
                 persona={persona}
                 personas={personas}
-                onPersona={setPersonaId}
+                onPersona={setPicked}
                 onClose={onClose}
               />
             ) : (
