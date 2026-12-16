@@ -469,7 +469,7 @@
 
 /* ---------- US3 目录树与资产详情（结构对齐 005 原型） ---------- */
 /* 目录树也是 nav：不沿用二级导航链接组的 grid（grid 列按最长内容撑开会造成横向溢出） */
-.secondary-rail nav.catalog-nav,
+.assets-rail nav.catalog-nav,
 .catalog-nav {
   display: block;
   overflow-x: hidden;
@@ -647,7 +647,7 @@
   max-height: calc(100dvh - 40px);
 }
 @media (max-width: 850px) {
-  .secondary-rail .catalog-nav {
+  .assets-rail .catalog-nav {
     display: none;
   }
   .sources-workspace .tree-mobile {

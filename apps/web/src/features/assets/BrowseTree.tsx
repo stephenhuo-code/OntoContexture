@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { BrowseNode, BrowseStep } from "@contexture/ts-api";
-import { NavIcon } from "../../layout/NavIcon";
+import { NavIcon } from "../../shell/icons";
 import { useAssetsCriteria } from "./criteria";
 import { typeIcon, typeLabel } from "./labels";
 import { useBrowse } from "./queries";

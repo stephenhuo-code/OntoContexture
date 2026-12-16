@@ -111,10 +111,12 @@ it("进入表详情后从面包屑返回，关键词、筛选与页码保持不�
 it("探索页自身页头承载面包屑与搜索框，浏览树在探索页左侧", async () => {
   setup();
   openAssets();
-  const main = await screen.findByRole("main");
-  const search = await within(main).findByRole("searchbox", {
+  // 先等外壳出现（身份核验期间的登录页也有 main）
+  const search = await screen.findByRole("searchbox", {
     name: "搜索数据资产",
   });
+  const main = screen.getByRole("main");
+  expect(main).toContainElement(search);
   const header = search.closest("header")!;
   expect(header).toHaveClass("explore-header");
   expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent(

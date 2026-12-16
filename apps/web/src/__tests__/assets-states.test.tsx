@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { openAssets, page, stubAssets } from "./assets-fixtures";
+import { shellSession } from "./shell-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -70,6 +71,9 @@ it("加载中：请求未返回时显示加载状态，不显示旧结果", asyn
             headers: { "Content-Type": "application/json" },
           },
         );
+      // 042：外壳会话初始化正常返回，业务请求挂起
+      if (path === "/bff/v1/shell/session")
+        return new Response(JSON.stringify(shellSession()), { status: 200 });
       return new Promise<Response>(() => undefined);
     }),
   );

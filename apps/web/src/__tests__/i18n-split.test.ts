@@ -1,4 +1,5 @@
-// 042 文案拆分（FR-065，research R11）：拆分后汇总对象与拆分前逐项相同，各模块顶层键互不重名
+// 042 文案拆分（FR-065，research R11）：拆分后汇总对象与拆分前逐项相同，各模块顶层键互不重名。
+// US1 起旧外壳文案（nav.*、pendingTitle、pendingDescription、overview）随旧导航移除，已从快照删去。
 import { describe, expect, it } from "vitest";
 
 import { zh } from "../i18n/zh-CN";
@@ -17,7 +18,7 @@ describe("zh-CN 拆分", () => {
       expect.arrayContaining([
         "common.ts",
         "session.ts",
-        "nav.ts",
+        "shell.ts",
         "home.ts",
         "examples.ts",
       ]),

@@ -4,7 +4,7 @@ import type {
   GovernanceSummary,
   SearchHit,
 } from "@contexture/ts-api";
-import { NavIcon } from "../../layout/NavIcon";
+import { NavIcon } from "../../shell/icons";
 import { Highlight } from "./Highlight";
 import { detailTarget } from "./links";
 import { ORIGIN_LABEL, typeIcon, typeLabel } from "./labels";

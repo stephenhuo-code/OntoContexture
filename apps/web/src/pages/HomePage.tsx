@@ -5,10 +5,10 @@ export function HomePage() {
   const { state } = useSession();
   if (state.status !== "authenticated") return null;
   return (
-    <div className="home-page">
-      <h2 className="home-greeting">
+    <div className="home-page page-body">
+      <h1 className="home-greeting">
         {zh.greeting(state.user.display_name || state.user.user_id)}
-      </h2>
+      </h1>
       <p>{zh.homeDescription}</p>
       <div className="metrics-grid">
         {zh.metrics.map((label, index) => (

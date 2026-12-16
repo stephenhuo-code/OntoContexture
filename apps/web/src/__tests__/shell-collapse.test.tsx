@@ -149,9 +149,7 @@ it("重新挂载（刷新）按初始规则；手动操作不写本地存储", a
   view.unmount();
   await openShell("/home");
   expect(main()).toBe("expanded");
-  expect(
-    setItem.mock.calls,
-  ).toEqual([]);
+  expect(setItem.mock.calls).toEqual([]);
   setItem.mockRestore();
 });
 

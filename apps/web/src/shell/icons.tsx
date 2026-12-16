@@ -1,4 +1,5 @@
 // 导航与目录图标（内联 SVG，线性风格；2026-11-08 负责人按附图调整）
+// 042：外壳图标为织境自绘的 1.5px 细线条（FR-005、FR-006），不复制 OM 图标
 const ICONS: Record<string, string[]> = {
   new: [
     "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z",
@@ -50,14 +51,56 @@ const ICONS: Record<string, string[]> = {
     "M7 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
     "M15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z",
   ],
+  // ---------- 042 外壳 ----------
+  explore: ["M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15Z", "m16 16 5 5"],
+  connections: ["M7 7h4v4H7Z", "M13 13h4v4h-4Z", "M11 9h4v4", "M3 9h4M17 15h4"],
+  govern: [
+    "M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6Z",
+    "m9 12 2 2 4-4",
+  ],
+  "context-center": ["M4 5h16v11H8l-4 4Z", "M8 9h8", "M8 12h5"],
+  glossary: ["M6 3h11a1 1 0 0 1 1 1v17l-6.5-3L5 21V4a1 1 0 0 1 1-1Z"],
+  ontology: [
+    "M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+    "M5 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+    "M19 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+    "m11 7-5 10M13 7l5 10M7 19h10",
+  ],
+  tags: ["M3 12V4h8l10 10-8 8Z", "M7.5 8.5h.01"],
+  metrics: ["M4 20V10", "M10 20V4", "M16 20v-7", "M3 20h18"],
+  workflows: ["M4 4h6v6H4Z", "M14 14h6v6h-6Z", "M7 10v4a3 3 0 0 0 3 3h4"],
+  dashboard: [
+    "M4 4h7v7H4Z",
+    "M13 4h7v4h-7Z",
+    "M13 10h7v10h-7Z",
+    "M4 13h7v7H4Z",
+  ],
+  "ai-context": [
+    "M12 3 13.8 8.2 19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z",
+    "M18 17v4M16 19h4",
+  ],
+  articles: ["M6 3h12v18H6Z", "M9 7h6M9 11h6M9 15h4"],
+  documents: ["M3 6h6l2 2h10v11H3Z"],
+  memories: [
+    "M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3Z",
+    "M10 19h4M10.5 21h3",
+  ],
+  archive: ["M3 4h18v5H3Z", "M5 9v11h14V9", "M10 13h4"],
+  chat: ["M4 5h16v11H9l-5 4Z"],
+  inbox: ["M4 13 6.5 5h11L20 13v6H4Z", "M4 13h5l1 2h4l1-2h5"],
+  "panel-left": ["M4 4h16v16H4Z", "M9 4v16", "m15 9-3 3 3 3"],
+  "panel-right": ["M4 4h16v16H4Z", "M9 4v16", "m13 9 3 3-3 3"],
 };
 
 export function NavIcon({
   name,
   className,
+  strokeWidth = 1.7,
 }: {
   name: string;
   className?: string;
+  /** 042 外壳图标为 1.5px 细线条 */
+  strokeWidth?: number;
 }) {
   return (
     <svg
@@ -67,7 +110,7 @@ export function NavIcon({
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

@@ -15,18 +15,21 @@ export function stubIdentity(
     vi.fn(async (request: Request) => {
       const path = new URL(request.url, "http://localhost").pathname;
       paths.push(path);
-      // 042：外壳会话初始化；其余（/bff/v1/me）返回身份
+      // 042：外壳会话初始化与身份；业务接口一律 404（本工具只验证外壳）
       const body =
         path === "/bff/v1/shell/session"
           ? shellSession(session, name)
-          : {
-              tenant_id: "local",
-              user_id: "subject-1",
-              display_name: name,
-              roles: ["ai-engineer"],
-            };
+          : path === "/bff/v1/me"
+            ? {
+                tenant_id: "local",
+                user_id: "subject-1",
+                display_name: name,
+                roles: ["ai-engineer"],
+              }
+            : { code: "test.unmatched", message: path, trace_id: "" };
+      const known = path === "/bff/v1/shell/session" || path === "/bff/v1/me";
       return new Response(JSON.stringify(body), {
-        status: 200,
+        status: known ? 200 : 404,
         headers: { "Content-Type": "application/json" },
       });
     }),

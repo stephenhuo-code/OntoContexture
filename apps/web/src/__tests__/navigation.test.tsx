@@ -76,9 +76,12 @@ it.each([
 it("/approvals 进入个人空间的待办，个人空间按钮选中", async () => {
   stubIdentity();
   await openShell("/approvals");
-  expect(
-    within(primary()).getByRole("link", { name: /个人空间/ }),
-  ).toHaveAttribute("aria-current", "page");
+  // 重定向在首次渲染后生效
+  await waitFor(() =>
+    expect(
+      within(primary()).getByRole("link", { name: /个人空间/ }),
+    ).toHaveAttribute("aria-current", "page"),
+  );
 });
 
 it("一级导航每个入口带对应图标", async () => {

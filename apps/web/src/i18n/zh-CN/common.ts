@@ -20,7 +20,5 @@ export default {
   // 005 源系统元数据采集
   sources: {},
   notOpen: "尚未开放",
-  pendingTitle: (title: string) => `${title}尚未开放`,
-  pendingDescription: "此功能正在建设中，你可以先返回首页查看当前工作空间。",
   missingDescription: "这个地址没有对应的页面，请返回首页继续。",
 };
