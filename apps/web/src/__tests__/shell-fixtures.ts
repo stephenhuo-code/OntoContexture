@@ -32,3 +32,15 @@ export function shellSession(
     ...overrides,
   };
 }
+
+export const QE = {
+  id: "11111111-1111-4111-8111-111111111111",
+  fqn: "QualityEngineer",
+  name: "质量工程师",
+};
+export const SQE = {
+  id: "22222222-2222-4222-8222-222222222222",
+  fqn: "SupplierQualityEngineer",
+  name: "供应商质量工程师",
+};
+export const DEFAULT_NAV = shellSession().navigation;

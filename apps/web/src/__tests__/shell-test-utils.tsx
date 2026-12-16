@@ -64,3 +64,49 @@ export async function openShell(path = "/home", history = false) {
   await screen.findByLabelText(/当前账号：/);
   return view;
 }
+
+type Handler = (body: unknown) => { status?: number; body: unknown };
+/**
+ * 042 US2 起：外壳接口桩。`/bff/v1/me` 与 `/bff/v1/shell/session` 默认应答；
+ * `handlers` 以 “方法 路径” 为键返回其他外壳接口的响应；记录全部请求（方法、路径、正文）。
+ */
+export function stubShellApi(
+  session: Partial<ShellSession> = {},
+  handlers: Record<string, Handler> = {},
+  name = "真实工程师",
+) {
+  const calls: { method: string; path: string; body?: unknown }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url, "http://localhost");
+      const text = request.method === "GET" ? "" : await request.clone().text();
+      const body = text ? (JSON.parse(text) as unknown) : undefined;
+      calls.push({ method: request.method, path: url.pathname, body });
+      const key = `${request.method} ${url.pathname}`;
+      let out: { status?: number; body: unknown };
+      if (handlers[key]) out = handlers[key](body);
+      else if (key === "GET /bff/v1/shell/session")
+        out = { body: shellSession(session, name) };
+      else if (key === "GET /bff/v1/me")
+        out = {
+          body: {
+            tenant_id: "local",
+            user_id: "subject-1",
+            display_name: name,
+            roles: ["ai-engineer"],
+          },
+        };
+      else
+        out = {
+          status: 404,
+          body: { code: "test.unmatched", message: key, trace_id: "" },
+        };
+      return new Response(JSON.stringify(out.body), {
+        status: out.status ?? 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }),
+  );
+  return calls;
+}
