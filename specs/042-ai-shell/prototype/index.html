@@ -306,14 +306,19 @@ const initialCustom = () => ({
 /* ---------- 状态 ---------- */
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 本地存储不可用时只在本页生效 */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* 同上 */ } } };
 const S = {
-  role: 'admin', personaMode: 'two', delivered: false, d1: 'notopen', tasks: 3, boot: 'ok',
+  role: 'admin', personaMode: 'two', d10: 'A', delivered: false, d1: 'notopen', tasks: 3, boot: 'ok',
   persona: 'p1', domain: null, custom: initialCustom(),
   mainPref: store.get('proto042.mainCollapsed') === '1', mainTemp: false, subCollapsed: false, lastModule: null,
   pop: null, modal: null, toast: null, navLoading: false, reloading: false,
   draft: null, draftPersona: 'p1', domainDraft: null, domainOpen: { '示例制造': true }, domainQuery: '',
 };
 const personasNow = () => S.personaMode === 'two' ? PERSONAS : S.personaMode === 'one' ? PERSONAS.slice(0, 1) : [];
-const currentPersona = () => personasNow().find((p) => p.id === S.persona) || personasNow()[0] || null;
+const currentPersona = () => {
+  const ps = personasNow();
+  if (ps.length === 1) return ps[0]; // 只持有一个：直接使用（各候选相同，待确认）
+  if (S.persona === null) return null; // 未选择
+  return ps.find((p) => p.id === S.persona) || ps[0] || null;
+};
 
 function navConfig() {
   const p = currentPersona();
@@ -360,6 +365,8 @@ function renderReview() {
     <label><span class="d">D1</span> 未交付页面 <select data-set="d1">${opt('notopen', '甲：显示“未开放”', S.d1)}${opt('hidden', '乙：隐藏', S.d1)}</select></label>
     <label>未结待办 <select data-set="tasks">${opt(0, '0', S.tasks)}${opt(3, '3', S.tasks)}${opt(128, '128', S.tasks)}</select></label>
     <label>会话初始化 <select data-set="boot">${opt('ok', '成功', S.boot)}${opt('loading', '进行中', S.boot)}${opt('error', '失败', S.boot)}${opt('navfail', 'Persona 导航读取失败', S.boot)}</select></label>
+    <label><span class="d">D10</span> 初始 Persona <select data-set="d10">${opt('A', '甲：照搬 OM', S.d10)}${opt('B', '乙：记住上次选择', S.d10)}${opt('C', '丙：团队优先级', S.d10)}${opt('D', '丁：首次要求选择', S.d10)}</select></label>
+    <button data-act="firstLogin">模拟首次登录</button>
     <button data-act="go" data-path="/__states">公共状态</button>
     <button data-act="resetProto">重置原型</button>
     <span class="addr" title="当前路由">${esc(getPath())}</span>`;
@@ -547,11 +554,12 @@ function popHtml() {
   if (S.pop === 'user' || S.pop === 'persona') {
     const ps = personasNow(); const p = currentPersona();
     const pRow = ps.length
-      ? `<button class="menu-item" id="personaRow" data-act="personaSub" aria-haspopup="menu" aria-expanded="${S.pop === 'persona'}">${ic('user')}<span class="cap"><small>当前 Persona</small><span>${esc(p.name)}</span></span>${ic('chevR')}</button>`
+      ? `<button class="menu-item" id="personaRow" data-act="personaSub" aria-haspopup="menu" aria-expanded="${S.pop === 'persona'}">${ic('user')}<span class="cap"><small>当前 Persona</small><span>${p ? esc(p.name) : '未选择（使用默认导航）'}</span></span>${ic('chevR')}</button>`
       : `<button class="menu-item" disabled>${ic('user')}<span class="cap"><small>当前 Persona</small><span>未设置</span></span></button>`;
     const sub = S.pop === 'persona' ? `<div class="pop persona-sub" id="personaPop" role="menu">
       <div class="hint"><b>切换 Persona</b>只改变侧栏导航与 AI 上下文的范围，不改变你的权限。</div>
-      ${ps.map((x) => `<button class="menu-item${x.id === p.id ? ' sel' : ''}" role="menuitemradio" aria-checked="${x.id === p.id}" data-act="pickPersona" data-id="${x.id}"><span class="tile">${esc(x.name.replace('示例 · ', '').slice(0, 1))}</span><span class="cap"><span>${esc(x.name)}</span></span>${x.id === p.id ? `<span class="check">${ic('check')}</span>` : ''}</button>`).join('')}
+      ${ps.map((x) => { const on = !!p && x.id === p.id; return `<button class="menu-item${on ? ' sel' : ''}" role="menuitemradio" aria-checked="${on}" data-act="pickPersona" data-id="${x.id}"><span class="tile">${esc(x.name.replace('示例 · ', '').slice(0, 1))}</span><span class="cap"><span>${esc(x.name)}</span></span>${on ? `<span class="check">${ic('check')}</span>` : ''}</button>`; }).join('')}
+      ${S.d10 === 'B' || S.d10 === 'D' ? '<div class="hint">选择会保存为你的默认 Persona，下次登录自动使用。</div>' : ''}
     </div>` : '';
     return `<div class="pop" id="userPop" role="menu">
       <div class="menu-head"><span class="avatar">${userInitial}</span><div><b>${userName}</b><small>${S.role === 'admin' ? '管理员' : 'AI 工程师'}</small><small>用户 ID：demo.user · 租户：default</small></div></div>
@@ -590,6 +598,7 @@ function positionPops() {
 function modalHtml() {
   if (S.modal === 'domain') return domainModal();
   if (S.modal === 'settings') return settingsModal();
+  if (S.modal === 'pickPersona') return pickPersonaModal();
   return '';
 }
 function domainModal() {
@@ -616,6 +625,16 @@ function domainModal() {
     </div>
     <div class="modal-foot"><span class="grow">应用后保存为你的默认领域，所有页面按该领域过滤，页面会重新加载。</span>
       <button class="btn" data-act="closeModal">取消</button><button class="btn primary" data-act="applyDomain"${S.domainDraft === S.domain ? ' disabled' : ''}>应用</button></div>
+  </div></div>`;
+}
+function pickPersonaModal() {
+  return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ppT">
+    <div class="modal-head"><h2 id="ppT">选择你的 Persona</h2></div>
+    <div class="modal-body"><p style="margin-top:0">你在多个岗位团队中，拥有以下 Persona。选择一个作为当前视角，它决定侧栏导航与 AI 上下文的范围，不影响你的权限。之后可在用户菜单中随时切换。</p>
+      ${personasNow().map((x) => `<div class="tree-row${S.firstPick === x.id ? ' on' : ''}" data-act="firstPick" data-id="${x.id}" role="radio" aria-checked="${S.firstPick === x.id}"><span class="tile">${esc(x.name.replace('示例 · ', '').slice(0, 1))}</span>${esc(x.name)}</div>`).join('')}
+    </div>
+    <div class="modal-foot"><span class="grow">选择会保存为你的默认 Persona，下次登录自动使用。</span>
+      <button class="btn" data-act="firstLater">稍后</button><button class="btn primary" data-act="firstConfirm"${S.firstPick ? '' : ' disabled'}>确定</button></div>
   </div></div>`;
 }
 function draftFor(pid) {
@@ -681,17 +700,29 @@ document.addEventListener('click', (e) => {
     case 'personaSub': S.pop = S.pop === 'persona' ? 'user' : 'persona'; render(); break;
     case 'pickPersona': {
       const id = t.dataset.id; S.pop = null;
-      if (id === S.persona) { render(); break; }
+      if (id === S.persona && currentPersona()) { render(); break; }
       S.persona = id; S.navLoading = true; render();
-      setTimeout(() => { S.navLoading = false; toast(`已切换到 ${currentPersona().name}，侧栏已按该 Persona 更新`); }, 450);
+      setTimeout(() => { S.navLoading = false; toast(`已切换到 ${currentPersona().name}，侧栏已按该 Persona 更新${S.d10 === 'B' || S.d10 === 'D' ? '；已保存为默认 Persona' : ''}`); }, 450);
       break;
     }
     case 'more': S.pop = S.pop === 'more' ? null : 'more'; render(); break;
+    case 'firstLogin': {
+      S.personaMode = 'two'; S.pop = null; S.modal = null; S.firstPick = null; S.toast = null;
+      fakeReload('模拟首次登录：用户经两个岗位团队继承 Persona，没有默认 Persona……', () => {
+        if (S.d10 === 'C') { S.persona = 'p1'; toast('已按团队优先级选用：示例 · 数据管理岗'); }
+        else { S.persona = null; if (S.d10 === 'D') S.modal = 'pickPersona'; }
+      });
+      break;
+    }
+    case 'firstPick': S.firstPick = t.dataset.id; render(); break;
+    case 'firstLater': S.modal = null; toast('未选择 Persona，暂用默认导航；下次进入会再次询问'); break;
+    case 'firstConfirm': S.persona = S.firstPick; S.modal = null; S.navLoading = true; render();
+      setTimeout(() => { S.navLoading = false; toast(`已选用 ${currentPersona().name}，并保存为你的默认 Persona`); }, 450); break;
     case 'openDomain': S.pop = null; S.modal = 'domain'; S.domainDraft = S.domain; S.domainQuery = ''; render(); break;
     case 'twist': e.stopPropagation(); S.domainOpen[t.dataset.fqn] = !S.domainOpen[t.dataset.fqn]; render(); break;
     case 'pickDomain': S.domainDraft = t.dataset.fqn || null; render(); break;
     case 'applyDomain': { const d = S.domainDraft; fakeReload('正在按新领域重新加载……', () => { S.domain = d; toast(`当前领域：${domainName(d)}`); }); break; }
-    case 'openSettings': S.pop = null; S.modal = 'settings'; S.draftPersona = currentPersona()?.id || 'p1'; S.draft = draftFor(S.draftPersona); render(); break;
+    case 'openSettings': S.pop = null; S.modal = 'settings'; S.draftPersona = currentPersona()?.id || personasNow()[0]?.id || 'p1'; S.draft = draftFor(S.draftPersona); render(); break;
     case 'closeModal': S.modal = null; render(); break;
     case 'edMove': { const l = S.draft[t.dataset.w], i = +t.dataset.i, j = i + +t.dataset.d; [l[i], l[j]] = [l[j], l[i]]; render(); break; }
     case 'edSwap': { const from = t.dataset.w, to = from === 'top' ? 'more' : 'top'; const [x] = S.draft[from].splice(+t.dataset.i, 1); S.draft[to].push(x); render(); break; }

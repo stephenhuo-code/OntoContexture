@@ -63,6 +63,7 @@
 | 当前领域：查看与切换 | 调研 §2.1；A §2：打开选择器读 `domains/hierarchy`，搜索走 `search/query?index=domain`；选定后 `PATCH /users/{id}` 写 `defaultDomain` 并整页刷新；可清除为全部 | 无 | 复刻（计划 §3、调研 §5 已决定）；领域清单来自 044 | 同上 | 待验收 |
 | 当前 Persona：查看与切换 | `AIUserMenu.tsx:458-520`；A §2：只写会话存储，之后请求头随之变化，侧栏重新读取 Persona 文档；无服务端请求 | 无 | 复刻；Persona 清单来自 044 | 同上 | 待验收 |
 | 用户没有 Persona | A §2：没有 Persona 时侧栏用默认顺序；请求不带 Persona 头 | 无 | 复刻：菜单显示“未设置”，不可切换 | 同上 | 待验收 |
+| 登录后的初始“当前 Persona”（用户只经团队继承 Persona、`defaultPersona` 为空时） | 前端：会话中保存的选择（按标签页）→ `defaultPersona` → 无（`ui/src/hooks/useApplicationStore.ts:72-103,273,308-337`）；后端无请求头时：用户 `defaultPersona` → 系统默认 Persona（`persona.default=true`）→ 无，**不取团队继承的 Persona**（`svc/jdbi3/UserRepository.java:838-848`；`svc/security/policyevaluator/SubjectContext.java:63-75`）；044 实测：继承的 Persona 立即可用，可用请求头切换（044 research R3，未提交） | 无 | 待定 D10 | — | — |
 | 我的数据 | `AIUserMenu.tsx:529`；A §4.6 | 无 | 排除（不在 042 范围） | — | — |
 | 帮助（含版本号）、语言、外观 | `AIUserMenu.tsx` 帮助、语言、外观项 | 004 只有中文与浅色 | 排除：织境只有中文与浅色 | — | — |
 | 设置（模态框） | 调研 §2.2：设置以 URL hash 驱动的模态框打开；分区按管理员显隐 | 无 | 改写：只为管理员提供“设置”，其中只有“Persona 导航”一个分区（侧栏定制入口，见 2.3）；其余分区排除 | 同上 | 待验收 |
@@ -138,6 +139,27 @@
 | D7 | 某 Persona 把所有一级项都隐藏 | 甲：允许，侧栏只剩对话位置与用户卡片；乙：保存时至少保留一项 | 乙（OM 行为未核实，原型按乙示意） |
 | D8 | 术语、标签详情的最终路由 | 见第 3 节 | 由 032、033 实施，042 只定方案 |
 | D9 | 普通业务用户能否进入织境 | 004 只允许管理员与 AI 工程师；AI 视图面向更多岗位 | 042 不改；由 044 的角色方案决定，原型按 004 现状 |
+| D10 | 登录后默认的“当前 Persona”（044 实测提出：只经团队继承时 `defaultPersona` 为空） | 见下方 4.1 | 不由开发会话定案，由主协调会话汇总提交负责人 |
+
+### 4.1 D10 候选规则
+
+OM 事实（只读源码）：
+
+- 用户持有 Persona 的途径有三：本人 `personas`、本人 `defaultPersona`、所属 Group 团队的 `defaultPersona`（继承）。
+- OM 界面的当前 Persona：本标签页会话中保存的选择（须仍为持有的 Persona）优先，否则取 `defaultPersona`；两者都没有时为空，界面不带请求头（`useApplicationStore.ts:72-103,273,308-337`）。OM **不会**自动选用继承来的 Persona，哪怕只有一个。
+- 后端在没有或请求头无效时取：用户 `defaultPersona` → 系统默认 Persona → 无（`UserRepository.java:838-848`；`SubjectContext.java:63-75`）。OM MCP 的 `get_persona_context` 也按此取 Persona（调研 §3.1），即 Agent 在不带请求头时看到的上下文取决于 `defaultPersona`。
+- 用户可以把**自己的** `defaultPersona` 设为已持有的 Persona（含团队继承来的），不需要管理员（OM `docs/decisions/2026-11-03-only-admins-assign-personas.md`）；`PATCH /users/{id}` 由织境 BFF 以用户委托身份调用即可。
+
+各候选在“只持有一个 Persona”时的处理相同：建议直接使用该 Persona（与 OM 不同，OM 此时为空），一并请负责人确认。下表针对持有两个及以上、`defaultPersona` 为空的用户。
+
+| 候选 | 规则 | OM 依据 | 影响 |
+| --- | --- | --- | --- |
+| 甲：照搬 OM | 当前 Persona 只存在本次会话（织境存于 BFF 会话）；没有选择时为“未选择”，侧栏用默认导航，OM 请求不带 Persona 头 | `useApplicationStore.ts`；后端回落规则 | 不写 OM；每次新会话都要手动选，未选前 AI 上下文回落到系统默认 Persona 或无；与 OM 行为一致 |
+| 乙：记住上次选择 | 用户切换 Persona 时同时把它写为本人的 `defaultPersona`；下次登录直接使用。首次（从未选过）仍需按甲或丁处理 | OM ADR：本人可设已持有的 Persona 为默认 | 切换变成一次写操作（OM 的切换只写会话）；跨设备、跨会话一致；也改变 OM MCP 等不带请求头的调用方取到的 Persona（Agent 默认上下文随之变化，需评估是否可接受）；写入失败须有提示 |
+| 丙：团队配置的优先级 | 由部署配置（044 的 `tools/om_config.py` 或 BFF 配置）为各岗位 Group 定优先级；`defaultPersona` 为空时 BFF 取优先级最高的持有 Persona，可选是否写为 `defaultPersona` | OM 无团队优先级字段（team.json 只有每个 Group 一个 `defaultPersona`），需织境配置 | 结果确定、无需用户操作；多一份需要维护的配置（不新增持久化实体，宪法 VII 可满足）；岗位变化时需同步调整；不写回时与甲一样只影响织境 |
+| 丁：首次进入要求选择 | 持有多个且 `defaultPersona` 为空时，进入工作空间先弹出“选择 Persona”；选择后写为 `defaultPersona`（同乙），允许“稍后”（退回甲的“未选择”） | 同乙；OM 无此界面 | 首次多一步操作，之后同乙；用户明确知道自己处于哪个视角；“稍后”的用户每次进入都会再被询问，需定频率 |
+
+原型：评审工具栏“D10”可切换甲、乙、丙、丁，配合“模拟首次登录”查看首次进入时的状态。
 
 ## 5. 实测待办（须经主协调会话预约云端环境）
 
