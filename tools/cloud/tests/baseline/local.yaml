@@ -23148,10 +23148,10 @@ spec:
           containerPort: 9600
         resources:
           limits:
-            memory: 1536Mi
+            memory: 2Gi
           requests:
             cpu: 200m
-            memory: 1Gi
+            memory: 1536Mi
         env:
         - name: node.name
           valueFrom:
@@ -23164,7 +23164,7 @@ spec:
         - name: network.host
           value: "0.0.0.0"
         - name: OPENSEARCH_JAVA_OPTS
-          value: "-Xms512m -Xmx512m"
+          value: "-Xms1g -Xmx1g"
         - name: node.roles
           value: "master,ingest,data,remote_cluster_client,"
         - name: discovery.type
