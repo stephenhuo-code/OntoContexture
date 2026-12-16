@@ -18,7 +18,8 @@ protocol: http
 opensearchJavaOpts: "-Xms1g -Xmx1g"
 resources:
   requests: { cpu: 200m, memory: 1536Mi }
-  limits: { memory: 2Gi }
+  # 上限按“2 × 堆 + 512Mi”留出堆外直接内存与原生开销（tests/test_values.py）
+  limits: { memory: 2560Mi }
 persistence:
   size: 5Gi
   # 初始化容器的镜像锁定版本（上游默认 busybox:latest）
