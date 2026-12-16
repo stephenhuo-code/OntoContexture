@@ -1,0 +1,162 @@
+# 042 AI 视图外壳与信息架构：验收文档（草稿）
+
+**状态**：草稿（2026-12-16）。开发机上的单元、组件与契约测试已全部通过；云端集成与端到端测试（T054、T055、T057 中的 e2e）尚未执行，列在第 6 节“待验收执行”。
+负责人手动验收通过后，才可视为完成。
+
+- 分支：`042-ai-shell`（本地提交，未推送），起始提交 `2acd1fa`。
+- 依据：[spec.md](spec.md)、[om-parity.md](om-parity.md)、[quickstart.md](quickstart.md)、[contracts/openapi.yaml](contracts/openapi.yaml)、
+  [contracts/om-client-rules.md](contracts/om-client-rules.md)；确认原型 `dd839fa`。
+- 断言以测试夹具与真实环境（044 建立的 Persona、团队与领域）的数据为准，不使用原型中的示例名称与数字。
+
+## 1. 前置条件与数据准备
+
+| 项 | 要求 | 当前状态 |
+| --- | --- | --- |
+| 044 两页登录适配 | 044 完成 Keycloak Organizations 两页登录的适配，e2e 能自动登录 | **未完成**：主协调会话排期 |
+| 044 夹具 F1–F6 | 双 Persona（经两个岗位团队继承）且无默认的用户；单 Persona 用户；无 Persona 用户；至少两个顶层领域，其中一个有子领域，并有同名前缀的兄弟领域；无领域资产（F6） | **未落地**：随 044 合入 |
+| 云端集群窗口 | DOKS 云端环境（OM 2.1.1 + Keycloak + PostgreSQL），由主协调会话预约 | **未排期** |
+| 042 部署 | BFF 迁移 `0002_shell_state` 已执行；Web 与 BFF 为本分支构建 | 随集群窗口执行 |
+| 测试账号 | 织境管理员（realm 角色 `admin`，044 的平台管理员通常不持有 Persona）、上述三类业务用户 | 由 044 提供 |
+
+本地自检命令（不依赖集群）：
+
+```bash
+uv sync --all-packages
+corepack pnpm install
+uv run pytest services/bff/tests/unit services/bff/tests/contract -q
+corepack pnpm --filter @contexture/ts-api check
+corepack pnpm --filter @contexture/web test
+make lint
+```
+
+## 2. 云端环境与测试账号风险
+
+- 领域选择会写入用户在 OM 中的 `defaultDomain`，Persona 选择会写入 `defaultPersona`，二者对 OM 自身界面同样生效。验收后应把测试账号恢复为验收前的值。
+  验收前先记录 OM `GET /v1/users/loggedInUser?fields=defaultPersona,defaultDomain` 的结果。
+- Persona 侧栏定制写入 OM docStore 的 `persona.<fqn>` 文档，OM 的 AI 模式也读取同一文档。验收用的 Persona 应选 044 测试 Persona，不要改动其他团队正在使用的 Persona。
+- 只做读取核对时，对集群只发 GET；不改动 OM 全局配置与 Persona 定义；不读取 Kubernetes Secret 中的客户端密钥。
+- 两页登录（Organizations）为 2026-12-16 手动开启，e2e 在 044 适配前可能无法自动登录。
+
+预计用时：手动走查约 60 分钟。集群集成与 e2e 自动化约 30 分钟，与 044 共用一次集群窗口。
+
+## 3. 逐步操作与预期结果（对应 quickstart §4）
+
+| 步 | 操作 | 预期 | 对应 |
+| --- | --- | --- | --- |
+| 1 | 以管理员登录 | 没有全局顶栏；五个一级模块依次为首页、探索、连接、治理、上下文中心；顶部“新对话”“最近会话”标“未开放” | US1，FR-001–FR-010、FR-016，SC-009 |
+| 2 | 依次打开 FR-011 表中每个地址；打开 `/approvals`；打开不存在的地址 | 页面与选中态正确；`/approvals` 替换为 `/inbox/tasks`；不存在的地址显示带外壳的“页面不存在”，可“返回首页”“去探索” | US1，FR-011–FR-014，SC-001、SC-011 |
+| 3 | 点“治理”；收起二级栏，点“指标”图标；进入上下文中心后后退 | 主栏为图标条、二级栏展开；后退后二级栏重新展开 | FR-015，SC-011 |
+| 4 | 把窗口缩窄到 850px 以下，再恢复 | 窄屏时两栏均为图标条，路由与选中项不变；恢复后按普通布局初始化 | FR-015 |
+| 5 | 以双 Persona、无默认值的用户首次登录 | 弹出“选择你的 Persona”，Esc 与点击外部不关闭；点“稍后”后本会话不再弹出，重新登录再弹出 | US2，FR-032、FR-034，SC-003 |
+| 6 | 在用户菜单 → 当前 Persona 中切换 | 3 次点击以内完成，2 秒内侧栏按新 Persona 显示；提示“已切换到 …，侧栏已按该 Persona 更新；已保存为默认 Persona”。所选为系统默认且原无默认值时，不提示“已保存” | US2，FR-033、FR-035，SC-004 |
+| 7 | 用户菜单 → 当前领域 → 选择领域 → 应用；再选“全部领域” | 页面重新加载；用户卡片显示领域名；探索结果只含该领域及其子域；清除后恢复 | US2，FR-037、FR-038、FR-058，SC-005、SC-006 |
+| 8 | 管理员：设置 → Persona 导航。选 044 测试 Persona，隐藏“连接”，把“治理”移入“更多”，保存；再把全部项隐藏 | Persona 下拉列出 OM 中的全部 Persona；保存后提示已保存，成员下次进入时生效；全部隐藏时保存不可用，并提示“至少保留一个可见的导航项” | US3，FR-043–FR-045，SC-008、SC-012 |
+| 9 | 以该 Persona 的成员登录 | 侧栏按定制显示，“更多”在保存的位置；当前页属于“更多”中的模块时，“更多”为选中态 | US3，FR-042 |
+| 10 | 检查个人空间按钮；在 OM 中制造 0、3、超过 99 项未结待办 | 徽标与 OM 一致，超过 99 显示 99+；有待办时点击进入 `/inbox/tasks`；个人空间页只有“待办”标签，显示“待办尚未开放”与当前未结待办数 | US4，FR-050–FR-052，SC-007 |
+| 11 | 进入治理、上下文中心的每个二级项 | 各项标“未开放”，可点击进入“<页面名>尚未开放”；上下文中心下方有快捷操作（点击后提示尚未开放）、最近查看、收藏 | US5，FR-017–FR-025 |
+| 12 | 回归：探索页与连接页 | 006 的搜索框在探索页自身页头，浏览树在探索页左侧；005 数据源管理在“连接”下正常 | SC-001 |
+| 13 | 005 回归（选定领域后，逐行按 spec FR-058 补充表核对） | 见第 5 节 | FR-058 |
+
+## 4. 与用户故事和成功标准的对应
+
+| 成功标准 | 自动化覆盖（本地） | 需云端或手动 |
+| --- | --- | --- |
+| SC-001 004/005/006 深链与页面不变 | `shell-routes`、`shell-pages`、`navigation`、`assets-*`、`sources-*` 组件测试 | e2e 回归 `assets.spec.ts`、`sources.spec.ts`（T055） |
+| SC-002 一次会话初始化，定制只读一次 | `test_navigation_apply`（docStore 只读 1 次）、`shell-pages`（请求列表） | — |
+| SC-003 首次选择出现率 | `test_shell_persona_resolution`、`shell-persona` | 三类真实用户（T054） |
+| SC-004 3 次点击、2 秒内 | `shell-persona`（点击次数、加载状态） | 计时（T055） |
+| SC-005 新会话保持 Persona 与领域 | `test_shell_persona_switch`、`test_shell_domain`（写入与读回） | 新 Cookie 会话核对（T054） |
+| SC-006 Persona 头与领域过滤 | `test_om_client_rules`、`test_shell_scope`、`test_shell_scope_005` | 与直接调用 OM 的 ID 集合一致（T054） |
+| SC-007 待办数一致 | `test_shell_task_count`、`shell-inbox` | 0、3、>99 实测（T054） |
+| SC-008 定制 1 分钟内完成 | `shell-nav-editor`、`test_navigation_merge` | 计时与成员生效（T055） |
+| SC-009 无顶栏、对比度 ≥ 4.5:1 | `shell-layout`、`shell-contrast` | 目视 |
+| SC-010 文案拆分 | `i18n-split` | — |
+| SC-011 折叠联动与 11 个二级入口 | `shell-collapse`、`shell-routes`、`shell-modules` | e2e 1280 / 768 视口（T055） |
+| SC-012 框架联动、“更多”往返、岗位变化 | `test_navigation_merge`、`shell-nav-editor`、`shell-persona` | 岗位变化记录持有来源（T054）、联动表（T055） |
+
+逐条 OM 对照与测试文件见 [om-parity.md](om-parity.md) 第 2 节（2.7 为回填说明）。
+
+## 5. 005 回归项（FR-058 补充表，负责人确认 2026-12-16）
+
+用户选定领域后，按 spec FR-058 补充表逐行核对 005 页面。缩小列表的是 OM 服务端，依据用户已保存的默认领域，见 research R8a：
+
+| 页面或接口 | 预期 |
+| --- | --- |
+| 连接页数据源列表 | 只列属于该领域或其子域的数据源；没有领域的数据源不显示 |
+| 数据源详情、编辑、测试连接、触发运行、运行记录与日志 | 不缩小；按地址可打开不属于该领域的数据源 |
+| 表数、字段数和子项计数 | 数据源属于该领域时完整计数；不属于时只计自身属于该领域的库、Schema 与表（通常为 0） |
+| 目录详情（库、Schema、表） | 不缩小 |
+| 治理选项：负责人与团队 | 不缩小 |
+| 治理选项：分类与标签 | 保留无领域项与系统提供项 |
+| 治理选项：数据产品、术语 | 只列属于该领域的项 |
+
+**已知表现**：`ctx031-mes` 与 `devtest-*` 只在表级设置了领域，服务本身没有领域。用户选定任一领域后，它们不出现在连接页列表中，但按地址仍可打开。
+这是预期结果，不是缺陷。无领域资产（044 夹具 F6）分两条断言：列表路径由 OM 服务端排除；搜索路径由 om-client-rules 第 3 节第 7 行（普通搜索）排除。
+
+## 6. 开发方已执行的自动化验证（2026-12-16，开发机，无 Docker）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| Python 静态检查 | `uv run ruff check .`、`uv run ruff format --check .` | 通过 |
+| 类型检查 | `uv run pyright`（全仓） | 0 errors |
+| 前端静态检查 | `corepack pnpm lint`（eslint + prettier） | 通过 |
+| TypeScript | `corepack pnpm --filter @contexture/web exec tsc --noEmit` | 通过 |
+| BFF 单元与契约 | `uv run pytest services/bff/tests/unit services/bff/tests/contract` | 552 passed，0 failed |
+| 全仓 Python（`make test` 等价） | `uv run pytest --cov --cov-report=json:coverage.json` | 783 passed；30 errors，均为需要 Docker 的集成测试（`deploy/components/keycloak/tests/test_realm.py`、`services/bff/tests/integration/test_auth_flow.py`、`services/bff/tests/integration/test_session_shell_store.py`、`testdata/tests/integration/*`），报 `DockerException`；另有 1 次 failed，同一命令重跑后没有复现 |
+| Web | `corepack pnpm --filter @contexture/web test:coverage` | 37 files / 282 passed；语句覆盖率 92.67% |
+| UI 包 | `corepack pnpm --filter @contexture/ui test:coverage` | 4 files / 24 passed（042 未修改 `packages/ui`） |
+| 契约生成 | `corepack pnpm --filter @contexture/ts-api check` | 通过（bff.yaml 0.4.0） |
+| 变更行覆盖率（宪法 ≥ 80%） | `uv run python -m tools.coverage_gate --base 2acd1fa --python coverage.json --lcov apps/web/coverage/lcov.info --lcov packages/ui/coverage/lcov.info` | **1038/1061（97.83%）** |
+
+提交顺序保持测试在前：每个阶段先提交 Red，再提交 Green（US1 `5cb009a`→`91dc470`，US2 `496566b`→`ff1d4d3`，US3 `a266a5d`→`ebc2763`，
+US3 修正 `189c4b5`→`274d61e`，US4 `d0be79d`→`4db34eb`，US5 `7b7d77a`→`2f487ed`）。
+
+### 待验收执行（本轮未执行，没有用假实现替代）
+
+| 项 | 内容 | 前置条件 |
+| --- | --- | --- |
+| T054 集群集成 | `services/bff/tests/integration/test_shell_cluster.py`（`-m cluster`）：SC-003、SC-005、SC-006、SC-007、SC-012 与 005 回归的真实 OM 核对 | 044 两页登录适配完成；F1–F6 夹具落地；主协调会话排定集群窗口 |
+| T055 端到端 | 重写 `tests/e2e/shell-navigation.spec.ts`，回归 `assets`、`sources`、`shell-auth`；1280 与 768 视口，框架联动验收表，SC-004、SC-008 计时 | 同上 |
+| T057 中的 e2e | `make e2e` | 同上 |
+| 真实 PostgreSQL 集成 | `services/bff/tests/integration/test_session_shell_store.py`：迁移 `0002_shell_state` 在真实库上的读写（开发机已用 Alembic 离线 SQL 校验） | 有 Docker 或集群窗口 |
+| 非管理员写定制的实际结果 | 非管理员直接以本人身份写 OM docStore 时 OM 的实际响应（om-parity 2.3“定制入口与权限”【推断】） | 同 T054 |
+
+## 7. 已知限制
+
+1. **领域并入 aggregate 与 entityTypeCounts**（research R8）：OM 界面对 `/search/aggregate`、`/search/entityTypeCounts` 只追加服务端不识别的 `domain` 参数。织境把领域条件并入查询，使 006 的筛选计数与结果在同一领域范围内一致。这与 OM 界面的计数不同，属于有意的改写。
+2. **领域选择器规模**（research R13）：选择器一次读取全部领域层级（每页 100 条，分页取完），在浏览器内搜索。超过 500 个领域时应改为服务端搜索。
+3. **系统默认 Persona 的已知代价**（FR-036）：OM 返回值不区分“本人设定”与“系统回落”。选择系统默认 Persona 时一律视为“未保存为默认”（`notSavedReason: not_persisted`）。原本没有本人默认值的用户，在新登录会话中仍会再次被询问。
+4. **残留默认值（P2）**：用户离开提供某 Persona 的团队后，织境按 FR-031 重新判定，但不清理 OM 中的 `defaultPersona`，OM 自身界面仍可能使用它。
+5. **非管理员写定制的权限**：BFF 只允许织境管理员保存（`shell.admin_required`）。OM 对 docStore 的实际写权限有待 T054 实测，结论回填本节。
+6. **应用领域后去掉的分页参数**（FR-038，research R5a）：织境地址中目前没有分页参数，`PAGING_PARAMS` 为空表，应用领域后按原地址（含其余查询参数）整页重新加载。后续特性引入分页参数时登记到该表。
+7. **单实体详情不附加领域**（FR-058）：这是织境的取舍。OM 前端几乎对所有 GET 都附加领域参数。
+8. **编辑器 Persona 列表**：列出 OM 中的全部 Persona（新增 `GET /bff/v1/shell/personas`，仅管理员）。首版曾只列本人持有的 Persona，经主协调会话复核后修正。
+9. **测试环境说明**：
+   - 031 的契约测试原先断言 bff.yaml 版本号等于 0.3.1。042 起契约为 0.4.0，已放宽为不低于 0.3.1，只增不改。
+   - 本地 vitest 转换缓存（工作树根目录的 `node_modules/.vitest-cache`）曾保留旧的 `import.meta.glob` 结果，导致误报，删除缓存后恢复。
+   - 外壳会话的查询键为 `["session","shell",用户]`：SessionProvider 换用户时只保留以 `session` 开头的查询。SessionProvider 本身未修改。
+
+## 8. SC-009 侧栏文字对比度（按 `shell.css` 实际取值计算，WCAG 相对亮度）
+
+| 前景 | 主栏 `#18243b` | 二级栏 `#1e2b44` | 主栏选中 `#ffffff1f` 叠加 | 二级栏选中叠加 |
+| --- | --- | --- | --- | --- |
+| 主文字 `#c9d3e3` | 10.27 | 9.37 | 7.02 | 6.39 |
+| 次要文字 `#adbace` | 7.89 | 7.20 | 5.39 | 4.91 |
+| 白色 `#ffffff` | 15.51 | 14.15 | 10.60 | 9.65 |
+
+全部不低于 4.5:1。`shell-contrast.test.ts` 从 CSS 读取实际取值自动断言。次要文字原为 `#a3b1c6`，在二级栏选中背景上为 4.45:1，已改为 `#adbace`。
+
+## 9. 验收记录
+
+| 步骤 / 项 | 结果（通过 / 不通过 / 阻塞） | 记录人 | 日期 | 备注 |
+| --- | --- | --- | --- | --- |
+| 第 3 节 1–4（US1） | | | | |
+| 第 3 节 5–7（US2） | | | | |
+| 第 3 节 8–9（US3） | | | | |
+| 第 3 节 10（US4） | | | | |
+| 第 3 节 11（US5） | | | | |
+| 第 3 节 12、第 5 节（004/005/006 回归） | | | | |
+| T054 集群集成 | | | | |
+| T055 端到端 | | | | |
+| 真实 PostgreSQL 集成 | | | | |
+| 负责人验收结论 | | | | |

@@ -49,84 +49,95 @@
 
 | 功能或操作 | OM 版本及证据 | 织境已有能力 | 本次处理 | 对应需求与测试 | 验收结果 |
 | --- | --- | --- | --- | --- | --- |
-| 无顶栏外壳：侧栏 + 主区域 | 2.1.1，调研 §2.2；`AppShell.tsx:50-137` | 004 外壳：深色一级栏 + 二级栏 + 顶部页头（标题、二级栏开关；006 在页头放搜索框） | 复刻：去掉全局顶栏，页头并入各页面；006 搜索框移入探索页自身页头（D5） | FR-001、004 / SC-009 | 待验收 |
-| 主栏展开态：品牌区与折叠按钮、导航列表、底部用户卡片 | 调研 §2.2；A §2 主导航 | 004 一级栏只有图标与文字 | 复刻 | FR-002、007 | 待验收 |
-| 主栏收起为图标条 | §1.1 折叠测试 | 无 | 手动切换为临时状态，仅 OM 偏好设置写本地 | FR-003、015 / SC-011 | 待验收 |
-| 进入带二级面板的模块时主栏自动收为图标条；主栏与二级面板最多展开一个；二级面板可收为图标条 | `Sidebar.tsx:66-131` | 004 二级栏可开关 | 复刻 | FR-015 / SC-011 | 待验收 |
-| 一级模块与顺序 | 调研 §2.3：首页、探索、连接、可观测性、治理、数据市场、上下文中心、血缘 | 004：首页、数据资产、Agent | 复刻顺序，取其中 5 项：首页、探索、连接、治理、上下文中心；可观测性、数据市场、血缘排除（计划 §2“本轮不做”） | FR-010 | 待验收 |
-| 首页 | 调研 §2.3 序 1 | 004 首页 `/home` | 对应：页面内容不变 | FR-011 / SC-001 | 待验收 |
-| 探索 | 调研 §2.3 序 2 | 006 资产搜索与详情 `/assets`、`/assets/:type/:fqn` | 对应：页面内容不变；路径沿用（D4） | FR-004、011 | 待验收 |
-| 连接 | 调研 §2.3 序 3（仅 AI 模式） | 005 数据源管理 `/assets/sources/*` | 对应：页面内容不变；沿用已有路径（D4） | FR-011 | 待验收 |
-| 治理二级面板：术语库、本体浏览器、分类、指标、工作流 | 调研 §2.3 序 5；A §2 治理面板（无权限过滤，无动态区块） | 无 | 骨架：5 个二级项；页面分别由 033、035、032、034、036 交付，交付前按 D1 显示“未开放” | FR-017、021–022 | 待验收 |
-| 上下文中心二级面板：概览、AI Context、文章、文件、记忆、归档 | 调研 §2.3 序 7；A §2 上下文中心面板 | 无 | 骨架：6 个二级项；页面由 041、043、038、039、040、039 交付 | FR-018、020 | 待验收 |
-| 上下文中心计数徽标（文章、文件、记忆、归档） | A §2：4 个计数请求，每次进入上下文中心发出；失败静默、未返回不显示 | 无 | 骨架：042 预留徽标位置与“未返回不显示”规则；计数随对应特性接入 | FR-019 | 待验收 |
-| 上下文中心快捷操作：上传文件、新建文章、添加快速链接 | A §2：意图型按钮，前端不做权限过滤 | 无 | 骨架：位置由 042 确定，动作由 039、038、041 接入；交付前按 D1 处理 | FR-024 | 待验收 |
-| 上下文中心最近查看、收藏、按标签分组的快速链接 | A §2：最近查看存本地；收藏读 `users/{id}?fields=follows`；快速链接按 KnowledgeCenter 标签逐个查询 | 无 | 骨架：只留区块位置，内容由 041 交付 | FR-025 | 待验收 |
-| 二级项按 `requiredPermission` 过滤 | A §2：用 `/permissions` 结果在前端过滤 | 无 | 复刻规则；治理、上下文中心的二级项在 OM 中无此声明，042 首版不过滤 | FR-023 | 待验收 |
-| “更多”弹出 | 调研 §2.3：前 10 项为一级，其余进“更多”；开源版 8 项，默认无“更多” | 无 | 复刻：有可见子项且组可见时按定制位置显示 | FR-042 / SC-012 | 待验收 |
-| 对话助手位置（侧栏头部、最近会话） | 调研 §2.2：开源版只有插槽 | 004 一级栏有“新对话”（未开放）与 Agent 工作台（未开放） | 改写：侧栏顶部放“新对话”与“最近会话”，显示“未开放”（计划 §2、调研 §5 已决定）；Agent 工作台一级项取消，以后由 007 重做 | FR-016 | 待验收 |
+| 无顶栏外壳：侧栏 + 主区域 | 2.1.1，调研 §2.2；`AppShell.tsx:50-137` | 004 外壳：深色一级栏 + 二级栏 + 顶部页头（标题、二级栏开关；006 在页头放搜索框） | 复刻：去掉全局顶栏，页头并入各页面；006 搜索框移入探索页自身页头（D5） | FR-001、004 / SC-009<br>测试：`navigation`、`shell-layout`、`shell-pages` | 自动化通过（2026-12-16）；待负责人验收 |
+| 主栏展开态：品牌区与折叠按钮、导航列表、底部用户卡片 | 调研 §2.2；A §2 主导航 | 004 一级栏只有图标与文字 | 复刻 | FR-002、007<br>测试：`shell-layout` | 自动化通过（2026-12-16）；待负责人验收 |
+| 主栏收起为图标条 | §1.1 折叠测试 | 无 | 手动切换为临时状态，仅 OM 偏好设置写本地 | FR-003、015 / SC-011<br>测试：`shell-collapse`、`shell-layout` | 自动化通过（2026-12-16）；待负责人验收 |
+| 进入带二级面板的模块时主栏自动收为图标条；主栏与二级面板最多展开一个；二级面板可收为图标条 | `Sidebar.tsx:66-131` | 004 二级栏可开关 | 复刻 | FR-015 / SC-011<br>测试：`shell-collapse` | 自动化通过（2026-12-16）；待负责人验收 |
+| 一级模块与顺序 | 调研 §2.3：首页、探索、连接、可观测性、治理、数据市场、上下文中心、血缘 | 004：首页、数据资产、Agent | 复刻顺序，取其中 5 项：首页、探索、连接、治理、上下文中心；可观测性、数据市场、血缘排除（计划 §2“本轮不做”） | FR-010<br>测试：`navigation` | 自动化通过（2026-12-16）；待负责人验收 |
+| 首页 | 调研 §2.3 序 1 | 004 首页 `/home` | 对应：页面内容不变 | FR-011 / SC-001<br>测试：`shell-routes` | 自动化通过（2026-12-16）；待负责人验收 |
+| 探索 | 调研 §2.3 序 2 | 006 资产搜索与详情 `/assets`、`/assets/:type/:fqn` | 对应：页面内容不变；路径沿用（D4） | FR-004、011<br>测试：`navigation`、`shell-routes` | 自动化通过（2026-12-16）；待负责人验收 |
+| 连接 | 调研 §2.3 序 3（仅 AI 模式） | 005 数据源管理 `/assets/sources/*` | 对应：页面内容不变；沿用已有路径（D4） | FR-011<br>测试：`shell-routes` | 自动化通过（2026-12-16）；待负责人验收 |
+| 治理二级面板：术语库、本体浏览器、分类、指标、工作流 | 调研 §2.3 序 5；A §2 治理面板（无权限过滤，无动态区块） | 无 | 骨架：5 个二级项；页面分别由 033、035、032、034、036 交付，交付前按 D1 显示“未开放” | FR-017、021–022<br>测试：`shell-layout`、`shell-modules`、`shell-routes` | 自动化通过（2026-12-16）；待负责人验收 |
+| 上下文中心二级面板：概览、AI Context、文章、文件、记忆、归档 | 调研 §2.3 序 7；A §2 上下文中心面板 | 无 | 骨架：6 个二级项；页面由 041、043、038、039、040、039 交付 | FR-018、020<br>测试：`shell-modules` | 自动化通过（2026-12-16）；待负责人验收 |
+| 上下文中心计数徽标（文章、文件、记忆、归档） | A §2：4 个计数请求，每次进入上下文中心发出；失败静默、未返回不显示 | 无 | 骨架：042 预留徽标位置与“未返回不显示”规则；计数随对应特性接入 | FR-019<br>测试：`shell-modules` | 自动化通过（2026-12-16）；待负责人验收 |
+| 上下文中心快捷操作：上传文件、新建文章、添加快速链接 | A §2：意图型按钮，前端不做权限过滤 | 无 | 骨架：位置由 042 确定，动作由 039、038、041 接入；交付前按 D1 处理 | FR-024<br>测试：`shell-modules` | 自动化通过（2026-12-16）；待负责人验收 |
+| 上下文中心最近查看、收藏、按标签分组的快速链接 | A §2：最近查看存本地；收藏读 `users/{id}?fields=follows`；快速链接按 KnowledgeCenter 标签逐个查询 | 无 | 骨架：只留区块位置，内容由 041 交付 | FR-025<br>测试：`shell-modules` | 自动化通过（2026-12-16）；待负责人验收 |
+| 二级项按 `requiredPermission` 过滤 | A §2：用 `/permissions` 结果在前端过滤 | 无 | 复刻规则；治理、上下文中心的二级项在 OM 中无此声明，042 首版不过滤 | FR-023<br>测试：`shell-modules` | 自动化通过（2026-12-16）；待负责人验收 |
+| “更多”弹出 | 调研 §2.3：前 10 项为一级，其余进“更多”；开源版 8 项，默认无“更多” | 无 | 复刻：有可见子项且组可见时按定制位置显示 | FR-042 / SC-012<br>测试：`test_navigation_apply`、`shell-persona` | 自动化通过（2026-12-16）；云端联调 T054/T055 待执行；待负责人验收 |
+| 对话助手位置（侧栏头部、最近会话） | 调研 §2.2：开源版只有插槽 | 004 一级栏有“新对话”（未开放）与 Agent 工作台（未开放） | 改写：侧栏顶部放“新对话”与“最近会话”，显示“未开放”（计划 §2、调研 §5 已决定）；Agent 工作台一级项取消，以后由 007 重做 | FR-016<br>测试：`shell-layout` | 自动化通过（2026-12-16）；待负责人验收 |
 | 横幅、覆盖层扩展点 | A §1：开源版无贡献者 | 无 | 排除 | — | — |
-| 全局搜索框、命令面板 | A §3：AI 外壳没有 | 006 顶栏搜索框 | 改写：见第一行，搜索框归探索页 | FR-004 | 待验收 |
+| 全局搜索框、命令面板 | A §3：AI 外壳没有 | 006 顶栏搜索框 | 改写：见第一行，搜索框归探索页 | FR-004<br>测试：`navigation` | 自动化通过（2026-12-16）；待负责人验收 |
 | 后台路由保活（KeepAlive） | A §1：访问过的静态路由保持挂载 | 无 | 排除：A 已说明不做保活功能等价；织境每次导航按页面规则取数 | — | — |
 | 页面访问埋点 `POST /analytics/web/events/collect` | A §1 | 无 | 排除：织境审计与追踪按宪法 V 走 OTel，不写 OM 网页分析【待主协调会话复核】 | — | — |
-| 404 页面（不带外壳） | A §1 AINotFoundPage：返回首页、探索两个按钮 | 004 NotFoundPage（带外壳） | D6：沿用 004 带外壳的 404，增加“探索”按钮 | FR-014 | 待验收 |
+| 404 页面（不带外壳） | A §1 AINotFoundPage：返回首页、探索两个按钮 | 004 NotFoundPage（带外壳） | D6：沿用 004 带外壳的 404，增加“探索”按钮 | FR-014<br>测试：`shell-routes` | 自动化通过（2026-12-16）；待负责人验收 |
 
 ### 2.2 用户卡片与用户菜单
 
 | 功能或操作 | OM 版本及证据 | 织境已有能力 | 本次处理 | 对应需求与测试 | 验收结果 |
 | --- | --- | --- | --- | --- | --- |
-| 用户卡片：头像、姓名、当前领域，旁边是个人空间按钮 | `UserProfileCard.tsx`；A §2 用户卡片 | 004 账号菜单（姓名、用户 ID、租户、角色、退出） | 复刻 | FR-027、050 | 待验收 |
-| 个人资料头（姓名、角色） | `AIUserMenu.tsx:417-445`；点击打开个人资料模态框 | 004 账号详情 | 改写：菜单头部显示姓名、角色、用户 ID、租户（沿用 004 信息），不提供个人资料模态框（OM 的资料编辑不在 042 范围） | FR-028 | 待验收 |
-| 当前领域：查看与切换 | 调研 §2.1；A §2：打开选择器读 `domains/hierarchy`，搜索走 `search/query?index=domain`；选定后 `PATCH /users/{id}` 写 `defaultDomain` 并整页刷新；可清除为全部 | 无 | 复刻（计划 §3、调研 §5 已决定）；领域清单来自 044 | FR-037–038、058 | 待验收 |
-| 当前 Persona：查看与切换 | `AIUserMenu.tsx:458-520`；A §2：只写会话存储，之后请求头随之变化，侧栏重新读取 Persona 文档；无服务端请求 | 无 | D10 改写，切换同时写本人默认值，Persona 清单来自 044 | FR-033–036 / SC-004 | 待验收 |
-| 用户没有 Persona | A §2：没有 Persona 时侧栏用默认顺序；请求不带 Persona 头 | 无 | 复刻：菜单显示“未设置”，不可切换 | FR-031、057 | 待验收 |
-| 登录后的初始“当前 Persona”（用户只经团队继承 Persona、`defaultPersona` 为空时） | 前端：会话中保存的选择（按标签页）→ `defaultPersona` → 无（`ui/src/hooks/useApplicationStore.ts:72-103,273,308-337`）；后端无请求头时：用户 `defaultPersona` → 系统默认 Persona（`persona.default=true`）→ 无，**不取团队继承的 Persona**（`svc/jdbi3/UserRepository.java:838-848`；`svc/security/policyevaluator/SubjectContext.java:63-75`）；044 实测：继承的 Persona 立即可用，可用请求头切换（044 research R3，未提交） | 无 | D10 丁，详见 §4.1 | FR-030–036 | 待验收 |
+| 用户卡片：头像、姓名、当前领域，旁边是个人空间按钮 | `UserProfileCard.tsx`；A §2 用户卡片 | 004 账号菜单（姓名、用户 ID、租户、角色、退出） | 复刻 | FR-027、050<br>测试：`test_shell_task_count`、`shell-domain`、`shell-inbox`、`shell-pages` | 自动化通过（2026-12-16）；待负责人验收 |
+| 个人资料头（姓名、角色） | `AIUserMenu.tsx:417-445`；点击打开个人资料模态框 | 004 账号详情 | 改写：菜单头部显示姓名、角色、用户 ID、租户（沿用 004 信息），不提供个人资料模态框（OM 的资料编辑不在 042 范围） | FR-028<br>测试：`shell-usermenu` | 自动化通过（2026-12-16）；待负责人验收 |
+| 当前领域：查看与切换 | 调研 §2.1；A §2：打开选择器读 `domains/hierarchy`，搜索走 `search/query?index=domain`；选定后 `PATCH /users/{id}` 写 `defaultDomain` 并整页刷新；可清除为全部 | 无 | 复刻（计划 §3、调研 §5 已决定）；领域清单来自 044 | FR-037–038、058<br>测试：`test_om_client_rules`、`test_shell_domain`、`test_shell_scope`、`test_shell_scope_005`、`shell-domain` | 自动化通过（2026-12-16）；待负责人验收 |
+| 当前 Persona：查看与切换 | `AIUserMenu.tsx:458-520`；A §2：只写会话存储，之后请求头随之变化，侧栏重新读取 Persona 文档；无服务端请求 | 无 | D10 改写，切换同时写本人默认值，Persona 清单来自 044 | FR-033–036 / SC-004<br>测试：`test_shell_persona_switch`、`shell-persona` | 自动化通过（2026-12-16）；云端联调 T054/T055 待执行；待负责人验收 |
+| 用户没有 Persona | A §2：没有 Persona 时侧栏用默认顺序；请求不带 Persona 头 | 无 | 复刻：菜单显示“未设置”，不可切换 | FR-031、057<br>测试：`test_om_client_rules`、`test_shell_persona_resolution`、`test_shell_scope`、`shell-persona` | 自动化通过（2026-12-16）；待负责人验收 |
+| 登录后的初始“当前 Persona”（用户只经团队继承 Persona、`defaultPersona` 为空时） | 前端：会话中保存的选择（按标签页）→ `defaultPersona` → 无（`ui/src/hooks/useApplicationStore.ts:72-103,273,308-337`）；后端无请求头时：用户 `defaultPersona` → 系统默认 Persona（`persona.default=true`）→ 无，**不取团队继承的 Persona**（`svc/jdbi3/UserRepository.java:838-848`；`svc/security/policyevaluator/SubjectContext.java:63-75`）；044 实测：继承的 Persona 立即可用，可用请求头切换（044 research R3，未提交） | 无 | D10 丁，详见 §4.1 | FR-030–036<br>测试：`test_shell_persona_resolution`、`test_shell_persona_switch`、`shell-persona` | 自动化通过（2026-12-16）；待负责人验收 |
 | 我的数据 | `AIUserMenu.tsx:529`；A §4.6 | 无 | 排除（不在 042 范围） | — | — |
 | 帮助（含版本号）、语言、外观 | `AIUserMenu.tsx` 帮助、语言、外观项 | 004 只有中文与浅色 | 排除：织境只有中文与浅色 | — | — |
-| 设置（模态框） | 调研 §2.2：设置以 URL hash 驱动的模态框打开；分区按管理员显隐 | 无 | 改写：只为管理员提供“设置”，其中只有“Persona 导航”一个分区（侧栏定制入口，见 2.3）；其余分区排除 | FR-028、043 | 待验收 |
+| 设置（模态框） | 调研 §2.2：设置以 URL hash 驱动的模态框打开；分区按管理员显隐 | 无 | 改写：只为管理员提供“设置”，其中只有“Persona 导航”一个分区（侧栏定制入口，见 2.3）；其余分区排除 | FR-028、043<br>测试：`test_navigation_merge`、`test_shell_personas`、`shell-nav-editor`、`shell-usermenu` | 自动化通过（2026-12-16）；待负责人验收 |
 | Classic / AI 模式切换与“登录时以此模式打开” | 调研 §2.5 | 无 | 排除（调研 §5 已决定不提供 Classic） | — | — |
-| 退出 | `AIUserMenu.tsx:663` | 004 退出 | 对应：沿用 004 的退出流程 | FR-028 | 待验收 |
+| 退出 | `AIUserMenu.tsx:663` | 004 退出 | 对应：沿用 004 的退出流程 | FR-028<br>测试：`shell-usermenu` | 自动化通过（2026-12-16）；待负责人验收 |
 
 ### 2.3 按 Persona 定制侧栏
 
 | 功能或操作 | OM 版本及证据 | 织境已有能力 | 本次处理 | 对应需求与测试 | 验收结果 |
 | --- | --- | --- | --- | --- | --- |
-| 运行时按当前 Persona 读取侧栏定制 | 调研 §2.4；A §2：`GET /docStore/name/persona.<fqn>` 的 `data.askCollateSidebar`；404 用默认，其他错误提示 | 无 | 复刻（调研 §5 已决定纳入首版，数据存 OM docStore） | FR-040–041 / SC-002 | 待验收 |
-| 定制内容：一级顺序、隐藏、移入或移出“更多”；“更多”本身可移动、隐藏；只有“更多”能有子项 | 调研 §2.4；`CustomizeAppModeSidebarPage.utils.ts` | 无 | 复刻；对话位置不是模块，不参与定制 | FR-042、044 | 待验收 |
-| 不可隐藏的项 | `disablePersonaHide`，开源版无模块使用 | 无 | 复刻：全部可隐藏；D7 禁止保存全部隐藏 | FR-044 | 待验收 |
-| 定制入口与权限 | 调研 §2.4：AI 模式下为设置 → Personas → Navigation；写权限为 Document 编辑，实为管理员【推断】 | 无 | 复刻：管理员在“设置 → Persona 导航”中编辑；非管理员看不到入口；写权限须按调研 §6 第 2 项实测 | FR-043 | 待验收 |
-| 保存：已有文档 `PATCH /docStore/{id}`，否则 `POST /docStore`；重置只在前端，保存后落库 | A §4.4 | 无 | 复刻；保存后当前用户若正使用该 Persona，侧栏立即刷新 | FR-044–045 | 待验收 |
-| 新增模块追加到末尾，已删除模块丢弃 | 调研 §2.4 | 无 | 新增模块追加到末尾，未知项仅在展示时忽略，保存时原样保留 | FR-042、044 | 待验收 |
+| 运行时按当前 Persona 读取侧栏定制 | 调研 §2.4；A §2：`GET /docStore/name/persona.<fqn>` 的 `data.askCollateSidebar`；404 用默认，其他错误提示 | 无 | 复刻（调研 §5 已决定纳入首版，数据存 OM docStore） | FR-040–041 / SC-002<br>测试：`test_navigation_apply`、`shell-persona` | 自动化通过（2026-12-16）；待负责人验收 |
+| 定制内容：一级顺序、隐藏、移入或移出“更多”；“更多”本身可移动、隐藏；只有“更多”能有子项 | 调研 §2.4；`CustomizeAppModeSidebarPage.utils.ts` | 无 | 复刻；对话位置不是模块，不参与定制 | FR-042、044<br>测试：`test_navigation_apply`、`test_navigation_merge`、`test_shell_personas`、`shell-nav-editor`、`shell-persona` | 自动化通过（2026-12-16）；待负责人验收 |
+| 不可隐藏的项 | `disablePersonaHide`，开源版无模块使用 | 无 | 复刻：全部可隐藏；D7 禁止保存全部隐藏 | FR-044<br>测试：`test_navigation_merge`、`test_shell_personas`、`shell-nav-editor` | 自动化通过（2026-12-16）；待负责人验收 |
+| 定制入口与权限 | 调研 §2.4：AI 模式下为设置 → Personas → Navigation；写权限为 Document 编辑，实为管理员【推断】 | 无 | 复刻：管理员在“设置 → Persona 导航”中编辑；非管理员看不到入口；写权限须按调研 §6 第 2 项实测 | FR-043<br>测试：`test_navigation_merge`、`test_shell_personas`、`shell-nav-editor` | 自动化通过（2026-12-16）；待负责人验收 |
+| 保存：已有文档 `PATCH /docStore/{id}`，否则 `POST /docStore`；重置只在前端，保存后落库 | A §4.4 | 无 | 复刻；保存后当前用户若正使用该 Persona，侧栏立即刷新 | FR-044–045<br>测试：`test_navigation_merge`、`test_shell_personas`、`shell-nav-editor` | 自动化通过（2026-12-16）；待负责人验收 |
+| 新增模块追加到末尾，已删除模块丢弃 | 调研 §2.4 | 无 | 新增模块追加到末尾，未知项仅在展示时忽略，保存时原样保留 | FR-042、044<br>测试：`test_navigation_apply`、`test_navigation_merge`、`test_shell_personas`、`shell-nav-editor`、`shell-persona` | 自动化通过（2026-12-16）；待负责人验收 |
 | Persona 的默认落地页、appMode（App Layout） | A §4.4 | 无 | 排除：织境只有 AI 视图；默认落地页不在计划范围 | — | — |
 
 ### 2.4 个人空间与待办徽标
 
 | 功能或操作 | OM 版本及证据 | 织境已有能力 | 本次处理 | 对应需求与测试 | 验收结果 |
 | --- | --- | --- | --- | --- | --- |
-| 个人空间入口：用户卡片上的按钮，有未结任务去任务页，否则去个人空间首页 | D1 个人空间公共一节；`/inbox`、`/inbox/activity`、`/inbox/tasks` | 004 首页“审批”二级项（未开放）与首页“我的待办”面板（未开放） | 复刻入口与跳转规则；004 的“审批”二级项取消，待办入口统一到个人空间（计划 §3 008 一行：入口在个人空间） | FR-050 | 待验收 |
-| 待办徽标：未结任务数 `GET /tasks/visible?statusGroup=open&limit=1`，30 秒内不重复请求，无轮询，失败按 0 | A §2 用户卡片；D1 | 无 | 复刻；超过 99 显示 99+ | FR-051 / SC-007 | 待验收 |
+| 个人空间入口：用户卡片上的按钮，有未结任务去任务页，否则去个人空间首页 | D1 个人空间公共一节；`/inbox`、`/inbox/activity`、`/inbox/tasks` | 004 首页“审批”二级项（未开放）与首页“我的待办”面板（未开放） | 复刻入口与跳转规则；004 的“审批”二级项取消，待办入口统一到个人空间（计划 §3 008 一行：入口在个人空间） | FR-050<br>测试：`test_shell_task_count`、`shell-inbox` | 自动化通过（2026-12-16）；待负责人验收 |
+| 待办徽标：未结任务数 `GET /tasks/visible?statusGroup=open&limit=1`，30 秒内不重复请求，无轮询，失败按 0 | A §2 用户卡片；D1 | 无 | 复刻；超过 99 显示 99+ | FR-051 / SC-007<br>测试：`test_shell_task_count`、`shell-inbox`、`shell-pages` | 自动化通过（2026-12-16）；云端联调 T054/T055 待执行；待负责人验收 |
 | 徽标另加未读提及数（`/conversations`，已读时间存本地） | D1 | 无 | D3：首版徽标只计未结任务 | — | — |
-| 个人空间页面：待办（Triage）标签 | D1 任务一节 | 无 | 骨架：042 交付页面框架与“待办”标签位置，列表与处理由 008 交付；008 合入前按 D1 处理 | FR-052 | 待验收 |
+| 个人空间页面：待办（Triage）标签 | D1 任务一节 | 无 | 骨架：042 交付页面框架与“待办”标签位置，列表与处理由 008 交付；008 合入前按 D1 处理 | FR-052<br>测试：`shell-inbox` | 自动化通过（2026-12-16）；待负责人验收 |
 | 个人空间页面：活动标签 | D1 活动一节（`/v1/activity`、`/v1/conversations`） | 无 | D3：本轮不做 | — | — |
-| 任务深链 `/inbox/tasks?taskId=` | D1 | 无 | 复刻路由形状，内容由 008 接入 | FR-052 | 待验收 |
+| 任务深链 `/inbox/tasks?taskId=` | D1 | 无 | 复刻路由形状，内容由 008 接入 | FR-052<br>测试：`shell-inbox` | 自动化通过（2026-12-16）；待负责人验收 |
 | 个人空间权限门 `GET /permissions/user/{id}` | D1 | 无 | 由 008 决定是否需要；042 不做 | — | — |
 
 ### 2.5 BFF 公共规则（计划 §3、§6 由 042 统一实现）
 
 | 功能或操作 | OM 版本及证据 | 织境已有能力 | 本次处理 | 对应需求与测试 | 验收结果 |
 | --- | --- | --- | --- | --- | --- |
-| 会话初始化：合并 OM 启动请求链 | A §0.1：`loggedInUser`（含 personas、defaultPersona、defaultDomain、domains）→ 偏好与 appConfiguration → Persona 文档（最多 3 次）→ `/permissions` → `/apps/installed` | 004 `GET /session`（用户、角色、租户） | 复刻为一次会话初始化：用户、角色、租户、Persona 列表与当前 Persona、当前领域、当前 Persona 的侧栏定制（只读一次）、权限摘要；不读 appMode、apps | FR-055 / SC-002 | 待验收 |
-| 当前 Persona 请求头 `X-OpenMetadata-Persona` | A §0.2、§1.1 | 005 用户委托 | 服务端会话确定当前值，身份核对前及无当前值时省略 | FR-036、056–057 / SC-006 | 待验收 |
-| 当前领域过滤 | §1.1 领域源码 | 无 | 按请求语义注入，包含子域、无领域知识页、参考数据及选择器例外。改写：`/search/aggregate` 与 `/search/entityTypeCounts` 也并入领域条件（OM 界面只追加服务端不识别的 `domain` 参数），使 006 的筛选与类型计数和结果同范围（research R8） | FR-058 / SC-006 | 待验收 |
-| OM 服务端按已保存领域缩小列表 | `JwtFilter.java:440-463`、`ActiveDomainContext`、`EntityResource.java:797,824,846`、`DomainNavFilter`、`DomainFilterExclusions`（research R8a） | 005 列表与计数现不受领域影响 | 不改写：织境写入默认领域后，OM 对用户身份的列表请求在服务端缩小，005 连接页、计数与部分治理选项随之变化（spec FR-058 补充表）；作为 005 回归项验收（负责人确认 2026-12-16，经主协调会话转达） | FR-058 / SC-006 | 待验收 |
-| 写操作返回 202 与 `X-OpenMetadata-Pending-Change-Count`（已提交待审批）；资产增删、移动、导入导出为异步作业 | 调研 §9.1“异步与审批门” | 无 | 复刻：在公共契约中定义“已提交待审批”“异步进行中”两种结果，原型展示其公共界面反馈。plan 核对：单实体被拦截为 202 + `X-OpenMetadata-Pending-Change`（变更请求 ID），批量作业为 `jobId` + `X-OpenMetadata-Pending-Change-Count`（research R9） | FR-060–061 | 待验收 |
-| 复刻页面一律以当前用户身份访问 OM | 调研 §8 安全注意 | 005 `OmClient` 已按用户委托 | 对应：沿用 | FR-059 | 待验收 |
+| 会话初始化：合并 OM 启动请求链 | A §0.1：`loggedInUser`（含 personas、defaultPersona、defaultDomain、domains）→ 偏好与 appConfiguration → Persona 文档（最多 3 次）→ `/permissions` → `/apps/installed` | 004 `GET /session`（用户、角色、租户） | 复刻为一次会话初始化：用户、角色、租户、Persona 列表与当前 Persona、当前领域、当前 Persona 的侧栏定制（只读一次）、权限摘要；不读 appMode、apps | FR-055 / SC-002<br>测试：`test_shell_contract` | 自动化通过（2026-12-16）；待负责人验收 |
+| 当前 Persona 请求头 `X-OpenMetadata-Persona` | A §0.2、§1.1 | 005 用户委托 | 服务端会话确定当前值，身份核对前及无当前值时省略 | FR-036、056–057 / SC-006<br>测试：`test_om_client_rules`、`test_shell_persona_switch`、`test_shell_scope`、`shell-persona` | 自动化通过（2026-12-16）；云端联调 T054/T055 待执行；待负责人验收 |
+| 当前领域过滤 | §1.1 领域源码 | 无 | 按请求语义注入，包含子域、无领域知识页、参考数据及选择器例外。改写：`/search/aggregate` 与 `/search/entityTypeCounts` 也并入领域条件（OM 界面只追加服务端不识别的 `domain` 参数），使 006 的筛选与类型计数和结果同范围（research R8） | FR-058 / SC-006<br>测试：`test_om_client_rules`、`test_shell_scope`、`test_shell_scope_005` | 自动化通过（2026-12-16）；云端联调 T054/T055 待执行；待负责人验收 |
+| OM 服务端按已保存领域缩小列表 | `JwtFilter.java:440-463`、`ActiveDomainContext`、`EntityResource.java:797,824,846`、`DomainNavFilter`、`DomainFilterExclusions`（research R8a） | 005 列表与计数现不受领域影响 | 不改写：织境写入默认领域后，OM 对用户身份的列表请求在服务端缩小，005 连接页、计数与部分治理选项随之变化（spec FR-058 补充表）；作为 005 回归项验收（负责人确认 2026-12-16，经主协调会话转达） | FR-058 / SC-006<br>测试：`test_om_client_rules`、`test_shell_scope`、`test_shell_scope_005` | 自动化通过（2026-12-16）；云端联调 T054/T055 待执行；待负责人验收 |
+| 写操作返回 202 与 `X-OpenMetadata-Pending-Change-Count`（已提交待审批）；资产增删、移动、导入导出为异步作业 | 调研 §9.1“异步与审批门” | 无 | 复刻：在公共契约中定义“已提交待审批”“异步进行中”两种结果，原型展示其公共界面反馈。plan 核对：单实体被拦截为 202 + `X-OpenMetadata-Pending-Change`（变更请求 ID），批量作业为 `jobId` + `X-OpenMetadata-Pending-Change-Count`（research R9） | FR-060–061<br>测试：`test_om_client_rules`、`test_shell_contract`、`shell-feedback` | 自动化通过（2026-12-16）；待负责人验收 |
+| 复刻页面一律以当前用户身份访问 OM | 调研 §8 安全注意 | 005 `OmClient` 已按用户委托 | 对应：沿用 | FR-059<br>测试：`test_shell_scope` | 自动化通过（2026-12-16）；待负责人验收 |
 
 ### 2.6 文案拆分
 
 | 功能或操作 | OM 版本及证据 | 织境已有能力 | 本次处理 | 对应需求与测试 | 验收结果 |
 | --- | --- | --- | --- | --- | --- |
-| `zh-CN.ts` 按模块拆分 | 计划 §6（织境工程约定，无 OM 对应） | 单一文件 116 行 | 042 实现阶段完成，不影响界面，不在原型中体现 | FR-065 / SC-010 | 待验收 |
+| `zh-CN.ts` 按模块拆分 | 计划 §6（织境工程约定，无 OM 对应） | 单一文件 116 行 | 042 实现阶段完成，不影响界面，不在原型中体现 | FR-065 / SC-010<br>测试：`i18n-split` | 自动化通过（2026-12-16）；待负责人验收 |
+
+### 2.7 实施回填说明（T056，2026-12-16）
+
+- “对应需求与测试”中的测试名：`shell-*`、`navigation`、`i18n-split` 位于 `apps/web/src/__tests__/`；`test_*` 位于 `services/bff/tests/unit/`，
+  `test_shell_contract` 位于 `services/bff/tests/contract/`。“自动化通过”指开发机上的单元、组件与契约测试，真实 OM 与云端联调见 T054、T055。
+- **research R8 取舍**：`/search/aggregate` 与 `/search/entityTypeCounts` 也并入领域条件。OM 界面对这两个 GET 只追加服务端不识别的 `domain` 参数，
+  因而筛选计数与结果的领域范围不一致；织境使 006 的筛选计数、类型计数与结果在同一领域范围内一致。属于“改写”，已记入 acceptance 已知限制。
+- **research R13 取舍**：领域选择器一次取完 `GET /domains/hierarchy`（每页 100 条，分页到 `paging.total`），在浏览器内按名称过滤，
+  不照搬 OM 的 `search/query?index=domain` 搜索。适用于当前少量岗位领域；超过 500 个领域时改为服务端搜索，已记入 acceptance 已知限制。
+- **实施中修正**：编辑器的 Persona 列表取 OM 中的全部 Persona（新增 `GET /bff/v1/shell/personas`，仅管理员），与 OM“设置 → Personas”一致；
+  首版曾按原型只取本人持有的 Persona，经主协调会话复核后修正（044 平台管理员通常不持有 Persona）。
 
 ## 3. 路由与实体跳转方案（建议，随原型评审）
 
