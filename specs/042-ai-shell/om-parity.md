@@ -118,7 +118,7 @@
 | 会话初始化：合并 OM 启动请求链 | A §0.1：`loggedInUser`（含 personas、defaultPersona、defaultDomain、domains）→ 偏好与 appConfiguration → Persona 文档（最多 3 次）→ `/permissions` → `/apps/installed` | 004 `GET /session`（用户、角色、租户） | 复刻为一次会话初始化：用户、角色、租户、Persona 列表与当前 Persona、当前领域、当前 Persona 的侧栏定制（只读一次）、权限摘要；不读 appMode、apps | FR-055 / SC-002 | 待验收 |
 | 当前 Persona 请求头 `X-OpenMetadata-Persona` | A §0.2、§1.1 | 005 用户委托 | 服务端会话确定当前值，身份核对前及无当前值时省略 | FR-036、056–057 / SC-006 | 待验收 |
 | 当前领域过滤 | §1.1 领域源码 | 无 | 按请求语义注入，包含子域、无领域知识页、参考数据及选择器例外。改写：`/search/aggregate` 与 `/search/entityTypeCounts` 也并入领域条件（OM 界面只追加服务端不识别的 `domain` 参数），使 006 的筛选与类型计数和结果同范围（research R8） | FR-058 / SC-006 | 待验收 |
-| OM 服务端按已保存领域缩小列表 | `JwtFilter.java:440-463`、`ActiveDomainContext`、`EntityResource.java:797,824,846`、`DomainNavFilter`、`DomainFilterExclusions`（research R8a） | 005 列表与计数现不受领域影响 | 不改写：织境写入默认领域后，OM 对用户身份的列表请求在服务端缩小，005 连接页、计数与部分治理选项随之变化（spec FR-058 补充表）；作为 005 回归项验收 | FR-058 / SC-006 | 待验收 |
+| OM 服务端按已保存领域缩小列表 | `JwtFilter.java:440-463`、`ActiveDomainContext`、`EntityResource.java:797,824,846`、`DomainNavFilter`、`DomainFilterExclusions`（research R8a） | 005 列表与计数现不受领域影响 | 不改写：织境写入默认领域后，OM 对用户身份的列表请求在服务端缩小，005 连接页、计数与部分治理选项随之变化（spec FR-058 补充表）；作为 005 回归项验收（负责人确认 2026-12-16，经主协调会话转达） | FR-058 / SC-006 | 待验收 |
 | 写操作返回 202 与 `X-OpenMetadata-Pending-Change-Count`（已提交待审批）；资产增删、移动、导入导出为异步作业 | 调研 §9.1“异步与审批门” | 无 | 复刻：在公共契约中定义“已提交待审批”“异步进行中”两种结果，原型展示其公共界面反馈。plan 核对：单实体被拦截为 202 + `X-OpenMetadata-Pending-Change`（变更请求 ID），批量作业为 `jobId` + `X-OpenMetadata-Pending-Change-Count`（research R9） | FR-060–061 | 待验收 |
 | 复刻页面一律以当前用户身份访问 OM | 调研 §8 安全注意 | 005 `OmClient` 已按用户委托 | 对应：沿用 | FR-059 | 待验收 |
 
