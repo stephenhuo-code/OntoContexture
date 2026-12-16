@@ -238,15 +238,21 @@ grep -rnE '2\.0\.3-ctx|chart.*2\.0\.3|version: "?2\.0\.3' deploy/ third_party/op
 
 ## 8. 收尾（T047）
 
-负责人要求“直接验证”，云端环境**保持运行**，供第 3 节抽查使用；T047 待负责人验收后执行：
+负责人验收通过后，于 2026-12-16 执行 `make cloud-stop CONFIRM=yes`：
+
+- 第一次停止未能关闭弹性池：`omnigent-sandboxes` 命名空间的 CronJob `omnigent-runner-reaper`（每 10 分钟一次，非织境工作负载）
+  不断在弹性池节点上创建 Pod，停止脚本按设计不关闭有外部工作负载的弹性池。
+- 经负责人同意，暂停该 CronJob（`suspend: true`）并删除其已结束的 Pod 后重新停止：耗时 978 秒，输出“已停止；弹性池节点：0”。
+- 核对：`kubectl --kubeconfig ~/.kube/doks.yaml get nodes` 输出 `No resources found`；`doctl kubernetes cluster node-pool list`
+  显示 `elastic-pool`、`primary-pool-1` 的 Count 均为 0、Nodes 均为空；droplet 列表中没有集群节点。
+
+下次 `make cloud-start` 后须手动恢复该 CronJob：
 
 ```bash
-make cloud-stop CONFIRM=yes
-kubectl --kubeconfig ~/.kube/doks.yaml get nodes            # 期望：No resources found（0 个节点）
-doctl kubernetes cluster node-pool list <集群>               # 期望：各池节点数为 0
+kubectl --kubeconfig ~/.kube/doks.yaml -n omnigent-sandboxes patch cronjob omnigent-runner-reaper -p '{"spec":{"suspend":false}}'
 ```
 
-清理（可选）：备份与快照在开发机 `~/.cache/contexture/om-backups/`、`~/.cache/contexture/om-031/`，不入库。
+备份与快照保存在开发机 `~/.cache/contexture/om-backups/`、`~/.cache/contexture/om-031/`，不入库。
 
 ## 9. 验收记录
 

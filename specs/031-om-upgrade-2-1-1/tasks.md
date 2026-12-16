@@ -255,7 +255,7 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
   - 已知限制：本地 kind 未实际运行、未打完整离线包、MCP 令牌结论、Fuseki lite 内存；
   - 回归结果汇总（作为宪法 VI“升级附回归结果”的记录），并注明合并方式为负责人决定的本地合并、不开 PR；
   - 验收记录表。
-- [ ] T047 ⚠ `make cloud-stop`，用 `kubectl --kubeconfig ~/.kube/doks.yaml get nodes` 与 `doctl` 确认 DO 与 k8s 两侧节点数均为 0，并把结果写入 acceptance.md。
+- [X] T047 ⚠ `make cloud-stop`，用 `kubectl --kubeconfig ~/.kube/doks.yaml get nodes` 与 `doctl` 确认 DO 与 k8s 两侧节点数均为 0，并把结果写入 acceptance.md。
 
 ---
 
