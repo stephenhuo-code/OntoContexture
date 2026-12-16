@@ -1,5 +1,7 @@
 """042 US4：个人空间未结任务数（FR-050、FR-051；research R4）。"""
 
+from dataclasses import replace
+
 from om_fake import FakeOM
 from shell_helpers import SESSION_ID, make_shell
 
@@ -25,9 +27,7 @@ def test_current_domain_is_applied() -> None:
     om = FakeOM()
     om.add_domain("质量")
     client, sessions = make_shell(om)
-    sessions.sessions[SESSION_ID] = sessions.sessions[SESSION_ID].__class__(
-        **{**sessions.sessions[SESSION_ID].__dict__, "domain_fqn": "质量"}
-    )
+    sessions.sessions[SESSION_ID] = replace(sessions.sessions[SESSION_ID], domain_fqn="质量")
     assert client.get("/bff/v1/shell/task-count").status_code == 200
     [params] = task_reads(om)
     assert params["domain"] == "质量"

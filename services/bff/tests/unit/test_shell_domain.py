@@ -2,6 +2,7 @@
 
 import json
 import logging
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -81,9 +82,7 @@ def test_domains_pages_through_hierarchy_without_domain_filter() -> None:
         om.add_domain(f"D{i:03d}")
     om.add_domain("D000.子域")
     client, sessions = make_shell(om)
-    sessions.sessions[SESSION_ID] = sessions.sessions[SESSION_ID].__class__(
-        **{**sessions.sessions[SESSION_ID].__dict__, "domain_fqn": "D001"}
-    )
+    sessions.sessions[SESSION_ID] = replace(sessions.sessions[SESSION_ID], domain_fqn="D001")
     resp = client.get("/bff/v1/shell/domains")
     assert resp.status_code == 200, resp.text
     domains = resp.json()["domains"]
