@@ -122,6 +122,25 @@ OM 源码均为锁定版本 `2.1.1-release`（`69b4f421`，部署镜像 `2.1.1-c
 - **Rationale**：FR-058 表逐行对应；规则集中在一处，契约测试逐行覆盖（SC-006）。
 - **Alternatives**：调用方各自加过滤（违反计划 §6）。
 
+## R8a OM 服务端按已保存领域缩小列表（2026-12-16 应主协调会话核对补充）
+
+- **事实**（OM 2.1.1 `69b4f421`）：
+  - 认证过滤器为每个请求解析“当前领域”= 用户已保存的 `defaultDomain`（`$SVC/security/JwtFilter.java:440-463`、
+    `ActiveDomainContext.resolve`）；bot 与个人访问令牌除外。织境 BFF 经令牌交换得到的是用户令牌，因此**会话请求与 Bearer 直调都受影响**。
+  - 通用列表入口 `EntityResource` 调 `EntityUtil.addDomainQueryParam`（`$SVC/resources/EntityResource.java:797,824,846`），
+    经 `DomainNavFilter.apply` 把列表缩小到该领域及子域（`$SVC/jdbi3/DomainNavFilter.java`），与请求是否带 `domain` 无关；
+    请求带的 `domain` 与已保存领域相同时按同一规则处理（`echoesSelection`）。
+  - 适用范围：实体有 `domains` 字段且其搜索索引属于 `all` 别名（`EntityUtil.isUserFacingData`），并且不在排除表
+    （`DomainFilterExclusions`：user、team、testCase、testSuite、query、task）。`classification`、`tag`、`page` 等保留无领域项，
+    分类与标签另保留系统提供项。
+  - 限定在父实体下的列表（如 `/databases?service=`）：父实体属于该领域时，没有自身领域的子项随父保留；父实体不属于该领域时只列自身属于该领域的子项
+    （`DomainNavFilter.ParentScope`，`EntityUtil.java:1314-1334`）。
+  - 单实体读取不缩小（“never blocks a direct read”）；`/search/*` 不在服务端缩小，由 OM 界面在请求中注入（R8）。
+- **对 005 的影响**（`ingestionPipeline` 的索引不属于 `all`，不缩小）：见 spec FR-058 补充表。选定领域后，没有领域的数据源（当前 mock-mes、mock-qms、mock-dw 均无领域）
+  不出现在连接页列表；按地址打开其详情仍可用，但表数与字段数只计属于该领域的库和表。这是 OM 自身行为，织境不另加豁免；
+  织境无法在保留“写入默认领域”（R5、FR-038）的同时让 OM 不缩小这些列表。列入 acceptance 的 005 回归项。
+- **对 R7 的修正**：om-client-rules 第 1 节“Bearer 直调不过滤”只指 BFF 不注入；OM 服务端仍按该用户已保存的领域缩小列表。
+
 ## R9 写操作三种结果的契约表达（FR-060）
 
 - **Decision**：契约新增 `WriteOutcome`：`{status: "completed" | "pending_approval" | "in_progress", changeRequestId?, pendingChangeCount?, jobId?, message?}`。
