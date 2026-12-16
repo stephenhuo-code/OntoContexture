@@ -188,8 +188,10 @@ Agent 可能被提示注入或误调工具，限定其范围可控制影响面�
 - 功能开发 MUST 按 Spec Kit 流程推进：specify → clarify（按需）→ plan → tasks →
   implement；plan MUST 通过 Constitution Check，违反条款时须在 Complexity Tracking
   中给出理由。
-- 所有代码 MUST 通过 Pull Request 合并到 main，至少一名评审人批准；评审 MUST 检查测试先行、
-  契约变更、开源许可、上游补丁登记、租户隔离与权限审计是否符合本宪法。
+- 所有代码 MUST 通过 Pull Request 合并到 main，CI 门禁 MUST 全部通过（由 main 的分支保护强制）；
+  合并前 MUST 经一次独立评审：由未参与编写该改动的评审人或独立的 AI 评审会话执行，评审结论 MUST 记录在 PR 中。
+  评审 MUST 检查测试先行、契约变更、开源许可、上游补丁登记、租户隔离与权限审计是否符合本宪法。
+  特性另须满足下文的产品负责人手动验收；独立评审与负责人验收共同构成合并批准，不要求在 GitHub 上点批准。
 - PR 合并 MUST NOT 使用 squash，以保留测试先行的提交历史。
 - 有用户界面的特性 MUST 界面设计先行，按顺序：① 先制作自包含、可离线打开、可交互的 HTML 高保真原型，
   存放在 `specs/<编号>-<名称>/prototype/index.html`，页面标注“原型”；② 经产品负责人确认后，
@@ -233,4 +235,4 @@ Agent 可能被提示注入或误调工具，限定其范围可控制影响面�
 - 合规检查：每个 plan 执行 Constitution Check；每个 PR 评审核对相关条款；
   每季度复审一次本宪法是否仍符合项目实际。
 
-**Version**: 2.3.1 | **Ratified**: 2026-10-03 | **Last Amended**: 2026-12-16
+**Version**: 2.4.0 | **Ratified**: 2026-10-03 | **Last Amended**: 2026-12-16
