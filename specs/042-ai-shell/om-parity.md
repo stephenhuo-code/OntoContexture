@@ -169,4 +169,6 @@ admin1 共登录 2 次（第一次因核对脚本自身错误中断，发生在�
 | `GET /permissions?limit=100` | persona、document、user 等资源含 Create/EditAll | 同样含 persona、document 的 Create/EditAll，user 的 EditRole/EditTeams | **未定论**：汇总时把 `allow` 与 `conditionalAllow`（附条件，如“仅所有者”）合并统计了，不能据此判断非管理员能否写 Persona 文档。需重跑一次区分两者，或在 044 建好 Persona 后直接实测 |
 | 带 `X-OpenMetadata-Persona` 头 | 未测（无 Persona） | 未测 | 待 044 |
 
+后续安排（主协调会话 2026-12-16 决定）：权限一项不补跑，待 044 正式建好 Persona 后，与 Persona 请求头、侧栏定制读写的实测一并进行，届时 `allow` 与 `conditionalAllow` 分开统计。
+
 对原型的影响：本轮核对与原型没有冲突，暂不需要回写原型。原型中 Persona 的“拥有两个”与侧栏定制为评审示意，真实效果须在 044 建好 Persona 后再核对。
