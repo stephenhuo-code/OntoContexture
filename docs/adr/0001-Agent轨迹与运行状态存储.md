@@ -5,12 +5,12 @@
 - 状态：已接受
 - 日期：2026-10-03
 - 决策人：@stephenhuo-code
-- 影响特性：001、002、012、010、014、017、028，二期自演进
+- 影响特性：001、002、012、010、014、017、028，阶段二自演进
 - 相关宪法条款：II（状态外置）、III（开源许可）、IV（身份、审计、只用已审批内容）、V（可观测性）
 
 ## 背景
 
-织境的决策轨迹（“用了哪些上下文 → 做了什么 → 人怎么改”）既是 P1 的验收项，也是二期自演进的
+织境的决策轨迹（“用了哪些上下文 → 做了什么 → 人怎么改”）既是 P1 的验收项，也是阶段二自演进的
 唯一输入。轨迹来自三处：客户侧 Agent 调用织境 MCP / Context API、织境内部 Agent、人对 Agent
 输出的修改（如飞书中修改 8D 草稿）。
 
@@ -46,10 +46,10 @@
 - 产品功能通过织境服务调用 Langfuse API，并先做授权求值；Langfuse 界面只供内部运维与标注使用，
   不直接开放给客户。
 
-### 2. 运行状态以 rollout 记录保存，Phase 1 存 PostgreSQL
+### 2. 运行状态以 rollout 记录保存，阶段一存 PostgreSQL
 
 - 内部 Agent 每次运行的状态以 rollout 记录保存：只追加、每条一个 JSON 对象，格式与 `.jsonl`
-  逐行一致（消息、工具调用、工具结果、审批请求、审批结果等事件）。Phase 1 存入 PostgreSQL，
+  逐行一致（消息、工具调用、工具结果、审批请求、审批结果等事件）。阶段一存入 PostgreSQL，
   不写本地文件。
 - 表结构（示意，以 plan 为准）：
   - `agent_run`：`tenant_id`、`run_id`、`trace_id`、人、Agent、状态（运行中 / 等待审批 /
@@ -79,8 +79,8 @@
 ## 影响
 
 正面：
-- 轨迹来源唯一，P1 验收中的“轨迹可按 NCR / 人 / Agent 查询”和二期自演进共用同一份数据。
-- Phase 1 不引入持久化引擎，运行状态只依赖已有的 PostgreSQL。
+- 轨迹来源唯一，P1 验收中的“轨迹可按 NCR / 人 / Agent 查询”和阶段二自演进共用同一份数据。
+- 阶段一不引入持久化引擎，运行状态只依赖已有的 PostgreSQL。
 
 负面与代价：
 - Langfuse 成为客户生产环境的必装组件，连同其依赖（PostgreSQL、ClickHouse、Redis、
@@ -97,12 +97,12 @@
 | 轨迹存织境自己的存储（Doris + 图谱），Langfuse 只做观测 | 暂不采用：重复建设，且要自己做标注与数据集。若 Langfuse 的查询性能或权限控制不够，再把需要的数据抽取到 Doris |
 | 用 Langfuse 同时保存运行状态 | 否决：写入异步，无法保证恢复执行所需的一致性 |
 | rollout 写成 Pod 本地 `.jsonl` 文件 | 否决：Pod 重启或迁移即丢失，多副本并发写不安全，难以按租户隔离 |
-| 现在就引入 DBOS 或 Temporal | 推迟：Phase 1 先用 rollout 检查点。二期出现多步、带定时等待和自动重试的流程时，优先评估 DBOS（只依赖 PostgreSQL），再考虑 Temporal |
+| 现在就引入 DBOS 或 Temporal | 推迟：阶段一先用 rollout 检查点。阶段二出现多步、带定时等待和自动重试的流程时，优先评估 DBOS（只依赖 PostgreSQL），再考虑 Temporal |
 
 ## 后续工作
 
 - 001：在 OTel 规范中定稿关联属性名；Collector 开启持久化队列；Langfuse 纳入 Helm 与离线包。
-- 002：Langfuse project 的初始化（Phase 1 单租户，一个 project）。
+- 002：Langfuse project 的初始化（阶段一单租户，一个 project）。
 - 010：按本 ADR 实现轨迹采集、人工修订写回、Datasets 导出。
 - 028：推送到飞书的草稿携带 `trace_id`；spike 验证 Omnigent 的轨迹以 OTLP 进入 Langfuse 的呈现。
 - 012 内部 Agent 运行时（见 ADR-0002）：在 Omnigent 中实现 `agent_run` / `agent_rollout` 与恢复逻辑。
@@ -111,4 +111,4 @@
 
 - 不设 `trace` 服务：轨迹查询直接使用 Langfuse 的界面与公开 API；织境 Web 的“决策轨迹”页面经 `bff` 调用 Langfuse API。
 - 人工修订（如飞书中修改 8D 草稿）由飞书同步的 Airflow 管线经 Langfuse API 写回为评分或人工修订节点。
-- Phase 1 轨迹查询不做数据层授权（宪法 IV Phase 1 例外）。
+- 阶段一轨迹查询不做数据层授权（宪法 IV 阶段一例外）。

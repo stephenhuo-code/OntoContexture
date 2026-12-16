@@ -135,7 +135,7 @@ grep -rnE '2\.0\.3-ctx|chart.*2\.0\.3|version: "?2\.0\.3' deploy/ third_party/op
 | [OM 升级说明](../../docs/operations/OM升级说明.md) | 备份、升级、重建、回滚步骤可照做；第 3 节已知坑含本次发现的问题；第 4 节为回滚实测 |
 | [ADR-0011](../../docs/adr/0011-OpenMetadata的构建与部署.md) | 发布分支示例 `ctx/2.1.1`；Fuseki 改用上游镜像的说明；受影响特性含 031 |
 | [平台架构](../../docs/architecture/platform-architecture.md) | 组件表中 OM 为 2.1.1（`2.1.1-ctx.N`，Chart 2.1.1），Fuseki 为上游镜像 |
-| [Phase 1 特性列表](../../docs/Phase1-特性列表与开发计划.md) | 有 031 行及与后续复刻特性的依赖 |
+| [Phase 1 特性列表](../Phase1-特性列表与开发计划.md) | 有 031 行及与后续复刻特性的依赖 |
 | 两份调研文档 | 第 6.1 节列出的受影响结论都有“2.1.1 核对”标注与出处 |
 | [research.md](research.md) | C1–C8 兼容性表，每项有出处与处理方式 |
 

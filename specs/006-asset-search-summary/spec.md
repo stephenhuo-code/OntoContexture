@@ -16,7 +16,7 @@
   - [页面结构方案](prototype/page-structure.md)（区域划分、与 OM 的对应、页面状态、对 005 的改动范围、待决事项 D1–D11）
   - [OpenMetadata 搜索能力对齐调研](prototype/openmetadata-alignment.md)（OM 2.0.3，提交 `b76076bf` 的接口、索引与 Explore 交互源码出处）与 [搜索架构图](prototype/om-search-architecture.svg)
   - [HTML 原型](prototype/index.html)：只作交互参考；**验收以本规格文字为准**
-  - [Phase 1 计划 006 小节](../../docs/Phase1-特性列表与开发计划.md)（范围、开发态数据、边界、验收）
+  - [Phase 1 计划 006 小节](../Phase1-特性列表与开发计划.md)（范围、开发态数据、边界、验收）
   - [005 验收记录](../005-source-metadata-ingestion/acceptance.md) 第 147 行：「搜索与数据资产同页、与 OpenMetadata 一致」由 006 承接
   - [ADR-0008](../../docs/adr/0008-本体六要素的实现.md) 第 2.4 节：数据级别使用 OM 分类「数据级别」下的标签（一级 / 二级 / 三级）
 - **与 Phase 1 计划的差异（负责人 2026-11-09 决定）**：

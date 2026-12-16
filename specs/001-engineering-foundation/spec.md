@@ -20,7 +20,7 @@
 | 平台技术架构 | `docs/architecture/platform-architecture.md`、`docs/images/平台服务架构.svg` |
 | 架构决策 | `docs/adr/0001`–`0013`（0001–0013 均已接受） |
 | 仓库结构与代码架构 | `docs/adr/0009-仓库结构与代码架构.md` |
-| Phase 1 特性与排期 | `docs/Phase1-特性列表与开发计划.md` |
+| Phase 1 特性与排期 | `specs/Phase1-特性列表与开发计划.md`（后续：`specs/Phase2-…`、`specs/Phase3-…`） |
 
 001 剩下的工作是**把这些设计落成可运行的东西**，见下文。
 

@@ -110,7 +110,7 @@ Sep 27, 2026 · @coderyan
 | Agent | 代表人或自主执行任务的数字员工，有独立身份与授权范围 | Bot；AI 资产（AI 应用、MCP 服务等） | 授权按“人的权限 ∩ Agent 授权 ∩ 数据级别”求值 |
 | 租户 | 一个客户企业，数据互相隔离 | 域（Domain，仅作为实现手段） | 身份上对应 Keycloak 的组织；在 OM 中以每租户一个域实现隔离（ADR-0007） |
 | 三域 | 织境整合的三类数据：系统数据、工作数据、Agent 数据 | 无 | 与 OM 的“域”无关 |
-| 上下文包 | 一次调用返回给 Agent 的、经授权过滤的上下文，格式为 OKF 知识包 | 资产 AI 上下文、Persona 上下文 | Phase 1 直接由 OM 资产 AI 上下文与 MCP 交付（OKF v0.2，ADR-0012） |
+| 上下文包 | 一次调用返回给 Agent 的、经授权过滤的上下文，格式为 OKF 知识包 | 资产 AI 上下文、Persona 上下文 | 阶段一直接由 OM 资产 AI 上下文与 MCP 交付（OKF v0.2，ADR-0012） |
 | Skills | 数字员工可调用的技能，有存放、授权与版本 | 无 | 采用 agentskills.io 格式 |
 
 # 4. 关键竞争力和路标
@@ -151,7 +151,7 @@ Sep 27, 2026 · @coderyan
 
 - ## 关键竞争力特性&#32;
 
-**第一期 Top 10 特性（P1 质量追溯与 8D · P2 探索式报表）**：按“没有它场景跑不通”排序，前四条支撑 P1，五到十支撑 P2 和交付。
+**阶段一 Top 10 特性（P1 质量追溯与 8D · P2 探索式报表）**：按“没有它场景跑不通”排序，前四条支撑 P1，五到十支撑 P2 和交付。
 
 | # | 特性 | 服务场景 | 一句话说明 | 验收指标 |
 | --- | --- | --- | --- | --- |
@@ -163,7 +163,7 @@ Sep 27, 2026 · @coderyan
 | 6 | 受治理查询网关 | P2 | 按已审批口径从数仓直接出 ad hoc 结果，每次取数前求值策略并留存审计 | 需求到首次见数时间 |
 | 7 | 分类分级与角色权限 · Agent 身份 | P1 / P2 | 数据分级标签，Agent 独立身份，请求时按“人的角色 ∩ Agent 授权 ∩ 数据级别”求值（只读） | 越权取数为零 |
 | 8 | Context API（OKF 知识包）+ MCP 服务 | P1 / P2 | 一次调用返回经策略过滤的上下文包，MCP 渐进披露，供飞书 / 自研 Agent 平台调用 | 平台接入数、调用成功率 |
-| 9 | 本体建模管理器（含标准本体层 + 质量包） | P1 | 定义实体类型与关系、导入 ISA-95 / AAS / OPC UA 标准本体、把表字段 / 点位映射到实体属性、分支 / 提案 / 合并 / 版本（本体即代码）；第一期用它建质量包：批次 / 工序 / 设备 / 检验 / NCR / 8D（14–16 类） | 本体对象类型数、映射覆盖率 |
+| 9 | 本体建模管理器（含标准本体层 + 质量包） | P1 | 定义实体类型与关系、导入 ISA-95 / AAS / OPC UA 标准本体、把表字段 / 点位映射到实体属性、分支 / 提案 / 合并 / 版本（本体即代码）；阶段一用它建质量包：批次 / 工序 / 设备 / 检验 / NCR / 8D（14–16 类） | 本体对象类型数、映射覆盖率 |
 | 10 | Notebook 开发工作台 | P2 | 业务和 Agent 在 Notebook（SQL / Python）里经查询网关按已审批口径边问边看，确认有用后一键上线为定时任务 / 数据集，帆软报表只是其中一种输出；现有报表 SQL 反向解析为口径 | 探索到上线的周期、进入传统开发的需求占比 |
 
 纠正采集与归因（自演进的起点）不在 Top 10，但从 P1 上线第一天起就要存样本。
@@ -210,24 +210,24 @@ OKF 是 Google Cloud 2026-06-16 发布的厂商中立规范（当前 v0.2）：�
 
 技术架构以 OpenMetadata 2.0 为必选底座，其余模块按“有 Apache 2.0 的开源件就复用、许可有雷就自建”选型：底座复用 OM 的元数据 / 血缘 / 契约 / RDF 图谱 / MCP，指标语义用 MetricFlow，权限用 OpenFGA，OT 接入用 PLC4X + IoTDB，轨迹用 OpenTelemetry + Langfuse，属性图用 NebulaGraph；工业本体建模管理器、语义审批中心、Context API（OKF）、Agent 记忆和自演进 Skill 自建。两条许可红线：OM 的 AI SDK 和 openmetadata-ui 目录是 Collate Community License 1.0（源码可用、非开源，禁止用于与 Collate 竞争的在线服务），记忆与 Agent 侧不依赖它们；TDengine 是 AGPL-3.0，时序库优先 Apache IoTDB。
 
-### 功能模块 × 开源选型（一期微服务与二期演进）
+### 功能模块 × 开源选型（阶段一微服务与阶段二演进）
 
-| 能力域 | 功能模块 | 一期微服务 | 一期开源选型 / 实现 | 二期演进 | 许可 |
+| 能力域 | 功能模块 | 阶段一微服务 | 阶段一开源选型 / 实现 | 阶段二演进 | 许可 |
 | --- | --- | --- | --- | --- | --- |
 | 三域合一 | 系统数据连接器 | OM Ingestion | **OpenMetadata 2.0** 130+ 连接器，Airflow 3.3.2 调度，摄取 MES / QMS / ERP / 数仓表字段血缘，帆软 SQL 反向解析（[2.0 Release](https://docs.open-metadata.org/v2.0.x/releases/2.0-release)） | OM 2.1 移除内置 Airflow，调度提前解耦 | Apache 2.0 |
 | 三域合一 | 工作数据连接器 | 工作数据连接器（自建） | 封装飞书官方 **lark-cli**（11 个业务域 200+ 命令，应用 / 用户双身份），提取人、岗、任务、决策并回收人工纠正 | 增加 OA / 工单系统 | MIT |
-| 三域合一 | OT / PLM 连接器 | — | 一期设备、点位仅作为元数据实体入 OM | **Apache PLC4X** + Eclipse Milo 采集 OPC UA / Modbus / S7，**Apache IoTDB** 存时序（TDengine 为 AGPL-3.0，不选）；边缘采集接 HighByte / UMH | Apache 2.0 |
+| 三域合一 | OT / PLM 连接器 | — | 阶段一设备、点位仅作为元数据实体入 OM | **Apache PLC4X** + Eclipse Milo 采集 OPC UA / Modbus / S7，**Apache IoTDB** 存时序（TDengine 为 AGPL-3.0，不选）；边缘采集接 HighByte / UMH | Apache 2.0 |
 | 三域合一 | 统一知识图谱 | OpenMetadata Server + Jena Fuseki | OM 实体关系表（MySQL / PG）+ RDF 镜像（**Apache Jena Fuseki** 6.2，Beta，JSON-LD 映射 DCAT，SPARQL 端点；[RDF 文档](https://docs.open-metadata.org/v1.13.x/deployment/rdf-knowledge-graph)） | 增加 **NebulaGraph** 属性图承载决策轨迹、人-岗-设备-工单和多版本 BOM 遍历 | Apache 2.0 |
 | 三域合一 | 决策轨迹 · 轨迹回传 | 轨迹采集 + 轨迹存储 | **OpenTelemetry Collector** 收 OTLP，**Langfuse** 自托管（ClickHouse）存 tool call 级 trace 与人工标注（[self-hosting](https://langfuse.com/self-hosting)） | 归因结果写属性图，轨迹带写回结果 | OTel Apache 2.0；Langfuse 开源自托管，部分附加功能需许可 |
 | 可信语义 | 指标语义审批 | 指标语义 + 语义审批中心（自建） | **OM Metric** 实体（metricExpression / 粒度 / 单位 / 关联），审批流走 OM Governance Workflow / Intake Forms，自建队列、审核人路由和版本 | 增加 **MetricFlow**（OSI 对齐）做维度 / 度量模型和多方言 SQL 生成（[Apache 2.0](https://www.getdbt.com/blog/open-source-metricflow-governed-metrics)） | Apache 2.0 |
 | 可信语义 | 分级与角色权限 | 身份 · SSO | **Keycloak** OIDC 做人和 Agent 身份、角色组；权限判定用 OM Policy / Role（资源级 RBAC + 分级标签条件） | **OpenFGA** 策略服务（CNCF，ReBAC + 条件）请求时按“人 ∩ Agent ∩ 数据级别”求值（[Apache 2.0](https://startwithidentity.com/vendors/authorization/openfga/)） | Apache 2.0 |
 | 可信语义 | 受治理查询网关 | 受治理查询执行（自建） | 按已审批口径生成 SQL，执行前按 OM Policy 拦截，直连数仓，留存审计 | 执行引擎换 **Trino** 联邦（关系库 + 时序库 + API），拦截与审计不变 | Apache 2.0 |
-| 可信语义 | 写回动作策略 | — | 一期只读 | 动作类型纳入 OpenFGA 策略，事务写回需人审批 | — |
+| 可信语义 | 写回动作策略 | — | 阶段一只读 | 动作类型纳入 OpenFGA 策略，事务写回需人审批 | — |
 | 可信语义 | 记忆与轨迹审批 | Agent 记忆服务（自建薄层） | 存储用 OM 2.0 **Organizational Memory**（Apache 2.0，挂在资产 / 概念上并继承权限），自建审批状态 / 时效 / 来源字段；不用 Collate 许可的 AI SDK | 对话结论与自动装配候选语义走同一套审批 | Apache 2.0 |
-| 可信语义 | 本体提案审批 | 语义审批中心 | 同一套审批模型 | 分支 / 合并 / 跨厂（三期） | — |
-| 工业本体 | 标准本体层 · 质量包 | 本体建模管理器（自建） | OM JSON Schema 新增实体类型 + OWL Import 导入 ISA-95 / AAS / OPC UA 伴随规范；类型 / 关系 / 映射 / 分支 / 合并界面自建，一期产出质量包（14–16 类） | 供应链财务包、工程变更包、接口类型；行业包沉淀 | 自建（上游 PR + 本地扩展双轨） |
+| 可信语义 | 本体提案审批 | 语义审批中心 | 同一套审批模型 | 分支 / 合并 / 跨厂（阶段三） | — |
+| 工业本体 | 标准本体层 · 质量包 | 本体建模管理器（自建） | OM JSON Schema 新增实体类型 + OWL Import 导入 ISA-95 / AAS / OPC UA 伴随规范；类型 / 关系 / 映射 / 分支 / 合并界面自建，阶段一产出质量包（14–16 类） | 供应链财务包、工程变更包、接口类型；行业包沉淀 | 自建（上游 PR + 本地扩展双轨） |
 | 自演进 | 纠正采集与归因 · 自演进 Skill | 自演进 Skill 运行时（自建） | 读 Langfuse trace 和飞书纠正，归因生成提案进审批队列；**LangGraph** 编排 + MCP 官方 SDK，闭环和技能格式借鉴 **Hermes Agent**（[MIT](https://github.com/nousresearch/hermes-agent)，agentskills.io） | 工具与本体映射自演进（设备 tools 描述、点位→设备） | MIT / Apache 2.0 |
-| 自演进 | 工业决策模型 | 判断模型调用 | 托管 / 私有化大模型（通义 / DeepSeek / GLM）零样本回答四个封闭问题，判断 + 人审结果存样本 | 样本 5k–20k 后自训（Qwen3-Embedding / bge-m3 + 分类头），**vLLM / ONNX** 推理，每客户 adapter；三期本体映射小模型 | Apache 2.0 / MIT |
+| 自演进 | 工业决策模型 | 判断模型调用 | 托管 / 私有化大模型（通义 / DeepSeek / GLM）零样本回答四个封闭问题，判断 + 人审结果存样本 | 样本 5k–20k 后自训（Qwen3-Embedding / bge-m3 + 分类头），**vLLM / ONNX** 推理，每客户 adapter；阶段三本体映射小模型 | Apache 2.0 / MIT |
 | 交付 | MCP 服务 | MCP Server | **OM MCP Server**（2.0 默认开启），只加工业实体工具描述 | — | Apache 2.0 |
 | 交付 | Context API（OKF） | Context API（自建） | 一次调用返回经权限过滤的 OKF 知识包，`type` 词表与 `resource` URI 自定 | 改调 OpenFGA | 自建 |
 | 交付 | Skills 市场 | Skills 市场（自建） | agentskills.io 格式存放、授权、版本化 | — | 自建 |
