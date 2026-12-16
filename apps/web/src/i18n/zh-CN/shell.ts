@@ -40,7 +40,13 @@ export default {
       recentEmpty: "对话功能开放后在这里显示最近会话",
       page: "对话",
     },
-    inbox: { label: "个人空间", tasks: "待办" },
+    inbox: {
+      label: "个人空间",
+      tasks: "待办",
+      withCount: (n: number) => `个人空间，${n} 项未结待办`,
+      notOpen: (n: number) =>
+        `待办列表与审批处理正在建设中。${n ? `当前有 ${n} 项未结待办。` : "当前没有未结待办。"}`,
+    },
     allDomains: "全部领域",
     logout: "退出",
     pageNotOpen: (page: string) => `${page}尚未开放`,

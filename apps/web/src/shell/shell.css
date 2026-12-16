@@ -701,3 +701,41 @@
   background: #fff4e0;
   color: #6b4a10;
 }
+
+/* ---------- US4：个人空间 ---------- */
+.inbox-button {
+  position: relative;
+}
+.task-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #d9363e;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+.inbox-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--ctx-border);
+}
+.inbox-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid var(--ctx-primary);
+  background: transparent;
+  color: var(--ctx-ink);
+  font: inherit;
+  font-weight: 600;
+}

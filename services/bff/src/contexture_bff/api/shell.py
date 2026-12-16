@@ -289,3 +289,9 @@ async def put_navigation(
         raise
     _log(ctx, "shell.navigation.save", started, target=persona_id, outcome=outcome.status)
     return {"outcome": outcome.model_dump(exclude_none=True), "navigation": _public(navigation)}
+
+
+@router.get("/task-count")
+async def get_task_count(request: Request, ctx: WebContext) -> dict[str, int]:
+    """个人空间徽标（FR-050、FR-051）；领域按当前会话注入（FR-058 第 9 行）。"""
+    return {"open": await shell_service(request).open_task_count(ctx)}

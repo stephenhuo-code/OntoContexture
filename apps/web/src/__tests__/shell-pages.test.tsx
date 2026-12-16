@@ -26,7 +26,12 @@ it("首页保留四项指标、待办及最近资产，无虚构数量和业务�
   expect(
     screen.queryByRole("button", { name: "问 Agent" }),
   ).not.toBeInTheDocument();
-  expect(paths).toEqual(["/bff/v1/me", "/bff/v1/shell/session"]);
+  // 只有身份、外壳会话与未结任务数（FR-051）三个外壳请求，没有业务请求
+  expect(paths).toEqual([
+    "/bff/v1/me",
+    "/bff/v1/shell/session",
+    "/bff/v1/shell/task-count",
+  ]);
 });
 it.each([
   ["/agents", "对话"],
@@ -46,7 +51,12 @@ it.each([
   expect(
     screen.getByRole("heading", { name: "你好，真实工程师", level: 1 }),
   ).toBeVisible();
-  expect(paths).toEqual(["/bff/v1/me", "/bff/v1/shell/session"]);
+  // 只有身份、外壳会话与未结任务数（FR-051）三个外壳请求，没有业务请求
+  expect(paths).toEqual([
+    "/bff/v1/me",
+    "/bff/v1/shell/session",
+    "/bff/v1/shell/task-count",
+  ]);
 });
 it("长中文身份保留完整问候和可用账号操作", async () => {
   const name = "非常长的中文账号名称".repeat(30);

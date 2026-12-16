@@ -147,13 +147,13 @@ description: "042 AI 视图外壳与信息架构的任务清单"
 
 ### Tests for User Story 4（Red）⚠️
 
-- [ ] T045 [P] [US4] 在 `services/bff/tests/unit/test_shell_task_count.py` 写用例：`GET /bff/v1/shell/task-count` 调用 `GET /tasks/visible?statusGroup=open&limit=1` 并返回 `paging.total`；有当前领域时自动带 `domain`；OM 失败时返回 502（前端按 0 处理）
-- [ ] T046 [P] [US4] 在 `apps/web/src/__tests__/shell-inbox.test.tsx` 写测试：徽标 0 不显示、3 显示“3”、128 显示“99+”，无障碍名称含数量；有待办点击进入 `/inbox/tasks`，否则 `/inbox`；个人空间页面时按钮为选中态；同一领域 30 秒内不重复请求、不轮询、切换领域重新取数；读取失败不显示徽标与错误；`/inbox` 与 `/inbox/tasks` 同一页面，页头“个人空间”，只有“待办”标签且数量与徽标同源；内容区“待办尚未开放”并说明当前未结待办数；`?taskId=` 保留（FR-050–052）
+- [X] T045 [P] [US4] 在 `services/bff/tests/unit/test_shell_task_count.py` 写用例：`GET /bff/v1/shell/task-count` 调用 `GET /tasks/visible?statusGroup=open&limit=1` 并返回 `paging.total`；有当前领域时自动带 `domain`；OM 失败时返回 502（前端按 0 处理）
+- [X] T046 [P] [US4] 在 `apps/web/src/__tests__/shell-inbox.test.tsx` 写测试：徽标 0 不显示、3 显示“3”、128 显示“99+”，无障碍名称含数量；有待办点击进入 `/inbox/tasks`，否则 `/inbox`；个人空间页面时按钮为选中态；同一领域 30 秒内不重复请求、不轮询、切换领域重新取数；读取失败不显示徽标与错误；`/inbox` 与 `/inbox/tasks` 同一页面，页头“个人空间”，只有“待办”标签且数量与徽标同源；内容区“待办尚未开放”并说明当前未结待办数；`?taskId=` 保留（FR-050–052）
 
 ### Implementation for User Story 4
 
-- [ ] T047 [US4] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 与 `services/bff/src/contexture_bff/api/shell.py` 实现 `GET /bff/v1/shell/task-count`（T045 转绿）
-- [ ] T048 [US4] 新增 `apps/web/src/shell/inbox/useTaskCount.ts`（react-query，键含当前领域，`staleTime` 30 秒，不轮询，失败按 0，导出 `invalidateTaskCount()` 供 008 调用）与 `apps/web/src/shell/inbox/InboxPage.tsx`，在 `UserCard` 中接入个人空间按钮（T046 转绿）
+- [X] T047 [US4] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 与 `services/bff/src/contexture_bff/api/shell.py` 实现 `GET /bff/v1/shell/task-count`（T045 转绿）
+- [X] T048 [US4] 新增 `apps/web/src/shell/inbox/useTaskCount.ts`（react-query，键含当前领域，`staleTime` 30 秒，不轮询，失败按 0，导出 `invalidateTaskCount()` 供 008 调用）与 `apps/web/src/shell/inbox/InboxPage.tsx`，在 `UserCard` 中接入个人空间按钮（T046 转绿）。实施记录：`invalidateTaskCount(queryClient)` 接收 QueryClient；“切换领域重新取数”由查询键含领域保证（应用领域后整页重新加载），未单独写界面测试；004/006 中断言外壳请求列表的测试补入 `task-count`
 
 **Checkpoint**: 待办入口与徽标可用，008 可在 `/inbox/tasks` 内容区接入
 

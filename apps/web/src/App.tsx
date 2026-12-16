@@ -11,6 +11,7 @@ import { AssetsWorkspace } from "./features/assets/AssetsWorkspace";
 import { LegacySourcesRedirect } from "./features/assets/LegacySourcesRedirect";
 import { NotOpenPage } from "./pages/NotOpenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { InboxPage } from "./shell/inbox/InboxPage";
 import { lazy, Suspense } from "react";
 import { PageState } from "@contexture/ui";
 import { zh } from "./i18n/zh-CN";
@@ -50,16 +51,7 @@ export function App() {
         <Route path="/governance/*" element={<NotOpenPage />} />
         <Route path="/context-center/*" element={<NotOpenPage />} />
         {["/inbox", "/inbox/tasks"].map((path) => (
-          <Route
-            key={path}
-            path={path}
-            element={
-              <NotOpenPage
-                title={zh.shell.inbox.label}
-                state={zh.shell.inbox.tasks}
-              />
-            }
-          />
+          <Route key={path} path={path} element={<InboxPage />} />
         ))}
         <Route
           path="/approvals"

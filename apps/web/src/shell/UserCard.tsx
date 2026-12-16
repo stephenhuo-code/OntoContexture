@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { zh } from "../i18n/zh-CN";
 import { DomainPicker } from "./DomainPicker";
+import { badgeText } from "./inbox/badge";
+import { useTaskCount } from "./inbox/useTaskCount";
 import { PersonaNavEditor } from "./PersonaNavEditor";
 import { NavIcon } from "./icons";
 import { useShellSession } from "./ShellSessionProvider";
@@ -14,6 +16,7 @@ export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
   const user = session.user;
   const name = user.display_name || user.user_id;
   const domain = session.currentDomain?.name ?? zh.shell.allDomains;
+  const tasks = useTaskCount();
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -48,12 +51,23 @@ export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
   }, [open, submenu]);
   const personal = (
     <Link
-      to="/inbox"
+      to={tasks > 0 ? "/inbox/tasks" : "/inbox"}
       className="shell-item inbox-button"
-      aria-label={zh.shell.inbox.label}
+      aria-label={
+        tasks > 0 ? zh.shell.inbox.withCount(tasks) : zh.shell.inbox.label
+      }
       aria-current={inbox ? "page" : undefined}
     >
       <NavIcon name="inbox" strokeWidth={1.5} />
+      {tasks > 0 && (
+        <span
+          className="task-badge"
+          data-testid="task-badge"
+          aria-hidden="true"
+        >
+          {badgeText(tasks)}
+        </span>
+      )}
     </Link>
   );
   return (

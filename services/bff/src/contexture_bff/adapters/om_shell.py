@@ -400,3 +400,10 @@ class ShellService:
         else:  # 待审批或异步：未生效，返回当前生效的导航
             navigation = await self.read_navigation(ctx, persona_ref(entity))
         return outcome, navigation
+
+    async def open_task_count(self, ctx: RequestContext) -> int:
+        """FR-051：本人身份、当前领域内可见的未结任务总数（只取 1 行，读 paging.total）。"""
+        page = await self.om.request(
+            ctx, "GET", "/tasks/visible", params={"statusGroup": "open", "limit": 1}
+        )
+        return int(((page or {}).get("paging") or {}).get("total", 0))

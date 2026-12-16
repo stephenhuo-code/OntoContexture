@@ -32,14 +32,17 @@ function open(path = "/home") {
   );
 }
 afterEach(() => vi.unstubAllGlobals());
-/** 042：外壳会话初始化由此应答，不计入各用例自己的请求桩 */
+/** 042：外壳会话初始化与未结任务数由此应答，不计入各用例自己的请求桩 */
 function stubFetch(fn: (...args: never[]) => unknown) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request | string, ...rest: never[]) => {
       const url = typeof input === "string" ? input : input.url;
-      if (new URL(url, "http://localhost").pathname === "/bff/v1/shell/session")
+      const path = new URL(url, "http://localhost").pathname;
+      if (path === "/bff/v1/shell/session")
         return Promise.resolve(response(200, shellSession()));
+      if (path === "/bff/v1/shell/task-count")
+        return Promise.resolve(response(200, { open: 0 }));
       return (fn as (...a: unknown[]) => unknown)(input, ...rest);
     }),
   );
