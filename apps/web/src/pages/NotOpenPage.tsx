@@ -1,6 +1,7 @@
 import { PageState } from "@contexture/ui";
 import { useLocation, useNavigate } from "react-router";
 import { zh } from "../i18n/zh-CN";
+import { useSubPage } from "../shell/integrations";
 import { matchRoute } from "../shell/modules";
 import { PageHead } from "../shell/ShellLayout";
 import { NotFoundPage } from "./NotFoundPage";
@@ -23,6 +24,9 @@ export function NotOpenPage({
   const navigate = useNavigate();
   const match = matchRoute(pathname);
   const page = title ?? match.sub?.label;
+  // 接入特性开放了该二级项：同一路径显示真实页面（FR-020）
+  const integrated = useSubPage(match.module?.id, match.sub?.id);
+  if (!title && integrated) return <>{integrated.element}</>;
   if (!page) return <NotFoundPage />;
   return (
     <>

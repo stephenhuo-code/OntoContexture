@@ -102,8 +102,11 @@ function failureText(error: unknown) {
 }
 
 function outcomeText(outcome: WriteOutcome, current: boolean) {
-  if (outcome.status === "pending_approval") return zh.shell.outcome.pending;
-  if (outcome.status === "in_progress") return zh.shell.outcome.inProgress;
+  const o = zh.shell.outcome;
+  if (outcome.status === "pending_approval")
+    return `${o.pendingTitle}。${o.pendingBody}`;
+  if (outcome.status === "in_progress")
+    return `${o.progressTitle}。${o.progressBody}`;
   return current ? t.savedCurrent : t.savedOther;
 }
 

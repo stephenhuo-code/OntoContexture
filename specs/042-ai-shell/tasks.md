@@ -167,14 +167,14 @@ description: "042 AI 视图外壳与信息架构的任务清单"
 
 ### Tests for User Story 5（Red）⚠️
 
-- [ ] T049 [P] [US5] 在 `apps/web/src/__tests__/shell-modules.test.tsx` 写测试：治理二级面板依次为术语库、本体浏览器、分类、指标、工作流，无动态区块（FR-017）；上下文中心依次为概览、AI Context、文章、文件、记忆、归档，下方“快捷操作”（上传文件、新建文章、添加快速链接，标“未开放”，点击提示尚未开放）、“最近查看”“收藏”标题与“尚未开放”说明（FR-018、FR-024）；未接入时不显示快速链接组、不发计数请求（FR-019、FR-025）；二级图标条只显示有图标的静态项、展开入口与当前项指示（FR-015）；未开放项名称后标“未开放”、次要色、可点击进入未开放页（FR-021）；在测试配置中把一个二级项声明为已开放、接入计数与两组快速链接后：同一路径显示真实页面、计数失败不显示徽标、每组默认最多 4 项且“查看更多 / 收起”互不影响、撤回后恢复未开放且无遗留请求（FR-020、FR-025，框架联动验收表 US5 行）
-- [ ] T050 [P] [US5] 在 `apps/web/src/__tests__/shell-feedback.test.tsx` 写测试：`WriteOutcomeNotice` 对 `pending_approval` 显示“修改已提交，等待审批”、说明审批通过后生效且当前显示审批前内容、提供“查看待办”，不显示“已保存”；`in_progress` 显示“正在后台处理”；`ErrorNotice` 对 403 显示“没有执行此操作的权限”及后端错误，对读取失败显示“暂时无法读取数据”、错误码与重试；任何分支不渲染示例数据（FR-061）
+- [X] T049 [P] [US5] 在 `apps/web/src/__tests__/shell-modules.test.tsx` 写测试：治理二级面板依次为术语库、本体浏览器、分类、指标、工作流，无动态区块（FR-017）；上下文中心依次为概览、AI Context、文章、文件、记忆、归档，下方“快捷操作”（上传文件、新建文章、添加快速链接，标“未开放”，点击提示尚未开放）、“最近查看”“收藏”标题与“尚未开放”说明（FR-018、FR-024）；未接入时不显示快速链接组、不发计数请求（FR-019、FR-025）；二级图标条只显示有图标的静态项、展开入口与当前项指示（FR-015）；未开放项名称后标“未开放”、次要色、可点击进入未开放页（FR-021）；在测试配置中把一个二级项声明为已开放、接入计数与两组快速链接后：同一路径显示真实页面、计数失败不显示徽标、每组默认最多 4 项且“查看更多 / 收起”互不影响、撤回后恢复未开放且无遗留请求（FR-020、FR-025，框架联动验收表 US5 行）
+- [X] T050 [P] [US5] 在 `apps/web/src/__tests__/shell-feedback.test.tsx` 写测试：`WriteOutcomeNotice` 对 `pending_approval` 显示“修改已提交，等待审批”、说明审批通过后生效且当前显示审批前内容、提供“查看待办”，不显示“已保存”；`in_progress` 显示“正在后台处理”；`ErrorNotice` 对 403 显示“没有执行此操作的权限”及后端错误，对读取失败显示“暂时无法读取数据”、错误码与重试；任何分支不渲染示例数据（FR-061）
 
 ### Implementation for User Story 5
 
-- [ ] T051 [US5] 在 `apps/web/src/shell/modules.ts` 与 `apps/web/src/shell/SubPanel.tsx` 实现上下文中心区块位置（快捷操作、最近查看、收藏、按标签分组的快速链接）与模块接入点（`subItems` 的 `availability`、`countKey`、`requiredPermission` 声明，`blocks` 由模块提供），未接入不取数（T049 转绿）
-- [ ] T052 [US5] 新增 `apps/web/src/shell/feedback/{WriteOutcomeNotice,ErrorNotice}.tsx` 并从 `apps/web/src/shell/index.ts` 导出供各特性复用（T050 转绿）
-- [ ] T053 [US5] 在 `services/bff/tests/contract/test_shell_contract.py` 补充 `WriteOutcome` 三态的 schema 用例，并在 `contracts/openapi/bff.yaml` 的 `WriteOutcome` 描述中引用 `specs/042-ai-shell/contracts/om-client-rules.md` 第 4 节
+- [X] T051 [US5] 在 `apps/web/src/shell/modules.ts` 与 `apps/web/src/shell/SubPanel.tsx` 实现上下文中心区块位置（快捷操作、最近查看、收藏、按标签分组的快速链接）与模块接入点（`subItems` 的 `availability`、`countKey`、`requiredPermission` 声明，`blocks` 由模块提供），未接入不取数（T049 转绿）。实施记录：接入点为 `shell/integrations.ts` 的 `registerSubPage(模块, 二级项, {element, count})` 与 `registerModuleBlocks(模块, {quickActions, recent, favorites, linkGroups})`，返回撤回函数；开放状态由是否注册决定，`NotOpenPage` 对已注册项渲染真实页面；区块渲染在 `SubBlocks.tsx`
+- [X] T052 [US5] 新增 `apps/web/src/shell/feedback/{WriteOutcomeNotice,ErrorNotice}.tsx` 并从 `apps/web/src/shell/index.ts` 导出供各特性复用（T050 转绿）
+- [X] T053 [US5] 在 `services/bff/tests/contract/test_shell_contract.py` 补充 `WriteOutcome` 三态的 schema 用例，并在 `contracts/openapi/bff.yaml` 的 `WriteOutcome` 描述中引用 `specs/042-ai-shell/contracts/om-client-rules.md` 第 4 节
 
 **Checkpoint**: 全部用户故事可独立运行；后续特性可按 modules.ts 与 WriteOutcome 接入
 

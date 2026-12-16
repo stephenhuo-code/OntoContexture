@@ -3,7 +3,8 @@ import { Tooltip } from "@contexture/ui";
 import { Link } from "react-router";
 import { zh } from "../i18n/zh-CN";
 import { NavIcon } from "./icons";
-import { itemClass, type SubProps } from "./SubPanel";
+import type { ShellModule, SubItem } from "./modules";
+import { itemClass, useAvailability, type SubProps } from "./SubPanel";
 
 /** 二级图标条：只显示有图标的静态项、展开入口与当前项指示（FR-015 表后说明） */
 export function SubRail({
@@ -30,26 +31,39 @@ export function SubRail({
       <ul className="shell-list shell-scroll">
         {module.subItems?.map((item) => (
           <li key={item.id}>
-            <Tooltip
-              content={
-                item.availability === "open"
-                  ? item.label
-                  : zh.shell.notOpenHint(item.label)
-              }
-            >
-              <Link
-                to={item.path}
-                className={itemClass(item)}
-                data-sub={item.id}
-                aria-label={item.label}
-                aria-current={item.id === current?.id ? "page" : undefined}
-              >
-                <NavIcon name={item.icon} strokeWidth={1.5} />
-              </Link>
-            </Tooltip>
+            <RailLink
+              module={module}
+              item={item}
+              current={item.id === current?.id}
+            />
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+function RailLink({
+  module,
+  item,
+  current,
+}: {
+  module: ShellModule;
+  item: SubItem;
+  current: boolean;
+}) {
+  const open = useAvailability(module, item) === "open";
+  return (
+    <Tooltip content={open ? item.label : zh.shell.notOpenHint(item.label)}>
+      <Link
+        to={item.path}
+        className={itemClass(open)}
+        data-sub={item.id}
+        aria-label={item.label}
+        aria-current={current ? "page" : undefined}
+      >
+        <NavIcon name={item.icon} strokeWidth={1.5} />
+      </Link>
+    </Tooltip>
   );
 }

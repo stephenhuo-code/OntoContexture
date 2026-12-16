@@ -739,3 +739,70 @@
   font: inherit;
   font-weight: 600;
 }
+
+/* ---------- US5：区块、计数与公共反馈 ---------- */
+.sub-panel .shell-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sub-blocks {
+  margin-top: 8px;
+}
+.sub-block {
+  margin-top: 12px;
+}
+.sub-sec {
+  margin: 0 0 4px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--shell-text-secondary, #adbace);
+}
+.sub-note {
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--shell-text-secondary, #adbace);
+}
+.sub-actions {
+  display: grid;
+  gap: 2px;
+}
+.sub-actions .shell-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sub-toggle {
+  margin: 2px 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #c9d3e3;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sub-count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #ffffff1f;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.shell-notice.is-info {
+  background: #e8efff;
+  color: #1f3a77;
+}
+.shell-notice-link {
+  color: inherit;
+  font-weight: 600;
+}

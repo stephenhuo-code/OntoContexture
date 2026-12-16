@@ -2049,6 +2049,7 @@ components:
         各特性写接口复用的写结果表达（FR-060，research R9）。
         completed：已生效；pending_approval：OM 202 + X-OpenMetadata-Pending-Change（changeRequestId），未生效；
         in_progress：异步作业（jobId），部分被审批门拦截时附 pendingChangeCount（X-OpenMetadata-Pending-Change-Count）。
+        识别规则见 specs/042-ai-shell/contracts/om-client-rules.md 第 4 节；界面反馈用 apps/web/src/shell 导出的 WriteOutcomeNotice。
       required: [status]
       properties:
         status:
