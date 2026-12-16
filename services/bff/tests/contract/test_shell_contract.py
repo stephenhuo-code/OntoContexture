@@ -5,7 +5,7 @@ from typing import Any
 
 import jsonschema
 import pytest
-from contract_helpers import ERROR, check
+from contract_helpers import ERROR, SPEC, check
 from fastapi.testclient import TestClient
 from om_fake import FakeOM
 from shell_helpers import make_shell
@@ -258,3 +258,9 @@ def test_personas_shape_and_admin_only() -> None:
     assert len(resp.json()["personas"]) == 3
     user, _ = make_shell(om)
     error(user.get("/bff/v1/shell/personas"), 403, "shell.admin_required")
+
+
+def test_write_outcome_cites_om_client_rules() -> None:
+    """T053：WriteOutcome 描述引用 OM 写响应信号的识别规则，供各特性复用时查阅。"""
+    description = SPEC["components"]["schemas"]["WriteOutcome"]["description"]
+    assert "specs/042-ai-shell/contracts/om-client-rules.md 第 4 节" in description
