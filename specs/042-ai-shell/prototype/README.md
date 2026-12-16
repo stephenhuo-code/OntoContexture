@@ -1,6 +1,6 @@
 # 042 AI 视图外壳 · 信息架构原型
 
-确认基线为 `ed723a7`。本次修订同步 [规格](../spec.md) 与 [复核依据](../om-parity.md#revision)，未将修订版登记为已确认。
+负责人 2026-12-16 先确认 `ed723a7`，随后确认修订版 `dd839fa`（记录见 [om-parity](../om-parity.md) 开头）。修订内容同步 [规格](../spec.md) 与 [复核依据](../om-parity.md#revision)。
 范围取舍与证据见 [`../om-parity.md`](../om-parity.md)。验收以 `spec.md` 文字为准；原型代码与示例数据（Persona、领域、计数、表名）不进入生产实现与测试断言。
 
 打开方式：用浏览器直接打开 `specs/042-ai-shell/prototype/index.html`，无需网络。

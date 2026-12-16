@@ -10,6 +10,8 @@
 | 确认日期 | 2026-12-16 |
 | 确认的原型提交号 | `ed723a7` |
 | 确认时附带的范围决定 | D10 丁（首次进入要求选择，选定后写为本人 `defaultPersona`，之后切换同样写入，可点“稍后”）；只持有一个 Persona 的用户直接使用该 Persona。D11 沿用现状深色 `#18243b`。D1–D7 按第 4 节建议：D1 甲、D2 跟随 D1、D3 甲、D4 甲、D5 甲、D6 甲、D7 乙（“D1–D7 按建议”为主协调会话的理解，已告知负责人，如有异议另行通知）。D8 由 032、033 实施。D9 由 044 的角色方案决定。原型中 D10 的候选切换项保留作评审辅助 |
+| 修订版确认 | 产品负责人 2026-12-16 在 042 特性会话中当面确认修订版原型 `dd839fa`（折叠临时状态、窄屏、“更多”可排序、快速链接分组等，见 §1.1），此后以 `dd839fa` 为确认基线 |
+| 随修订确认的决定 | 系统默认 Persona 视为未选择；离组后残留的默认 Persona 选 **P2**：织境不清理 OM 中的残留值，只按直接分配 ∪ 团队继承判定持有，残留值视为未选择（FR-030、FR-036） |
 
 > 按 [Phase 2 计划 §5.1](../Phase2-特性列表与开发计划.md)，没有上表记录时不执行 `$speckit-specify`。开发会话不代为确认。
 
@@ -37,7 +39,7 @@
 | FR-003、007、015 / SC-011 | `useSidebarState.ts:20-150`、`useSidebarState.test.ts:39-85,224-269`、`Sidebar.transitions.test.tsx:115-255` 区分临时开关与紧凑偏好。042 不增加偏好页。宽度沿用确认原型，滚动参照 `sidebar.less` 的分区，窄屏双图标条是织境适配，分界取 `apps/web/src/features/assets/assets.css:305`。 |
 | FR-011、020 | `interface/app-module.interface.ts`、`navConfig.ts`、`Sidebar.tsx:50-64,136-176`。OM 共享页沿用活动模块，织境现有资产详情固定归探索，二级路径以确认原型的 `subItemHtml` 为准。 |
 | FR-025 | `ContextCenterSubNavSections.tsx:40,116-142,204-228,315-329` 按标签分组，空组不显示，各区块默认最多四项。042 留位置，041 提供内容。 |
-| FR-030–036、056–057 | OM `docs/decisions/2026-11-03-only-admins-assign-personas.md`、`UserRepository.java:830-859`、`SubjectContext.java:63-92`。OM 把本人默认值算作持有（`SubjectContext.java:77-82`），离组时不清理（`TeamRepository.java:1854-1880`），写入只校验存在（`UserRepository.java:340-346`）；织境只取直接分配 ∪ 团队继承判定持有（044 核对，主协调会话 2026-12-16 转达）。原无本人默认值时写入系统默认不会保存（`UserRepository.java:2238-2264`）；回落只发生在读取单个用户时，批量列出不回落（`:553-554`、`:1413-1441`）。残留默认值由 044 登录清理（P1）或只视为未选择（P2）待负责人决定。与 044 联调时分别记录直接分配、继承和默认值，核对清理策略。OM 回落的默认值不能当作本人主动选择的证据。负责人 2026-12-16 决定：返回值等于系统默认 Persona 时视为未选择，按 D10 丁处理（`UserRepository.java:838-848` 的回落不区分来源）。 |
+| FR-030–036、056–057 | OM `docs/decisions/2026-11-03-only-admins-assign-personas.md`、`UserRepository.java:830-859`、`SubjectContext.java:63-92`。OM 把本人默认值算作持有（`SubjectContext.java:77-82`），离组时不清理（`TeamRepository.java:1854-1880`），写入只校验存在（`UserRepository.java:340-346`）；织境只取直接分配 ∪ 团队继承判定持有（044 核对，主协调会话 2026-12-16 转达）。原无本人默认值时写入系统默认不会保存（`UserRepository.java:2238-2264`）；回落只发生在读取单个用户时，批量列出不回落（`:553-554`、`:1413-1441`）。残留默认值：负责人 2026-12-16 选 P2，只视为未选择，不由 044 登录清理。与 044 联调时分别记录直接分配、继承和默认值，核对清理策略。OM 回落的默认值不能当作本人主动选择的证据。负责人 2026-12-16 决定：返回值等于系统默认 Persona 时视为未选择，按 D10 丁处理（`UserRepository.java:838-848` 的回落不区分来源）。 |
 | FR-042–044 / SC-012 | `sidebarCustomization.ts:19-26,106-158`、`MoreNavPopover.tsx:46-66,100-132`、`MainPanel.tsx:79-84`、`Rail.tsx:182-183`。“更多”按存储顺序呈现，无可见子项时不渲染。 |
 | FR-037、051、058 / SC-006 | `hoc/withDomainFilter.tsx:30-55,87-133,158-290`、`components/common/DomainSelect/DomainSelect.tsx:122-135`、`rest/domainAPI.ts:171-192`。领域选择器搜索跳过过滤。OM 对特定资产任务和活动移除过滤，织境按既有范围同时豁免单实体详情。待办范围按 `TaskResource.java` 的 visible 列表与当前领域联调。 |
 
