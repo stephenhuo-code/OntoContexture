@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Annotated, cast
 
 from fastapi import Depends, Request
 
+from contexture_bff.adapters.om_client import OmScope, current_om_scope
+from contexture_bff.adapters.sessions import SessionRecord
 from contexture_core.auth import RequestContext, bearer_token
 from contexture_core.errors import ContextureError, InvalidToken
 
@@ -33,6 +35,7 @@ async def session_or_bearer(request: Request) -> str | None:
     record = await store.get_session(session_id)
     if record is None:
         return None
+    _remember(request, session_id, record)
     if record.access_expires_at - REFRESH_MARGIN <= datetime.now(UTC):
         try:
             tokens = await services(request).oidc.refresh(record.refresh_token)
@@ -53,7 +56,40 @@ async def session_or_bearer(request: Request) -> str | None:
             access_expires_at=datetime.now(UTC) + timedelta(seconds=tokens.expires_in),
         )
         await store.update_session(session_id, record)
+        _remember(request, session_id, record)
     return record.access_token
+
+
+def _remember(request: Request, session_id: str, record: SessionRecord) -> None:
+    request.state.session_id = session_id
+    request.state.session = record
+
+
+async def session_row(request: Request) -> tuple[str, SessionRecord] | None:
+    """当前请求的会话行（042）：复用 session_or_bearer 已取得的记录；只有 Bearer 时为 None。"""
+    record = getattr(request.state, "session", None)
+    if record is not None:
+        return request.state.session_id, record
+    session_id = request.cookies.get(settings(request).session_cookie)
+    if not session_id:
+        return None
+    record = await services(request).sessions.get_session(session_id)
+    if record is None:
+        return None
+    _remember(request, session_id, record)
+    return session_id, record
+
+
+async def shell_scope(request: Request) -> OmScope | None:
+    """以会话行的当前 Persona 与当前领域设置本请求调用 OM 的作用域（om-client-rules 第 1 节）。
+
+    异步依赖与路由在同一任务中执行，ContextVar 对本请求的路由与适配器可见；
+    每个请求是独立任务，互不串扰。
+    """
+    row = await session_row(request)
+    scope = OmScope(persona_id=row[1].persona_id, domain_fqn=row[1].domain_fqn) if row else None
+    current_om_scope.set(scope)
+    return scope
 
 
 async def current_context(request: Request) -> RequestContext:
@@ -64,6 +100,7 @@ async def current_context(request: Request) -> RequestContext:
 
 async def require_web_context(
     ctx: Annotated[RequestContext, Depends(current_context)],
+    _scope: Annotated[OmScope | None, Depends(shell_scope)],
 ) -> RequestContext:
     if not {"admin", "ai-engineer"}.intersection(ctx.roles):
         raise ContextureError("auth.web_access_denied", "当前账号无权访问织境", status_code=403)

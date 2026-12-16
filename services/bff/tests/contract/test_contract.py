@@ -14,6 +14,7 @@ from bff_fakes import FakeObjectData, FakeObjectTypes, FakeOidc, FakeSessions
 from hypothesis import HealthCheck, settings
 from om_fake import FakeOM
 from schemathesis.specs.openapi.checks import positive_data_acceptance
+from shell_helpers import shell_service
 from sources_helpers import service as sources_service
 from support.jwt import ISSUER, JWKS_URL, LocalIssuer
 
@@ -59,6 +60,8 @@ app = create_app(
         # 006：搜索与摘要同样经内存 OM 夹具运行真实翻译与投影代码
         assets=search_service(_om),
         asset_reader=reader(_om),
+        # 042：外壳接口经内存 OM 夹具运行真实判定与投影代码
+        shell=shell_service(_om),
     ),
 )
 

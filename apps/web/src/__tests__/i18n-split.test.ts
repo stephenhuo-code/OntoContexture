@@ -6,7 +6,7 @@ import snapshot from "./fixtures/zh-CN.snapshot.json";
 import { flatten } from "./i18n-flatten";
 
 const modules = import.meta.glob<{ default: Record<string, unknown> }>(
-  "../i18n/zh-CN/*.ts",
+  "/src/i18n/zh-CN/*.ts",
   { eager: true },
 );
 

@@ -19,6 +19,12 @@ export function toApiError(error: unknown, status: number): ApiError {
         "trace_id" in error && typeof error.trace_id === "string"
           ? error.trace_id
           : "",
+      // 042：保留结构化详情（如 shell.persona_not_held 的最新可选列表）
+      ...("details" in error &&
+      error.details !== null &&
+      typeof error.details === "object"
+        ? { details: error.details as Record<string, unknown> }
+        : {}),
     };
   }
   return { code: `http.${status}`, message: zh.httpFailure, trace_id: "" };
