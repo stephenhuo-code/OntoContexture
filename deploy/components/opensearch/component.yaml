@@ -1,4 +1,4 @@
-# 版本按 OpenMetadata 2.0.3 上游开发环境（docker/development/docker-compose-postgres.yml）锁定
+# 版本按 OpenMetadata 2.1.1 上游开发环境（docker/development/docker-compose-postgres.yml，与 2.0.3 相同）锁定
 name: opensearch
 version: 3.4.0
 image:

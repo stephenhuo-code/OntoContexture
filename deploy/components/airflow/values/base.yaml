@@ -9,11 +9,11 @@ executor: KubernetesExecutor
 images:
   airflow:
     repository: contexture/openmetadata-ingestion-airflow
-    tag: 2.0.3-ctx.1
+    tag: 2.1.1-ctx.1
     pullPolicy: IfNotPresent
   pod_template:
     repository: contexture/openmetadata-ingestion-airflow
-    tag: 2.0.3-ctx.1
+    tag: 2.1.1-ctx.1
     pullPolicy: IfNotPresent
 
 # managed-apis 把 DAG 写入 dags 目录、把生成配置写入 DAG_GENERATED_CONFIGS（operations/deploy.py），
@@ -60,12 +60,14 @@ apiSecretKeySecretName: airflow-secrets
 jwtSecretName: airflow-secrets
 
 # 只保留 OM 使用的 openmetadata 账号（Admin 角色），密码取自 om-secrets；删除 Chart 默认的 admin/admin
+# 031 T036：不用 Helm 钩子时本任务与迁移任务并行，空库上须先等迁移完成；建用户失败须让任务失败，不得被吞掉
 createUserJob:
   useHelmHooks: false
   applyCustomEnv: true
   command: [bash, -c]
   args:
     - >-
+      set -e; airflow db check-migrations --migration-wait-timeout 600;
       airflow users create -r Admin -u openmetadata -e openmetadata@contexture.local -f OpenMetadata -l Service
       -p "$OM_AIRFLOW_PASSWORD" || airflow users reset-password -u openmetadata -p "$OM_AIRFLOW_PASSWORD";
       airflow users delete -u admin || true
@@ -73,8 +75,8 @@ migrateDatabaseJob:
   useHelmHooks: false
   applyCustomEnv: false
 
-# managed-apis 在 Airflow 3 下不校验凭证（上游 security_compat.py 为放行装饰器；2026-11-07 实测不带凭证可调用），
-# 以网络策略限制 api-server 的访问方：只允许 Airflow 自身组件（含任务 Pod，经执行接口回报）与 OpenMetadata（research R3）
+# managed-apis 在 Airflow 3 下不校验凭证（上游 security_compat.py 为放行装饰器；2026-11-07 实测不带凭证可调用；
+# 031：2.1.1 起 health-auth 等接口要求认证，OM 以 Basic 认证调用），仍以网络策略限制 api-server 的访问方：只允许 Airflow 自身组件（含任务 Pod，经执行接口回报）与 OpenMetadata（research R3）
 networkPolicies:
   enabled: true
 
@@ -94,9 +96,11 @@ apiServer:
             matchLabels: { tier: airflow, release: airflow }
         - podSelector:
             matchLabels: { app.kubernetes.io/name: openmetadata }
+  # 031：2.1.1 的 managed-apis 部署采集任务时在 api-server 进程内解析 DAG（deploy.py refresh_session_dag → DagBag.process_file，
+  # 载入采集框架），云端实测空闲约 530 MiB，部署一次即超过 1Gi 被 OOMKilled；放宽到 2Gi 后连续部署峰值约 2 GiB（含页缓存），取 3Gi
   resources:
-    requests: { cpu: 100m, memory: 512Mi }
-    limits: { memory: 1Gi }
+    requests: { cpu: 100m, memory: 1Gi }
+    limits: { memory: 3Gi }
 scheduler:
   resources:
     requests: { cpu: 100m, memory: 384Mi }

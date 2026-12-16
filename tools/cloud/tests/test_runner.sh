@@ -13,3 +13,8 @@ test_kcov_executes_the_script_directly() {
 test_kcov_mode_lowers_huge_fd_limit() {
   assert_contains "$(cat "$REPO_ROOT/tools/cloud/tests/run.sh")" "ulimit -n 1024"
 }
+
+# 031：本地部署脚本 tools/up.sh 也在门禁统计范围内（tools/ 前缀），kcov 须一并插桩，否则门禁报“缺少源码覆盖率报告：tools/up.sh”
+test_kcov_includes_local_up_script() {
+  assert_contains "$(cat "$REPO_ROOT/tools/cloud/tests/run.sh")" '--include-path="$ROOT/tools/cloud,$ROOT/tools/up.sh"'
+}

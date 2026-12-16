@@ -13,10 +13,12 @@ config:
     plugins.security.disabled: true
     node.store.allow_mmap: false
 protocol: http
-opensearchJavaOpts: "-Xms512m -Xmx512m"
+# 031：按 OM 2.1.1 上游 compose（docker/docker-compose-quickstart/docker-compose.yml 等为 -Xms1024m -Xmx1024m）设 1g；
+# 512m 时 2.1.1 的搜索聚合与日志索引（ctx-logs）争用堆，触发断路器返回 429 / 500（T045 云端实测）。lite 仍按 lite.yaml
+opensearchJavaOpts: "-Xms1g -Xmx1g"
 resources:
-  requests: { cpu: 200m, memory: 1Gi }
-  limits: { memory: 1536Mi }
+  requests: { cpu: 200m, memory: 1536Mi }
+  limits: { memory: 2Gi }
 persistence:
   size: 5Gi
   # 初始化容器的镜像锁定版本（上游默认 busybox:latest）

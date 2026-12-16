@@ -19,6 +19,8 @@ from contexture_bff.adapters.om_client import MASK, OmClient
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
+# OM 2.1.1 ConnectionSecretsGuard.SECRETS_REQUIRED 原文（031 C2）
+OM_SECRETS_REQUIRED = "The connection now points somewhere else, so enter its secrets again."
 RESERVED_NAMES = ("test-connection",)  # 与 /bff/v1/sources/test-connection 冲突
 SERVICE_TYPES = ("Mysql", "Postgres", "Oracle", "Mssql", "Doris")
 KINDS = ("metadata", "lineage")
@@ -170,7 +172,8 @@ def redact(text: str) -> str:
 
 def _step_message(step: dict[str, Any]) -> str | None:
     """测试连接步骤说明：OM 的 message 优先；为空时用 diagnosis（标题：处理建议），
-    再用 errorLog 首行。OM 2.0.3 实测可选步骤失败时 message 为 null（2026-11-08）。均脱敏。"""
+    再用 errorLog 首行。OM 2.0.3 实测可选步骤失败时 message 为 null（2026-11-08；
+    2.1.1 是否仍为 null 未单独复测，回退对两种情况都适用）。均脱敏。"""
     if step.get("message"):
         return redact(str(step["message"]))
     diagnosis = step.get("diagnosis") or {}
@@ -342,6 +345,20 @@ class SourcesService:
 
     # ---------- 保存（FR-002 / FR-004） ----------
 
+    @staticmethod
+    def _secret_required(exc: ContextureError) -> ContextureError:
+        """OM 2.1 的 ConnectionSecretsGuard：非管理员把已保存的密码带到新的连接目标时返回 400，
+        原文见 SECRETS_REQUIRED（031 C2，FR-018）。只映射这一种 400，不透传 OM 原文。"""
+        if (
+            exc.code == "upstream.rejected"
+            and exc.status_code == 400
+            and (OM_SECRETS_REQUIRED in exc.message)
+        ):
+            return ContextureError(
+                "source.secret_required", "连接信息已变化，请重新输入密码", status_code=400
+            )
+        return exc
+
     def _validate(self, req: dict[str, Any]) -> None:
         if req["name"] in RESERVED_NAMES:
             raise _invalid(f"{req['name']} 为保留名，不可用作服务标识")
@@ -362,7 +379,12 @@ class SourcesService:
         }
         if existing and existing.get("description"):
             body["description"] = existing["description"]
-        return dict(await self.om.request(ctx, "PUT", "/services/databaseServices", json_body=body))
+        try:
+            return dict(
+                await self.om.request(ctx, "PUT", "/services/databaseServices", json_body=body)
+            )
+        except ContextureError as exc:
+            raise self._secret_required(exc) from exc
 
     async def _put_pipeline(
         self,
@@ -463,16 +485,19 @@ class SourcesService:
         }
         if req.get("serviceName"):
             request["serviceName"] = req["serviceName"]
-        wf = await self.om.request(
-            ctx,
-            "POST",
-            "/automations/workflows",
-            json_body={
-                "name": f"ctx-test-connection-{uuid.uuid4().hex[:12]}",
-                "workflowType": "TEST_CONNECTION",
-                "request": request,
-            },
-        )
+        try:
+            wf = await self.om.request(
+                ctx,
+                "POST",
+                "/automations/workflows",
+                json_body={
+                    "name": f"ctx-test-connection-{uuid.uuid4().hex[:12]}",
+                    "workflowType": "TEST_CONNECTION",
+                    "request": request,
+                },
+            )
+        except ContextureError as exc:
+            raise self._secret_required(exc) from exc
         await self.om.request(ctx, "POST", f"/automations/workflows/trigger/{wf['id']}")
         return {"workflowId": wf["id"], "status": "Running", "steps": []}
 
@@ -923,10 +948,21 @@ def _child(entity_type: str, e: dict[str, Any], count: int) -> dict[str, Any]:
     }
 
 
+def _derived(t: dict[str, Any]) -> bool:
+    """labelType=Derived：OM 读取时合并的上级标签（2.1 起，EntityRepository.inheritTags）或
+    术语关联的标签；不属于本级，OM 写入时也不保存（031 C3）。"""
+    return t.get("labelType") == "Derived"
+
+
+def _own(tags: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    return [t for t in tags or [] if not _derived(t)]
+
+
 def _tag_fqns(tags: list[dict[str, Any]] | None, glossary: bool) -> list[str]:
-    """OM 的标签与术语同存于 tags，按 source（Classification / Glossary）区分；Tier 单独展示。"""
+    """OM 的标签与术语同存于 tags，按 source（Classification / Glossary）区分；Tier 单独展示。
+    只取本级设置的标签（不含 Derived）。"""
     out = []
-    for t in tags or []:
+    for t in _own(tags):
         fqn = t.get("tagFQN") or ""
         if (t.get("source") == "Glossary") == glossary and not fqn.startswith("Tier."):
             out.append(fqn)
@@ -962,11 +998,12 @@ def split_tags(tags: list[dict[str, Any]] | None) -> TagSplit:
         if t.get("source") == "Glossary":
             glossary.append(fqn)
         elif fqn.startswith("Tier."):
-            tier = tier or fqn
+            # 分级、数据级别与开发态标识是资产本级的属性，不取上级继承来的（031 C3）
+            tier = tier or (None if _derived(t) else fqn)
         elif fqn.startswith(DATA_LEVEL_PREFIX):
-            data_level = data_level or fqn
+            data_level = data_level or (None if _derived(t) else fqn)
         elif fqn == DEV_TEST_MARKER:
-            origin = "devTest"
+            origin = origin if _derived(t) else "devTest"
         else:
             rest.append(fqn)
     return TagSplit(tier, data_level, origin, glossary, rest)
@@ -981,8 +1018,9 @@ def _ref(r: dict[str, Any]) -> dict[str, Any]:
 
 
 # 继承规则（OM 2.0.3 DatabaseRepository / DatabaseSchemaRepository /
-# TableRepository.setInheritedFields）：
-# 域 服务 → 库 → Schema → 表；负责人与保留周期 库 → Schema → 表（数据库不继承服务负责人）
+# TableRepository.setInheritedFields；031 按 2.1.1 复核未变）：
+# 域 服务 → 库 → Schema → 表；负责人与保留周期 库 → Schema → 表（数据库不继承服务负责人）。
+# 2.1 起标签也逐级继承（Derived），本级视图不取（见 _derived）
 _UP_TO_SERVICE = ("databaseService", "database", "databaseSchema")
 _UP_TO_DATABASE = ("database", "databaseSchema")
 INHERIT: dict[str, dict[str, tuple[str, ...]]] = {
@@ -1050,7 +1088,7 @@ def _merge_tags(
             return "glossaryTerms"
         return "tier" if (t.get("tagFQN") or "").startswith("Tier.") else "tags"
 
-    out = [t for t in current or [] if category(t) not in keys]
+    out = [t for t in _own(current) if category(t) not in keys]
     if "tier" in keys and body["tier"]:
         out.append(_label(body["tier"], "Classification"))
     if "tags" in keys:
@@ -1062,7 +1100,7 @@ def _merge_tags(
 
 def governance_view(e: dict[str, Any]) -> dict[str, Any]:
     tier = next(
-        (t["tagFQN"] for t in e.get("tags") or [] if (t.get("tagFQN") or "").startswith("Tier.")),
+        (t["tagFQN"] for t in _own(e.get("tags")) if (t.get("tagFQN") or "").startswith("Tier.")),
         None,
     )
     return {

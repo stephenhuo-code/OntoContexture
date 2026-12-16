@@ -1,4 +1,5 @@
-"""测试夹具：内存版 OpenMetadata（只实现 005 用到的公开接口子集，行为按 OM 2.0.3 源码核实）。
+"""测试夹具：内存版 OpenMetadata（只实现 005 用到的公开接口子集，行为按 OM 2.0.3 源码核实；
+031 起按 2.1.1 补充 ConnectionSecretsGuard 与标签继承）。
 
 仅用于单元与契约测试；生产代码不含任何示例数据（宪法 v2.2.0）。集成测试使用真实 OM。
 """
@@ -11,6 +12,8 @@ from typing import Any
 import httpx
 
 MASK = "*********"
+# OM 2.1.1 ConnectionSecretsGuard.SECRETS_REQUIRED 原文
+SECRETS_REQUIRED = "The connection now points somewhere else, so enter its secrets again."
 TEST_STEPS = {
     "Mysql": [
         ("CheckAccess", True),
@@ -57,6 +60,27 @@ def _mask(config: dict[str, Any]) -> dict[str, Any]:
     if isinstance(out.get("authType"), dict) and "password" in out["authType"]:
         out["authType"]["password"] = MASK
     return out
+
+
+def _exempt(key: str) -> bool:
+    lower = key.lower()  # ConnectionSecretsGuard.isExemptField
+    return lower.startswith("supports") or lower.endswith(("filterpattern", "description"))
+
+
+def _target(config: dict[str, Any]) -> Any:
+    """连接配置去掉密码与豁免字段后的内容；不同即视为连接目标变化。"""
+
+    def strip(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: strip(v) for k, v in node.items() if k != "password" and not _exempt(k)}
+        return node
+
+    return strip(config)
+
+
+def _masked_password(config: dict[str, Any]) -> bool:
+    pw = config.get("password") or (config.get("authType") or {}).get("password")
+    return pw == MASK
 
 
 def _asset(fqn: str) -> dict[str, Any]:
@@ -119,6 +143,9 @@ class FakeOM:
         self.test_connection_ok = True
         self.test_steps_override: list[dict[str, Any]] | None = None
         self.down = False
+        # 031：OM 2.1.1 的 ConnectionSecretsGuard 只对非管理员、非 bot 调用者生效
+        self.caller_admin = False
+        self.reject_service_put: str | None = None
         # 006 搜索：索引文档（_source）、术语与标签实体、故障注入、请求记录
         self.search_docs: list[dict[str, Any]] = []
         self.glossary_terms: dict[str, dict[str, Any]] = {}
@@ -252,6 +279,10 @@ class FakeOM:
             assert body is not None
             name = body["name"]
             cfg = body["connection"]["config"]
+            if self.reject_service_put:
+                return httpx.Response(400, json={"code": 400, "message": self.reject_service_put})
+            if guard := self._secrets_guard(name, cfg):
+                return guard
             pw = cfg.get("password") or (cfg.get("authType") or {}).get("password")
             if pw and pw != MASK:
                 self.secrets[name] = pw
@@ -331,6 +362,13 @@ class FakeOM:
 
         if path == "/automations/workflows" and m == "POST":
             assert body is not None
+            request = body.get("request") or {}
+            if request.get("serviceName") and (
+                guard := self._secrets_guard(
+                    request["serviceName"], request["connection"]["config"]
+                )
+            ):
+                return guard
             wid = str(uuid.uuid4())
             self.workflows[wid] = {**body, "id": wid, "status": "Pending"}
             return self._ok(self.workflows[wid], 201)
@@ -492,8 +530,13 @@ class FakeOM:
             }
         }
         if path == "/search/entityTypeCounts":
+            # 2.1.1 实测（031）：该接口的聚合名为 entityType（2.0.3 为 sterms#entityType）；
+            # /search/query 仍带 sterms# 前缀
             return self._ok(
-                {"hits": {"total": {"value": len(docs)}, "hits": []}, "aggregations": aggs}
+                {
+                    "hits": {"total": {"value": len(docs)}, "hits": []},
+                    "aggregations": {"entityType": aggs["sterms#entityType"]},
+                }
             )
         start, size = int(q.get("from", 0)), int(q.get("size", 10))
         hits = []
@@ -535,9 +578,14 @@ class FakeOM:
         pool = [*self.assets.values(), *self.services.values(), *self.tables]
         return next((e for e in pool if e["id"] == eid), None)
 
+    def read_entity(self, fqn: str) -> dict[str, Any]:
+        """按 OM 读取接口的形状返回实体（含继承字段），供测试断言。"""
+        return self._inherited(self._entity(fqn) or {"fullyQualifiedName": fqn})
+
     def _inherited(self, e: dict[str, Any]) -> dict[str, Any]:
-        """按 OM 2.0.3 setInheritedFields：域 服务→库→Schema→表；负责人 库→Schema→表；
-        带 fields 读取时不解析保留周期继承（DatabaseSchemaRepository / TableRepository）。"""
+        """按 OM setInheritedFields：域 服务→库→Schema→表；负责人 库→Schema→表；
+        带 fields 读取时不解析保留周期继承（DatabaseSchemaRepository / TableRepository）；
+        2.1 起标签也继承（见下）。"""
         out = json.loads(json.dumps(e))
         fqn = e["fullyQualifiedName"]
         if "." not in fqn:
@@ -548,7 +596,32 @@ class FakeOM:
                 continue  # 数据库不继承服务负责人
             if not out.get(field) and parent.get(field):
                 out[field] = [{**r, "inherited": True} for r in parent[field]]
+        # 031：OM 2.1 EntityRepository.inheritTags——上级（已含更上级）的标签以 Derived 合并；
+        # 本级已有同名标签或与本级标签同属互斥分类时跳过
+        own = out.get("tags") or []
+        names = {t["tagFQN"] for t in own}
+        own_classes = {t["tagFQN"].rsplit(".", 1)[0] for t in own}
+        exclusive = {
+            c["name"] for c in self.options["classifications"] if c.get("mutuallyExclusive")
+        }
+        exclusive.add("Tier")
+        for t in parent.get("tags") or []:
+            cls = t["tagFQN"].rsplit(".", 1)[0]
+            if t["tagFQN"] in names or (cls in own_classes and cls in exclusive):
+                continue
+            names.add(t["tagFQN"])
+            own = [*own, {**t, "labelType": "Derived"}]
+        if own:
+            out["tags"] = own
         return out
+
+    def _secrets_guard(self, name: str, cfg: dict[str, Any]) -> httpx.Response | None:
+        stored = self.services.get(name)
+        if self.caller_admin or stored is None or not _masked_password(cfg):
+            return None
+        if _target(cfg) == _target(stored["connection"]["config"]):
+            return None
+        return httpx.Response(400, json={"code": 400, "message": SECRETS_REQUIRED})
 
     def _service_view(self, svc: dict[str, Any]) -> dict[str, Any]:
         out = json.loads(json.dumps(svc))

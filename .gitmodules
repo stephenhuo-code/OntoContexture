@@ -1,7 +1,7 @@
 [submodule "third_party/openmetadata/src"]
 	path = third_party/openmetadata/src
 	url = https://github.com/stephenhuo-code/OpenMetadata.git
-	branch = ctx/2.0.3
+	branch = ctx/2.1.1
 	shallow = true
 [submodule "third_party/omnigent/src"]
 	path = third_party/omnigent/src

@@ -23207,27 +23207,37 @@ spec:
       labels: { app.kubernetes.io/name: fuseki, app.kubernetes.io/part-of: contexture }
     spec:
       automountServiceAccountToken: false
-      securityContext: { fsGroup: 1000 }
+      # 镜像以 uid 1000 运行；fsGroup 使数据卷可写
+      securityContext: { fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch }
       containers:
         - name: fuseki
-          image: contexture/openmetadata-fuseki:6.2.0-ctx.0
+          image: openmetadata/fuseki:6.2.0-91a23ac@sha256:f1ea04940de6665b111c10a673d5aec0543034b7d65216391bab38a96b666aa2
           imagePullPolicy: IfNotPresent
           env:
-            - { name: JVM_ARGS, value: "-Xms256m -Xmx384m" }
-            - name: FUSEKI_ADMIN_PASSWORD
+            - { name: JVM_ARGS, value: "-Xms384m -Xmx384m -XX:MaxDirectMemorySize=128m" }
+            - name: ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: fuseki-auth, key: admin-password } }
-            - name: FUSEKI_OPENMETADATA_PASSWORD
-              valueFrom: { secretKeyRef: { name: fuseki-auth, key: openmetadata-password } }
+            - { name: FUSEKI_DATASETS, value: "openmetadata,openmetadata_a,openmetadata_b" }
+            # OM 把每个实体写入命名图，索引依赖 union default graph（OM FusekiWriteCapabilities）
+            - { name: FUSEKI_UNION_DEFAULT_GRAPH, value: "true" }
+            - { name: FUSEKI_QUERY_TIMEOUT_MS, value: "50000" }
+            - { name: FUSEKI_UPDATE_TIMEOUT_MS, value: "50000" }
+            - { name: OPENMETADATA_EXTENSION_ENABLED, value: "true" }
           ports:
             - { name: http, containerPort: 3030 }
           readinessProbe:
             httpGet: { path: /$/ping, port: http }
+            initialDelaySeconds: 10
             periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /$/ping, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 30
           volumeMounts:
-            - { name: data, mountPath: /fuseki-data }
+            - { name: data, mountPath: /fuseki }
           resources:
             limits:
-              memory: 640Mi
+              memory: 896Mi
             requests:
               cpu: 50m
               memory: 512Mi
@@ -24617,7 +24627,7 @@ kind: ConfigMap
 metadata:
   name: keycloak-import
 data:
-  contexture.yaml: "# 织境的 Keycloak 配置（keycloak-config-cli 增量导入，参数见 ../import.env）。\n# 与 Paperclip 共用 realm：只声明织境自己的角色与客户端，不改 realm 级设置。\nrealm: digital-workforce\nroles:\n  realm:\n    - name: admin\n      description: 织境管理员：全部配置与工具\n    - name: ai-engineer\n      description: 织境 AI 工程师：构建与测试数字员工、查看轨迹、全部只读工具\n    - name: business-user\n      description: 织境业务用户：在 Paperclip 中使用数字员工，只读的取数与上下文工具\nclients:\n  - clientId: contexture-bff\n    name: 织境 Web 后端\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_BFF_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    # 005：BFF 在 OpenMetadata 中建档用户、同步团队成员的身份（client credentials，research R13）\n    serviceAccountsEnabled: true\n    redirectUris:\n      - $(env:CTX_PUBLIC_URL)/bff/v1/auth/callback\n    webOrigins:\n      - $(env:CTX_PUBLIC_URL)\n    attributes:\n      login_theme: contexture\n      pkce.code.challenge.method: S256\n      standard.token.exchange.enabled: \"true\"\n      post.logout.redirect.uris: $(env:CTX_PUBLIC_URL)/*\n    protocolMappers:\n      # 登录令牌的受众：bff 自己（直接调 bff 时据此校验）与 AI 网关（令牌交换时收窄到网关）\n      - name: aud-contexture-bff\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-bff\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      - name: aud-contexture-ai-gateway\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-ai-gateway\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      # 005：BFF 以用户委托令牌调用 OpenMetadata（令牌交换收窄到 OM，research R5）\n      - name: aud-contexture-openmetadata\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-openmetadata\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n  - clientId: contexture-ai-gateway\n    name: 织境 AI 网关（令牌受众）\n    protocol: openid-connect\n    publicClient: false\n    standardFlowEnabled: false\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n  - clientId: contexture-openmetadata\n    name: 织境 OpenMetadata（内部界面与 API）\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_OM_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n    redirectUris:\n      - $(env:CTX_OM_URL)/callback\n    webOrigins:\n      - $(env:CTX_OM_URL)\n    attributes:\n      post.logout.redirect.uris: $(env:CTX_OM_URL)/*\n"
+  contexture.yaml: "# 织境的 Keycloak 配置（keycloak-config-cli 增量导入，参数见 ../import.env）。\n# 与 Paperclip 共用 realm：只声明织境自己的角色与客户端，不改 realm 级设置。\nrealm: digital-workforce\nroles:\n  realm:\n    - name: admin\n      description: 织境管理员：全部配置与工具\n    - name: ai-engineer\n      description: 织境 AI 工程师：构建与测试数字员工、查看轨迹、全部只读工具\n    - name: business-user\n      description: 织境业务用户：在 Paperclip 中使用数字员工，只读的取数与上下文工具\nclients:\n  - clientId: contexture-bff\n    name: 织境 Web 后端\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_BFF_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    # 005：BFF 在 OpenMetadata 中建档用户、同步团队成员的身份（client credentials，research R13）\n    serviceAccountsEnabled: true\n    redirectUris:\n      - $(env:CTX_PUBLIC_URL)/bff/v1/auth/callback\n    webOrigins:\n      - $(env:CTX_PUBLIC_URL)\n    attributes:\n      login_theme: contexture\n      pkce.code.challenge.method: S256\n      standard.token.exchange.enabled: \"true\"\n      post.logout.redirect.uris: $(env:CTX_PUBLIC_URL)/*\n    protocolMappers:\n      # 登录令牌的受众：bff 自己（直接调 bff 时据此校验）与 AI 网关（令牌交换时收窄到网关）\n      - name: aud-contexture-bff\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-bff\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      - name: aud-contexture-ai-gateway\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-ai-gateway\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n      # 005：BFF 以用户委托令牌调用 OpenMetadata（令牌交换收窄到 OM，research R5）\n      - name: aud-contexture-openmetadata\n        protocol: openid-connect\n        protocolMapper: oidc-audience-mapper\n        config:\n          included.client.audience: contexture-openmetadata\n          access.token.claim: \"true\"\n          id.token.claim: \"false\"\n  - clientId: contexture-ai-gateway\n    name: 织境 AI 网关（令牌受众）\n    protocol: openid-connect\n    publicClient: false\n    standardFlowEnabled: false\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n  - clientId: contexture-openmetadata\n    name: 织境 OpenMetadata（内部界面与 API）\n    protocol: openid-connect\n    publicClient: false\n    secret: $(env:CONTEXTURE_OM_CLIENT_SECRET)\n    standardFlowEnabled: true\n    directAccessGrantsEnabled: false\n    implicitFlowEnabled: false\n    serviceAccountsEnabled: false\n    redirectUris:\n      - $(env:CTX_OM_URL)/callback\n    webOrigins:\n      - $(env:CTX_OM_URL)\n    attributes:\n      post.logout.redirect.uris: $(env:CTX_OM_URL)/*\nusers:\n  # 031：BFF 登录时以 contexture-bff 服务账号在 OpenMetadata 建档用户。服务账号没有邮箱，令牌带 email_verified=false，\n  # OM 2.1 起据此拒绝（SecurityUtil.validateEmailVerifiedClaim，云端 e2e 实测织境登录失败），标记为已验证；不声明角色，不改动已有授权\n  - username: service-account-contexture-bff\n    enabled: true\n    serviceAccountClientId: contexture-bff\n    emailVerified: true\n"
   test-users.yaml: "# 测试用户：只在测试与自带 Keycloak 模式下导入，接入客户已有 Keycloak 时不导入。\nrealm: digital-workforce\nusers:\n  - username: admin1\n    enabled: true\n    email: admin1@contexture.local\n    emailVerified: true\n    firstName: Admin\n    lastName: One\n    credentials: [{ type: password, value: admin1, temporary: false }]\n    realmRoles: [admin]\n  - username: engineer1\n    enabled: true\n    email: engineer1@contexture.local\n    emailVerified: true\n    firstName: Engineer\n    lastName: One\n    credentials: [{ type: password, value: engineer1, temporary: false }]\n    realmRoles: [ai-engineer]\n  - username: user1\n    enabled: true\n    email: user1@contexture.local\n    emailVerified: true\n    firstName: User\n    lastName: One\n    credentials: [{ type: password, value: user1, temporary: false }]\n    realmRoles: [business-user]\n"
 ---
 # Source: keycloak/templates/import-job.yaml
@@ -24625,7 +24635,7 @@ data:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: keycloak-import-4e7bccae
+  name: keycloak-import-a425e4dd
   labels: { app.kubernetes.io/name: keycloak-import, app.kubernetes.io/part-of: contexture }
 spec:
   backoffLimit: 6
@@ -26321,7 +26331,7 @@ data:
     namespace = contexture
     pod_template_file = /opt/airflow/pod_templates/pod_template_file.yaml
     worker_container_repository = contexture/openmetadata-ingestion-airflow
-    worker_container_tag = 2.0.3-ctx.1
+    worker_container_tag = 2.1.1-ctx.1
     
     [logging]
     colored_console_log = False
@@ -26405,7 +26415,7 @@ data:
                   name: om-secrets
                   key: airflow-password
             # Extra env      
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -26673,7 +26683,7 @@ spec:
       annotations:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
     spec:
@@ -26705,11 +26715,11 @@ spec:
         - name: wait-for-airflow-migrations
           resources:
             limits:
-              memory: 1Gi
+              memory: 3Gi
             requests:
               cpu: 100m
-              memory: 512Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+              memory: 1Gi
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -26774,7 +26784,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: api-server
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -26787,10 +26797,10 @@ spec:
             - exec airflow api-server
           resources:
             limits:
-              memory: 1Gi
+              memory: 3Gi
             requests:
               cpu: 100m
-              memory: 512Mi
+              memory: 1Gi
           volumeMounts:
             - name: config
               mountPath: "/opt/airflow/airflow.cfg"
@@ -26920,7 +26930,7 @@ spec:
       annotations:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
         cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
@@ -26958,7 +26968,7 @@ spec:
             requests:
               cpu: 50m
               memory: 256Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27021,7 +27031,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: dag-processor
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27107,7 +27117,7 @@ spec:
         - name: dag-processor-log-groomer
           resources:
             {}
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27176,7 +27186,7 @@ spec:
         checksum/metadata-secret: b2fe937560e9635aeb01fce9100c2f836c5880f81c802565ce95fbcc8a56da4c
         checksum/result-backend-secret: 98a68f230007cfa8f5d3792e1aff843a76b0686409e4a46ab2f092f6865a1b71
         checksum/pgbouncer-config-secret: 1dae2adc757473469686d37449d076b0c82404f61413b58ae68b3c5e99527688
-        checksum/airflow-config: 613fcf0049201a1103d1920e6bd62c94358420e9425584f536f713ced0444036
+        checksum/airflow-config: b9b86894bab3500ce2e686e44648e06665a16a729c15996a45d7408d81184868
         checksum/extra-configmaps: e862ea47e13e634cf17d476323784fa27dac20015550c230953b526182f5cac8
         checksum/extra-secrets: e9582fdd622296c976cbc10a5ba7d6702c28a24fe80795ea5b84ba443a56c827
         cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
@@ -27214,7 +27224,7 @@ spec:
             requests:
               cpu: 100m
               memory: 384Mi
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27279,7 +27289,7 @@ spec:
                   key: api-secret-key
       containers:
         - name: scheduler
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27384,7 +27394,7 @@ spec:
         - name: scheduler-log-groomer
           resources:
             {}
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27457,7 +27467,7 @@ spec:
         []
       containers:
         - name: create-user
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -27468,9 +27478,10 @@ spec:
             - bash
             - -c
           args: 
-            - airflow users create -r Admin -u openmetadata -e openmetadata@contexture.local -f
-              OpenMetadata -l Service -p "$OM_AIRFLOW_PASSWORD" || airflow users reset-password
-              -u openmetadata -p "$OM_AIRFLOW_PASSWORD"; airflow users delete -u admin || true
+            - set -e; airflow db check-migrations --migration-wait-timeout 600; airflow users
+              create -r Admin -u openmetadata -e openmetadata@contexture.local -f OpenMetadata
+              -l Service -p "$OM_AIRFLOW_PASSWORD" || airflow users reset-password -u openmetadata
+              -p "$OM_AIRFLOW_PASSWORD"; airflow users delete -u admin || true
           envFrom:          
             []
           env:          
@@ -27569,7 +27580,7 @@ spec:
         []
       containers:
         - name: run-airflow-migrations
-          image: contexture/openmetadata-ingestion-airflow:2.0.3-ctx.1
+          image: contexture/openmetadata-ingestion-airflow:2.1.1-ctx.1
           imagePullPolicy: IfNotPresent
           securityContext: 
             allowPrivilegeEscalation: false
@@ -28254,10 +28265,10 @@ kind: ServiceAccount
 metadata:
   name: openmetadata
   labels:    
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: openmetadata/templates/secrets.yaml
@@ -28481,10 +28492,10 @@ kind: Service
 metadata:
   name: openmetadata
   labels:    
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 spec:
   type: ClusterIP
@@ -28507,10 +28518,10 @@ kind: Deployment
 metadata:
   name: openmetadata
   labels:    
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 spec:
   replicas: 1
@@ -28521,18 +28532,18 @@ spec:
   template:
     metadata:
       annotations:
-        contexture/values-sha: e397a5581111e4f1
+        contexture/values-sha: 9f2565407e998c60
       labels:        
-        helm.sh/chart: openmetadata-2.0.3
+        helm.sh/chart: openmetadata-2.1.1
         app.kubernetes.io/name: openmetadata
         app.kubernetes.io/instance: openmetadata
-        app.kubernetes.io/version: "2.0.3"
+        app.kubernetes.io/version: "2.1.1"
         app.kubernetes.io/managed-by: Helm
     spec:
       serviceAccountName: openmetadata
       initContainers:
       - name: run-db-migrations
-        image: "contexture/openmetadata-server:2.0.3-ctx.1"
+        image: "contexture/openmetadata-server:2.1.1-ctx.1"
         imagePullPolicy: IfNotPresent
         
         
@@ -28618,7 +28629,7 @@ spec:
         command:
         - sh
         - -ec
-        image: contexture/openmetadata-server:2.0.3-ctx.1
+        image: contexture/openmetadata-server:2.1.1-ctx.1
         name: truststore
         volumeMounts:
         - mountPath: /ca
@@ -28634,7 +28645,7 @@ spec:
           name: truststore
       containers:
         - name: openmetadata
-          image: "contexture/openmetadata-server:2.0.3-ctx.1"
+          image: "contexture/openmetadata-server:2.1.1-ctx.1"
           imagePullPolicy: IfNotPresent
           volumeMounts:
           - mountPath: /truststore
@@ -28742,10 +28753,10 @@ metadata:
   name: cron-reindex
   labels:
     
-    helm.sh/chart: openmetadata-2.0.3
+    helm.sh/chart: openmetadata-2.1.1
     app.kubernetes.io/name: openmetadata
     app.kubernetes.io/instance: openmetadata
-    app.kubernetes.io/version: "2.0.3"
+    app.kubernetes.io/version: "2.1.1"
     app.kubernetes.io/managed-by: Helm
 spec:
   suspend: true
@@ -28758,12 +28769,12 @@ spec:
       template:
         metadata:
           annotations:
-            contexture/values-sha: e397a5581111e4f1
+            contexture/values-sha: 9f2565407e998c60
           labels:            
-            helm.sh/chart: openmetadata-2.0.3
+            helm.sh/chart: openmetadata-2.1.1
             app.kubernetes.io/name: openmetadata
             app.kubernetes.io/instance: openmetadata
-            app.kubernetes.io/version: "2.0.3"
+            app.kubernetes.io/version: "2.1.1"
             app.kubernetes.io/managed-by: Helm
         spec:
           serviceAccountName: openmetadata
@@ -28775,7 +28786,7 @@ spec:
               name: truststore
           containers:
           - name: cron-reindex
-            image: "contexture/openmetadata-server:2.0.3-ctx.1"
+            image: "contexture/openmetadata-server:2.1.1-ctx.1"
             imagePullPolicy: IfNotPresent
             volumeMounts:
             - mountPath: /truststore

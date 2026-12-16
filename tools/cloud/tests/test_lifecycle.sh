@@ -12,6 +12,7 @@ printf 'Deployment/envoy-gateway 1 \nDeployment/envoy-contexture-contexture-1 1 
 printf 'Deployment/cert-manager 1 \nDeployment/cert-manager-webhook 1 \n' > "$FAKE/cert-manager"
 printf 'Deployment/cnpg-cloudnative-pg 1 \n' > "$FAKE/cnpg-system"
 printf 'Deployment/doris-operator 1 \n' > "$FAKE/doris-system"
+printf 'cron-reindex true \nctx-nightly false \n' > "$FAKE/cronjobs"
 NODES=0 BLOCKERS="" STATE_DEV=false TOOLBOX_RUNNING="" LIFECYCLE=running
 ctx_load_config() { CTX_CLOUD_NAMESPACE=contexture CTX_CLOUD_NODE_LABEL=example.com/pool CTX_CLOUD_NODE_POOL=elastic CTX_LOG_DIR=$(mktemp -d); }
 ctx_state_get() { case $1 in devMode.active) echo "$STATE_DEV" ;; lifecycle.state) echo "$LIFECYCLE" ;; stableVersion.source) echo pipeline ;; stableVersion.bffTag) echo git-abc ;; stableVersion.dirty) echo false ;; esac; }
@@ -36,7 +37,9 @@ ctx_kubectl() {
     *"get pods"*"--field-selector=spec.nodeName"*) printf '%s' "$BLOCKERS" ;;
     *"get pod contexture-toolbox"*) printf '%s' "$TOOLBOX_RUNNING" ;;
     *"get clusters.postgresql.cnpg.io"*) printf 'contexture/pg %s\nmock-sources/mock-qms %s\n' "${HIBERNATED:-}" "${HIBERNATED:-}" ;;
-    *"get cronjob"*) printf 'openmetadata-reindex\n' ;;
+    # 定时任务：名称、是否暂停、生命周期暂停标记（OM Chart 的 cron-reindex 默认即暂停，031 T035 实测）
+    *"get cronjob"*) cat "$FAKE/cronjobs" ;;
+    *"patch cronjob"*) stub_record "patch cronjob ${s##*patch cronjob }" ;;
     *"get certificate"*) echo True ;;
     # 真实 kubectl：namespace 中没有 Deployment 时 wait --all 报 “no matching resources found” 并返回 1
     *"get deploy -o name"*) grep "^Deployment/" "$FAKE/$ns" 2>/dev/null | cut -d" " -f1 || true ;;
@@ -64,7 +67,27 @@ test_stop_order_controllers_workloads_cnpg_then_remaining_controllers() {
   [[ $(line_of "scale -n contexture deployment/web") -lt $(line_of "cnpg.io/hibernation=on") ]] || fail "工作负载须先于 PostgreSQL 停止"
   [[ $(line_of "cnpg.io/hibernation=on") -lt $(line_of "scale -n cnpg-system") ]] || fail "CNPG 休眠须在 operator 停止前"
   [[ $(line_of "cnpg.io/hibernation=on") -lt $(line_of "scale -n cert-manager") ]] || fail "cert-manager 最后停止"
-  assert_contains "$(stub_calls)" "patch cronjob openmetadata-reindex"
+  assert_contains "$(stub_calls)" "patch cronjob ctx-nightly"
+}
+
+# 031 T035 云端实测：停止时把所有定时任务暂停、启动时全部恢复，会把 Chart 默认暂停的 OM cron-reindex 也打开；
+# 回滚演练中它用旧规格（2.1.1 镜像）每 5 分钟运行一次，把刚恢复的 2.0.3 库再次迁移到 2.1.1。只恢复由停止操作暂停的
+test_stop_suspends_only_active_cronjobs_and_marks_them() {
+  ctx_lc_stop >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" 'patch cronjob ctx-nightly --type merge -p {"spec":{"suspend":true}}'
+  assert_contains "$c" "annotate -n contexture cronjob/ctx-nightly contexture.io/lifecycle-suspended=true"
+  assert_not_contains "$c" "cron-reindex"
+}
+
+test_start_resumes_only_cronjobs_suspended_by_stop() {
+  printf 'cron-reindex true \nctx-nightly true true\n' > "$FAKE/cronjobs"
+  CTX_CLOUD_NAMESPACE=contexture ctx_lc_resume >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" 'patch cronjob ctx-nightly --type merge -p {"spec":{"suspend":false}}'
+  assert_contains "$c" "annotate -n contexture cronjob/ctx-nightly contexture.io/lifecycle-suspended-"
+  assert_not_contains "$c" "cron-reindex"
+  printf 'cron-reindex true \nctx-nightly false \n' > "$FAKE/cronjobs"
 }
 
 test_stop_never_touches_dev_or_system_namespaces() {

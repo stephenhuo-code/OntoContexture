@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contexture.local/schemas/om-inventory.schema.json",
+  "title": "OM 元数据清单快照（031）",
+  "type": "object",
+  "required": ["om_version", "taken_at", "collections"],
+  "additionalProperties": false,
+  "properties": {
+    "om_version": { "type": "string", "minLength": 1 },
+    "taken_at": { "type": "string", "format": "date-time" },
+    "collections": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "databaseServices", "databases", "databaseSchemas", "tables",
+        "glossaries", "glossaryTerms", "customProperties",
+        "classifications", "tags",
+        "users", "teams", "roles", "policies", "bots",
+        "domains", "ingestionPipelines", "searchCounts"
+      ],
+      "patternProperties": {
+        "^[a-zA-Z]+$": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/item" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": ["fqn"],
+      "properties": {
+        "fqn": { "type": "string", "minLength": 1 },
+        "attrs": {
+          "type": "object",
+          "description": "该类别的关键属性（data-model.md 第 2 节），值为 JSON 原样，比对时做规范化排序"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

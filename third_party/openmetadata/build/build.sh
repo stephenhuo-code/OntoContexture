@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 构建 openmetadata-server 与 openmetadata-ingestion 镜像（版本取自 UPSTREAM.yaml 的 image_version）。
-# 用法：third_party/openmetadata/build/build.sh [server|ingestion|airflow|fuseki|all]
+# 用法：third_party/openmetadata/build/build.sh [server|ingestion|airflow|all]
+# Fuseki 不再在此构建：OM 2.1 起使用上游发布镜像 openmetadata/fuseki（deploy/components/fuseki，031 research R5）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(awk '/^image_version:/{print $2}' UPSTREAM.yaml)
@@ -13,11 +14,6 @@ if [[ $TARGET == server || $TARGET == all ]]; then
   COMMIT=$(git -C src rev-parse HEAD)
   docker build -f build/Dockerfile.server --build-arg SOURCE_COMMIT="$COMMIT" \
     -t "$REGISTRY/openmetadata-server:$VERSION" .
-fi
-if [[ $TARGET == fuseki || $TARGET == all ]]; then
-  # OM 的 RDF 存储：上游 docker/rdf-store（Jena Fuseki + OM 扩展），版本跟随其中的 FUSEKI_VERSION
-  FUSEKI=$(awk -F= '/^ENV FUSEKI_VERSION=/{print $2}' src/docker/rdf-store/Dockerfile)
-  docker build -t "$REGISTRY/openmetadata-fuseki:$FUSEKI-ctx.0" src/docker/rdf-store
 fi
 if [[ $TARGET == ingestion || $TARGET == all ]]; then
   # 采集镜像直接使用上游 Dockerfile（构建上下文为子仓库根目录）

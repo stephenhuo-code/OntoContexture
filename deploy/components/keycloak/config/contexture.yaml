@@ -76,3 +76,10 @@ clients:
       - $(env:CTX_OM_URL)
     attributes:
       post.logout.redirect.uris: $(env:CTX_OM_URL)/*
+users:
+  # 031：BFF 登录时以 contexture-bff 服务账号在 OpenMetadata 建档用户。服务账号没有邮箱，令牌带 email_verified=false，
+  # OM 2.1 起据此拒绝（SecurityUtil.validateEmailVerifiedClaim，云端 e2e 实测织境登录失败），标记为已验证；不声明角色，不改动已有授权
+  - username: service-account-contexture-bff
+    enabled: true
+    serviceAccountClientId: contexture-bff
+    emailVerified: true

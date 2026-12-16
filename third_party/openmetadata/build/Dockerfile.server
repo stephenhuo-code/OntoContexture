@@ -3,9 +3,9 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 # 子仓库的 .git 不在构建上下文中，提交号由 build.sh 传入，供 buildnumber 插件写入版本信息
 ARG SOURCE_COMMIT=unknown
-# 界面依赖的安装脚本需要 git；关闭 husky（git hooks）
+# 界面依赖的安装脚本需要 git；关闭 husky（git hooks）。界面构建命令（install --ignore-scripts、build-check、build:release）由 openmetadata-ui/pom.xml 决定，随子仓库生效
 # 界面的 preinstall 脚本直接调用 yarn，需在 PATH 中提供与 pom 一致的 node 与 yarn
-ARG NODE_VERSION=22.17.0
+ARG NODE_VERSION=22.23.5
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git python3 make g++ xz-utils \
  && rm -rf /var/lib/apt/lists/* \
  && ARCH=$(dpkg --print-architecture | sed 's/amd64/x64/') \
@@ -29,7 +29,7 @@ COPY --from=build /src/openmetadata-dist/target/openmetadata-*.tar.gz /
 RUN mkdir -p /opt/openmetadata \
  && tar zxf /openmetadata-*.tar.gz -C /opt/openmetadata --strip-components 1
 
-# 与上游 docker/development/Dockerfile 的运行阶段一致
+# 运行阶段：织境自维护 alpine + OpenJDK 21（上游 2.1 改为 distroless，未跟随：truststore 初始化容器与冒烟依赖 sh、keytool、bash，031 research R3）
 FROM alpine:3
 EXPOSE 8585
 RUN adduser -D -u 10001 openmetadata \

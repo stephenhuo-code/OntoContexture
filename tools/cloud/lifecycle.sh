@@ -46,11 +46,23 @@ ctx_lc_start_ns() {
   return 0
 }
 
-ctx_lc_cronjobs() {  # ctx_lc_cronjobs <true|false>：停止期间暂停定时任务（不补跑，R13）
-  local cj
-  for cj in $(ctx_kubectl -n "$CTX_CLOUD_NAMESPACE" get cronjob -o jsonpath='{.items[*].metadata.name}' 2>/dev/null); do
-    ctx_kubectl -n "$CTX_CLOUD_NAMESPACE" patch cronjob "$cj" --type merge -p "{\"spec\":{\"suspend\":$1}}" >/dev/null
-  done
+# ctx_lc_cronjobs <true|false>：停止期间暂停定时任务（不补跑，R13）。只暂停运行中的并打标记，启动时只恢复带标记的：
+# Chart 默认暂停的定时任务（如 OM 的 cron-reindex）保持暂停（031 T035 实测：全部恢复会让它以旧规格运行，改写刚恢复的库）
+CTX_LC_CRON_MARK=contexture.io/lifecycle-suspended
+ctx_lc_cronjobs() {
+  local ns=${CTX_CLOUD_NAMESPACE:-} name suspended marked
+  [[ -n $ns ]] || return 0
+  while read -r name suspended marked; do
+    [[ -z $name ]] && continue
+    if [[ $1 == true && $suspended != true ]]; then
+      ctx_kubectl -n "$ns" patch cronjob "$name" --type merge -p '{"spec":{"suspend":true}}' >/dev/null
+      ctx_kubectl -n "$ns" annotate "cronjob/$name" "$CTX_LC_CRON_MARK=true" --overwrite >/dev/null
+    elif [[ $1 == false && $marked == true ]]; then
+      ctx_kubectl -n "$ns" patch cronjob "$name" --type merge -p '{"spec":{"suspend":false}}' >/dev/null
+      ctx_kubectl -n "$ns" annotate "cronjob/$name" "$CTX_LC_CRON_MARK-" >/dev/null
+    fi
+  done < <(ctx_kubectl -n "$ns" get cronjob \
+    -o jsonpath='{range .items[*]}{.metadata.name} {.spec.suspend} {.metadata.annotations.contexture\.io/lifecycle-suspended}{"\n"}{end}' 2>/dev/null)
 }
 
 ctx_lc_cnpg() {  # ctx_lc_cnpg <on|off>：CNPG 原生休眠，保留 PVC

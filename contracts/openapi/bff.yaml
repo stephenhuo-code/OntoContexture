@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 织境 bff 接口
-  version: 0.3.0
+  version: 0.3.1
   description: |
     织境 Web 的后端（BFF 模式，ADR-0003）。
     取数不经自建 REST 服务：bff 经 AI 网关以 MCP 调用 MCP Toolbox 的工具（ADR-0013），契约在 contracts/mcp/。
@@ -11,6 +11,8 @@ info:
     登录导航失败以 303 回到同源恢复页；退出仅结束当前织境会话，不调用 IdP logout。
     005 源系统元数据采集错误码：source.name_conflict、source.deploy_failed、source.pipeline_in_flight、source.schedule_not_set、
     source.immutable_field、upstream.unavailable；上游不可用时如实返回错误，不返回示例数据。
+    031（OM 2.1.1）新增 source.secret_required（400）：修改已有数据源的连接目标（地址、用户名、库等）却未重新输入密码时返回，
+    依据 OM 2.1.1 ConnectionSecretsGuard（非管理员调用者不能把已保存的密码带到新的连接目标）。
     006 资产搜索与摘要错误码：search.invalid_criteria（422）、search.window_exceeded（422）、search.index_missing（503）、
     search.timeout（504）；沿用 upstream.unavailable、catalog.not_found、auth.om_forbidden。浏览器只提交结构化条件，
     BFF 生成并校验 OM 查询；数据全部来自 OpenMetadata，不返回示例数据。
@@ -235,7 +237,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SourceDetail" }
-        "400": { $ref: "#/components/responses/Error" }
+        "400":
+          {
+            description: 'source.immutable_field；source.secret_required（连接目标变化但密码传 "*********"，031）',
+            $ref: "#/components/responses/Error",
+          }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Unavailable" }
   /bff/v1/sources/test-connection:
@@ -268,7 +274,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TestConnectionResult" }
-        "400": { $ref: "#/components/responses/Error" }
+        "400":
+          {
+            description: 'source.secret_required（对已有数据源测试新的连接目标但密码传 "*********"，031）',
+            $ref: "#/components/responses/Error",
+          }
         "502": { $ref: "#/components/responses/Unavailable" }
   /bff/v1/sources/test-connection/{workflowId}:
     get:
@@ -948,7 +958,7 @@ components:
             type: string,
             minLength: 1,
             writeOnly: true,
-            description: '"*********" 表示保留已保存的密码',
+            description: '"*********" 表示保留已保存的密码；仅在连接目标不变时可传掩码，连接目标变化须重新输入（否则 400 source.secret_required，031）',
           }
         database:
           type: [string, "null"]
@@ -1303,7 +1313,7 @@ components:
           apiEndpoint,
           page,
         ]
-      x-source: indexMapping.json 中 parentAliases 含 dataAsset 的 24 类实体（OM 2.0.3，b76076bf），已逐项核对
+      x-source: indexMapping.json 中 parentAliases 含 dataAsset 的 24 类实体（OM 2.0.3，b76076bf，已逐项核对；031 按 2.1.1 复核未变）
     FacetDimension:
       type: string
       enum:

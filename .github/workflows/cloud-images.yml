@@ -1,6 +1,7 @@
-# 云端镜像流水线（030 FR-023、research R9）：只能手动触发（GitHub 界面运行，或 make cloud-images 推送专用标签 cloud-images/<提交前 12 位>）；构建织境 5 个自建镜像并推送到云端镜像仓库（DOCR）。
-# - bff / web 以 git-<提交前 12 位> 为标签；OpenMetadata 相关 3 个镜像沿用上游版本标签，仓库中已有同版本时跳过构建。
+# 云端镜像流水线（030 FR-023、research R9）：只能手动触发（GitHub 界面运行，或 make cloud-images 推送专用标签 cloud-images/<提交前 12 位>）；构建织境 4 个自建镜像并推送到云端镜像仓库（DOCR）。
+# - bff / web 以 git-<提交前 12 位> 为标签；OpenMetadata 相关 2 个镜像（server、ingestion-airflow）沿用上游版本标签；Fuseki 用上游发布镜像，不在此构建（031），仓库中已有同版本时跳过构建。
 # - 全部新构建的镜像做 SBOM 与许可检查；漏洞扫描对自建镜像（bff、web）阻断推送，对 OpenMetadata 第三方镜像留档告警（宪法 III、R9）。
+# - Fuseki 上游发布镜像（031）每次也做 SBOM 与许可检查（许可阻断，漏洞留档告警），不推送。
 # 需要：仓库 Secret DIGITALOCEAN_REGISTRY_TOKEN（读写令牌）；仓库变量 CTX_CLOUD_REGISTRY（如 registry.digitalocean.com/<名称>）。
 name: cloud-images
 
@@ -42,11 +43,9 @@ jobs:
           test -n "$REGISTRY" || { echo "缺少仓库变量 CTX_CLOUD_REGISTRY"; exit 1; }
           sha=$(git rev-parse HEAD)
           om=$(awk '/^image_version:/{print $2}' third_party/openmetadata/UPSTREAM.yaml)
-          fuseki=$(awk -F= '/^ENV FUSEKI_VERSION=/{print $2}' third_party/openmetadata/src/docker/rdf-store/Dockerfile)
           {
             echo "tag=git-${sha:0:12}"
             echo "om=$om"
-            echo "fuseki=$fuseki-ctx.0"
           } >> "$GITHUB_OUTPUT"
       - name: 登录镜像仓库（主机名取自 CTX_CLOUD_REGISTRY，换云厂商时只改仓库变量）
         env:
@@ -62,7 +61,6 @@ jobs:
       - name: 构建 OpenMetadata 相关镜像（仓库中已有同版本则跳过）
         env:
           OM: ${{ steps.v.outputs.om }}
-          FUSEKI: ${{ steps.v.outputs.fuseki }}
         run: |
           build() {  # build <build.sh 目标> <镜像引用>
             if docker manifest inspect "$2" >/dev/null 2>&1; then
@@ -73,7 +71,6 @@ jobs:
             fi
           }
           build server "$REGISTRY/openmetadata-server:$OM"
-          build fuseki "$REGISTRY/openmetadata-fuseki:$FUSEKI"
           build airflow "$REGISTRY/openmetadata-ingestion-airflow:$OM"
       - name: SBOM、许可与漏洞扫描（许可全部阻断；漏洞：自建镜像阻断，OpenMetadata 第三方镜像留档告警）
         # 与 ci.yml 一致：漏洞门禁作用于织境自建镜像（bff、web）。OpenMetadata 相关镜像来自上游基础镜像（如 Airflow 3.3.2
@@ -100,6 +97,19 @@ jobs:
                 echo "::error::$name 存在可修复的 Critical 漏洞，不推送"; exit 1 ;;
             esac
           done
+      - name: Fuseki 上游发布镜像的 SBOM 与许可扫描（031：不再自建，按 digest 从 Docker Hub 拉取；许可阻断，漏洞留档告警）
+        run: |
+          image=$(awk '/^ *- openmetadata\/fuseki:/{print $2}' deploy/components/fuseki/component.yaml)
+          test -n "$image" || { echo "deploy/components/fuseki/component.yaml 中没有 Fuseki 镜像"; exit 1; }
+          docker pull -q "$image"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/sbom:/out" \
+            "$SYFT_IMAGE" "$image" -o "cyclonedx-json=/out/fuseki.cdx.json"
+          uv run python -m tools.license_check sbom/fuseki.cdx.json
+          docker run --rm -v "$PWD/sbom:/sbom" "$GRYPE_IMAGE" "sbom:/sbom/fuseki.cdx.json" --only-fixed --fail-on critical \
+            > sbom/fuseki.grype.txt || {
+            echo "::warning::fuseki 存在可修复的 Critical 漏洞（上游发布镜像，留档不阻断），见产物 sbom/fuseki.grype.txt"
+            echo "- ⚠ \`fuseki\` 存在可修复的 Critical 漏洞（上游发布镜像，留档不阻断）" >> "$GITHUB_STEP_SUMMARY"
+          }
       - name: 统一推送
         run: |
           for image in $(cat built.txt); do docker push "$image"; done

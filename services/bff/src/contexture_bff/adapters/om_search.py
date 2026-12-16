@@ -1,8 +1,9 @@
-"""006 资产搜索：调用 OpenMetadata 2.0.3 的搜索接口（research R1–R8、R11）。
+"""006 资产搜索：调用 OpenMetadata 的搜索接口（006 按 2.0.3 核实；031 升级到 2.1.1，research R11）。
 
 BFF 只做结构化条件 → OM 参数的翻译、校验与结果投影；不自建索引，不打分（FR-018、FR-019）。
-浏览器只提交 SearchCriteria，不提交任何查询语句；OM 解析 query_filter 失败时会静默忽略，
-所以 DSL 一律由本模块构造，并由单元测试保证结构。
+浏览器只提交 SearchCriteria，不提交任何查询语句；OM 2.1 起 query_filter 形状不合法时返回 400
+（QueryFilterShape.requireQueryDsl，2.0.3 时静默忽略），所以 DSL 一律由本模块构造，
+并由单元测试按 OM 的形状规则检查（test_search_criteria.py）。
 """
 
 import asyncio

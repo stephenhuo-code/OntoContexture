@@ -55,8 +55,17 @@ cloud_assertions() {
   local expect
   for expect in "https://sso.$CTX_CLOUD_DOMAIN" "https://$CTX_CLOUD_DOMAIN" "$CTX_CLOUD_REGISTRY/bff:" \
     "$CTX_CLOUD_REGISTRY/web:" "docr-pull" "test-users.yaml" "realms/digital-workforce" \
-    "00-realm.yaml" "volumeSizeLimitMB=200" "resources: [certificates]" "deployments/scale"; do  # realm 启用（T052）；SeaweedFS 卷上限、工具箱读证书与扩缩（T068）
+    "00-realm.yaml" "volumeSizeLimitMB=200" "resources: [certificates]" "deployments/scale" \
+    "clientId: contexture-provisioner" "included.client.audience: contexture-openmetadata"; do  # realm 启用（T052）；SeaweedFS 卷上限、工具箱读证书与扩缩（T068）；导入服务账号的 OM 受众（031 C1）
     grep -qF -- "$expect" "$file" || report "cloud 渲染中缺少 $expect"
+  done
+  # 031：OM 2.1 拒绝 email_verified=false 的令牌（SecurityUtil.validateEmailVerifiedClaim），导入服务账号须标记邮箱已验证
+  # 云端实测：BFF 登录时以 contexture-bff 服务账号在 OM 建档，同样被拒，织境无法登录
+  local account
+  for account in contexture-provisioner contexture-bff; do
+    awk -v u="username: service-account-$account" 'index($0, u){f=1; n=0} f && /emailVerified: true/{found=1}
+      f && ++n > 6 {f=0} END{exit !found}' "$file" ||
+      report "服务账号 $account 缺少 emailVerified: true"
   done
   # Airflow 共用 RWO 卷须同节点：以必需反亲和独占一个节点，避免与其他组件争内存（T052 实测：调度器落在满载节点，其余 Pod 无法调度）
   # 只用 awk 判断：grep -q 提前退出会让 awk 收到 SIGPIPE，在 pipefail 下误报
@@ -74,6 +83,13 @@ cloud_assertions() {
     report "Airflow 采集任务 Pod 未设置资源（512Mi / 1536Mi）"
   awk '/^# Source: airflow\/templates\/api-server\/api-server-networkpolicy/{f=1} /^---$/{f=0}
     f && /envoy-gateway-system/{found=1} END{exit !found}' "$file" || report "Airflow api-server 网络策略未放行入口代理"
+  # 031 T045 实测：OpenSearch 堆 512m 时 OM 2.1.1 的搜索聚合触发断路器（429 / 500），资产搜索超时；按 2.1.1 上游 compose 至少 1g
+  awk '/^# Source: opensearch\/templates\/statefulset/{f=1} /^---$/{f=0}
+    f && /-Xmx1g/{found=1} END{exit !found}' "$file" || report "OpenSearch 堆小于 2.1.1 上游要求的 1g"
+  # 031 T036 实测：useHelmHooks=false 时建用户与迁移两个 Job 并行，空库上建用户先于建表失败，又被 `|| true` 吞掉，
+  # OM 无法认证 Airflow。建用户须先等迁移完成
+  awk '/^# Source: airflow\/templates\/jobs\/create-user-job/{f=1} /^---$/{f=0}
+    f && /airflow db check-migrations/{found=1} END{exit !found}' "$file" || report "Airflow 建用户任务未等待数据库迁移"
   [[ $failed == 0 ]] && printf '  ✔ cloud 渲染结构断言通过\n'
   [[ $before == 0 ]] || failed=1
 }

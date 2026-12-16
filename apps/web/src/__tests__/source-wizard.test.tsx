@@ -314,3 +314,95 @@ it("MySQL 数据库留空的提示；采集范围逐层说明含义与写法（�
   expect(scopeHelp("Oracle").databaseFilterPattern).toMatch(/固定为 default/);
   expect(scopeHelp("Mssql").schemaFilterPattern).toMatch(/dbo/);
 });
+
+// 031 C2（FR-018）：OM 2.1.1 要求非管理员改连接目标时重新输入密码
+const SECRET_REQUIRED = {
+  code: "source.secret_required",
+  message: "连接信息已变化，请重新输入密码",
+  trace_id: "t",
+};
+const detailFixture = {
+  ...sourcesFixture[0],
+  connection: {
+    hostPort: "mes.svc:3306",
+    username: "ro",
+    password: "*********",
+    database: "mes",
+    tls: false,
+  },
+  scope: { includeViews: true },
+};
+
+async function openEditAtConnection() {
+  renderQ(
+    <MemoryRouter initialEntries={["/assets/sources/fixture-mes"]}>
+      <Routes>
+        <Route path="/assets/*" element={<AssetsWorkspace />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "配置连接与范围" }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "配置数据源" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
+  return dialog;
+}
+
+it("改连接目标未重填密码：测试连接被拒时提示重新输入密码并聚焦密码框（FR-018）", async () => {
+  stubBff([
+    { path: "/bff/v1/sources", body: { data: sourcesFixture } },
+    { path: "/bff/v1/sources/fixture-mes", body: detailFixture },
+    {
+      method: "POST",
+      path: "/bff/v1/sources/test-connection",
+      status: 400,
+      body: SECRET_REQUIRED,
+    },
+  ]);
+  const dialog = await openEditAtConnection();
+  const host = within(dialog).getByLabelText("主机地址 *");
+  await userEvent.clear(host);
+  await userEvent.type(host, "other.svc");
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "测试连接" }),
+  );
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "连接信息已变化，请重新输入密码",
+  );
+  await waitFor(() =>
+    expect(within(dialog).getByLabelText("密码 *")).toHaveFocus(),
+  );
+});
+
+it("保存时被拒（source.secret_required）：回到连接步骤，提示并聚焦密码框（FR-018）", async () => {
+  stubBff([
+    { path: "/bff/v1/sources", body: { data: sourcesFixture } },
+    { path: "/bff/v1/sources/fixture-mes", body: detailFixture },
+    {
+      method: "POST",
+      path: "/bff/v1/sources/test-connection",
+      status: 202,
+      body: { workflowId: WF, status: "Successful", steps: okSteps },
+    },
+    {
+      method: "PUT",
+      path: "/bff/v1/sources/fixture-mes",
+      status: 400,
+      body: SECRET_REQUIRED,
+    },
+  ]);
+  const dialog = await openEditAtConnection();
+  await userEvent.click(
+    within(dialog).getByRole("button", { name: "测试连接" }),
+  );
+  await within(dialog).findByRole("table", { name: "连接检查步骤" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "下一步" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: /保存/ }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "连接信息已变化，请重新输入密码",
+  );
+  expect(within(dialog).getByLabelText("密码 *")).toHaveFocus();
+  expect(within(dialog).getByText("步骤 2 / 4")).toBeVisible();
+});

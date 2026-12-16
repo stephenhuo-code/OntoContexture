@@ -5,7 +5,7 @@
 - 状态：已接受
 - 日期：2026-10-07
 - 决策人：@stephenhuo-code
-- 影响特性：001、016、005、025、023、017
+- 影响特性：001、016、005、025、023、017、031（2026-12-15 升级到 2.1.1：发布分支、Fuseki 镜像来源）
 - 相关宪法条款：III（开源许可）、VI（以服务方式集成、上游镜像仓库，宪法 v1.2.0）、部署约束（离线可部署）
 - 相关 ADR：ADR-0003、ADR-0004、ADR-0006、ADR-0007、ADR-0008
 - 依据：[OpenMetadata 能力调研](../research/OpenMetadata能力调研.md)
@@ -26,7 +26,7 @@ Helm Chart（含依赖组件的打包）。织境需要跟随 OM 最新版本，
   | 分支 | 内容 | 规则 |
   | --- | --- | --- |
   | 主分支 | 与上游 `open-metadata/OpenMetadata` 同步 | 只同步上游，不提交织境改动 |
-  | 发布分支 `ctx/<上游版本>`，如 `ctx/2.0.3` | 上游版本标签（如 `2.0.3-release`）+ 织境提交 | 构建从此分支产出；Phase 1 的织境提交只有 OKF v0.2 改动（ADR-0012），本体部分不改 OM 核心（ADR-0008） |
+  | 发布分支 `ctx/<上游版本>`，如 `ctx/2.1.1`（031 起；此前为 `ctx/2.0.3`） | 上游版本标签（如 `2.1.1-release`）+ 织境提交 | 构建从此分支产出；Phase 1 的织境提交只有 OKF v0.2 改动（ADR-0012），本体部分不改 OM 核心（ADR-0008） |
 
 - `third_party/openmetadata/` 中、子仓库目录之外另有：`UPSTREAM.yaml`（上游地址、当前版本标签、镜像仓库地址、许可）、
   `PATCHES.md`（发布分支上每个织境提交的登记：目的、上游 issue / PR、状态、删除条件）、`build/`（构建脚本
@@ -55,7 +55,7 @@ Helm Chart（含依赖组件的打包）。织境需要跟随 OM 最新版本，
   | OM 服务端 | 独立部署（可多副本）；数据库迁移以一次性任务执行 |
   | 数据库 | 平台共享的 PostgreSQL 集群中的独立 database `openmetadata` |
   | 搜索 | 平台共享的 OpenSearch 集群 |
-  | RDF | Fuseki 服务器，开启 OM 的 RDF 索引应用，由 OM 同步本体与元数据（ADR-0008） |
+  | RDF | Fuseki 服务器，开启 OM 的 RDF 索引应用，由 OM 同步本体与元数据（ADR-0008）。OM 2.1 起上游不再在 OM 仓库构建 Fuseki，改用上游发布镜像 `openmetadata/fuseki`（open-metadata/jena 构建）并按 digest 锁定，不进入本节的自建镜像清单，许可与漏洞在镜像流水线中单独扫描（031 research R5，负责人 2026-12-15 确认） |
   | 对象存储 | 测试环境 OSS / 离线 SeaweedFS，供上下文中心文件上传 |
   | 身份 | Keycloak（OM 的自定义 OIDC），织境服务以 OM Bot 令牌访问 OM |
   | 采集编排 | 平台独立部署的 Airflow（ADR-0006）；OM 编排客户端使用 Airflow REST 客户端或关闭内置编排 |

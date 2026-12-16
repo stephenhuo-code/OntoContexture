@@ -106,3 +106,23 @@ test_r1_refuses_every_target_when_pool_closed() {
   done
   assert_eq "" "$(stub_calls)"
 }
+
+# 031 T018：OM 升级的清单快照与升级后重建（contracts/README.md 运维命令）
+test_om_inventory_export_runs_in_toolbox_against_cluster_om() {
+  ctx_toolbox_main om-inventory >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" "uv run python -m tools.om_inventory export --om-url http://openmetadata.contexture:8585"
+  assert_not_contains "$c" "pnpm install"
+}
+
+test_om_post_upgrade_rebuilds_then_checks_mcp() {
+  ctx_toolbox_main om-post-upgrade >/dev/null
+  local c; c=$(stub_calls)
+  assert_contains "$c" "tools.om_upgrade_post --om-url http://openmetadata.contexture:8585"
+  assert_contains "$c" "tools.om_mcp_check --om-url http://openmetadata.contexture:8585"
+  [[ $(grep -o 'om_upgrade_post\|om_mcp_check' <<< "$c" | paste -sd,) == om_upgrade_post,om_mcp_check ]] || fail "须先重建再检查 MCP"
+}
+
+test_om_post_upgrade_failure_is_passed_through() {
+  RUN_STATUS=1 assert_status 1 ctx_toolbox_main om-post-upgrade
+}
