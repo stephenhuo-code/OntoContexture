@@ -55,7 +55,7 @@ OM 源码均为锁定版本 `2.1.1-release`（`69b4f421`，部署镜像 `2.1.1-c
   4. 当前领域取 `defaultDomain`（只需 FQN 与显示名，无须另读领域）。
   不读 `appConfiguration`、偏好、`/apps/installed`（om-parity 2.5）。
 - **权限摘要**：042 首版没有按 OM 权限隐藏的导航项（FR-023），因此会话初始化只返回织境角色与“是否织境管理员”（Keycloak realm 角色 `admin`），
-  不调用 OM `/permissions`。契约中 `permissions` 对象以可选字段预留，供后续特性声明 `requiredPermission` 时扩展（只增不改）。
+  不调用 OM `/permissions`。契约中 `permissions` 对象必有（首版为空对象），其中字段按需追加，供后续特性声明 `requiredPermission` 时扩展（只增不改）。
 - **Rationale**：一次请求取齐外壳所需（FR-055）；不为没有消费者的数据多发请求。
 - **Alternatives**：浏览器直接按 OM 的启动请求链逐个调用（违反“浏览器只调用 BFF”与 SC-002）；否决。
 
