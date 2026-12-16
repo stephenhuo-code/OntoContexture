@@ -148,7 +148,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 ## R11 织境调用 OM 的兼容性
 
 逐项核对了 `services/bff`、`packages/py-core`、`apps/web`、`contracts/`、`tools/` 中对 OM 接口、字段、枚举与行为的假设。
-不兼容或可能不兼容的项（C1–C4 为升级前源码核对；C1b、C1c、C5–C7 为 2026-12-15 云端升级实测发现）：
+不兼容或可能不兼容的项（C1–C4 为升级前源码核对；C1b、C1c、C5–C8 为 2026-12-15～16 云端升级实测发现）：
 
 | # | 变化 | 证据 | 影响 | Decision |
 | --- | --- | --- | --- | --- |
@@ -161,6 +161,7 @@ open-metadata/openmetadata --version 2.0.3 / 2.1.1` 解包比对。
 | C5 | **managed-apis 部署采集任务时在 api-server 进程内解析 DAG**（2026-12-15 云端集成测试实测：新建数据源时部署失败 `Failed to deploy pipeline ... due to [null]`，api-server `OOMKilled`） | `openmetadata-airflow-apis/.../operations/deploy.py:141-203`（`DagBag.process_file`，Airflow 3 下再同步等待 DAG 注册最多 60 秒） | api-server 空闲约 530 MiB，部署一次即超过原 1Gi 上限；重启期间 OM 部署 / 触发报 ConnectException | api-server 内存 requests 1Gi、limits 3Gi（放宽到 2Gi 时连续部署峰值约 2 GiB，含页缓存） |
 | C6 | `/search/entityTypeCounts` 的聚合名由 `sterms#entityType` 改为 `entityType`（2026-12-15 实测；`/search/query` 仍带 `sterms#` 前缀） | 云端实测 | BFF 自 006 起两种键名都接受（`om_search.py:492`），`tools/om_inventory.py` 同样；只有夹具与一条直连 OM 的集群用例写死旧键名 | 夹具按 2.1.1 返回 `entityType`；集群用例两种键名都接受 |
 | C7 | 搜索结果窗口超限（from + size > 10000）由 500 改为 400（2026-12-15 实测，消息同为 Result window is too large） | 云端实测 | BFF 先行返回 `search.window_exceeded`（422），不受影响 | 更新 006 的实测用例 |
+| C8 | 搜索引擎堆：2.1.1 上游 compose 为 `-Xms1024m -Xmx1024m`，织境原为 512m（2026-12-16 云端 e2e 实测：与日志索引 `ctx-logs` 共用时 2.1.1 的搜索聚合触发 OpenSearch 断路器，返回 429 / 500，资产搜索超时） | `docker/docker-compose-quickstart/docker-compose.yml:45`、`docker/development/docker-compose.yml:53` | 资产搜索偶发失败 | base 堆改为 1g（requests 1536Mi、limits 2Gi）；lite 仍为 512m，列为已知限制 |
 
 兼容项（两版一致或只有新增）：dataAsset 下 24 类实体（`indexMapping.json`）、搜索与聚合参数、`entityTypeCounts` 的计数（聚合名变化见 C6）、
 采集任务全部接口与 `pipelineState` 枚举、5 类连接器的连接 schema 与测试连接步骤、32 个实体接口路径与字段、血缘、

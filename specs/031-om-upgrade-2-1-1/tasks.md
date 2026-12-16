@@ -248,8 +248,8 @@ description: "031 OpenMetadata 升级到 2.1.1 的实施任务清单"
 
 - [X] T044 新建 `docs/operations/OM升级说明.md`：备份、升级、索引与 RDF 重建、采集任务重新部署、清单比对、回滚各步骤的命令与实测耗时（取自 T031–T035），以及已知坑（Fuseki 环境变量、令牌受众、迁移只能向前）。
   - 对应：FR-017。
-- [ ] T045 运行全部自动化验证：`make lint`、`make cloud-test DIFF_BASE=main`（含覆盖率）、`make cloud-e2e`、`make cloud-unit`、`make components-check`、`make patches-check`。结果全部通过，或如实记录环境原因。
-- [ ] T046 编写 `specs/031-om-upgrade-2-1-1/acceptance.md`，内容包括：
+- [X] T045 运行全部自动化验证：`make lint`、`make cloud-test DIFF_BASE=main`（含覆盖率）、`make cloud-e2e`、`make cloud-unit`、`make components-check`、`make patches-check`。结果全部通过，或如实记录环境原因。
+- [X] T046 编写 `specs/031-om-upgrade-2-1-1/acceptance.md`，内容包括：
   - 前置条件、预计用时、逐步可复制的命令与预期结果（对应 US1–US4、SC-001–SC-007）；
   - 自动化验证结果，以及清单比对、回滚演练、MCP 检查的实测记录；
   - 已知限制：本地 kind 未实际运行、未打完整离线包、MCP 令牌结论、Fuseki lite 内存；
