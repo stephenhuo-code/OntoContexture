@@ -98,12 +98,18 @@ svg.i { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentCo
 .sub-item { border: 0; background: transparent; width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; text-align: left; color: #344054; }
 .sub-item:hover { background: #eef1f5; }
 .sub-item[aria-current="page"] { background: var(--ctx-primary-soft); color: var(--ctx-primary); font-weight: 600; }
-.sub-item .lab { flex: 1; }
+.sub-item .lab { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-scroll { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; margin: 0 -8px; padding: 0 8px; }
+.rail .nav-scroll { width: 64px; padding: 0; margin: 0; align-items: center; }
+.nav-scroll > *, .sub-panel > *, .sub-rail > *, .user-card, .rail-user { flex-shrink: 0; }
+.sub-rail { overflow-y: auto; }
+#moreBtn[aria-expanded="true"] { background: var(--sb-active-bg); color: var(--sb-active-ink); }
 .sub-item .count { font-size: 12px; color: #475467; background: #eceff3; border-radius: 10px; padding: 0 8px; font-weight: 400; }
 .sub-item .np { font-size: 11px; color: #5d6779; font-weight: 400; }
 .sub-item.muted { color: #5d6779; }
 .sub-rail .sub-item { width: 40px; height: 40px; justify-content: center; padding: 0; }
 .sub-sec { font-size: 12px; color: #5d6779; padding: 16px 12px 4px; display: flex; justify-content: space-between; }
+.links summary { padding: 4px 12px; color: var(--ctx-primary); cursor: pointer; }
 .sub-note { font-size: 12px; color: #5d6779; padding: 4px 12px 8px; }
 .qa { display: grid; gap: 2px; }
 
@@ -312,22 +318,22 @@ const domainName = (fqn) => {
 /* 侧栏定制：存于 OM docStore persona.<fqn> 文档（示例初始值） */
 const initialCustom = () => ({
   p1: null, // 未定制 → 默认
-  p2: { top: [{ id: 'home' }, { id: 'context' }, { id: 'explore' }, { id: 'connections', hidden: true }], more: [{ id: 'governance' }], moreHidden: false },
+  p2: { top: [{ id: 'home' }, { id: 'more' }, { id: 'context' }, { id: 'explore' }, { id: 'connections', hidden: true }], more: [{ id: 'governance' }], moreHidden: false },
 });
 
 /* ---------- 状态 ---------- */
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* 本地存储不可用时只在本页生效 */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* 同上 */ } } };
+const isNarrow = () => window.innerWidth <= 850;
 const S = {
-  role: 'admin', personaMode: 'two', d10: 'A', delivered: false, d1: 'notopen', tasks: 3, boot: 'ok',
+  role: 'admin', personaMode: 'two', d10: 'D', delivered: false, d1: 'notopen', tasks: 3, boot: 'ok',
   persona: 'p1', domain: null, custom: initialCustom(),
-  mainPref: store.get('proto042.mainCollapsed') === '1', mainTemp: false, subCollapsed: false, lastModule: null,
+  compact: false, narrow: isNarrow(), topCollapsed: false, mainTemp: false, subCollapsed: false, lastModule: undefined,
   pop: null, modal: null, toast: null, navLoading: false, reloading: false,
   draft: null, draftPersona: 'p1', domainDraft: null, domainOpen: { '示例制造': true }, domainQuery: '',
 };
 const personasNow = () => S.personaMode === 'two' ? PERSONAS : S.personaMode === 'one' ? PERSONAS.slice(0, 1) : [];
 const currentPersona = () => {
   const ps = personasNow();
-  if (ps.length === 1) return ps[0]; // 只持有一个：直接使用（各候选相同，待确认）
+  if (ps.length === 1) return ps[0]; // 只持有一个：直接使用（D10 已确认）
   if (S.persona === null) return null; // 未选择
   return ps.find((p) => p.id === S.persona) || ps[0] || null;
 };
@@ -339,22 +345,23 @@ function navConfig() {
   const seen = new Set([...cfg.top, ...cfg.more].map((x) => x.id));
   const top = [...cfg.top, ...DEFAULT_ORDER.filter((id) => !seen.has(id)).map((id) => ({ id }))]; // 新模块追加到末尾
   const visible = (x) => !x.hidden && moduleVisible(modById[x.id]);
-  return { top: top.filter(visible), more: cfg.moreHidden ? [] : cfg.more.filter(visible) };
+  const more = cfg.moreHidden ? [] : cfg.more.filter(visible);
+  return { top: top.filter((x) => x.id === 'more' ? more.length : visible(x)), more };
 }
 const subItemVisible = () => S.delivered || S.d1 === 'notopen';
 const moduleVisible = (m) => !m.sub || subItemVisible();
 
 /* ---------- 路由 ---------- */
 const getPath = () => decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
-const go = (p) => { closePop(); location.hash = p; };
+const go = (p) => { closePop(); if (getPath() === p) render(); else location.hash = p; };
 function resolve(path) {
-  path = path.replace(/\/+$/, '') || '/';
+  path = path.split('?')[0].replace(/\/+$/, '') || '/';
   if (path === '/' ) return { redirect: '/home' };
   if (path === '/approvals') return { redirect: '/inbox/tasks' };
   if (path === '/governance') return { redirect: '/governance/glossary' };
   if (path === '/context-center') return { redirect: '/context-center/overview' };
   if (path === '/home') return { module: 'home', page: 'home' };
-  if (path.startsWith('/assets/sources')) return { module: 'connections', page: 'connections' };
+  if (path === '/assets/sources' || path.startsWith('/assets/sources/')) return { module: 'connections', page: 'connections' };
   if (path === '/assets' || path.startsWith('/assets/')) return { module: 'explore', page: 'explore' };
   let m = path.match(/^\/governance\/([^/]+)/);
   if (m && modById.governance.sub.some((s) => s.id === m[1])) return { module: 'governance', sub: m[1], page: 'sub' };
@@ -373,6 +380,7 @@ function renderReview() {
     <strong class="tag">原型</strong><span>042 AI 视图外壳 · 评审工具栏（不属于产品界面）</span>
     <label>身份 <select data-set="role">${opt('admin', '管理员', S.role)}${opt('user', '普通用户', S.role)}</select></label>
     <label>Persona <select data-set="personaMode">${opt('two', '拥有两个', S.personaMode)}${opt('one', '只有一个', S.personaMode)}${opt('none', '没有', S.personaMode)}</select></label>
+    <label>模拟 OM 紧凑偏好 <select data-set="compact">${opt('false', '关', S.compact)}${opt('true', '开', S.compact)}</select></label>
     <label>交付进度 <select data-set="delivered">${opt('false', '仅 042', S.delivered)}${opt('true', '后续特性已交付（示意）', S.delivered)}</select></label>
     <label><span class="d">D1</span> 未交付页面 <select data-set="d1">${opt('notopen', '甲：显示“未开放”', S.d1)}${opt('hidden', '乙：隐藏', S.d1)}</select></label>
     <label>未结待办 <select data-set="tasks">${opt(0, '0', S.tasks)}${opt(3, '3', S.tasks)}${opt(128, '128', S.tasks)}</select></label>
@@ -389,15 +397,20 @@ function render() {
   const path = getPath();
   const r = resolve(path);
   if (r.redirect) { try { history.replaceState(null, '', '#' + r.redirect); } catch { location.replace('#' + r.redirect); return; } return render(); }
-  // 模块变化：主栏临时展开与二级面板收起状态复位（对照 OM Sidebar.tsx:66-131）
-  if (r.module !== S.lastModule) { S.mainTemp = false; S.subCollapsed = false; S.lastModule = r.module; }
+  // 手动切换只在当前模块有效。紧凑偏好仅供评审对照。
+  if (r.module !== S.lastModule || S.narrow !== isNarrow()) {
+    S.narrow = isNarrow();
+    S.mainTemp = false;
+    S.topCollapsed = S.subCollapsed = S.compact || S.narrow;
+    S.lastModule = r.module;
+  }
   renderReview();
   const frame = document.getElementById('frame');
   if (S.boot === 'loading') { frame.innerHTML = bootLoading(); return; }
   if (S.boot === 'error') { frame.innerHTML = bootError(); return; }
   const mod = r.module ? modById[r.module] : null;
   const inSub = !!(mod && mod.sub);
-  const mainCollapsed = inSub ? !S.mainTemp : S.mainPref;
+  const mainCollapsed = inSub ? !S.mainTemp : S.topCollapsed;
   const subCollapsed = inSub && (S.subCollapsed || S.mainTemp);
   frame.innerHTML = `
     <div class="side">
@@ -435,20 +448,21 @@ function navListHtml(r, rail) {
   if (S.navLoading) return [1, 2, 3, 4].map(() => `<div class="skeleton-line" style="${rail ? 'width:44px' : ''}"></div>`).join('');
   const { top, more } = navConfig();
   const moreCur = more.some((x) => x.id === r.module) ? ' aria-current="page"' : '';
-  return top.map((x) => navItemHtml(modById[x.id], r, rail)).join('') +
-    (more.length ? `<button class="nav-item" id="moreBtn" data-act="more" aria-haspopup="menu" aria-expanded="${S.pop === 'more'}"${moreCur}${rail ? ' data-tip="更多" aria-label="更多"' : ''}>${ic('more')}${rail ? '' : '<span class="lab">更多</span>'}</button>` : '');
+  return top.map((x) => x.id === 'more'
+    ? `<button class="nav-item" id="moreBtn" data-act="more" aria-haspopup="menu" aria-expanded="${S.pop === 'more'}"${moreCur}${rail ? ' data-tip="更多" aria-label="更多"' : ''}>${ic('more')}${rail ? '' : '<span class="lab">更多</span>'}</button>`
+    : navItemHtml(modById[x.id], r, rail)).join('');
 }
 function mainPanelHtml(r) {
   return `<nav class="main-panel" aria-label="一级导航">
     <div class="brand"><span class="brand-mark">织</span><span class="brand-name">织境</span>
       <button class="icon-btn" data-act="toggleMain" aria-label="收起侧栏" data-tip="收起侧栏">${ic('left')}</button></div>
-    <div class="agent-slot" aria-label="织境 Agent 对话（未开放）">
+    <div class="nav-scroll"><div class="agent-slot" aria-label="织境 Agent 对话（未开放）">
       <button class="nav-item" data-act="go" data-path="/agents/new">${ic('chat')}<span class="lab">新对话</span><span class="pill">未开放</span></button>
       <div class="sec-title"><span>最近会话</span></div>
       <div class="recent-empty">对话功能开放后在这里显示最近会话</div>
     </div>
     <div class="sec-title"><span>导航</span></div>
-    ${navListHtml(r, false)}
+    ${navListHtml(r, false)}</div>
     <div class="spacer"></div>
     <div class="user-card">${userTrigger(false)}${inboxBtn(r)}</div>
   </nav>`;
@@ -457,9 +471,9 @@ function railHtml(r) {
   return `<nav class="rail" aria-label="一级导航（已收起）">
     <span class="brand-mark" style="margin-bottom:4px">织</span>
     <button class="icon-btn" data-act="toggleMain" aria-label="展开侧栏" data-tip="展开侧栏">${ic('right')}</button>
-    <button class="nav-item" data-act="go" data-path="/agents/new" data-tip="新对话（未开放）" aria-label="新对话（未开放）">${ic('chat')}</button>
+    <div class="nav-scroll"><button class="nav-item" data-act="go" data-path="/agents/new" data-tip="新对话（未开放）" aria-label="新对话（未开放）">${ic('chat')}</button>
     <div class="divider"></div>
-    ${navListHtml(r, true)}
+    ${navListHtml(r, true)}</div>
     <div class="rail-user">${inboxBtn(r)}${userTrigger(true)}</div>
   </nav>`;
 }
@@ -481,7 +495,13 @@ function subPanelHtml(mod, r) {
       <div class="sub-sec"><span>最近查看</span></div>
       ${S.delivered ? `<button class="sub-item">${ic('doc')}<span class="lab">示例文章：质检口径说明</span></button>` : '<div class="sub-note">内容由 041 接入</div>'}
       <div class="sub-sec"><span>收藏</span></div>
-      ${S.delivered ? `<button class="sub-item">${ic('star')}<span class="lab">示例文章：设备编码规则</span></button>` : '<div class="sub-note">内容由 041 接入</div>'}`;
+      ${S.delivered ? `<button class="sub-item">${ic('star')}<span class="lab">示例文章：设备编码规则</span></button>` : '<div class="sub-note">内容由 041 接入</div>'}
+      ${S.delivered ? ['生产', '质量'].map((tag) => `
+        <div class="sub-sec"><span>示例 · ${tag}</span></div>
+        ${['手册', '规范', '流程', '指引'].map((name) => `<div class="sub-item">${ic('doc')}<span class="lab">示例快速链接：${tag}${name}</span></div>`).join('')}
+        <details class="links"><summary>查看更多</summary>
+          <div class="sub-item">${ic('doc')}<span class="lab">示例快速链接：${tag}记录</span></div>
+        </details>`).join('') : ''}`;
   }
   return `<nav class="sub-panel" aria-label="${mod.label}导航">
     <div class="sub-head"><span>${mod.label}</span><button class="icon-btn" data-act="toggleSub" aria-label="收起${mod.label}导航" data-tip="收起二级导航">${ic('left')}</button></div>
@@ -635,7 +655,7 @@ function domainModal() {
       <div role="tree">${tree}</div>
       <p class="crumb" style="margin-top:10px">领域清单为示例，真实数据由 044 在 OM 中建立。</p>
     </div>
-    <div class="modal-foot"><span class="grow">应用后保存为你的默认领域，所有页面按该领域过滤，页面会重新加载。</span>
+    <div class="modal-foot"><span class="grow">应用后保存为你的默认领域，适用的列表和搜索将按该领域过滤，页面会重新加载。</span>
       <button class="btn" data-act="closeModal">取消</button><button class="btn primary" data-act="applyDomain"${S.domainDraft === S.domain ? ' disabled' : ''}>应用</button></div>
   </div></div>`;
 }
@@ -654,26 +674,28 @@ function draftFor(pid) {
   const base = c ? JSON.parse(JSON.stringify(c)) : { top: DEFAULT_ORDER.map((id) => ({ id })), more: [], moreHidden: false };
   const seen = new Set([...base.top, ...base.more].map((x) => x.id));
   DEFAULT_ORDER.filter((id) => !seen.has(id)).forEach((id) => base.top.push({ id }));
+  if (!base.top.some((x) => x.id === 'more')) base.top.push({ id: 'more' });
   return base;
 }
 function settingsModal() {
   const ps = personasNow();
   const d = S.draft;
-  const allHidden = d && [...d.top, ...(d.moreHidden ? [] : d.more)].every((x) => x.hidden) ;
+  const allHidden = d && [...d.top.filter((x) => x.id !== 'more'), ...(d.moreHidden ? [] : d.more)].every((x) => x.hidden) ;
   const rowsOf = (list, where) => list.length ? list.map((x, i) => {
-    const m = modById[x.id];
+    const group = x.id === 'more';
+    const m = group ? { icon: 'more', label: '更多' } : modById[x.id];
     return `<div class="ed-row${x.hidden ? ' hid' : ''}">
       <span class="lab">${ic(m.icon)}${m.label}${x.hidden ? ' <span class="ctx-badge">已隐藏</span>' : ''}</span>
       <button class="icon-btn" data-act="edMove" data-w="${where}" data-i="${i}" data-d="-1" aria-label="上移 ${m.label}" ${i === 0 ? 'disabled' : ''}>${ic('up')}</button>
       <button class="icon-btn" data-act="edMove" data-w="${where}" data-i="${i}" data-d="1" aria-label="下移 ${m.label}" ${i === list.length - 1 ? 'disabled' : ''}>${ic('down')}</button>
-      <button class="icon-btn" data-act="edSwap" data-w="${where}" data-i="${i}" aria-label="${where === 'top' ? '移入“更多”' : '移回一级'}" data-tip="${where === 'top' ? '移入“更多”' : '移回一级'}">${ic(where === 'top' ? 'toMore' : 'toTop')}</button>
-      <button class="icon-btn" data-act="edHide" data-w="${where}" data-i="${i}" aria-label="${x.hidden ? '显示' : '隐藏'} ${m.label}" data-tip="${x.hidden ? '显示' : '隐藏'}">${ic(x.hidden ? 'eyeOff' : 'eye')}</button>
+      ${group ? '' : `<button class="icon-btn" data-act="edSwap" data-w="${where}" data-i="${i}" aria-label="${where === 'top' ? '移入“更多”' : '移回一级'}" data-tip="${where === 'top' ? '移入“更多”' : '移回一级'}">${ic(where === 'top' ? 'toMore' : 'toTop')}</button>
+      <button class="icon-btn" data-act="edHide" data-w="${where}" data-i="${i}" aria-label="${x.hidden ? '显示' : '隐藏'} ${m.label}" data-tip="${x.hidden ? '显示' : '隐藏'}">${ic(x.hidden ? 'eyeOff' : 'eye')}</button>`}
     </div>`;
   }).join('') : `<div class="ed-empty">${where === 'more' ? '没有项目。把一级项移入“更多”后，侧栏会出现“更多”。' : '没有一级项。'}</div>`;
   const body = !ps.length ? stateHtml('user', '还没有 Persona', 'Persona 由 044 按岗位建立并绑定团队。建立后可在这里为每个 Persona 定制侧栏。')
     : `<div class="row" style="margin-bottom:12px"><label class="row">Persona <select class="field" data-set-draft="persona">${ps.map((p) => `<option value="${p.id}"${p.id === S.draftPersona ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
         <span class="crumb">${S.custom[S.draftPersona] ? '已定制' : '使用默认导航'}</span></div>
-      <p class="crumb" style="margin:0 0 12px">调整一级项顺序、隐藏，或移入“更多”。只影响该 Persona 成员看到的侧栏，不影响权限；被隐藏的页面仍可通过链接访问。对话位置与个人空间不在此定制。</p>
+      <p class="crumb" style="margin:0 0 12px">可调整“更多”的位置，也可隐藏模块或移入“更多”。只影响该 Persona 成员看到的侧栏，不影响权限；被隐藏的页面仍可通过链接访问。对话位置与个人空间不在此定制。</p>
       <div class="ed-list"><div class="ed-cap"><span>一级导航</span></div>${rowsOf(d.top, 'top')}</div>
       <div class="ed-list"><div class="ed-cap"><span>更多</span><button class="btn ghost" style="min-height:26px;padding:2px 8px" data-act="edMoreHide">${ic(d.moreHidden ? 'eyeOff' : 'eye')}${d.moreHidden ? '已隐藏“更多”' : '隐藏“更多”'}</button></div>${d.moreHidden ? '<div class="ed-empty">“更多”及其中项目不显示。</div>' : rowsOf(d.more, 'more')}</div>
       ${allHidden ? `<div class="notice warn">${ic('alert')}<div class="grow"><b>至少保留一个可见的导航项</b><span class="d" style="color:#9a6a12">D7 乙</span>：全部隐藏时不能保存。</div></div>` : ''}`;
@@ -690,7 +712,7 @@ function settingsModal() {
 let toastTimer;
 function toast(msg) { S.toast = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => { S.toast = null; render(); }, 2600); render(); }
 function closePop() { S.pop = null; }
-function fakeReload(msg, after) { S.pop = null; S.modal = null; S.reloading = msg; render(); setTimeout(() => { after(); S.reloading = false; render(); }, 900); }
+function fakeReload(msg, after) { S.pop = null; S.modal = null; S.reloading = msg; render(); setTimeout(() => { after(); S.reloading = false; S.lastModule = undefined; render(); }, 900); }
 
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]');
@@ -704,7 +726,7 @@ document.addEventListener('click', (e) => {
     case 'toggleMain': {
       const inSub = !!(modById[resolve(getPath()).module]?.sub);
       if (inSub) { S.mainTemp = !S.mainTemp; if (S.mainTemp) S.subCollapsed = true; }
-      else { S.mainPref = !S.mainPref; store.set('proto042.mainCollapsed', S.mainPref ? '1' : '0'); }
+      else S.topCollapsed = !S.topCollapsed;
       render(); break;
     }
     case 'toggleSub': S.subCollapsed = !(S.subCollapsed || S.mainTemp); if (!S.subCollapsed) S.mainTemp = false; render(); break;
@@ -740,7 +762,7 @@ document.addEventListener('click', (e) => {
     case 'edSwap': { const from = t.dataset.w, to = from === 'top' ? 'more' : 'top'; const [x] = S.draft[from].splice(+t.dataset.i, 1); S.draft[to].push(x); render(); break; }
     case 'edHide': { const x = S.draft[t.dataset.w][+t.dataset.i]; x.hidden = !x.hidden; render(); break; }
     case 'edMoreHide': S.draft.moreHidden = !S.draft.moreHidden; render(); break;
-    case 'edReset': S.draft = { top: DEFAULT_ORDER.map((id) => ({ id })), more: [], moreHidden: false }; render(); break;
+    case 'edReset': S.draft = { top: [...DEFAULT_ORDER, 'more'].map((id) => ({ id })), more: [], moreHidden: false }; render(); break;
     case 'edSave': {
       S.custom[S.draftPersona] = JSON.parse(JSON.stringify(S.draft)); S.modal = null;
       toast(S.draftPersona === currentPersona()?.id ? '已保存。你正在使用该 Persona，侧栏已更新' : '已保存。该 Persona 的成员下次加载时生效');
@@ -750,14 +772,15 @@ document.addEventListener('click', (e) => {
     case 'retryNav': S.boot = 'ok'; toast('已重新读取导航设置'); break;
     case 'bootRetry': S.boot = 'loading'; render(); setTimeout(() => { S.boot = 'ok'; render(); }, 900); break;
     case 'toast': S.pop = null; toast(t.dataset.msg); break;
-    case 'resetProto': store.del('proto042.mainCollapsed'); location.hash = '/home'; location.reload(); break;
+    case 'resetProto': location.hash = '/home'; location.reload(); break;
   }
 });
 document.addEventListener('change', (e) => {
   const k = e.target.dataset.set;
   if (k) {
     const v = e.target.value;
-    S[k] = k === 'delivered' ? v === 'true' : k === 'tasks' ? +v : v;
+    if (k === 'compact') S.lastModule = undefined;
+    S[k] = k === 'delivered' || k === 'compact' ? v === 'true' : k === 'tasks' ? +v : v;
     if (k === 'personaMode' && !personasNow().some((p) => p.id === S.persona)) S.persona = personasNow()[0]?.id || 'p1';
     if (k === 'role' && v === 'user' && S.modal === 'settings') S.modal = null;
     S.pop = null; render(); return;
@@ -767,21 +790,26 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => {
   if (e.target.id === 'domainQ') { S.domainQuery = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('domainQ'); el.focus(); el.setSelectionRange(pos, pos); }
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (S.pop === 'persona') S.pop = 'user'; else if (S.pop) S.pop = null; else if (S.modal) S.modal = null; else return; render(); } });
+document.addEventListener('toggle', (e) => {
+  if (e.target.matches('.links')) e.target.querySelector('summary').textContent = e.target.open ? '收起' : '查看更多';
+}, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (S.modal === 'pickPersona') return; if (S.pop === 'persona') S.pop = 'user'; else if (S.pop) S.pop = null; else if (S.modal) S.modal = null; else return; render(); } });
 
 /* 提示气泡 */
 let tipEl;
 document.addEventListener('mouseover', (e) => {
-  const t = e.target.closest('[data-tip]');
+  const label = e.target.closest('.lab, .user-lines b, .user-lines small');
+  const clipped = label && label.scrollWidth > label.clientWidth;
+  const t = clipped ? label : e.target.closest('[data-tip]');
   if (tipEl) { tipEl.remove(); tipEl = null; }
   if (!t) return;
   const r = t.getBoundingClientRect();
-  tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.textContent = t.dataset.tip;
+  tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.textContent = clipped ? label.textContent : t.dataset.tip;
   document.body.appendChild(tipEl);
   tipEl.style.left = (r.right + 8) + 'px'; tipEl.style.top = (r.top + r.height / 2 - tipEl.offsetHeight / 2) + 'px';
 });
 window.addEventListener('hashchange', () => { if (tipEl) { tipEl.remove(); tipEl = null; } render(); });
-window.addEventListener('resize', () => positionPops());
+window.addEventListener('resize', () => S.narrow !== isNarrow() ? render() : positionPops());
 render();
 </script>
 </body>
