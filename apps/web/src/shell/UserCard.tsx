@@ -4,19 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { zh } from "../i18n/zh-CN";
 import { DomainPicker } from "./DomainPicker";
+import { PersonaNavEditor } from "./PersonaNavEditor";
 import { NavIcon } from "./icons";
 import { useShellSession } from "./ShellSessionProvider";
 import { focusPersonaRow, UserMenu } from "./UserMenu";
 
-export function UserCard({
-  rail,
-  inbox,
-  onSettings = () => {},
-}: {
-  rail: boolean;
-  inbox: boolean;
-  onSettings?: () => void;
-}) {
+export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
   const { session } = useShellSession();
   const user = session.user;
   const name = user.display_name || user.user_id;
@@ -24,6 +17,7 @@ export function UserCard({
   const [open, setOpen] = useState(false);
   const [submenu, setSubmenu] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [settings, setSettings] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -105,11 +99,12 @@ export function UserCard({
           }}
           onSettings={() => {
             close();
-            onSettings();
+            setSettings(true);
           }}
         />
       )}
       {picker && <DomainPicker onClose={() => setPicker(false)} />}
+      {settings && <PersonaNavEditor onClose={() => setSettings(false)} />}
     </div>
   );
 }

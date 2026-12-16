@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import type { ShellNavigation } from "@contexture/ts-api";
+import type { NavigationItem, ShellNavigation } from "@contexture/ts-api";
 import { DEFAULT_NAV, MODULE_IDS, QE, SQE } from "./shell-fixtures";
 import { openShell, stubShellApi } from "./shell-test-utils";
 
@@ -14,7 +14,11 @@ const admin = {
   currentPersona: { state: "selected" as const, persona: QE },
 };
 
-const raw = (id: string, isHidden = false, children?: unknown[]) => ({
+const raw = (
+  id: string,
+  isHidden = false,
+  children?: NavigationItem[],
+): NavigationItem => ({
   id,
   pageId: id,
   title: id,
@@ -43,7 +47,7 @@ const customized: ShellNavigation = {
 
 async function openEditor() {
   await userEvent.click(screen.getByLabelText(/当前账号：/));
-  await userEvent.click(screen.getByRole("menuitem", { name: /设置/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "设置" }));
   return screen.findByRole("dialog", { name: "设置" });
 }
 
@@ -60,7 +64,7 @@ it("“设置”只对管理员显示", async () => {
   await openShell();
   await userEvent.click(screen.getByLabelText(/当前账号：/));
   expect(
-    screen.queryByRole("menuitem", { name: /设置/ }),
+    screen.queryByRole("menuitem", { name: "设置" }),
   ).not.toBeInTheDocument();
 });
 

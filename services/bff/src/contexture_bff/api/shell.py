@@ -250,3 +250,42 @@ async def get_navigation(request: Request, ctx: WebContext, persona_id: str) -> 
     if admin:
         return {**navigation, "raw": navigation.get("raw", [])}
     return _public(navigation)
+
+
+class NavItem(BaseModel):
+    id: Annotated[str, Field(max_length=100)]
+    pageId: str | None = None  # noqa: N815 契约字段名
+    title: str | None = None
+    isHidden: bool  # noqa: N815 契约字段名
+    children: list["NavItem"] | None = None
+
+
+class NavigationSave(BaseModel):
+    items: Annotated[list[NavItem], Field(max_length=50)]
+
+
+@router.put("/navigation/{persona_id}")
+async def put_navigation(
+    request: Request, ctx: WebContext, persona_id: str, body: NavigationSave
+) -> dict[str, Any]:
+    """管理员保存某 Persona 的侧栏定制（FR-043–FR-045）。"""
+    started = time.monotonic()
+    if "admin" not in ctx.roles:
+        raise ContextureError(
+            "shell.admin_required", "只有织境管理员可以编辑 Persona 导航", status_code=403
+        )
+    items = [i.model_dump(exclude_none=True) for i in body.items]
+    try:
+        outcome, navigation = await shell_service(request).save_navigation(ctx, persona_id, items)
+    except ContextureError as exc:
+        _log(
+            ctx,
+            "shell.navigation.save",
+            started,
+            target=persona_id,
+            outcome="error",
+            error_code=exc.code,
+        )
+        raise
+    _log(ctx, "shell.navigation.save", started, target=persona_id, outcome=outcome.status)
+    return {"outcome": outcome.model_dump(exclude_none=True), "navigation": _public(navigation)}

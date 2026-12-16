@@ -610,3 +610,94 @@
 .shell-notice .icon-button {
   color: #6b4a10;
 }
+
+/* ---------- US3：设置 → Persona 导航 ---------- */
+.shell-modal.is-wide {
+  width: min(820px, 94vw);
+}
+.settings {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.settings-nav {
+  flex: 0 0 200px;
+  padding: 16px 12px;
+  border-right: 1px solid var(--ctx-border);
+}
+.settings-nav .shell-item {
+  background: var(--ctx-background);
+  color: var(--ctx-ink);
+}
+.settings-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.ed-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.ed-persona {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ed-list {
+  margin-top: 12px;
+  border: 1px solid var(--ctx-border);
+  border-radius: 8px;
+}
+.ed-list ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.ed-list .shell-muted {
+  margin: 8px 12px;
+}
+.ed-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ctx-border);
+  font-weight: 600;
+}
+.ed-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.ed-row:hover {
+  background: var(--ctx-background);
+}
+.ed-row.is-hidden .ed-label {
+  color: var(--ctx-muted);
+}
+.ed-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ed-row svg {
+  width: 16px;
+  height: 16px;
+}
+.ed-row .icon-button {
+  color: var(--ctx-muted);
+}
+.shell-warn {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff4e0;
+  color: #6b4a10;
+}

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
-from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_client import OmClient, WriteOutcome
 from contexture_bff.audit import audit_write
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -125,6 +125,49 @@ def apply_navigation(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             shown.add(iid)
             out.append({"type": "module", "id": iid})
     out.extend({"type": "module", "id": m} for m in DEFAULT_MODULES if m not in seen)
+    return out
+
+
+def _merge_unknown(
+    stored: list[dict[str, Any]], edited: list[dict[str, Any]], known: set[str]
+) -> list[dict[str, Any]]:
+    """把原列表中的未知项插回其原位置：紧跟其前一个已知项；原在首位则置首（data-model 3.4）。"""
+    anchored: dict[str | None, list[dict[str, Any]]] = {}
+    anchor: str | None = None
+    for item in stored:
+        iid = str(item.get("id"))
+        if iid in known:
+            anchor = iid
+        else:
+            anchored.setdefault(anchor, []).append(item)
+    out = list(anchored.pop(None, []))
+    for item in edited:
+        out.append(item)
+        out.extend(anchored.pop(str(item.get("id")), []))
+    for rest in anchored.values():  # 前一个已知项已不在编辑器输出中：放到末尾
+        out.extend(rest)
+    return out
+
+
+def merge_navigation(
+    stored: list[dict[str, Any]] | None, edited: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """编辑器输出（只含已知项与“更多”）与原文档合并，原样保留织境不认识的项及其位置。"""
+    if not stored:
+        return edited
+    known = {*DEFAULT_MODULES, MORE}
+    old_more = next((i for i in stored if i.get("id") == MORE), None)
+    merged = _merge_unknown(stored, edited, known)
+    if old_more is None:
+        return merged
+    out: list[dict[str, Any]] = []
+    for item in merged:
+        if item.get("id") == MORE:
+            children = _merge_unknown(
+                old_more.get("children") or [], item.get("children") or [], known
+            )
+            item = {**item, "children": children}
+        out.append(item)
     return out
 
 
@@ -308,3 +351,52 @@ class ShellService:
                 "upstream.rejected", "OpenMetadata 未保存默认领域", status_code=502
             )
         return domain_ref(saved) if saved else None
+
+    async def save_navigation(
+        self, ctx: RequestContext, persona_id: str, edited: list[dict[str, Any]]
+    ) -> tuple[WriteOutcome, dict[str, Any]]:
+        """FR-044：读原文档 → 合并 → 校验 → PATCH 或 POST（以管理员本人身份）。"""
+        entity = await self.om.request(
+            ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
+        )
+        fqn = entity.get("fullyQualifiedName") or entity["name"]
+        doc = await self.om.request(
+            ctx,
+            "GET",
+            f"/docStore/name/persona.{quote(fqn, safe='.')}",
+            allow_404=True,
+            domain_rule="none",
+        )
+        data = (doc or {}).get("data")
+        stored = (data or {}).get("askCollateSidebar") if isinstance(data, dict) else None
+        merged = merge_navigation(stored if isinstance(stored, list) else None, edited)
+        if not apply_navigation(merged):
+            raise ContextureError(
+                "shell.navigation_all_hidden", "至少保留一个可见的导航项", status_code=422
+            )
+        if doc:
+            path = f"/docStore/{doc['id']}"
+            op = (
+                {"op": "add", "path": "/data/askCollateSidebar", "value": merged}
+                if isinstance(data, dict)
+                else {"op": "add", "path": "/data", "value": {"askCollateSidebar": merged}}
+            )
+            audit_write(ctx, method="PATCH", path=f"openmetadata:{path}")
+            _, outcome = await self.om.request_write(ctx, "PATCH", path, patch=[op])
+        else:
+            body = {
+                "name": f"{entity['name']}-{fqn}",
+                "fullyQualifiedName": f"persona.{fqn}",
+                "entityType": "page",
+                "data": {"askCollateSidebar": merged},
+            }
+            audit_write(ctx, method="POST", path="openmetadata:/docStore")
+            _, outcome = await self.om.request_write(ctx, "POST", "/docStore", json_body=body)
+        if outcome.status == "completed":
+            navigation: dict[str, Any] = {
+                "source": "persona",
+                "items": apply_navigation(merged),
+            }
+        else:  # 待审批或异步：未生效，返回当前生效的导航
+            navigation = await self.read_navigation(ctx, persona_ref(entity))
+        return outcome, navigation

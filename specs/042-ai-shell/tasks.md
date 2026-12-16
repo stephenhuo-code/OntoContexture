@@ -127,13 +127,13 @@ description: "042 AI 视图外壳与信息架构的任务清单"
 
 ### Tests for User Story 3（Red）⚠️
 
-- [ ] T041 [P] [US3] 在 `services/bff/tests/unit/test_navigation_merge.py` 按 data-model 3.4 写用例：编辑器输出与原文档未知项合并且保持原位置（含 `more` 内未知项）；`data` 其他键不动；已存在文档 PATCH 只改 `/data/askCollateSidebar`、不存在 POST（`name = <persona.name>-<personaFqn>`、`fullyQualifiedName = persona.<personaFqn>`、`entityType = "page"`）；所有已知模块都不可见 → 422 `shell.navigation_all_hidden`（空组、隐藏组、未知项不计）；`items` `maxItems: 50`、`id` `maxLength: 100`；非管理员 403；OM 拒绝 → 403 `auth.om_forbidden` 带 OM 原文；返回 `outcome`（`WriteOutcome`）与新 `navigation`；审计日志
-- [ ] T042 [P] [US3] 在 `apps/web/src/__tests__/shell-nav-editor.test.tsx` 写测试：仅管理员看到“设置”；编辑器含 Persona 选择、“一级导航”“更多”两组、每项上移/下移/移入或移回/隐藏或显示、“更多”上移/下移/隐藏（不能嵌套）、恢复默认（仅编辑器内）、取消、保存；未定制的 Persona 显示“使用默认导航”，编辑草稿与“恢复默认”均在一级列表末尾补上“更多”节点（FR-042 首次创建时位于末尾）；全部不可见时保存禁用并提示“至少保留一个可见的导航项”（FR-044，D7 乙）；保存成功提示，正在使用该 Persona 时侧栏立即刷新（FR-045）；403 时显示“没有执行此操作的权限”且保留编辑内容
+- [X] T041 [P] [US3] 在 `services/bff/tests/unit/test_navigation_merge.py` 按 data-model 3.4 写用例：编辑器输出与原文档未知项合并且保持原位置（含 `more` 内未知项）；`data` 其他键不动；已存在文档 PATCH 只改 `/data/askCollateSidebar`、不存在 POST（`name = <persona.name>-<personaFqn>`、`fullyQualifiedName = persona.<personaFqn>`、`entityType = "page"`）；所有已知模块都不可见 → 422 `shell.navigation_all_hidden`（空组、隐藏组、未知项不计）；`items` `maxItems: 50`、`id` `maxLength: 100`；非管理员 403；OM 拒绝 → 403 `auth.om_forbidden` 带 OM 原文；返回 `outcome`（`WriteOutcome`）与新 `navigation`；审计日志
+- [X] T042 [P] [US3] 在 `apps/web/src/__tests__/shell-nav-editor.test.tsx` 写测试：仅管理员看到“设置”；编辑器含 Persona 选择、“一级导航”“更多”两组、每项上移/下移/移入或移回/隐藏或显示、“更多”上移/下移/隐藏（不能嵌套）、恢复默认（仅编辑器内）、取消、保存；未定制的 Persona 显示“使用默认导航”，编辑草稿与“恢复默认”均在一级列表末尾补上“更多”节点（FR-042 首次创建时位于末尾）；全部不可见时保存禁用并提示“至少保留一个可见的导航项”（FR-044，D7 乙）；保存成功提示，正在使用该 Persona 时侧栏立即刷新（FR-045）；403 时显示“没有执行此操作的权限”且保留编辑内容
 
 ### Implementation for User Story 3
 
-- [ ] T043 [US3] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 实现 `save_navigation()`（读原文档 → 合并 → 校验 → PATCH 或 POST，经 `request_write()` 取 `WriteOutcome`），在 `services/bff/src/contexture_bff/api/shell.py` 实现 `PUT /bff/v1/shell/navigation/{personaId}`（仅 `isAdmin`）（T041 转绿）
-- [ ] T044 [US3] 新增 `apps/web/src/shell/PersonaNavEditor.tsx`（设置模态框，只有“Persona 导航”一个分区；草稿缺少 `more` 节点时补在一级列表末尾），保存后若当前 Persona 即被编辑者则用返回的 `navigation` 刷新侧栏（T042 转绿）
+- [X] T043 [US3] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 实现 `save_navigation()`（读原文档 → 合并 → 校验 → PATCH 或 POST，经 `request_write()` 取 `WriteOutcome`），在 `services/bff/src/contexture_bff/api/shell.py` 实现 `PUT /bff/v1/shell/navigation/{personaId}`（仅 `isAdmin`）（T041 转绿）
+- [X] T044 [US3] 新增 `apps/web/src/shell/PersonaNavEditor.tsx`（设置模态框，只有“Persona 导航”一个分区；草稿缺少 `more` 节点时补在一级列表末尾），保存后若当前 Persona 即被编辑者则用返回的 `navigation` 刷新侧栏（T042 转绿）。实施记录：Persona 选择列表与原型 `personasNow()` 一致，取会话的持有 Persona（契约无“全部 Persona”接口）；待审批、异步结果的提示文案按 FR-061，US5 统一为公共反馈组件；Green 提交中修正了测试的两处选择器与类型（“设置”菜单项改为精确匹配，避免匹配“未设置”）
 
 **Checkpoint**: 管理员可定制侧栏；OM 自身界面读取同一文档能识别织境保存的项
 
