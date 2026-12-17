@@ -84,12 +84,12 @@ description: "044 身份与组织对齐的任务清单"
 
 **Independent Test**：在预建了测试团队的 OM 上，测试用户分别处于不同的组和角色后登录，核对团队成员关系；改动组后再次登录，核对加入和移出（spec US1 场景 1–5）。
 
-- [ ] T013 [US1] 扩展 `services/bff/tests/unit/test_om_user_sync.py` 的 `FakeOM`：
+- [X] T013 [US1] 扩展 `services/bff/tests/unit/test_om_user_sync.py` 的 `FakeOM`：
   - 支持 `GET /users/name/{u}?fields=teams`。
   - 按名读取团队 `GET /teams/name/{name}`，返回 `id`、`name`、`teamType`；名称按 URL 解码，含中文和空格。
   - `DELETE /teams/{id}/users/{userId}`。
   - 记录全部写操作。
-- [ ] T014 [US1] 在 `services/bff/tests/unit/test_om_user_sync.py` 写失败的单元测试，`sync(username, roles, groups, *, alias, on_skip)` 覆盖 data-model“同步”第 1–5 步：
+- [X] T014 [US1] 在 `services/bff/tests/unit/test_om_user_sync.py` 写失败的单元测试，`sync(username, roles, groups, *, alias, on_skip)` 覆盖 data-model“同步”第 1–5 步：
   - 首登、只有组没有角色时建档并加入 `demo-factory--工厂--质检--QC-A`。
   - 从 QC-A 改到 QC-B：加入 QC-B，并通过 `DELETE` 移出 QC-A。
   - 职能团队 `ai-engineer` 的加入和移出保持 005 行为。
@@ -103,17 +103,17 @@ description: "044 身份与组织对齐的任务清单"
   - 报错（FR-007）：OM 返回 503 → `UpstreamUnavailable`；职能团队 404 → `auth.om_provision_failed`（保持 005）；`PATCH` / `DELETE` 返回 4xx（404 除外）→ `auth.om_provision_failed`。
   - `DELETE` 返回 404（已被并发移出）视为成功。
   - FR-005：以上所有用例中，FakeOM 记录的写操作只能是三种：`POST /users`（建档）、对团队 `users` 路径的 JSON Patch、`DELETE /teams/{id}/users/{userId}`。不得出现 `POST /teams`、`PUT /teams`，也不得出现修改 `name`、`displayName`、`parents`、`defaultRoles`、`defaultPersona`、`owners` 的 Patch。用一个公共断言函数在每个用例结束时检查。
-- [ ] T015 [US1] 重写 `services/bff/src/contexture_bff/adapters/om_users.py` 的 `OmUserSync.sync`，按 data-model 的同步算法实现，让 T013、T014 通过：
+- [X] T015 [US1] 重写 `services/bff/src/contexture_bff/adapters/om_users.py` 的 `OmUserSync.sync`，按 data-model 的同步算法实现，让 T013、T014 通过：
   - 当前团队取自 `fields=teams`。
   - 加入沿用团队 JSON Patch `add /users/0`；移出用 `DELETE /teams/{id}/users/{userId}`。
   - 不调用任何建团队、改团队属性的接口。
   - 更新模块文档字符串，说明 044 的范围。
-- [ ] T016 [US1] 在 `services/bff/tests/unit/test_auth_api.py` 写失败的单元测试：
+- [X] T016 [US1] 在 `services/bff/tests/unit/test_auth_api.py` 写失败的单元测试：
   - 回调：`sync_om_user` 把令牌的 `groups`（缺失时为 `None`）、`realm_access.roles` 和 `settings.keycloak_organization` 传给 `sync`。
   - 刷新：`api/deps.py` 中会话刷新路径同样传入。
   - `on_skip` 为每个跳过写一条 `audit_login` 事件，`resource.kind` 为 `team`、`ref` 为组路径；`groups_claim_missing` 的 `resource` 为 `{kind: api, ref: "groups"}`。
   - 同时写一条带 trace_id 的结构化 warning 日志。
-- [ ] T017 [US1] 修改 `services/bff/src/contexture_bff/api/auth.py` 的 `sync_om_user(svc, claims, cfg)` 及 `api/deps.py` 刷新路径的调用，让 T016 通过
+- [X] T017 [US1] 修改 `services/bff/src/contexture_bff/api/auth.py` 的 `sync_om_user(svc, claims, cfg)` 及 `api/deps.py` 刷新路径的调用，让 T016 通过
 - [X] T018 [P] [US1] 在 `deploy/components/keycloak/tests/test_realm.py` 写失败的测试：
   - `deploy/components/keycloak/config/contexture.yaml` 中 `contexture-bff` 有组成员映射器：`protocolMapper: oidc-group-membership-mapper`，`full.path: "true"`，`claim.name: groups`，`access.token.claim: "true"`，`id.token.claim: "false"`，`userinfo.token.claim: "false"`。
   - 该映射器只出现在 `contexture-bff` 上（research R5.8：不改变其他客户端的令牌和受众）。

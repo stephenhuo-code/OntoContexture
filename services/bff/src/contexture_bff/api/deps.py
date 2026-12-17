@@ -41,10 +41,14 @@ async def session_or_bearer(request: Request) -> str | None:
             raise
         authenticator = services(request).authenticator
         if authenticator is not None:
-            # 005：会话刷新时按最新角色同步 OM 团队（research R13）
+            # 005 / 044：会话刷新时按最新角色与组同步 OM 团队（research R13；044 FR-001）
             from contexture_bff.api.auth import sync_om_user
 
-            await sync_om_user(services(request), await authenticator.verify(tokens.access_token))
+            await sync_om_user(
+                services(request),
+                await authenticator.verify(tokens.access_token),
+                settings(request),
+            )
         record = replace(
             record,
             access_token=tokens.access_token,
