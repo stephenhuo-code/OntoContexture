@@ -10,7 +10,17 @@ from tools.keycloak_test_org import OUTSIDERS, ensure_test_org, member_usernames
 
 
 class FakeKeycloak:
-    def __init__(self, orgs: list[dict[str, Any]] | None = None, users: list[str] = ()) -> None:  # type: ignore[assignment]
+    def __init__(
+        self,
+        orgs: list[dict[str, Any]] | None = None,
+        users: list[str] = (),  # type: ignore[assignment]
+        enabled: bool = True,
+    ) -> None:
+        self.realm: dict[str, Any] = {
+            "realm": "r",
+            "enabled": True,
+            "organizationsEnabled": enabled,
+        }
         self.orgs = [dict(o, members=list(o.get("members", []))) for o in orgs or []]
         self.users = {name: f"uid-{name}" for name in users}
         self.writes: list[tuple[str, str, Any]] = []
@@ -18,6 +28,15 @@ class FakeKeycloak:
     def transport(self) -> httpx.MockTransport:
         def handler(req: httpx.Request) -> httpx.Response:
             path = req.url.path.removeprefix("/admin/realms/r")
+            if path == "":
+                if req.method == "GET":
+                    return httpx.Response(200, json=self.realm)
+                body = json.loads(req.content)
+                self.writes.append(("PUT", "realm", body))
+                self.realm.update(body)
+                return httpx.Response(204)
+            if path.startswith("/organizations") and not self.realm["organizationsEnabled"]:
+                return httpx.Response(404)  # 未开启时组织接口不可用（research R8）
             if req.method == "GET" and path == "/organizations":
                 assert req.url.params["first"] == "0" and req.url.params["max"] == "100"
                 return httpx.Response(
@@ -92,7 +111,7 @@ def test_missing_user_stops_before_membership_writes() -> None:
     kc = FakeKeycloak(users=["admin1"])
     with pytest.raises(SystemExit, match="engineer1"):
         ensure_test_org(kc.client(), "demo-factory", ["admin1", "engineer1"])
-    assert all(w[1] == "/organizations" for w in kc.writes)
+    assert all(w[1] in ("/organizations", "realm") for w in kc.writes)
 
 
 def test_full_page_of_orgs_refuses_to_guess() -> None:
@@ -110,3 +129,18 @@ def test_test_usernames_exclude_outsiders() -> None:
     names = member_usernames()
     assert {"admin1", "engineer1", "user1"} <= set(names)
     assert not set(OUTSIDERS) & set(names)
+
+
+def test_enables_organizations_on_fresh_realm_first() -> None:
+    """评审 PR #5：新建的 kind/lite 环境 realm 未开启 Organizations，须先开启再建组织。"""
+    kc = FakeKeycloak(users=["admin1"], enabled=False)
+    result = ensure_test_org(kc.client(), "demo-factory", ["admin1"])
+    assert kc.writes[0] == ("PUT", "realm", {"realm": "r", "organizationsEnabled": True})
+    assert kc.orgs[0]["members"] == ["uid-admin1"]
+    assert result["organization_created"] == 1
+
+
+def test_already_enabled_realm_is_not_written() -> None:
+    kc = FakeKeycloak(users=["admin1"])
+    ensure_test_org(kc.client(), "demo-factory", ["admin1"])
+    assert not any(w[0] == "PUT" for w in kc.writes)
