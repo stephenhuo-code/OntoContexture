@@ -22,7 +22,15 @@ import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tests"))
-from support.cluster import browser_session, env, issuer, port_forward, trusted_ca
+from support.cluster import (
+    APP_URL,
+    browser_session,
+    env,
+    issuer,
+    keycloak_login,
+    port_forward,
+    trusted_ca,
+)
 
 pytestmark = pytest.mark.cluster
 
@@ -205,3 +213,17 @@ def test_membership_follows_keycloak_groups(
     teams = om.teams_of(USER)
     assert TEAM_B in teams and TEAM_A not in teams  # SC-002
     assert OUTSIDE in teams
+
+
+def test_outsider_is_rejected_and_never_provisioned() -> None:
+    """044 T035：非组织成员 outsider1（test-users，测试专用）被拒绝，OM 中不建档。只读。"""
+    app = httpx.Client(base_url=APP_URL, follow_redirects=False, timeout=30)
+    with app:
+        resp = app.get("/bff/v1/auth/login", params={"return_to": "/"})
+        callback = keycloak_login(resp.headers["location"], "outsider1", "outsider1")
+        done = app.get(callback.removeprefix(APP_URL))
+        assert done.status_code == 303
+        assert "reason=not_member" in done.headers["location"]
+    with port_forward("svc/openmetadata", 8585) as url:
+        om = OpenMetadata(url)
+        assert om.http.get("/users/name/outsider1").status_code == 404
