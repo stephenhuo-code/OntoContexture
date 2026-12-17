@@ -292,68 +292,8 @@ def test_real_refresh_preserves_lifetime_and_revocation_ends_session(settings: B
         assert client.portal.call(svc.sessions.get_session, cookie) is None
 
 
-def wait_identity(url: str) -> None:
-    deadline = time.monotonic() + 90
-    while time.monotonic() < deadline:
-        try:
-            if httpx.get(url, timeout=2).status_code == 200:
-                return
-        except httpx.HTTPError:
-            pass
-        time.sleep(0.5)
-    raise AssertionError("isolated identity service did not restart")
-
-
-@pytest.mark.parametrize("stage", ["refresh", "jwks"])
-def test_real_identity_outage_is_recoverable(
-    settings: BffSettings, identity_env: KeycloakEnv, stage: str
-) -> None:
-    with TestClient(
-        create_app(settings), follow_redirects=False, raise_server_exceptions=False
-    ) as client:
-        browser_login(client, "engineer1")
-        assert client.portal is not None and identity_env.container is not None
-        svc = cast(FastAPI, client.app).state.services
-        cookie = client.cookies["ctx_session"]
-        record = client.portal.call(svc.sessions.get_session, cookie)
-        assert record is not None
-        if stage == "refresh":
-            client.portal.call(
-                svc.sessions.update_session,
-                cookie,
-                replace(record, access_expires_at=datetime.now(UTC) - timedelta(seconds=1)),
-            )
-        else:
-            svc.authenticator.verifier._keys.clear()
-        container = identity_env.container.get_wrapped_container()
-        container.pause()
-        try:
-            assert client.get("/bff/v1/me").status_code == 502
-            assert client.portal.call(svc.sessions.get_session, cookie) is not None
-        finally:
-            container.unpause()
-            wait_identity(settings.issuer + "/.well-known/openid-configuration")
-        assert client.get("/bff/v1/me").status_code == 200
-
-
-def test_real_database_outage_is_500(
-    settings: BffSettings, postgres_container: DockerContainer
-) -> None:
-    with TestClient(
-        create_app(settings), follow_redirects=False, raise_server_exceptions=False
-    ) as client:
-        browser_login(client, "engineer1")
-        container = postgres_container.get_wrapped_container()
-        container.stop(timeout=5)
-        try:
-            response = client.get("/bff/v1/me")
-            assert response.status_code == 500
-            assert response.json()["code"] == "internal.error"
-        finally:
-            container.start()
-
-
 # ---------- 044：组织校验（T030）与两页登录（T031、T032） ----------
+# 须在停启 Keycloak / Postgres 的故障用例之前：容器重启后映射端口会变，模块级地址随之失效
 
 
 def _session(client: TestClient) -> tuple[Services, str]:
@@ -454,3 +394,64 @@ def test_submit_login_still_handles_single_page_login(identity_env: KeycloakEnv)
         "admin",
     )
     assert callback.startswith(redirect) and "code=" in callback
+
+
+def wait_identity(url: str) -> None:
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        try:
+            if httpx.get(url, timeout=2).status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(0.5)
+    raise AssertionError("isolated identity service did not restart")
+
+
+@pytest.mark.parametrize("stage", ["refresh", "jwks"])
+def test_real_identity_outage_is_recoverable(
+    settings: BffSettings, identity_env: KeycloakEnv, stage: str
+) -> None:
+    with TestClient(
+        create_app(settings), follow_redirects=False, raise_server_exceptions=False
+    ) as client:
+        browser_login(client, "engineer1")
+        assert client.portal is not None and identity_env.container is not None
+        svc = cast(FastAPI, client.app).state.services
+        cookie = client.cookies["ctx_session"]
+        record = client.portal.call(svc.sessions.get_session, cookie)
+        assert record is not None
+        if stage == "refresh":
+            client.portal.call(
+                svc.sessions.update_session,
+                cookie,
+                replace(record, access_expires_at=datetime.now(UTC) - timedelta(seconds=1)),
+            )
+        else:
+            svc.authenticator.verifier._keys.clear()
+        container = identity_env.container.get_wrapped_container()
+        container.pause()
+        try:
+            assert client.get("/bff/v1/me").status_code == 502
+            assert client.portal.call(svc.sessions.get_session, cookie) is not None
+        finally:
+            container.unpause()
+            wait_identity(settings.issuer + "/.well-known/openid-configuration")
+        assert client.get("/bff/v1/me").status_code == 200
+
+
+def test_real_database_outage_is_500(
+    settings: BffSettings, postgres_container: DockerContainer
+) -> None:
+    with TestClient(
+        create_app(settings), follow_redirects=False, raise_server_exceptions=False
+    ) as client:
+        browser_login(client, "engineer1")
+        container = postgres_container.get_wrapped_container()
+        container.stop(timeout=5)
+        try:
+            response = client.get("/bff/v1/me")
+            assert response.status_code == 500
+            assert response.json()["code"] == "internal.error"
+        finally:
+            container.start()
