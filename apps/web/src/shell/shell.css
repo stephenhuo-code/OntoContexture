@@ -47,8 +47,8 @@
   padding: 12px 8px;
 }
 .sub-panel {
-  /* 64 + 172 = 236：图标条加二级栏与展开主栏同宽，打开二级栏时内容区不移动（FR-007） */
-  width: 172px;
+  /* FR-007：负责人 2026-12-17 要求由 172px 加宽到 1.3 倍 */
+  width: 224px;
   padding: 12px 8px;
 }
 .sub-rail {
