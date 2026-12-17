@@ -1,4 +1,4 @@
-// 042 US1：FR-015 主栏与二级栏联动、FR-003 手动操作只在内存
+// 042 US1：FR-015 主栏与二级栏联动（2026-12-17 修订：图标条没有展开按钮，点击一级模块展开）、FR-003 手动操作只在内存
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -37,6 +37,10 @@ async function clickModule(label: string) {
     screen.getByRole("navigation", { name: "一级导航（已收起）" });
   await userEvent.click(within(nav).getByRole("link", { name: label }));
 }
+const noExpandButtons = () =>
+  expect(
+    screen.queryByRole("button", { name: /^展开/ }),
+  ).not.toBeInTheDocument();
 
 it("普通宽度无二级导航：主栏展开、无二级栏", async () => {
   stubIdentity();
@@ -65,16 +69,79 @@ it.each([
   expect(sub(label)).toBe(s);
 });
 
-it("手动展开主栏时二级栏收为图标条；展开二级栏时主栏收为图标条", async () => {
+it("图标条没有展开按钮；二级栏收起后点主栏“治理”重新展开，主栏不展开", async () => {
   stubIdentity();
-  await openShell("/governance/glossary");
-  await userEvent.click(screen.getByRole("button", { name: "展开侧栏" }));
-  expect(main()).toBe("expanded");
+  await openShell("/governance/metrics", true);
+  await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
+  expect(main()).toBe("rail");
   expect(sub()).toBe("rail");
-  await userEvent.click(screen.getByRole("button", { name: "展开治理导航" }));
+  noExpandButtons();
+  await clickModule("治理");
   expect(main()).toBe("rail");
   expect(sub()).toBe("expanded");
+  expect(
+    within(screen.getByRole("navigation", { name: "治理导航" })).getByRole(
+      "link",
+      { name: /术语库/ },
+    ),
+  ).toHaveAttribute("aria-current", "page");
   expect(expandedCount()).toBe(1);
+});
+
+it("在无二级导航的模块收起主栏后，点击任一无二级导航的模块（含当前模块）展开主栏并进入", async () => {
+  stubIdentity();
+  await openShell("/home", true);
+  await userEvent.click(screen.getByRole("button", { name: "收起侧栏" }));
+  noExpandButtons();
+  await clickModule("首页");
+  expect(main()).toBe("expanded");
+  await userEvent.click(screen.getByRole("button", { name: "收起侧栏" }));
+  await clickModule("连接");
+  expect(main()).toBe("expanded");
+  expect(sub()).toBe("absent");
+  expect(
+    within(screen.getByRole("navigation", { name: "一级导航" })).getByRole(
+      "link",
+      { name: "连接" },
+    ),
+  ).toHaveAttribute("aria-current", "page");
+});
+
+it("从治理的图标条点击无二级导航的模块：主栏展开、二级栏消失", async () => {
+  stubIdentity();
+  await openShell("/governance/glossary", true);
+  await clickModule("探索");
+  expect(main()).toBe("expanded");
+  expect(sub()).toBe("absent");
+});
+
+it("点击二级图标条中的项只进入页面，二级栏保持图标条", async () => {
+  stubIdentity();
+  await openShell("/governance/glossary", true);
+  await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
+  const rail = screen.getByRole("navigation", { name: "治理导航（已收起）" });
+  await userEvent.click(within(rail).getByRole("link", { name: "分类" }));
+  expect(sub()).toBe("rail");
+  expect(main()).toBe("rail");
+  expect(
+    within(
+      screen.getByRole("navigation", { name: "治理导航（已收起）" }),
+    ).getByRole("link", { name: "分类" }),
+  ).toHaveAttribute("aria-current", "page");
+});
+
+it("窄屏点击无二级导航的模块只进入页面，主栏保持图标条；点击治理展开二级栏", async () => {
+  setWidth(800);
+  stubIdentity();
+  await openShell("/home", true);
+  noExpandButtons();
+  await clickModule("首页");
+  expect(main()).toBe("rail");
+  await clickModule("探索");
+  expect(main()).toBe("rail");
+  await clickModule("治理");
+  expect(main()).toBe("rail");
+  expect(sub()).toBe("expanded");
 });
 
 it("手动收起当前展开栏后两者都为图标条", async () => {
@@ -83,15 +150,6 @@ it("手动收起当前展开栏后两者都为图标条", async () => {
   await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
   expect(main()).toBe("rail");
   expect(sub()).toBe("rail");
-});
-
-it("无二级导航时收起与展开主栏", async () => {
-  stubIdentity();
-  await openShell("/home");
-  await userEvent.click(screen.getByRole("button", { name: "收起侧栏" }));
-  expect(main()).toBe("rail");
-  await userEvent.click(screen.getByRole("button", { name: "展开侧栏" }));
-  expect(main()).toBe("expanded");
 });
 
 it("同模块切换子页与点击二级图标保持当前布局", async () => {
@@ -127,7 +185,7 @@ it("跨模块与后退跨模块重新初始化", async () => {
 it("跨越窄屏分界重新初始化且保留路由与选中项", async () => {
   stubIdentity();
   await openShell("/governance/metrics");
-  await userEvent.click(screen.getByRole("button", { name: "展开侧栏" }));
+  await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
   act(() => setWidth(800));
   expect(main()).toBe("rail");
   expect(sub()).toBe("rail");

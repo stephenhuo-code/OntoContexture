@@ -1,4 +1,5 @@
-// 042 SC-009 / FR-005：侧栏文字与背景对比度 ≥ 4.5:1（按 tokens.css 与 shell.css 实际取值计算）
+// 042 SC-009 / FR-005（D11 2026-12-17 修订）：浅灰底上两块白色悬浮区域；菜单区文字与背景对比度 ≥ 4.5:1
+// （按 tokens.css 与 shell.css 实际取值计算）
 import { expect, it } from "vitest";
 
 // 测试环境不处理 CSS 导入，直接读源文件（web 的 tsconfig 不含 Node 类型，按需声明）
@@ -52,7 +53,6 @@ function prop(selector: string, name: string) {
   return value;
 }
 
-const nav = parse(/--ctx-nav:\s*(#[0-9a-f]{6})/i.exec(tokens)![1]!);
 /** 解析颜色：var(--ctx-*) 取 tokens.css 的值，三位十六进制展开为六位 */
 function color(value: string): RGBA {
   const token = /^var\((--ctx-[a-z-]+)\)$/.exec(value)?.[1];
@@ -61,75 +61,63 @@ function color(value: string): RGBA {
     : value;
   return parse(raw.length === 4 ? raw.replace(/(\w)/g, "$1$1") : raw);
 }
+
+const PANELS = [".main-panel", ".main-rail", ".sub-panel", ".sub-rail"];
 const surface = color("var(--ctx-surface)");
-const hover = parse(prop(".shell-item:hover", "background"));
-const selected = parse(prop('.shell-item[aria-current="page"]', "background"));
+const hover = color(prop(".shell-item:hover", "background"));
+const selected = color(prop('.shell-item[aria-current="page"]', "background"));
 
 const foregrounds = {
+  品牌名: prop(".shell-brand", "color"),
+  二级标题: prop(".sub-head", "color"),
   导航文字: prop(".shell-item", "color"),
   未开放项: prop(".shell-item.is-not-open", "color"),
   未开放标记: prop(".not-open-tag", "color"),
   区块说明: prop(".shell-note", "color"),
+  分组标题: prop(".sub-sec", "color"),
+  二级说明: prop(".sub-note", "color"),
+  展开收起: prop(".sub-toggle", "color"),
+  用户名: prop(".user-name", "color"),
   领域名称: prop(".user-domain", "color"),
   选中文字: prop('.shell-item[aria-current="page"]', "color"),
 };
 
-// 二级栏（治理、上下文中心）按确认原型为浅色：白底、浅灰悬停、浅主色选中底配主色文字
-const SUB = [".sub-panel", ".sub-rail"];
-const subProp = (suffix: string, name: string) => {
-  const values = SUB.map((root) => prop(`${root}${suffix}`, name));
-  expect(new Set(values).size).toBe(1);
-  return values[0]!;
-};
-const subHover = color(subProp(" .shell-item:hover", "background"));
-const subSelected = color(
-  subProp(' .shell-item[aria-current="page"]', "background"),
-);
-const subForegrounds = {
-  标题: prop(".sub-head", "color"),
-  导航文字: subProp(" .shell-item", "color"),
-  未开放项: subProp(" .shell-item.is-not-open", "color"),
-  未开放标记: prop(".sub-panel .not-open-tag", "color"),
-  分组标题: prop(".sub-sec", "color"),
-  区块说明: prop(".sub-note", "color"),
-  展开收起: prop(".sub-toggle", "color"),
-  选中文字: subProp(' .shell-item[aria-current="page"]', "color"),
-};
-
-it("沿用深色侧栏 --ctx-nav: #18243b", () => {
-  expect(prop(".main-panel", "background")).toBe("var(--ctx-nav)");
-  expect(/--ctx-nav:\s*#18243b/i.test(tokens)).toBe(true);
-});
-
-it("二级栏为浅色：背景 --ctx-surface，分隔线 --ctx-border", () => {
-  for (const root of SUB) {
-    expect(prop(root, "background")).toBe("var(--ctx-surface)");
-    expect(prop(root, "border-right")).toBe("1px solid var(--ctx-border)");
+it("应用底色为浅灰 --ctx-background；菜单区与内容区为白色圆角悬浮面板", () => {
+  expect(prop(".app-shell", "background")).toBe("var(--ctx-background)");
+  expect(prop(".app-shell", "padding")).toBe("8px");
+  expect(prop(".app-shell", "gap")).toBe("8px");
+  for (const area of [".shell-sidebar", ".shell-main"]) {
+    expect(prop(area, "background")).toBe("var(--ctx-surface)");
+    expect(prop(area, "border-radius")).toBe("var(--ctx-radius)");
+    expect(prop(area, "box-shadow")).not.toBe("none");
   }
 });
 
-it.each(Object.entries(foregrounds))(
-  "主栏 %s 在背景、悬停、选中上对比度 ≥ 4.5:1",
-  (_, color) => {
-    const fg = parse(color);
-    for (const bg of [nav, over(hover, nav), over(selected, nav)])
-      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
-  },
-);
+it("菜单区内主栏与二级栏均为白底，以 1px --ctx-border 分隔；不再使用深色 --ctx-nav", () => {
+  for (const panel of PANELS) {
+    expect(prop(panel, "background")).toBe("var(--ctx-surface)");
+    expect(prop(panel, "border-right")).toBe("1px solid var(--ctx-border)");
+  }
+  expect(prop(".shell-sidebar > :last-child", "border-right")).toBe("0");
+  expect(shell).not.toMatch(/--ctx-nav/);
+});
 
-it.each(Object.entries(subForegrounds))(
-  "二级栏 %s 在白底、悬停、选中上对比度 ≥ 4.5:1",
+it.each(Object.entries(foregrounds))(
+  "%s 在白底、悬停、选中背景上对比度 ≥ 4.5:1",
   (_, value) => {
     const fg = color(value);
-    for (const bg of [
-      surface,
-      over(subHover, surface),
-      over(subSelected, surface),
-    ])
+    for (const bg of [surface, over(hover, surface), over(selected, surface)])
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   },
 );
 
-it("选中指示条为 2px", () => {
+it("一级选中指示条为 2px 主色；二级栏不显示指示条", () => {
   expect(prop('.shell-item[aria-current="page"]::before', "width")).toBe("2px");
+  expect(prop('.shell-item[aria-current="page"]::before', "background")).toBe(
+    "var(--ctx-primary)",
+  );
+  for (const root of [".sub-panel", ".sub-rail"])
+    expect(
+      prop(`${root} .shell-item[aria-current="page"]::before`, "display"),
+    ).toBe("none");
 });

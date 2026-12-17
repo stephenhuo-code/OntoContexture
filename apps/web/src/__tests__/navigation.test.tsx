@@ -35,7 +35,9 @@ it("身份重新核验期间保留外壳与本次手动折叠状态，不重新�
     ),
   );
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "展开侧栏" })).toBeVisible(),
+    expect(
+      screen.getByRole("navigation", { name: "一级导航（已收起）" }),
+    ).toBeVisible(),
   );
   expect(paths.filter((p) => p === "/bff/v1/shell/session")).toHaveLength(1);
 });

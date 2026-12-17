@@ -58,12 +58,14 @@ it("对话位置：新对话与最近会话标未开放，点击新对话进入�
   expect(screen.queryByText(/00[0-9]|0[1-4][0-9]/)).not.toBeInTheDocument();
 });
 
-it("图标条：品牌、展开按钮、对话图标、一级导航图标、个人空间与头像，均有无障碍名称", async () => {
+it("图标条：品牌、对话图标、一级导航图标、个人空间与头像，均有无障碍名称；没有展开按钮", async () => {
   stubIdentity();
   await openShell("/home");
   await userEvent.click(screen.getByRole("button", { name: "收起侧栏" }));
   const rail = screen.getByRole("navigation", { name: "一级导航（已收起）" });
-  expect(within(rail).getByRole("button", { name: "展开侧栏" })).toBeVisible();
+  expect(
+    within(rail).queryByRole("button", { name: "展开侧栏" }),
+  ).not.toBeInTheDocument();
   expect(
     within(rail).getByRole("link", { name: "新对话（未开放）" }),
   ).toBeVisible();
