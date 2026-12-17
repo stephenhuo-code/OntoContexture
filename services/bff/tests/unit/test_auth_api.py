@@ -33,7 +33,9 @@ def sessions() -> FakeSessions:
 
 @pytest.fixture
 def client(issuer: LocalIssuer, oidc: TokenOidc, sessions: FakeSessions) -> TestClient:
-    settings = BffSettings(tenant_id="local", public_url="http://testserver")
+    settings = BffSettings(
+        tenant_id="local", public_url="http://testserver", keycloak_organization="demo-factory"
+    )
     verifier = TokenVerifier(
         jwks_url=JWKS_URL,
         issuer=ISSUER,

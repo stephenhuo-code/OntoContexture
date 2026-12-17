@@ -47,16 +47,16 @@ description: "044 身份与组织对齐的任务清单"
   - `resource.kind` 的 enum 加 `"team"`。
   - `properties` 加 `"reason": {"type": "string", "description": "机器可读原因码（044：not_member、team_missing、team_not_group、invalid_group_name、groups_claim_missing）"}`。
   - 让 T003 通过。
-- [ ] T006 [P] 写失败的单元测试，放在 `services/bff/tests/unit/test_identity.py`，覆盖 contracts/team-name-derivation.md 的全部规则。函数签名：`team_name(alias, path) -> str | None`、`in_scope(alias, team_name) -> bool`、`has_organization(claims, alias) -> bool`。用例：
+- [X] T006 [P] 写失败的单元测试，放在 `services/bff/tests/unit/test_identity.py`，覆盖 contracts/team-name-derivation.md 的全部规则。函数签名：`team_name(alias, path) -> str | None`、`in_scope(alias, team_name) -> bool`、`has_organization(claims, alias) -> bool`。用例：
   - `team_name("demo-factory", "/工厂/质检/QC-A") == "demo-factory--工厂--质检--QC-A"`，段名原样保留（含中文和空格）。
   - 结果违反 OM `entityName` 时返回 `None`：长度须为 1–256，不含 `::`、`>`、`"` 和控制字符。空路径或 `/` 也返回 `None`。
   - `in_scope`：以 `alias + "--"` 开头的团队为真；`admin`、`ai-engineer` 为真；`demo-factory` 自身（组织根）和其他团队为假。
   - `has_organization`：`organization` 为 alias 列表 `["demo-factory"]` 时为真，为以 alias 为键的对象时为真；缺失、空、不含 alias 时为假（data-model“输入”表）。
-- [ ] T007 实现 `services/bff/src/contexture_bff/identity.py`（纯函数，无 I/O），让 T006 通过
-- [ ] T008 [P] 写失败的单元测试，放在 `services/bff/tests/unit/test_identity.py`：
+- [X] T007 实现 `services/bff/src/contexture_bff/identity.py`（纯函数，无 I/O），让 T006 通过
+- [X] T008 [P] 写失败的单元测试，放在 `services/bff/tests/unit/test_identity.py`：
   - `BffSettings` 缺少 `keycloak_organization`（环境变量 `CTX_KEYCLOAK_ORGANIZATION`）时抛出 `ValidationError`（spec Assumptions：所有环境必填）。
   - 提供时可读取。
-- [ ] T009 在 `services/bff/src/contexture_bff/settings.py` 新增必填字段 `keycloak_organization: str`（无默认值），让 T008 通过。同步更新所有构造 `BffSettings` 的测试夹具，示例值用 `demo-factory`：
+- [X] T009 在 `services/bff/src/contexture_bff/settings.py` 新增必填字段 `keycloak_organization: str`（无默认值），让 T008 通过。同步更新所有构造 `BffSettings` 的测试夹具，示例值用 `demo-factory`：
   - `services/bff/tests/conftest.py`
   - `services/bff/tests/contract_helpers.py`
   - `services/bff/tests/contract/test_contract.py`
