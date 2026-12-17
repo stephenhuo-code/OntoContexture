@@ -159,3 +159,68 @@ def test_skips_are_audited_and_logged_without_blocking_login(
         r for r in caplog.records if r.levelno == logging.WARNING and r.name != AUDIT_LOGGER
     ]
     assert len(warnings) == 4
+
+
+# ---------- T024：组织校验（FR-008~011） ----------
+
+
+@pytest.mark.parametrize(
+    "organization",
+    [None, [], ["other-org"], {"other-org": {}}, "demo-factory"],
+)
+def test_callback_rejects_token_without_deployment_organization(
+    issuer: LocalIssuer,
+    sessions: FakeSessions,
+    caplog: pytest.LogCaptureFixture,
+    organization: Any,
+) -> None:
+    sync = RecordingSync()
+    oidc = TokenOidc(issuer, claims={"organization": organization})
+    with caplog.at_level(logging.INFO):
+        resp = login(make_client(issuer, oidc, sessions, sync))
+    assert resp.status_code == 303
+    location = urlparse(resp.headers["location"])
+    assert location.path == "/auth/error"
+    query = parse_qs(location.query)
+    assert query["reason"] == ["not_member"]
+    assert query["return_to"] == ["/home"]
+    assert len(query["trace_id"][0]) == 32
+    assert sync.calls == []  # 不在 OM 建档
+    assert sessions.sessions == {}  # 不创建会话
+    (event,) = audit_events(caplog)
+    assert event["action"] == "login"
+    assert event["decision"] == "deny"
+    assert event["reason"] == "not_member"
+    assert event["resource"] == {"kind": "api", "ref": f"organization:{ALIAS}"}
+    assert event["policy_refs"] == [f"organization:{ALIAS}"]
+
+
+@pytest.mark.parametrize(
+    "organization", [["demo-factory"], ["other-org", "demo-factory"], {"demo-factory": {"id": "x"}}]
+)
+def test_callback_accepts_both_claim_shapes(
+    issuer: LocalIssuer, sessions: FakeSessions, organization: Any
+) -> None:
+    sync = RecordingSync()
+    oidc = TokenOidc(issuer, claims={"organization": organization})
+    resp = login(make_client(issuer, oidc, sessions, sync))
+    assert resp.status_code == 302
+    assert len(sync.calls) == 1
+
+
+def test_refresh_without_organization_ends_session(
+    issuer: LocalIssuer, sessions: FakeSessions, caplog: pytest.LogCaptureFixture
+) -> None:
+    sync = RecordingSync()
+    oidc = TokenOidc(issuer)
+    client = make_client(issuer, oidc, sessions, sync)
+    login(client)
+    ((_, record),) = sessions.sessions.items()
+    record.access_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    oidc.claims["organization"] = None  # 管理员把用户移出组织后，刷新得到的令牌不再含组织
+    with caplog.at_level(logging.INFO):
+        resp = client.get("/bff/v1/me")
+    assert resp.status_code == 401
+    assert sessions.sessions == {}
+    assert len(sync.calls) == 1  # 刷新时不再同步
+    assert [e["reason"] for e in audit_events(caplog)] == ["not_member"]
