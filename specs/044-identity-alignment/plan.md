@@ -30,7 +30,7 @@
 
 **Storage**: 无新增。BFF 会话库不变，不需要迁移（research R6 预计成立）
 
-**Testing**: pytest（单元测试，OM 和 Keycloak 用现有 fake）；契约测试（`bff.yaml` 的 `reason` 枚举、`audit-event.json`）；集成测试用 Testcontainers 的临时 Keycloak 26.8.0 + 临时 OM 2.1.1；云端集成与 e2e 用现有 `tests/support/cluster.py` 和 Playwright
+**Testing**: pytest（单元测试，OM 和 Keycloak 用现有 fake）；契约测试（`bff.yaml` 的 `reason` 枚举、`audit-event.json`）；Keycloak 集成测试用 Testcontainers 的临时 Keycloak 26.8.0（需 Docker，在云端工具箱运行）；OM 侧集成测试按仓库现有方式在集群共享 OM 上运行（`-m cluster`，测试专用团队，用后清理；仓库没有临时 OM 容器）；e2e 用现有 `tests/support/cluster.py` 和 Playwright
 
 **Target Platform**: kind 本地集群、DOKS 云端开发环境
 
@@ -51,7 +51,7 @@
 
 | 原则 | 结论 | 说明 |
 | --- | --- | --- |
-| I 测试先行 | 通过 | 每项改动先写失败测试：同步规则写单元测试；组织校验写单元测试和临时 Keycloak 集成测试；`reason` 和审计改动写契约测试；成员同步写临时 OM 集成测试；两页登录用已开启组织的临时 Keycloak 复现。覆盖率不低于 80% |
+| I 测试先行 | 通过 | 每项改动先写失败测试：同步规则写单元测试；组织校验写单元测试和临时 Keycloak 集成测试；`reason` 和审计改动写契约测试；成员同步写集群 OM 集成测试；两页登录用已开启组织的临时 Keycloak 复现。覆盖率不低于 80% |
 | II 契约优先、不新增服务 | 通过 | 改动放在 BFF 现有边界内，不新增服务。契约变更向后兼容：`bff.yaml` 的 `/auth/error` `reason` 新增 `not_member`；`audit-event.json` 的 `resource.kind` 新增 `team`，并新增可选字段 `reason`。都先改契约、先写契约测试 |
 | III 开源与许可 | 通过 | 不新增组件；Keycloak Organizations 是已锁定版本的内置能力 |
 | IV 最小权限与审计 | 通过 | 组织取自签名令牌（租户规则）；不新增权限；被拒绝的登录、跳过的组、多组织情况都写审计；测试账号的组织成员关系只在测试模式建立 |
