@@ -66,7 +66,7 @@ description: "044 身份与组织对齐的任务清单"
 - [ ] T010 [P] 部署配置：
   - `deploy/charts/bff/values.yaml` 的 `config` 加 `keycloakOrganization: demo-factory`（注释：组织别名，必填，044）。
   - `deploy/charts/bff/templates/_helpers.tpl` 的 `bff.env` 加 `- { name: CTX_KEYCLOAK_ORGANIZATION, value: {{ required "config.keycloakOrganization 必填（044）" .Values.config.keycloakOrganization | quote }} }`。
-  - 核对 `deploy/charts/bff/values-cloud.yaml.gotmpl` 与本地 values 也有该值。
+  - 本地（kind）直接使用 chart 默认值 `deploy/charts/bff/values.yaml`（`deploy/helmfile.yaml.gotmpl` 只对云端叠加 `deploy/charts/bff/values-cloud.yaml.gotmpl`）；核对后者没有把该值覆盖为空，云端同样为 `demo-factory`。
   - 运行 `helm template` 或 `make components-check`，确认渲染出该变量。
 - [ ] T011 [P] 在 `services/bff/tests/unit/test_audit.py` 写失败的单元测试，测 `build_login_audit_event(claims, *, tenant_id, trace_id, resource_kind, ref, reason, decision=None, policy_refs=None)`：
   - 字段取值：`action="login"`、`source_service="bff"`；`token_id`、`user_id`、`agent_id` 分别取 `jti`、`sub`、`azp`。
@@ -226,6 +226,10 @@ description: "044 身份与组织对齐的任务清单"
   - 开发方已执行的验证结果。
   - 已知限制，取自 spec Known Limitations。
   - 验收记录表。
+- [ ] T041 推送分支并开 PR：
+  - 按宪法完成一次独立评审：由未参与编写的评审人或独立 AI 评审会话执行，核对测试先行、契约变更、许可、补丁登记、租户与权限审计。评审结论记录在 PR 中。
+  - CI 全绿。
+  - 不使用 squash；AI 不合并，合并由负责人在验收通过后进行。
 
 ---
 
@@ -241,7 +245,7 @@ description: "044 身份与组织对齐的任务清单"
   - T030 依赖 T023、T025、T033。
 - **US3**：T031、T032 → T033；T034、T035 依赖 T027、T029、T033。
 - **故事之间**：US1 与 US2 都只依赖 Phase 2，可并行，但两者都改 `api/auth.py` 与 `api/deps.py`，建议按 T017 → T025 顺序合入。US3 的 T033 是 ☁ 测试 T030、T034、T035 的前提。
-- **Polish**：T036、T037 可随时做；T038 在所有本机任务之后；T039 需要集群；T040 最后。
+- **Polish**：T036、T037 可随时做；T038 在所有本机任务之后；T039 需要集群；T040 在 T039 之后；T041 最后。
 
 ## Parallel Example
 
