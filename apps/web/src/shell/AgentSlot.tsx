@@ -7,17 +7,20 @@ import { NavIcon } from "./icons";
 const t = zh.shell.agent;
 
 export function AgentSlot({ rail }: { rail: boolean }) {
+  // 图标条同样占用对话位置的固定高度，使一级导航图标不随展开收起移动（FR-007）
   if (rail)
     return (
-      <Tooltip content={t.newChatHint}>
-        <Link
-          to="/agents/new"
-          className="shell-item"
-          aria-label={t.newChatHint}
-        >
-          <NavIcon name="chat" strokeWidth={1.5} />
-        </Link>
-      </Tooltip>
+      <section className="agent-slot" aria-label={t.slot}>
+        <Tooltip content={t.newChatHint}>
+          <Link
+            to="/agents/new"
+            className="shell-item"
+            aria-label={t.newChatHint}
+          >
+            <NavIcon name="chat" strokeWidth={1.5} />
+          </Link>
+        </Tooltip>
+      </section>
     );
   return (
     <section className="agent-slot" aria-label={t.slot}>

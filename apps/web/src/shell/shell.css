@@ -45,11 +45,10 @@
 .main-rail {
   width: 64px;
   padding: 12px 8px;
-  align-items: center;
-  gap: 8px;
 }
 .sub-panel {
-  width: 224px;
+  /* 64 + 172 = 236：图标条加二级栏与展开主栏同宽，打开二级栏时内容区不移动（FR-007） */
+  width: 172px;
   padding: 12px 8px;
 }
 .sub-rail {
@@ -140,7 +139,10 @@
   font-size: 14px;
   min-width: 0;
 }
-.main-rail .shell-item,
+/* 主图标条的图标与展开主栏左对齐在同一位置（FR-007）；二级图标条仍居中 */
+.main-rail .shell-item {
+  padding: 8px 12px;
+}
 .sub-rail .shell-item {
   justify-content: center;
   padding: 8px;
@@ -185,9 +187,23 @@
   text-overflow: ellipsis;
 }
 .agent-slot {
+  /* 展开与图标条等高，一级导航起点一致（FR-007） */
+  box-sizing: border-box;
+  height: 128px;
+  overflow: hidden;
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--ctx-border);
+}
+.agent-slot .shell-section-title,
+.agent-slot .shell-note {
+  line-height: 18px;
+}
+.agent-slot .shell-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .shell-section-title {
   display: flex;
@@ -202,13 +218,6 @@
   padding: 4px 12px 8px;
   font-size: 12px;
   color: #5d6779;
-}
-.rail-divider {
-  display: block;
-  width: 24px;
-  height: 1px;
-  margin: 8px auto;
-  background: var(--ctx-border);
 }
 .user-card {
   position: relative;
@@ -450,9 +459,6 @@
   background: transparent;
   font: inherit;
   cursor: pointer;
-}
-.main-rail .more-button {
-  width: 40px;
 }
 .more-menu {
   position: absolute;
