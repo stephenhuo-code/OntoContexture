@@ -671,3 +671,21 @@ Paperclip 与织境共用该 realm，其浏览器登录同样变为两页；负�
 - 其余四项按 spec 默认：组织别名在所有环境必填；对应团队不能放成员时跳过并记录；令牌没有组声明时移出所有组织团队；配置外对象是否删除随初始化脚本移出。
 - 044 平台代码只剩两项：成员同步与组织校验。另有测试的两页登录适配；测试所需的组织、组与团队由测试自行准备。
 
+## R13. plan 阶段决定（2026-12-17）
+
+| 项 | 决定 | 依据 / 备选 |
+| --- | --- | --- |
+| 组路径映射器 | 写进现有 `contexture.yaml`（`contexture-bff` 客户端的组成员映射器，完整路径） | 负责人决定 2026-12-17；备选“交给初始化特性或手工”未采纳 |
+| 测试账号的组织成员关系 | 测试模式下由 `tools/keycloak_test_org.py`（经 `tools/seed.py`，即 `make seed` / `make cloud-seed`）以已有 `contexture-provisioner` 服务账号创建组织并加入测试账号；测试专用，初始化特性交付后由它取代 | 负责人问“能否用默认的 Keycloak 超级管理员完成初始化”：部署已有 bootstrap 管理员（`<release>-keycloak-admin`，导入 Job 使用）和带 realm-management 权限的 `contexture-provisioner`（E5 即用它建组织），无需新账号；选后者以免脚本持有超级管理员凭证 |
+| 组织别名配置 | BFF 新增必填 `CTX_KEYCLOAK_ORGANIZATION`；授权请求 `scope=openid profile email organization:<alias>` | spec 决定“所有环境必填”；E4 第 3 项（不请求裸 `organization`） |
+| 团队名派生 | `alias` 为组织根；组团队名 = `alias` + `--` + 各段（contracts/team-name-derivation.md） | `.` 会让 FQN 加引号；`/` 在 URL 中会被编码为 `%2F`，有的服务器会拒绝；中文、空格的按名读取待集成测试核实 |
+| 同步范围判定 | 名称前缀 `alias--` + 职能团队 | 避免逐级读取上级团队；前缀由派生规则保证 |
+| 成员写入方式 | 加入：团队 JSON Patch（005 现有）；移出：`DELETE /teams/{id}/users/{userId}`；当前团队来自 `GET /users/name/{u}?fields=teams` | OM 2.1.1 `TeamResource.java` `deleteTeamUser`，与 PATCH 同为 `EDIT_USERS`，不扩权 |
+| FR-010 更正 | 不记录“用户还属于其他组织” | 只请求 `organization:<alias>` 时令牌只含本组织（E4 第 3 项），BFF 无从得知；spec 已更正 |
+| 审计契约 | `resource.kind` 加 `team`，新增可选 `reason` | 现有 schema `additionalProperties=false`，无处放原因码；向后兼容 |
+| 刷新时组织校验失败 | 沿用刷新失败的现有处理（删除会话） | 不新增错误码 |
+| 两页登录 | 只需改 `tests/support/keycloak.py` `submit_login`；`tests/support/cluster.py` 与 Playwright `helpers/login.ts` 已兼容两页 | 代码核对 2026-12-17 |
+| 登录主题 | 现有 `contexture` 主题脚本已分别处理用户名与密码节点；e2e 核对两页外观，有问题在主题内修复，不做原型 | `extensions/keycloak/themes/contexture/login/resources/js/contexture.js` |
+
+**待实测（tasks 中以集成测试覆盖）**：刷新后的令牌是否保留 `organization` 声明（作用域随会话保留，【推断】）；中文、空格与 `--` 团队名的按名读取。
+
