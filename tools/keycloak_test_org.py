@@ -6,6 +6,7 @@
 
 - 以 contexture-provisioner 客户端凭证取令牌（环境变量同 tools.om_config.provisioner_token），
   凭证不打印、不写盘。
+- realm 未开启 Organizations 时先开启（新建的 kind / lite 环境；共享环境已开启，不写）。
 - 组织按 alias 在本地精确匹配（Keycloak 的 search 参数是否匹配别名未核实，research R13）；
   一页 100 条已满时报错停止，不猜测。
 - 成员取自 deploy/components/keycloak/config/test-users.yaml，不含专门用于“非成员”测试的账号。
@@ -57,8 +58,23 @@ def _user_id(http: httpx.Client, username: str) -> str:
     return str(found[0]["id"])
 
 
+def _ensure_organizations_enabled(http: httpx.Client) -> None:
+    """新建的 kind / lite 环境 realm 默认未开启 Organizations（共享环境已开启，此时不写）。
+
+    请求体只含 realm 与 organizationsEnabled，同 research R8 的手工开启方式。"""
+    url = http.base_url.copy_with(path=http.base_url.path.rstrip("/"))
+    resp = http.get(url)
+    resp.raise_for_status()
+    realm = cast("dict[str, Any]", resp.json())
+    if realm.get("organizationsEnabled") is True:
+        return
+    http.put(url, json={"realm": realm["realm"], "organizationsEnabled": True}).raise_for_status()
+    print(f"Keycloak：realm {realm['realm']} 已开启 Organizations（测试专用）")
+
+
 def ensure_test_org(http: httpx.Client, alias: str, usernames: list[str]) -> dict[str, int]:
     """http 的 base_url 为 <KEYCLOAK_URL>/admin/realms/<realm>。"""
+    _ensure_organizations_enabled(http)
     orgs = _list(http, "/organizations", "组织列表")
     user_ids = [_user_id(http, name) for name in usernames]  # 先确认账号都在，再写入
     created = 0
