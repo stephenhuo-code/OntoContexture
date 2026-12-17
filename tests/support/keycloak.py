@@ -96,6 +96,33 @@ class Admin:
         return str(users.json()[0]["id"])
 
 
+def enable_organization(env: KeycloakEnv, alias: str, members: list[str]) -> str:
+    """044：开启 realm Organizations，建组织并加入成员，返回组织 ID。
+
+    组织存在后，浏览器登录变为“先用户名、后密码”两页（research E4 第 1a 项）。"""
+    admin = Admin(env.base_url)
+    realm = admin.http.get(f"/{REALM}").json()
+    resp = admin.http.put(f"/{REALM}", json={**realm, "organizationsEnabled": True})
+    assert resp.status_code == 204, resp.text
+    resp = admin.http.post(
+        f"/{REALM}/organizations", json={"name": alias, "alias": alias, "enabled": True}
+    )
+    assert resp.status_code == 201, resp.text
+    org_id = resp.headers["location"].rsplit("/", 1)[1]
+    for username in members:
+        added = admin.http.post(
+            f"/{REALM}/organizations/{org_id}/members", json=admin.user_id(username)
+        )
+        assert added.status_code == 201, added.text
+    return org_id
+
+
+def leave_organization(env: KeycloakEnv, org_id: str, username: str) -> None:
+    admin = Admin(env.base_url)
+    resp = admin.http.delete(f"/{REALM}/organizations/{org_id}/members/{admin.user_id(username)}")
+    assert resp.status_code == 204, resp.text
+
+
 @contextmanager
 def keycloak() -> Iterator[KeycloakEnv]:
     with Network() as network, TemporaryDirectory(prefix="contexture-theme-") as temporary:
