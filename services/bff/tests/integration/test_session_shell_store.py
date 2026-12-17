@@ -1,5 +1,6 @@
 """集成测试（需要 Docker）：真实 PostgreSQL 17 上迁移 0002 与会话外壳列读写（042 research R6）。"""
 
+import asyncio
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -38,10 +39,11 @@ def database_url() -> Iterator[str]:
 
 
 async def test_old_session_readable_after_upgrade(database_url: str) -> None:
-    upgrade(database_url, "0001")
+    # 迁移脚本内部用 asyncio.run，不能在测试的事件循环里直接调用，放到线程中运行
+    await asyncio.to_thread(upgrade, database_url, "0001")
     engine = create_async_engine(database_url)
     store = PostgresSessionStore(engine)
-    upgrade(database_url)
+    await asyncio.to_thread(upgrade, database_url)
     sid = await store.create_session(session_record())
     got = await store.get_session(sid)
     assert got is not None
@@ -50,7 +52,7 @@ async def test_old_session_readable_after_upgrade(database_url: str) -> None:
 
 
 async def test_shell_columns_round_trip(database_url: str) -> None:
-    upgrade(database_url)
+    await asyncio.to_thread(upgrade, database_url)
     engine = create_async_engine(database_url)
     store = PostgresSessionStore(engine)
     sid = await store.create_session(session_record())
@@ -71,5 +73,6 @@ def test_downgrade_and_upgrade_again(database_url: str) -> None:
     cfg = Config()
     cfg.set_main_option("script_location", str(MIGRATIONS))
     cfg.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(cfg, "head")  # 不依赖其他用例先升级
     command.downgrade(cfg, "0001")
     command.upgrade(cfg, "head")
