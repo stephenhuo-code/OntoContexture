@@ -172,6 +172,8 @@ class FakeOM:
         self.open_tasks = 0
         self.fail_user_patch: int | None = None  # 注入 PATCH /users/{id} 的错误状态码
         self.fail_user_read = False
+        self.fail_persona_read: int | None = None  # 注入 GET /personas/{id} 的错误状态码
+        self.tasks_without_total = False  # /tasks/visible 响应缺少 paging.total
         self.fail_doc_read: int | None = None
         self.fail_doc_write: int | None = None
         self.pending_change: str | None = None  # 写 docStore 时返回 202 + 该变更请求 ID
@@ -392,6 +394,10 @@ class FakeOM:
             page = everyone[offset : offset + limit]
             return self._ok({"data": page, "paging": {"total": len(everyone)}})
         if (mm := re.fullmatch(r"/personas/([0-9a-f-]{36})", path)) and m == "GET":
+            if self.fail_persona_read:
+                return httpx.Response(
+                    self.fail_persona_read, json={"message": "persona read failed"}
+                )
             hit = self.personas.get(mm.group(1))
             return self._ok(hit) if hit else httpx.Response(404, json={"message": "not found"})
         if (mm := re.fullmatch(r"/docStore/name/(.+)", path)) and m == "GET":
@@ -425,6 +431,8 @@ class FakeOM:
             page = self.domain_tree[offset : offset + limit]
             return self._ok({"data": page, "paging": {"total": len(self.domain_tree)}})
         if path == "/tasks/visible" and m == "GET":
+            if self.tasks_without_total:
+                return self._ok({"data": [], "paging": {}})
             return self._ok({"data": [], "paging": {"total": self.open_tasks}})
         return None
 

@@ -921,7 +921,7 @@ paths:
               type: object
               required: [domainFqn]
               properties:
-                domainFqn: { type: [string, "null"], maxLength: 512 }
+                domainFqn: { type: [string, "null"], minLength: 1, maxLength: 512 }
       responses:
         "200":
           description: OK

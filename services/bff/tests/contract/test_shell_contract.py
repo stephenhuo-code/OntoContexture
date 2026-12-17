@@ -1,4 +1,4 @@
-"""042 外壳接口契约测试（contracts/openapi/bff.yaml 0.4.0，/bff/v1/shell/*）。"""
+"""042 外壳接口契约测试（contracts/openapi/bff.yaml 0.5.0，/bff/v1/shell/*）。"""
 
 import uuid
 from typing import Any
@@ -126,6 +126,26 @@ def test_domain_fqn_max_length() -> None:
     om, *_ = two_personas()
     client, _ = make_shell(om)
     assert client.put("/bff/v1/shell/domain", json={"domainFqn": "x" * 513}).status_code == 422
+
+
+def test_domain_fqn_empty_string_is_422() -> None:
+    """PR #7 评审：domainFqn 为空串不合契约（minLength 1）；清除领域用 null。"""
+    om, *_ = two_personas()
+    client, _ = make_shell(om)
+    resp = client.put("/bff/v1/shell/domain", json={"domainFqn": ""})
+    assert resp.status_code == 422
+    assert not [r for r in om.requests if r.method == "PATCH"]
+
+
+@pytest.mark.parametrize("method", ["get", "put"])
+def test_navigation_persona_id_must_be_uuid(method: str) -> None:
+    """PR #7 评审：路径参数 personaId 按契约 format: uuid 校验，不把任意字符串带到 OM。"""
+    om, *_ = two_personas()
+    client, _ = make_shell(om, roles=("admin",))
+    path = "/bff/v1/shell/navigation/not-a-uuid"
+    resp = client.get(path) if method == "get" else client.put(path, json={"items": nav()})
+    assert resp.status_code == 422
+    assert not [r for r in om.requests if "not-a-uuid" in str(r.url)]
 
 
 def test_navigation_read_shape() -> None:

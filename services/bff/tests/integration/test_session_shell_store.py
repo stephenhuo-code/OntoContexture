@@ -76,3 +76,21 @@ def test_downgrade_and_upgrade_again(database_url: str) -> None:
     command.upgrade(cfg, "head")  # 不依赖其他用例先升级
     command.downgrade(cfg, "0001")
     command.upgrade(cfg, "head")
+
+
+async def test_token_refresh_does_not_overwrite_newer_shell_state(database_url: str) -> None:
+    """PR #7 评审：刷新令牌用请求开始时读到的记录写回，不得覆盖刷新期间保存的 Persona 选择。"""
+    await asyncio.to_thread(upgrade, database_url)
+    engine = create_async_engine(database_url)
+    store = PostgresSessionStore(engine)
+    sid = await store.create_session(session_record())
+    stale = await store.get_session(sid)
+    assert stale is not None
+    await store.update_shell_state(
+        sid, persona_id="p2", persona_state="deferred", domain_fqn="质量"
+    )
+    await store.update_session(sid, replace(stale, access_token="refreshed"))
+    got = await store.get_session(sid)
+    assert got is not None and got.access_token == "refreshed"
+    assert (got.persona_id, got.persona_state, got.domain_fqn) == ("p2", "deferred", "质量")
+    await engine.dispose()

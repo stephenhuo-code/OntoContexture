@@ -158,3 +158,18 @@ def test_write_is_audited(caplog: pytest.LogCaptureFixture, fail: int | None) ->
     assert event["target"] == qe["id"]
     assert event["outcome"] == ("saved" if fail is None else "write_failed")
     assert event["user_id"] and event["trace_id"]
+
+
+@pytest.mark.parametrize("status", [403, 503])
+def test_read_back_failure_after_patch_still_switches(status: int) -> None:
+    """PR #7 评审：PATCH 已成功、读回时判断系统默认失败，仍算切换成功，savedAsDefault=false。"""
+    om, qe, _ = setup()
+    client, sessions = make_shell(om)
+    om.fail_persona_read = status
+    resp = select(client, qe["id"])
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["savedAsDefault"] is False
+    assert body["notSavedReason"] == "not_persisted"
+    assert body["currentPersona"]["persona"]["id"] == qe["id"]
+    assert sessions.sessions[SESSION_ID].persona_id == qe["id"]

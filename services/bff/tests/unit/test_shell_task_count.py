@@ -40,3 +40,14 @@ def test_om_failure_is_502() -> None:
     resp = client.get("/bff/v1/shell/task-count")
     assert resp.status_code == 502
     assert resp.json()["code"] == "upstream.unavailable"
+
+
+def test_missing_total_is_upstream_rejected_not_zero() -> None:
+    """PR #7 评审：OM 响应缺少 paging.total 时如实报错，不伪造 0（宪法：不伪造结果）。"""
+    om = FakeOM()
+    om.open_tasks = 5
+    om.tasks_without_total = True
+    client, _ = make_shell(om)
+    resp = client.get("/bff/v1/shell/task-count")
+    assert resp.status_code == 502, resp.text
+    assert resp.json()["code"] == "upstream.rejected"
