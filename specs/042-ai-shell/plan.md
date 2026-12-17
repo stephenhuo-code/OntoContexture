@@ -19,7 +19,7 @@
    - `adapters/om_client.py` 增加请求作用域（会话中的当前 Persona 与当前领域，经 `contextvars` 传入）、Persona 头、按请求语义的领域过滤、写结果识别 `request_write()`。
      005/006 的现有调用无须改签名即获得规则。
    - 会话行增加 `persona_id`、`persona_state`、`domain_fqn` 三列（迁移 `0002`）。不新增服务与业务表。
-2. **契约**：`contracts/openapi/bff.yaml` 0.3.1 → 0.4.0，只增：6 个 `/bff/v1/shell/*` 接口与公共 `WriteOutcome`；`/bff/v1/me` 保留不变。
+2. **契约**：`contracts/openapi/bff.yaml` 0.3.1 → 0.5.0（原计划 0.4.0；044 先合入占用 0.4.0，同步 main 时顺延），只增：6 个 `/bff/v1/shell/*` 接口与公共 `WriteOutcome`；`/bff/v1/me` 保留不变。
 3. **Web**（research R10–R11）：
    - 新建 `apps/web/src/shell/`：侧栏、折叠状态、模块声明（取代 `navigation.ts` 的 `RouteEntry`）、用户卡片与菜单、首次选择、领域选择器、Persona 导航编辑器、
      个人空间页、公共反馈组件；删除全局页头。
@@ -72,7 +72,7 @@
 | 条款 | 结论 | 依据 |
 | --- | --- | --- |
 | I 测试驱动 | PASS | 先合入契约、写契约测试与单元测试（Red）再实现；004/005/006 受影响的 Web 测试先改断言；集成测试用真实 OM / Keycloak（`-m cluster`），`om_fake` 只用于单元与契约测试；不 squash；覆盖率 ≥ 80% |
-| II 微服务与契约优先 | PASS | 不新增服务：外壳会话与 OM 适配属于 BFF 既有边界（浏览器会话 API 与外部服务适配）。契约先行，`bff.yaml` 只增不改（0.4.0），`/bff/v1/me` 保留；BFF 只调用 OM 公开 REST |
+| II 微服务与契约优先 | PASS | 不新增服务：外壳会话与 OM 适配属于 BFF 既有边界（浏览器会话 API 与外部服务适配）。契约先行，`bff.yaml` 只增不改（0.5.0），`/bff/v1/me` 保留；BFF 只调用 OM 公开 REST |
 | III 开源优先与许可 | PASS | 导航、定制、领域、任务全部复用 OM（Apache-2.0 服务端）。OM UI（CCL 1.0）只阅读行为并在 research 中注明出处，不复制代码、样式、文案与图标；模块标识等作为数据使用。不新增依赖。组件清单见下表 |
 | IV 最小权限与审计 | PASS（阶段一例外） | 所有接口经 `require_web_context`（admin / ai-engineer，D9 由 044 决定），以 RFC 8693 用户委托令牌调用 OM；Persona 不改变权限，只决定呈现与 AI 上下文（FR-035）；当前 Persona 存于服务端会话，按 OM 最新持有集合核对，浏览器传值不作授权依据（FR-036、宪法“不依据未签名字段授权”）。写默认 Persona、默认领域与 Persona 定制均记结构化审计日志（用户、`tenant_id`、操作、目标、结果、trace_id，FR-062）。管理员写定制由 OM 自身权限判定 |
 | V 可观测性 | PASS | 复用 `contexture_core.telemetry`（`traced_client`、JSON 日志含 trace_id 与 tenant_id）；6 个新接口各输出一条结构化日志 |
@@ -122,7 +122,7 @@ specs/042-ai-shell/
 ### Source Code (repository root)
 
 ```text
-contracts/openapi/bff.yaml                          # 合入 042 增量，0.4.0；登记 3 个新错误码
+contracts/openapi/bff.yaml                          # 合入 042 增量，0.5.0；登记 3 个新错误码
 packages/ts-api/src/bff.d.ts、index.ts              # 重新生成并导出新类型
 
 services/bff/
@@ -165,7 +165,7 @@ OM 调用规则集中在 `om_client.py`；外壳的 OM 读写放在 `adapters/om
 
 ## 契约与先行测试
 
-1. **合入契约**：`contracts/openapi.yaml` 合入 `contracts/openapi/bff.yaml`（追加在 006 段之后，不重排），版本 0.4.0，登记错误码；
+1. **合入契约**：`contracts/openapi.yaml` 合入 `contracts/openapi/bff.yaml`（追加在 006 段之后，不重排），版本 0.5.0，登记错误码；
    `corepack pnpm --filter @contexture/ts-api generate && corepack pnpm --filter @contexture/ts-api check`。
 2. **契约测试**（Red）：6 个接口的 200 形状与 401/403/409/422/502；`PersonaChoice` 两种动作；`WriteOutcome` 三态。已有 `test_contract.py` 自动覆盖新路径。
 3. **单元测试**（Red）：

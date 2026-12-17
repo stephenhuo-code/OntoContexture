@@ -1,6 +1,6 @@
 # 042 AI 视图外壳与信息架构：验收文档（草稿）
 
-**状态**：负责人有条件通过本轮验收（2026-12-17）：第 3 节 1–4、7、11、12 通过；8 部分验证；10、13 与第 5 节未验收；5、6、9 阻塞（待 044）；T054、T055、真实 PostgreSQL 集成未执行。待补验项完成前不视为完成，见第 9 节。开发机上的单元、组件与契约测试已全部通过；云端集成与端到端测试（T054、T055、T057 中的 e2e）尚未执行，列在第 6 节“待验收执行”。
+**状态**：负责人有条件通过本轮验收（2026-12-17）：第 3 节 1–4、7、11、12 通过；8 部分验证；10、13 与第 5 节未验收；5、6、9 阻塞（待 044）；T054、T055、真实 PostgreSQL 集成未执行。待补验项完成前不视为完成，见第 9 节。负责人决定 042 有条件合入（2026-12-17）：先在集群上验证 042 与 044 合起来的版本，再合并 PR；未完成项作为合入后跟进项，留在第 9 节。开发机上的单元、组件与契约测试已全部通过；云端集成与端到端测试（T054、T055、T057 中的 e2e）尚未执行，列在第 6 节“待验收执行”。
 负责人手动验收通过后，才可视为完成。
 
 - 分支：`042-ai-shell`（本地提交，未推送），起始提交 `2acd1fa`。
@@ -93,7 +93,9 @@ make lint
 **已知表现**：`ctx031-mes` 与 `devtest-*` 只在表级设置了领域，服务本身没有领域。用户选定任一领域后，它们不出现在连接页列表中，但按地址仍可打开。
 这是预期结果，不是缺陷。无领域资产（044 夹具 F6）分两条断言：列表路径由 OM 服务端排除；搜索路径由 om-client-rules 第 3 节第 7 行（普通搜索）排除。
 
-## 6. 开发方已执行的自动化验证（2026-12-16，开发机，无 Docker）
+## 6. 开发方已执行的自动化验证（2026-12-17 同步 main 后重跑，开发机，无 Docker）
+
+同步 main（合并提交 `abf248e`，含 044 PR #5 与 vite 8.3.7 PR #6）并把 bff.yaml 顺延到 0.5.0（`75e05b3` 红 → `a3c928f` 绿）之后，在 `a3c928f` 上重跑：
 
 | 检查 | 命令 | 结果 |
 | --- | --- | --- |
@@ -101,12 +103,13 @@ make lint
 | 类型检查 | `uv run pyright`（全仓） | 0 errors |
 | 前端静态检查 | `corepack pnpm lint`（eslint + prettier） | 通过 |
 | TypeScript | `corepack pnpm --filter @contexture/web exec tsc --noEmit` | 通过 |
-| BFF 单元与契约 | `uv run pytest services/bff/tests/unit services/bff/tests/contract` | 552 passed，0 failed |
-| 全仓 Python（`make test` 等价） | `uv run pytest --cov --cov-report=json:coverage.json` | 783 passed；30 errors，均为需要 Docker 的集成测试（`deploy/components/keycloak/tests/test_realm.py`、`services/bff/tests/integration/test_auth_flow.py`、`services/bff/tests/integration/test_session_shell_store.py`、`testdata/tests/integration/*`），报 `DockerException`；另有 1 次 failed，同一命令重跑后没有复现 |
-| Web | `corepack pnpm --filter @contexture/web test:coverage` | 37 files / 282 passed；语句覆盖率 92.67% |
+| BFF 单元与契约 | `uv run pytest services/bff/tests/unit services/bff/tests/contract` | 626 passed，0 failed |
+| 全仓 Python（`make test` 等价） | `uv run pytest --cov --cov-report=json:coverage.json` | 873 passed，0 failed；36 errors，均为需要 Docker 的集成测试（`deploy/components/keycloak/tests/test_realm.py` 10、`services/bff/tests/integration/test_auth_flow.py` 18、`services/bff/tests/integration/test_session_shell_store.py` 3、`testdata/tests/integration/*` 5），在测试准备阶段报错 |
+| Web | `corepack pnpm --filter @contexture/web test:coverage` | 39 files / 305 passed；语句覆盖率 92.6% |
 | UI 包 | `corepack pnpm --filter @contexture/ui test:coverage` | 4 files / 24 passed（042 未修改 `packages/ui`） |
-| 契约生成 | `corepack pnpm --filter @contexture/ts-api check` | 通过（bff.yaml 0.4.0） |
-| 变更行覆盖率（宪法 ≥ 80%） | `uv run python -m tools.coverage_gate --base 2acd1fa --python coverage.json --lcov apps/web/coverage/lcov.info --lcov packages/ui/coverage/lcov.info` | **1038/1061（97.83%）** |
+| 契约生成 | `corepack pnpm --filter @contexture/ts-api check` | 通过（bff.yaml 0.5.0；重新生成的 `bff.d.ts` 与合并结果一致） |
+| 渲染对比 | `tools/cloud/tests/render-compare.sh` | local、lite 与基线一致；cloud 断言通过。042 不改渲染结果，未更新基线 |
+| 变更行覆盖率（宪法 ≥ 80%） | `uv run python -m tools.coverage_gate --base 2acd1fa --python coverage.json --lcov apps/web/coverage/lcov.info --lcov packages/ui/coverage/lcov.info` | **1247/1283（97.19%）** |
 
 提交顺序保持测试在前：每个阶段先提交 Red，再提交 Green（US1 `5cb009a`→`91dc470`，US2 `496566b`→`ff1d4d3`，US3 `a266a5d`→`ebc2763`，
 US3 修正 `189c4b5`→`274d61e`，US4 `d0be79d`→`4db34eb`，US5 `7b7d77a`→`2f487ed`）。
@@ -132,7 +135,8 @@ US3 修正 `189c4b5`→`274d61e`，US4 `d0be79d`→`4db34eb`，US5 `7b7d77a`→`
 7. **单实体详情不附加领域**（FR-058）：这是织境的取舍。OM 前端几乎对所有 GET 都附加领域参数。
 8. **编辑器 Persona 列表**：列出 OM 中的全部 Persona（新增 `GET /bff/v1/shell/personas`，仅管理员）。首版曾只列本人持有的 Persona，经主协调会话复核后修正。
 9. **测试环境说明**：
-   - 031 的契约测试原先断言 bff.yaml 版本号等于 0.3.1。042 起契约为 0.4.0，已放宽为不低于 0.3.1，只增不改。
+   - 031 的契约测试原先断言 bff.yaml 版本号等于 0.3.1，已放宽为不低于 0.3.1，只增不改。044 先合入，占用 0.4.0，其版本测试已放宽为不低于 0.4.0；042 顺延为 0.5.0（主协调会话 2026-12-17）。
+   - 同步 main 时，044 加在 `zh-CN.ts` 的 `failure.not_member` 文案已迁入 `zh-CN/session.ts`，内容不变；登录失败页由 044 负责，042 未修改。
    - 本地 vitest 转换缓存（工作树根目录的 `node_modules/.vitest-cache`）曾保留旧的 `import.meta.glob` 结果，导致误报，删除缓存后恢复。
    - 外壳会话的查询键为 `["session","shell",用户]`：SessionProvider 换用户时只保留以 `session` 开头的查询。SessionProvider 本身未修改。
 
@@ -178,3 +182,4 @@ D11 于 2026-12-17 由负责人云端验证后修订：浅灰底 `--ctx-backgrou
 | T055 端到端 | 未执行 | 负责人（Claude 代记） | 2026-12-17 | 同 T054 |
 | 真实 PostgreSQL 集成 | 未执行 | 负责人（Claude 代记） | 2026-12-17 | 开发机无 Docker；待集群窗口 |
 | 负责人验收结论 | 有条件通过（本轮） | 负责人（Claude 代记） | 2026-12-17 | 负责人决定本轮手动验收到此为止：已验项（第 3 节 1–4、7、11、12）通过；第 8 步部分验证；第 3 节 10、13 与第 5 节未验收；第 5、6、9 步阻塞（待 044 Persona 数据）；T054、T055、真实 PostgreSQL 集成未执行。以上待补验项完成前，042 不视为完成 |
+| 合入方式 | 有条件合入（负责人决定） | 负责人（主协调会话转达，Claude 代记） | 2026-12-17 | 同步 main 后开 PR；先在集群窗口验证 042+044 合起来的版本再合并。未完成项（第 3 节 5、6、9 步，8 的其余部分，10、13、第 5 节，T054、T055，真实 PostgreSQL 集成）为合入后跟进项，窗口内能补完的尽量补完，结果回填本表 |
