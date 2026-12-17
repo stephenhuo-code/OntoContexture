@@ -114,10 +114,10 @@ description: "044 身份与组织对齐的任务清单"
   - `on_skip` 为每个跳过写一条 `audit_login` 事件，`resource.kind` 为 `team`、`ref` 为组路径；`groups_claim_missing` 的 `resource` 为 `{kind: api, ref: "groups"}`。
   - 同时写一条带 trace_id 的结构化 warning 日志。
 - [ ] T017 [US1] 修改 `services/bff/src/contexture_bff/api/auth.py` 的 `sync_om_user(svc, claims, cfg)` 及 `api/deps.py` 刷新路径的调用，让 T016 通过
-- [ ] T018 [P] [US1] 在 `deploy/components/keycloak/tests/test_realm.py` 写失败的测试：
+- [X] T018 [P] [US1] 在 `deploy/components/keycloak/tests/test_realm.py` 写失败的测试：
   - `deploy/components/keycloak/config/contexture.yaml` 中 `contexture-bff` 有组成员映射器：`protocolMapper: oidc-group-membership-mapper`，`full.path: "true"`，`claim.name: groups`，`access.token.claim: "true"`，`id.token.claim: "false"`，`userinfo.token.claim: "false"`。
   - 该映射器只出现在 `contexture-bff` 上（research R5.8：不改变其他客户端的令牌和受众）。
-- [ ] T019 [US1] 在 `deploy/components/keycloak/config/contexture.yaml` 的 `contexture-bff.protocolMappers` 加入上述映射器，名称 `groups-full-path`，注释“044：组完整路径，登录同步 OM 团队成员（负责人决定 2026-12-17）”。让 T018 通过
+- [X] T019 [US1] 在 `deploy/components/keycloak/config/contexture.yaml` 的 `contexture-bff.protocolMappers` 加入上述映射器，名称 `groups-full-path`，注释“044：组完整路径，登录同步 OM 团队成员（负责人决定 2026-12-17）”。让 T018 通过
 - [ ] T020 [US1] ☁ 写集群集成测试 `services/bff/tests/integration/test_identity_sync_cluster.py`（`-m cluster`，参照 `test_sources_cluster.py` 的写法），只用测试对象：
   - **准备**：
     - 以 provisioner（`tools.om_config.provisioner_token`）在 OM 组织根 `demo-factory` 下建 `Department` `demo-factory--t044-工厂`，再在其下建 `Group` `demo-factory--t044-工厂--质检 甲班` 与 `demo-factory--t044-工厂--乙班`。组织根 `demo-factory`（BusinessUnit）不由测试创建：测试开始时只读检查它是否存在，存在则在其下建测试团队；不存在则 `pytest.skip`，原因写“组织根未预建（另行初始化特性或管理员）”，并在 T039 中如实记入 acceptance。测试只创建、删除 `demo-factory--t044-` 开头的团队，以及 `t044-` 开头的 Keycloak 组和用户。
