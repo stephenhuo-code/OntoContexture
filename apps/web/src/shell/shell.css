@@ -35,14 +35,12 @@
 .sub-panel {
   width: 224px;
   padding: 12px 8px;
-  background: #1e2b44;
 }
 .sub-rail {
   width: 56px;
   padding: 12px 8px;
   align-items: center;
   gap: 8px;
-  background: #1e2b44;
 }
 .shell-scroll {
   flex: 1;
@@ -809,4 +807,58 @@
 .shell-notice-link {
   color: inherit;
   font-weight: 600;
+}
+
+.sub-panel,
+.sub-rail {
+  /* 二级栏浅色（确认原型 --sub-bg: var(--ctx-surface)）：主栏保持深色，二级栏白底、浅灰悬停、浅主色选中 */
+  background: var(--ctx-surface);
+  color: #344054;
+  border-right: 1px solid var(--ctx-border);
+}
+.sub-head {
+  color: var(--ctx-ink);
+}
+.sub-panel .icon-button,
+.sub-rail .icon-button {
+  color: var(--ctx-muted);
+}
+.sub-panel .icon-button:hover,
+.sub-rail .icon-button:hover {
+  background: #eef1f5;
+  color: var(--ctx-ink);
+}
+.sub-panel .shell-item,
+.sub-rail .shell-item {
+  color: #344054;
+}
+.sub-panel .shell-item:hover,
+.sub-rail .shell-item:hover {
+  background: #eef1f5;
+  color: var(--ctx-ink);
+}
+.sub-panel .shell-item[aria-current="page"],
+.sub-rail .shell-item[aria-current="page"] {
+  background: #eaf0fd;
+  color: var(--ctx-primary);
+}
+.sub-panel .shell-item[aria-current="page"]::before,
+.sub-rail .shell-item[aria-current="page"]::before {
+  display: none;
+}
+.sub-panel .shell-item.is-not-open,
+.sub-rail .shell-item.is-not-open,
+.sub-panel .not-open-tag {
+  color: #5d6779;
+}
+.sub-sec,
+.sub-note {
+  color: #5d6779;
+}
+.sub-toggle {
+  color: var(--ctx-primary);
+}
+.sub-count {
+  background: #eceff3;
+  color: #475467;
 }
