@@ -192,7 +192,7 @@ description: "044 身份与组织对齐的任务清单"
 
 - [ ] T031 [US3] ☁ 在 `services/bff/tests/integration/test_auth_flow.py` 写失败的测试：realm 中存在任意组织时，用 `tests/support/keycloak.py` 的 `submit_login` 登录返回 302（现状下第一步返回 200 用户名页，断言失败，复现 research E4c 第 1a 项）
 - [ ] T032 [US3] ☁ 同一文件中保留单页场景的回归用例：未开启组织时登录成功
-- [ ] T033 [US3] 修改 `tests/support/keycloak.py` 的 `submit_login`，与 `tests/support/cluster.py` `keycloak_login` 的做法一致：第一步 POST 返回 200 且页面含登录表单时，从新页面取 `action` 再提交 `password`。只调整测试客户端，不改产品代码。让 T031、T032 通过
+- [X] T033 [US3] 修改 `tests/support/keycloak.py` 的 `submit_login`，与 `tests/support/cluster.py` `keycloak_login` 的做法一致：第一步 POST 返回 200 且页面含登录表单时，从新页面取 `action` 再提交 `password`。只调整测试客户端，不改产品代码。让 T031、T032 通过
 - [ ] T034 [P] [US3] ☁ 在 `tests/e2e/login-appearance.spec.ts` 增加用例：realm 存在组织时，用户名页与密码页都应用织境主题（存在 `.oc-identity` 布局，`#username` 与 `#password` 分别可见）。如外观有缺陷，在 `extensions/keycloak/themes/contexture/login/resources/js/contexture.js` 或 CSS 内修复，并运行 `uv run python -m tools.keycloak_theme --write-values` 同步 `deploy/components/keycloak/values/theme.yaml`（`make lint` 中的 `--check` 会核对）
 - [ ] T035 [P] [US3] ☁ 在 `tests/e2e/shell-auth.spec.ts` 增加非成员用例：
   - `deploy/components/keycloak/config/test-users.yaml` 增加测试专用用户 `outsider1`（不加入组织；T028 的成员列表不含它）。
