@@ -48,6 +48,8 @@ class FakeOM:
         self.requests: list[tuple[str, str]] = []
         self.down = False
         self.fail_writes: int | None = None  # 写操作返回该状态码
+        # 模拟并发首次登录：POST /users 前另一请求已建档（并已入这些团队），本次 POST 得 409
+        self.race_create: dict[str, list[str]] = {}
 
     def members(self) -> dict[str, list[str]]:
         return {name: list(t["users"]) for name, t in self.teams.items()}
@@ -84,6 +86,11 @@ class FakeOM:
             if req.method == "POST" and path == "/users":
                 body = json.loads(req.content)
                 self.writes.append(("POST", path, body))
+                if body["name"] in self.race_create:
+                    uid = self.users[body["name"]] = "id-other-request"
+                    for team in self.race_create.pop(body["name"]):
+                        self.teams[team]["users"].append(uid)
+                    return httpx.Response(409, json={"message": "Entity already exists"})
                 self.users[body["name"]] = f"id-{body['name']}"
                 return httpx.Response(201, json={"id": self.users[body["name"]], **body})
             if req.method == "GET" and path.startswith("/teams/name/"):
@@ -311,6 +318,18 @@ async def test_membership_write_failure_fails_login(status: int) -> None:
     with pytest.raises(ContextureError) as exc:
         await run(om, "q1", [], ["/工厂/质检/QC-A"])
     assert exc.value.code == "auth.om_provision_failed"
+
+
+async def test_concurrent_first_login_409_rereads_existing_user() -> None:
+    """评审 PR #5：两个首次登录并发，后到的 POST /users 得 409 时应重读该用户，而不是登录失败。"""
+    om = FakeOM(users={}, teams=base_teams(**{f"{ALIAS}--工厂--乙班": []}))
+    om.race_create["newbie"] = ["ai-engineer"]
+    await run(om, "newbie", ["ai-engineer"], ["/工厂/乙班"])
+    assert om.members() == {
+        "admin": [],
+        "ai-engineer": ["id-other-request"],
+        f"{ALIAS}--工厂--乙班": ["id-other-request"],
+    }
 
 
 def test_function_teams_unchanged() -> None:
