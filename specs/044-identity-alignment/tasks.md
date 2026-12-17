@@ -28,7 +28,7 @@ description: "044 身份与组织对齐的任务清单"
 
 ## Phase 1: Setup
 
-- [ ] T001 核对基线：在 `services/bff` 运行 `uv run pytest tests/unit tests/contract -q`，在仓库根运行 `make lint`。把结果记到 `specs/044-identity-alignment/acceptance.md` 草稿的“开发方验证”一节，作为改动前基线（只记结论，不改代码）
+- [X] T001 核对基线：在 `services/bff` 运行 `uv run pytest tests/unit tests/contract -q`，在仓库根运行 `make lint`。把结果记到 `specs/044-identity-alignment/acceptance.md` 草稿的“开发方验证”一节，作为改动前基线（只记结论，不改代码）
 
 ---
 
