@@ -164,7 +164,7 @@ description: "044 身份与组织对齐的任务清单"
   - 成员：对 `admin1`、`engineer1`、`user1`（取自 `deploy/components/keycloak/config/test-users.yaml`），不是成员的 `POST /organizations/{id}/members`（请求体为 user id）。
   - 幂等，只增不删；输出新增与已存在的计数。
   - 测试覆盖首次创建、重复运行零写入、用户不存在时报错并停止；realm 中已有同名但别名不同的组织时，仍新建本别名的组织。
-- [ ] T029 [US2] 在 `tools/seed.py` 中默认调用 `tools.keycloak_test_org`：
+- [X] T029 [US2] 在 `tools/seed.py` 中默认调用 `tools.keycloak_test_org`：
   - alias 取 `CTX_KEYCLOAK_ORGANIZATION`，未设置时用 `demo-factory`。
   - 新增命令行开关 `--no-test-org`，用于不需要测试账号的环境。
   - 依据：`make seed` / `make cloud-seed` 本身就是测试环境的示例数据入口（`tools/seed.py` 模块文档写的是“端到端骨架的示例数据”）。

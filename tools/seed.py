@@ -4,10 +4,14 @@
   共用字段写在术语的自定义属性中，属性贴“数据级别”标签；没有审核人，创建即为已审批（ADR-0008）。
 - Doris：本体实例库 ctx_<tenant_id> 中建 equipment 表并写入 10 行示例数据（第一列为业务主键）。
 - 取出 OM 的 ingestion-bot 令牌，写入 bff 的 Secret（bff 经它读取已审批的对象定义）。
+- 044（测试专用）：先确保 Keycloak 示例组织存在且测试账号是成员（tools.keycloak_test_org），
+  别名取 CTX_KEYCLOAK_ORGANIZATION，未设置时为 demo-factory；不需要测试账号的环境用 --no-test-org。
 
-用法：python -m tools.seed（由 make seed 调用；经 kubectl port-forward 访问集群内服务）
+用法：python -m tools.seed [--no-test-org]
+（由 make seed 调用；经 kubectl port-forward 访问集群内服务）
 """
 
+import argparse
 import base64
 import contextlib
 import json
@@ -21,6 +25,7 @@ from typing import Any
 import httpx
 import pymysql
 
+from tools import keycloak_test_org
 from tools.om_config import provisioner_token
 
 NS = "contexture"
@@ -231,7 +236,24 @@ def port_forward(target: str, port: int) -> Iterator[None]:
         proc.terminate()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m tools.seed")
+    parser.add_argument(
+        "--no-test-org", action="store_true", help="不确保测试组织与测试账号成员关系"
+    )
+    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if not args.no_test_org:
+        alias = os.environ.get("CTX_KEYCLOAK_ORGANIZATION", keycloak_test_org.DEFAULT_ALIAS)
+        result = keycloak_test_org.run(alias)
+        print(
+            f"Keycloak：组织 {alias}（测试专用）新建 {result['organization_created']}，"
+            f"成员新增 {result['members_added']}、已存在 {result['members_existing']}"
+        )
+    seed_platform()
+    return 0
+
+
+def seed_platform() -> None:
     tenant = os.environ.get("CTX_TENANT_ID", "local")
     with port_forward("svc/openmetadata", 8585):
         with httpx.Client(base_url="http://localhost:8585", timeout=30) as http:
@@ -257,7 +279,6 @@ def main() -> int:
         finally:
             conn.close()
     print(f"Doris：ctx_{tenant}.equipment 写入 {len(EQUIPMENT_ROWS)} 行")
-    return 0
 
 
 if __name__ == "__main__":
