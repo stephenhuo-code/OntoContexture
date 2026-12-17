@@ -210,7 +210,7 @@ description: "044 身份与组织对齐的任务清单"
   - `docs/` 中 005 登录同步的说明：组织校验、组团队同步、跳过与审计。
   - `deploy/charts/bff/values.yaml` 的注释。
   - 在 `specs/044-identity-alignment/quickstart.md` 注明各环境必须设置 `CTX_KEYCLOAK_ORGANIZATION`，并说明新环境需由管理员（或另行初始化特性）预建团队。
-- [ ] T038 本机全量验证：`make lint`、`make test`（覆盖率门禁；新增和修改行覆盖率不低于 80%）、`corepack pnpm --filter @contexture/web test`。结果写入 acceptance 草稿
+- [X] T038 本机全量验证：`make lint`、`make test`（覆盖率门禁；新增和修改行覆盖率不低于 80%）、`corepack pnpm --filter @contexture/web test`。结果写入 acceptance 草稿
 - [ ] T039 ☁ 验收窗口：向主协调会话预约集群，按顺序执行：
   0. 预约时请主协调会话确认：组织根 `demo-factory` 是否由管理员手工预建（由负责人决定，044 不自行创建）。
   1. 部署本分支：BFF、web、Keycloak 导入。
