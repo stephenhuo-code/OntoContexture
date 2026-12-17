@@ -835,3 +835,24 @@
   color: inherit;
   font-weight: 600;
 }
+.main-panel,
+.main-rail {
+  /* 一级菜单整列浅灰底（FR-005，2026-12-17 修订），二级栏保持白底 */
+  background: #f2f4f7;
+}
+.main-panel .shell-item:hover,
+.main-rail .shell-item:hover,
+.main-panel .icon-button:hover,
+.main-rail .user-trigger:hover,
+.main-panel .user-trigger:hover {
+  background: #e5e9ef;
+}
+.main-panel .shell-item[aria-current="page"],
+.main-rail .shell-item[aria-current="page"] {
+  background: #e2eafc;
+  color: var(--ctx-primary-hover);
+}
+.main-panel .nav-skeleton,
+.main-rail .nav-skeleton {
+  background: #e5e9ef;
+}
