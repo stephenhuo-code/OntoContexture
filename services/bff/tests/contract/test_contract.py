@@ -48,7 +48,9 @@ verifier = TokenVerifier(
     http=httpx.Client(transport=issuer.transport()),
 )
 app = create_app(
-    BffSettings(tenant_id="local", public_url="http://testserver"),
+    BffSettings(
+        tenant_id="local", public_url="http://testserver", keycloak_organization="demo-factory"
+    ),
     services=Services(
         sessions=FakeSessions(),
         oidc=FakeOidc(),

@@ -47,7 +47,10 @@ def build() -> tuple[FastAPI, FakeOM]:
         sources=service(om),
     )
     return create_app(
-        BffSettings(tenant_id="local", public_url="http://testserver"), services=svc
+        BffSettings(
+            tenant_id="local", public_url="http://testserver", keycloak_organization="demo-factory"
+        ),
+        services=svc,
     ), om
 
 

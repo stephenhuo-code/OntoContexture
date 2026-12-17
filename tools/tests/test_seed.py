@@ -108,3 +108,46 @@ def test_doris_rows_and_sql() -> None:
     joined = "\n".join(DORIS_SQL)
     assert "CREATE TABLE IF NOT EXISTS equipment" in joined
     assert '"replication_num" = "1"' in joined
+
+
+# ---------- 044 T029：默认确保测试组织；--no-test-org 跳过 ----------
+
+
+def _record(monkeypatch: Any) -> list[str]:
+    import tools.seed as seed
+
+    calls: list[str] = []
+    monkeypatch.setattr(seed, "seed_platform", lambda: calls.append("platform"))
+
+    def run(alias: str) -> dict[str, int]:
+        calls.append(f"org:{alias}")
+        return {"organization_created": 0, "members_added": 0, "members_existing": 3}
+
+    monkeypatch.setattr(seed.keycloak_test_org, "run", run)
+    return calls
+
+
+def test_seed_ensures_test_org_by_default(monkeypatch: Any) -> None:
+    from tools.seed import main
+
+    monkeypatch.delenv("CTX_KEYCLOAK_ORGANIZATION", raising=False)
+    calls = _record(monkeypatch)
+    assert main([]) == 0
+    assert calls == ["org:demo-factory", "platform"]
+
+
+def test_seed_org_alias_from_env(monkeypatch: Any) -> None:
+    from tools.seed import main
+
+    monkeypatch.setenv("CTX_KEYCLOAK_ORGANIZATION", "acme")
+    calls = _record(monkeypatch)
+    main([])
+    assert calls[0] == "org:acme"
+
+
+def test_seed_no_test_org_skips(monkeypatch: Any) -> None:
+    from tools.seed import main
+
+    calls = _record(monkeypatch)
+    assert main(["--no-test-org"]) == 0
+    assert calls == ["platform"]

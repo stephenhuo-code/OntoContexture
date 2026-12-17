@@ -41,7 +41,9 @@ def make_shell(
     sessions = FakeSessions()
     sessions.sessions[SESSION_ID] = session_record()
     app = create_app(
-        BffSettings(tenant_id="local", public_url="http://testserver"),
+        BffSettings(
+            tenant_id="local", public_url="http://testserver", keycloak_organization="demo-factory"
+        ),
         services=Services(
             sessions=sessions,
             oidc=FakeOidc(),

@@ -40,3 +40,27 @@ def test_local_logout_contract_is_empty_and_idempotent(signed_client: TestClient
     assert response.content == b""
     assert "HttpOnly" in response.headers["set-cookie"]
     assert "Max-Age=0" in response.headers["set-cookie"]
+
+
+def test_login_failure_reason_enum_includes_not_member() -> None:
+    """044 FR-009：签名令牌中没有本部署组织时以 reason=not_member 跳转（contracts/changes.md）。"""
+    import re
+
+    from contract_helpers import SPEC
+
+    pattern = SPEC["components"]["responses"]["LoginFailure"]["headers"]["Location"]["schema"][
+        "pattern"
+    ]
+    assert pattern == (
+        r"^/auth/error\?reason=(cancelled|invalid_response|unavailable|internal|not_member)(&|$)"
+    )
+    assert re.match(pattern, "/auth/error?reason=not_member&trace_id=" + "a" * 32)
+    for existing in ("cancelled", "invalid_response", "unavailable", "internal"):
+        assert re.match(pattern, f"/auth/error?reason={existing}")
+
+
+def test_bff_contract_version_is_0_4_0() -> None:
+    """044 先于 042 合入：契约只新增，版本升到 0.4.0（主协调会话 2026-12-17）。"""
+    from contract_helpers import SPEC
+
+    assert SPEC["info"]["version"] == "0.4.0"

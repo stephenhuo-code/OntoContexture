@@ -1,5 +1,8 @@
 """集成测试：真实 Keycloak 26.8.0 + PostgreSQL 17，走完登录 → 会话 → /me → 登出。"""
 
+import base64
+import hashlib
+import secrets
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -12,17 +15,29 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from support.keycloak import Admin, KeycloakEnv, import_config, keycloak, submit_login
+from support.keycloak import (
+    Admin,
+    KeycloakEnv,
+    enable_organization,
+    import_config,
+    jwt_claims,
+    keycloak,
+    leave_organization,
+    login,
+    submit_login,
+)
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
-from contexture_bff.main import create_app
+from contexture_bff.main import Services, create_app
 from contexture_bff.migrate import upgrade
 from contexture_bff.settings import BffSettings
 
 pytestmark = pytest.mark.integration
 
 PUBLIC_URL = "http://testserver"
+ORG_ALIAS = "demo-factory"
+ORG: dict[str, str] = {}
 
 
 @pytest.fixture(scope="module")
@@ -56,7 +71,12 @@ def identity_env() -> Iterator[KeycloakEnv]:
         admin = Admin(env.base_url)
         admin.create_realm()
         import_config(env, PUBLIC_URL)
-        for username, roles in [("norole1", []), ("mixed1", ["business-user", "ai-engineer"])]:
+        for username, roles in [
+            ("norole1", []),
+            ("mixed1", ["business-user", "ai-engineer"]),
+            ("nonmember1", ["ai-engineer"]),  # 044：不加入组织
+            ("leaver1", ["ai-engineer"]),  # 044：登录后被移出组织
+        ]:
             response = admin.http.post(
                 "/digital-workforce/users",
                 json={
@@ -81,6 +101,10 @@ def identity_env() -> Iterator[KeycloakEnv]:
                     ).status_code
                     == 204
                 )
+        # 044：BFF 只接受本部署组织的成员；组织存在后登录变为两页（T030、T031）
+        ORG["id"] = enable_organization(
+            env, ORG_ALIAS, ["admin1", "engineer1", "user1", "norole1", "mixed1", "leaver1"]
+        )
         yield env
 
 
@@ -94,6 +118,7 @@ def settings(postgres_url: str, identity_env: KeycloakEnv) -> BffSettings:
         client_secret=SecretStr("test-bff-secret"),
         database_url=postgres_url,
         om_user_sync=False,  # 本组测试只验证身份与会话，不部署 OM
+        keycloak_organization=ORG_ALIAS,
     )  # type: ignore[arg-type]
     upgrade(settings.database_url)
     return settings
@@ -218,7 +243,8 @@ def test_relogin_with_live_sso_requires_credentials(settings: BffSettings) -> No
             cookie.secure = False
         form = identity_browser.get(fresh.headers["location"])
         assert form.status_code == 200
-        assert 'id="password"' in form.text
+        # 组织存在时首页只有用户名（两页登录，044 US3）；单页时同时有密码
+        assert 'id="username"' in form.text or 'id="password"' in form.text
         assert client.get("/bff/v1/me").status_code == 401
         callback = submit_login(
             fresh.headers["location"], "engineer1", "engineer1", browser=identity_browser
@@ -264,6 +290,110 @@ def test_real_refresh_preserves_lifetime_and_revocation_ends_session(settings: B
         )
         assert client.get("/bff/v1/me").status_code == 401
         assert client.portal.call(svc.sessions.get_session, cookie) is None
+
+
+# ---------- 044：组织校验（T030）与两页登录（T031、T032） ----------
+# 须在停启 Keycloak / Postgres 的故障用例之前：容器重启后映射端口会变，模块级地址随之失效
+
+
+def _session(client: TestClient) -> tuple[Services, str]:
+    svc = cast(Services, cast(FastAPI, client.app).state.services)
+    return svc, client.cookies["ctx_session"]
+
+
+def _force_refresh(client: TestClient) -> None:
+    assert client.portal is not None
+    svc, cookie = _session(client)
+    record = client.portal.call(svc.sessions.get_session, cookie)
+    assert record is not None
+    client.portal.call(
+        svc.sessions.update_session,
+        cookie,
+        replace(record, access_expires_at=datetime.now(UTC) - timedelta(seconds=1)),
+    )
+
+
+def _access_claims(client: TestClient) -> dict[str, object]:
+    assert client.portal is not None
+    svc, cookie = _session(client)
+    record = client.portal.call(svc.sessions.get_session, cookie)
+    assert record is not None
+    return jwt_claims(record.access_token)
+
+
+def test_member_token_carries_only_deployment_organization(settings: BffSettings) -> None:
+    with TestClient(
+        create_app(settings), follow_redirects=False, raise_server_exceptions=False
+    ) as client:
+        browser_login(client, "engineer1")
+        assert _access_claims(client)["organization"] == [ORG_ALIAS]
+        # R13 待实测：刷新后的令牌仍带组织（刷新沿用登录时的作用域）
+        _force_refresh(client)
+        assert client.get("/bff/v1/me").status_code == 200
+        assert _access_claims(client)["organization"] == [ORG_ALIAS]
+
+
+def test_non_member_is_rejected_with_not_member(settings: BffSettings) -> None:
+    with TestClient(
+        create_app(settings), follow_redirects=False, raise_server_exceptions=False
+    ) as client:
+        resp = client.get("/bff/v1/auth/login", params={"return_to": "/objects"})
+        callback = submit_login(resp.headers["location"], "nonmember1", "nonmember1")
+        parsed = urlparse(callback)
+        done = client.get(f"{parsed.path}?{parsed.query}")
+        assert done.status_code == 303
+        failure = urlparse(done.headers["location"])
+        assert failure.path == "/auth/error"
+        assert dict(parse_qsl(failure.query))["reason"] == "not_member"
+        assert "ctx_session" not in client.cookies
+        assert client.get("/bff/v1/me").status_code == 401
+
+
+def test_removed_member_session_ends_on_next_refresh(
+    settings: BffSettings, identity_env: KeycloakEnv
+) -> None:
+    with TestClient(
+        create_app(settings), follow_redirects=False, raise_server_exceptions=False
+    ) as client:
+        browser_login(client, "leaver1")
+        assert client.get("/bff/v1/me").status_code == 200
+        leave_organization(identity_env, ORG["id"], "leaver1")
+        _force_refresh(client)
+        assert client.get("/bff/v1/me").status_code == 401
+        assert client.portal is not None
+        svc, cookie = _session(client)
+        assert client.portal.call(svc.sessions.get_session, cookie) is None
+
+
+def test_submit_login_handles_two_page_login(identity_env: KeycloakEnv) -> None:
+    """realm 中已有组织：先用户名、后密码（research E4c 第 1a 项；T031）。"""
+    tokens = login(identity_env, "engineer1", "engineer1", f"{PUBLIC_URL}/bff/v1/auth/callback")
+    assert tokens["access_token"]
+
+
+def test_submit_login_still_handles_single_page_login(identity_env: KeycloakEnv) -> None:
+    """未开启组织的 realm（master）：一页填用户名与密码（T032 回归）。"""
+    verifier = secrets.token_urlsafe(48)
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    )
+    redirect = f"{identity_env.base_url}/realms/master/account/"
+    query = httpx.QueryParams(
+        client_id="account-console",
+        response_type="code",
+        scope="openid",
+        redirect_uri=redirect,
+        code_challenge=challenge,
+        code_challenge_method="S256",
+    )
+    page = httpx.get(f"{identity_env.base_url}/realms/master/protocol/openid-connect/auth?{query}")
+    assert 'id="password"' in page.text  # 确认确实是单页
+    callback = submit_login(
+        f"{identity_env.base_url}/realms/master/protocol/openid-connect/auth?{query}",
+        "admin",
+        "admin",
+    )
+    assert callback.startswith(redirect) and "code=" in callback
 
 
 def wait_identity(url: str) -> None:

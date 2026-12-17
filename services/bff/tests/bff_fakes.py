@@ -153,16 +153,19 @@ class TokenOidc(FakeOidc):
         issuer: Any,
         expires_in: int = 300,
         roles: tuple[str, ...] = ("ai-engineer", "offline_access"),
+        claims: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         self.issuer = issuer
         self.expires_in = expires_in
         self.roles = roles
+        # 044：默认令牌属于部署组织 demo-factory；测试可覆盖或删除（值为 None 即不签发该声明）
+        self.claims: dict[str, Any] = {"organization": ["demo-factory"], **(claims or {})}
         self.exchanged: list[str] = []
 
     def _tokens(self, refresh: str) -> TokenSet:
         return TokenSet(
-            access_token=self.issuer.token(realm_access={"roles": list(self.roles)}),
+            access_token=self.issuer.token(realm_access={"roles": list(self.roles)}, **self.claims),
             refresh_token=refresh,
             id_token="id",
             expires_in=self.expires_in,

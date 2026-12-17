@@ -17,6 +17,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - { name: CTX_AI_GATEWAY_MCP_URL, value: {{ .Values.config.aiGatewayMcpUrl | quote }} }
 - { name: CTX_OM_URL, value: {{ .Values.config.omUrl | quote }} }
 - { name: CTX_OM_GLOSSARY, value: {{ .Values.config.omGlossary | quote }} }
+- { name: CTX_KEYCLOAK_ORGANIZATION, value: {{ required "config.keycloakOrganization 必填（044）" .Values.config.keycloakOrganization | quote }} }
 - { name: CTX_OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ .Values.config.otelEndpoint | quote }} }
 - { name: CTX_CLIENT_ID, value: contexture-bff }
 - { name: CTX_SECRETS_DIR, value: /run/secrets/contexture }

@@ -96,6 +96,33 @@ class Admin:
         return str(users.json()[0]["id"])
 
 
+def enable_organization(env: KeycloakEnv, alias: str, members: list[str]) -> str:
+    """044：开启 realm Organizations，建组织并加入成员，返回组织 ID。
+
+    组织存在后，浏览器登录变为“先用户名、后密码”两页（research E4 第 1a 项）。"""
+    admin = Admin(env.base_url)
+    realm = admin.http.get(f"/{REALM}").json()
+    resp = admin.http.put(f"/{REALM}", json={**realm, "organizationsEnabled": True})
+    assert resp.status_code == 204, resp.text
+    resp = admin.http.post(
+        f"/{REALM}/organizations", json={"name": alias, "alias": alias, "enabled": True}
+    )
+    assert resp.status_code == 201, resp.text
+    org_id = resp.headers["location"].rsplit("/", 1)[1]
+    for username in members:
+        added = admin.http.post(
+            f"/{REALM}/organizations/{org_id}/members", json=admin.user_id(username)
+        )
+        assert added.status_code == 201, added.text
+    return org_id
+
+
+def leave_organization(env: KeycloakEnv, org_id: str, username: str) -> None:
+    admin = Admin(env.base_url)
+    resp = admin.http.delete(f"/{REALM}/organizations/{org_id}/members/{admin.user_id(username)}")
+    assert resp.status_code == 204, resp.text
+
+
 @contextmanager
 def keycloak() -> Iterator[KeycloakEnv]:
     with Network() as network, TemporaryDirectory(prefix="contexture-theme-") as temporary:
@@ -159,7 +186,8 @@ def submit_login(
     *,
     browser: httpx.Client | None = None,
 ) -> str:
-    """提交测试账号认证；可复用客户端保留 SSO，调用方提供的客户端不在此关闭。"""
+    """提交测试账号认证（兼容单页与“先用户名、后密码”两页）；
+    可复用客户端保留 SSO，调用方提供的客户端不在此关闭。"""
     context = nullcontext(browser) if browser is not None else httpx.Client(follow_redirects=False)
     with context as http:
         # 隔离 Keycloak 容器走 HTTP；延续现有 Secure Cookie 测试兼容方式。
@@ -178,6 +206,14 @@ def submit_login(
             action.group(1).replace("&amp;", "&"),
             data={"username": username, "password": password},
         )
+        # 044：realm 中存在组织时为两页登录，第一步返回密码页（同 tests/support/cluster.py）
+        if resp.status_code == 200 and 'id="password"' in resp.text:
+            if urlparse(authorize_url).scheme == "http":
+                for cookie in http.cookies.jar:
+                    cookie.secure = False
+            second = re.search(r'action="([^"]+)"', resp.text)
+            assert second, "找不到密码页表单"
+            resp = http.post(second.group(1).replace("&amp;", "&"), data={"password": password})
         assert resp.status_code == 302, resp.text
         return resp.headers["location"]
 

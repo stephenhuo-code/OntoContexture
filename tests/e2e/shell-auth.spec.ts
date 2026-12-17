@@ -83,6 +83,28 @@ test("仅业务用户被拒绝且能退出", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("不属于本部署组织的账号被拒绝并看到专门提示（044 FR-009）", async ({
+  page,
+}) => {
+  await page.goto(APP_ORIGIN + "/home");
+  await page
+    .getByRole("button", { name: "使用企业账号登录", exact: true })
+    .click();
+  await keycloakLogin(page, "outsider1");
+  await page.waitForURL(
+    (url) => url.origin === APP_ORIGIN && url.pathname === "/auth/error",
+  );
+  expect(new URL(page.url()).searchParams.get("reason")).toBe("not_member");
+  await expect(
+    page.getByRole("heading", { name: "无法登录织境" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("你的账号不属于本部署的组织，请联系企业管理员。"),
+  ).toBeVisible();
+  const me = await page.request.get(APP_ORIGIN + "/bff/v1/me");
+  expect(me.status()).toBe(401);
+});
+
 test("取消回调回到安全恢复页，重新登录生成新请求", async ({ page }) => {
   const initial = await page.request.get(
     APP_ORIGIN + "/bff/v1/auth/login?return_to=%2Fhome",

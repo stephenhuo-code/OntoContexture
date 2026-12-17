@@ -1240,7 +1240,7 @@ export interface components {
         /** @description 浏览器登录未完成，跳转同源公共恢复页；原因只影响展示，不授予身份或权限。 */
         LoginFailure: {
             headers: {
-                /** @description 固定 /auth/error，reason 枚举；可选 32 位十六进制 trace_id 与编码的安全站内 return_to。不得包含敏感回调参数。 */
+                /** @description 固定 /auth/error，reason 枚举（044 新增 not_member：签名令牌中没有本部署组织）；可选 32 位十六进制 trace_id 与编码的安全站内 return_to。不得包含敏感回调参数。 */
                 Location: string;
                 "Cache-Control": "no-store";
                 "Referrer-Policy": "no-referrer";

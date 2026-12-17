@@ -53,6 +53,16 @@ clients:
           included.client.audience: contexture-openmetadata
           access.token.claim: "true"
           id.token.claim: "false"
+      # 044：组完整路径，登录时同步 OM 团队成员（负责人决定 2026-12-17）；只在本客户端，不影响其他客户端的令牌
+      - name: groups-full-path
+        protocol: openid-connect
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          full.path: "true"
+          claim.name: groups
+          access.token.claim: "true"
+          id.token.claim: "false"
+          userinfo.token.claim: "false"
   - clientId: contexture-ai-gateway
     name: 织境 AI 网关（令牌受众）
     protocol: openid-connect

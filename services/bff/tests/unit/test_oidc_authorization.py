@@ -38,3 +38,22 @@ def test_login_endpoint_always_requires_reauthentication(
         query = parse_qs(urlparse(response.headers["location"]).query)
         assert query["prompt"] == ["login"]
         assert query["state"] and query["nonce"] and query["code_challenge"]
+
+
+def test_authorization_requests_only_deployment_organization(settings: BffSettings) -> None:
+    """044 FR-008：只请求 organization:<别名>，不请求单独的 organization（research E4 第 3 项）。"""
+    url = KeycloakOidc(settings).authorization_url(state="s", code_challenge="c", nonce="n")
+    scopes = parse_qs(urlparse(url).query)["scope"][0].split()
+    assert scopes == [
+        "openid",
+        "profile",
+        "email",
+        f"organization:{settings.keycloak_organization}",
+    ]
+    assert "organization" not in scopes
+
+
+def test_token_requests_use_the_same_scope(settings: BffSettings) -> None:
+    """刷新与换码使用同一客户端配置，组织作用域随之保留（刷新后令牌仍带组织声明，☁ T030 实测）。"""
+    client = KeycloakOidc(settings)._client()  # pyright: ignore[reportPrivateUsage]
+    assert client.scope == f"openid profile email organization:{settings.keycloak_organization}"

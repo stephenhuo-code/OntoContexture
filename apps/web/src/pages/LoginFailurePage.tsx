@@ -12,7 +12,9 @@ export function LoginFailurePage() {
         ? zh.failure.unavailable
         : reason === "internal"
           ? zh.failure.internal
-          : zh.failure.invalid_response;
+          : reason === "not_member"
+            ? zh.failure.not_member
+            : zh.failure.invalid_response;
   return (
     <IdentityLayout copy={zh.identity} state>
       <PageState

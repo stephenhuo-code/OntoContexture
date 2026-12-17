@@ -29,7 +29,9 @@ def spans() -> Iterator[InMemorySpanExporter]:
 
 @pytest.fixture
 def settings() -> BffSettings:
-    return BffSettings(tenant_id="local", public_url="http://testserver")
+    return BffSettings(
+        tenant_id="local", public_url="http://testserver", keycloak_organization="demo-factory"
+    )
 
 
 @pytest.fixture
@@ -75,7 +77,14 @@ def signed_client() -> TestClient:
         ),
     )
     return TestClient(
-        create_app(BffSettings(tenant_id="local", public_url="http://testserver"), services=svc),
+        create_app(
+            BffSettings(
+                tenant_id="local",
+                public_url="http://testserver",
+                keycloak_organization="demo-factory",
+            ),
+            services=svc,
+        ),
         follow_redirects=False,
         raise_server_exceptions=False,
     )

@@ -14,6 +14,9 @@ config:
   aiGatewayMcpUrl: ""
   omUrl: http://openmetadata:8585
   omGlossary: quality
+  # 044：本部署对应的 Keycloak 组织别名（必填）。登录只请求 organization:<别名>，令牌中没有该组织即拒绝登录；
+  # 组织由管理员预建（测试环境由 make seed / cloud-seed 建立，见 specs/044-identity-alignment/quickstart.md）
+  keycloakOrganization: demo-factory
   otelEndpoint: ""
 
 # 已有 Secret：键 ctx_client_secret、ctx_database_url、ctx_om_token，挂载为文件（CTX_SECRETS_DIR）
