@@ -1,5 +1,5 @@
 // 042 FR-007（2026-12-17 负责人修订，方案 A + B）：点击一级模块打开二级栏时界面不跳动。
-// B：图标条 + 二级栏与展开主栏同宽，内容区不左右移动；A：两种状态下品牌区与对话位置等高，一级图标位置不变。
+// B（菜单区等宽）已于同日因二级栏“太窄”取消，二级栏恢复 224px；A：两种状态下品牌区与对话位置等高，一级图标位置不变。
 // jsdom 不计算布局：宽度与高度按 shell.css 的规则核对，结构按渲染结果核对。
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,14 +32,11 @@ afterEach(() => {
   setWidth(1280);
 });
 
-it("宽度：主栏 236、主图标条 64、二级栏 172、二级图标条 56；图标条 + 二级栏与展开主栏同宽", () => {
+it("宽度：主栏 236、主图标条 64、二级栏 224（172 的 1.3 倍）、二级图标条 56", () => {
   expect(px(".main-panel", "width")).toBe(236);
   expect(px(".main-rail", "width")).toBe(64);
-  expect(px(".sub-panel", "width")).toBe(172);
+  expect(px(".sub-panel", "width")).toBe(224);
   expect(px(".sub-rail", "width")).toBe(56);
-  expect(px(".main-rail", "width") + px(".sub-panel", "width")).toBe(
-    px(".main-panel", "width"),
-  );
 });
 
 it("导航列表从上到下依次排列，不按栏高平均分布", () => {
