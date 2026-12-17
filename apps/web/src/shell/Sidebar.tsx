@@ -44,7 +44,11 @@ export function Sidebar() {
         />
       )}
       {subModule && layout.sub === "rail" && (
-        <SubRail module={subModule} current={match.sub} />
+        <SubRail
+          module={subModule}
+          current={match.sub}
+          expand={collapse.expandSub}
+        />
       )}
     </div>
   );

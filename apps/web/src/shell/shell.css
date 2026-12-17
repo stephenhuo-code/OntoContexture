@@ -55,7 +55,12 @@
   width: 56px;
   padding: 12px 8px;
   align-items: center;
-  gap: 8px;
+}
+.sub-rail .sub-head {
+  /* 与展开时的标题行同高，图标与二级项纵向对齐 */
+  justify-content: center;
+  width: 100%;
+  padding: 0;
 }
 .shell-scroll {
   flex: 1;
@@ -125,6 +130,8 @@
   padding: 0;
   display: grid;
   gap: 4px;
+  /* 列表可能被拉伸到整栏高度：各项从上到下依次排列，不平均分布 */
+  align-content: start;
 }
 .shell-item {
   position: relative;

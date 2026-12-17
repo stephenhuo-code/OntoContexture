@@ -77,5 +77,6 @@ export function useCollapse(moduleId: string | null, hasSub: boolean) {
     },
     collapseMain: () => set({ main: "rail", sub: hasSub ? "rail" : "absent" }),
     collapseSub: () => set({ main: "rail", sub: "rail" }),
+    expandSub: () => set({ main: "rail", sub: "expanded" }),
   };
 }
