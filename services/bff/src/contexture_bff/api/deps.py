@@ -42,13 +42,14 @@ async def session_or_bearer(request: Request) -> str | None:
         authenticator = services(request).authenticator
         if authenticator is not None:
             # 005 / 044：会话刷新时按最新角色与组同步 OM 团队（research R13；044 FR-001）
-            from contexture_bff.api.auth import sync_om_user
+            from contexture_bff.api.auth import organization_denied, sync_om_user
 
-            await sync_om_user(
-                services(request),
-                await authenticator.verify(tokens.access_token),
-                settings(request),
-            )
+            claims = await authenticator.verify(tokens.access_token)
+            # 044 FR-011：被移出本部署组织后，下一次刷新即结束会话
+            if organization_denied(claims, settings(request)):
+                await store.delete_session(session_id)
+                raise InvalidToken("账号不属于本部署的组织")
+            await sync_om_user(services(request), claims, settings(request))
         record = replace(
             record,
             access_token=tokens.access_token,

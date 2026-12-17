@@ -16,6 +16,7 @@ from fastapi.responses import RedirectResponse
 from contexture_bff.adapters.sessions import LoginRequest, SessionRecord
 from contexture_bff.api.deps import services, settings
 from contexture_bff.audit import audit_login
+from contexture_bff.identity import has_organization
 
 if TYPE_CHECKING:
     from contexture_bff.main import Services
@@ -91,6 +92,24 @@ async def login(request: Request, return_to: str | None = None) -> RedirectRespo
         return _failure("internal", target)
 
 
+def organization_denied(claims: dict[str, Any], cfg: "BffSettings") -> bool:
+    """044 FR-009：令牌不含本部署组织时写拒绝审计并返回 True（调用方拒绝登录或结束会话）。"""
+    alias = cfg.keycloak_organization
+    if has_organization(claims, alias):
+        return False
+    audit_login(
+        claims,
+        tenant_id=cfg.tenant_id,
+        trace_id=current_trace_id(),
+        resource_kind="api",
+        ref=f"organization:{alias}",
+        reason="not_member",
+        decision="deny",
+        policy_refs=[f"organization:{alias}"],
+    )
+    return True
+
+
 async def sync_om_user(svc: "Services", claims: dict[str, Any], cfg: "BffSettings") -> None:
     """005 / 044：按令牌中的织境角色与组完整路径在 OpenMetadata 建档并同步团队成员。
 
@@ -156,6 +175,8 @@ async def callback(request: Request) -> RedirectResponse:
         assert svc.authenticator is not None  # noqa: S101
         claims = await svc.authenticator.verify(tokens.access_token)
         cfg = settings(request)
+        if organization_denied(claims, cfg):
+            return _failure("not_member", target)
         await sync_om_user(svc, claims, cfg)
         ttl = cfg.session_ttl_seconds
         if tokens.refresh_expires_in:

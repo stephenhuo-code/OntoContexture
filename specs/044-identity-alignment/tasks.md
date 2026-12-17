@@ -145,7 +145,7 @@ description: "044 身份与组织对齐的任务清单"
   - `scope` 中不出现单独的 `organization`（research E4 第 3 项）。
   - 刷新请求不覆盖 `scope`。
 - [X] T023 [US2] 修改 `services/bff/src/contexture_bff/adapters/keycloak.py`：授权请求的 scope 加 `organization:<alias>`。让 T022 通过
-- [ ] T024 [US2] 在 `services/bff/tests/unit/test_auth_api.py` 写失败的单元测试：
+- [X] T024 [US2] 在 `services/bff/tests/unit/test_auth_api.py` 写失败的单元测试：
   - 回调时令牌没有 `organization`，或其中不含 alias（列表和对象两种形状都测）：
     - 303 重定向到 `/auth/error?reason=not_member&trace_id=…&return_to=…`；
     - 不调用 `sync`（OM 无任何请求）；
@@ -153,7 +153,7 @@ description: "044 身份与组织对齐的任务清单"
     - 不创建会话。
   - 令牌含 alias（两种形状）：正常登录。
   - 会话刷新后的令牌不含 alias：删除会话，按 `InvalidToken` 分支处理（与现有刷新失败一致），并写审计。
-- [ ] T025 [US2] 实现组织校验，让 T024 通过：
+- [X] T025 [US2] 实现组织校验，让 T024 通过：
   - `services/bff/src/contexture_bff/api/auth.py` 回调中，在 `verify` 之后、`sync_om_user` 之前调用 `identity.has_organization`；不通过时 `_failure("not_member", target)`。
   - `services/bff/src/contexture_bff/api/deps.py` 刷新路径做同样的校验，不通过时删除会话并抛出 `InvalidToken`。
 - [ ] T026 [P] [US2] 在 `apps/web/src/__tests__/login-page.test.tsx` 写失败的测试：`/auth/error?reason=not_member` 显示 spec FR-009 规定的文案（标题“无法登录织境”，说明“你的账号不属于本部署的组织，请联系企业管理员。”），不再落入通用的“响应无效”；保留“重新登录”与“返回首页”。（主协调会话分工 2026-12-17：`LoginFailurePage.tsx` 上 `not_member` 由 044 负责，042 不改此页）
