@@ -16,10 +16,11 @@ from contexture_bff.adapters.om import ObjectTypes, OmObjectTypes
 from contexture_bff.adapters.om_assets import AssetReader
 from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_search import SearchService
+from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
-from contexture_bff.api import assets, auth, catalog, deps, me, objects, sources
+from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, TokenVerifier
 from contexture_core.config import load_settings
@@ -44,6 +45,8 @@ class Services:
     # 006：资产搜索与只读摘要（同样经用户委托令牌调用 OM）
     assets: SearchService | None = None
     asset_reader: AssetReader | None = None
+    # 042：AI 视图外壳（会话初始化、Persona 与领域、侧栏定制、待办数）
+    shell: ShellService | None = None
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -111,6 +114,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
             sources=SourcesService(om_client),
             assets=SearchService(om_client),
             asset_reader=AssetReader(om_client),
+            shell=ShellService(om_client),
         )
         cleanup = asyncio.create_task(_cleanup_loop(store, cfg.session_cleanup_interval_seconds))
         try:
@@ -155,6 +159,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(sources.router)
     app.include_router(catalog.router)
     app.include_router(assets.router)
+    app.include_router(shell.router)
     return app
 
 

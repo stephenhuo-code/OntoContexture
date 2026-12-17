@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
 import { PageState } from "@contexture/ui";
 import type { SearchHit } from "@contexture/ts-api";
 import { toRequest, useAssetsCriteria } from "./criteria";
@@ -11,7 +10,6 @@ import { effectiveRequest } from "./explore";
 import { useSearch, useTypeCounts } from "./queries";
 import { ResultCard } from "./ResultCard";
 import { SummaryPanel } from "./SummaryPanel";
-import { SOURCES_BASE } from "../sources/format";
 
 /** 探索视图（FR-001）：页头、结果卡片与只读摘要。数字与内容全部来自 BFF，不内置示例数据。 */
 export function ExploreView() {
@@ -56,7 +54,7 @@ export function ExploreView() {
       <PageState
         kind="empty"
         title="尚未接入任何数据资产"
-        description="可以在「添加数据源」中接入源库并采集元数据；开发环境也可以运行开发态元数据导入（make dev-metadata）。"
+        description="可以在一级导航「连接」中添加数据源并采集元数据；开发环境也可以运行开发态元数据导入（make dev-metadata）。"
       />
     );
   else if (result.state.status === "error" || counts.state.status === "error") {
@@ -105,18 +103,6 @@ export function ExploreView() {
           {total !== null && (
             <span className="asset-explore__count">共 {total} 条</span>
           )}
-        </div>
-        <div className="asset-explore__actions">
-          <Link className="ctx-button ctx-button--secondary" to={SOURCES_BASE}>
-            数据源管理
-          </Link>
-          <Link
-            className="ctx-button ctx-button--primary"
-            to={SOURCES_BASE}
-            state={{ addSource: true }}
-          >
-            添加数据源
-          </Link>
         </div>
       </div>
       <div className="asset-explore__toolbar">

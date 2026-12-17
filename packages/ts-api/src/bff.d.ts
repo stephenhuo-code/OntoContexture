@@ -489,6 +489,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/shell/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 会话初始化：外壳所需的用户、Persona、领域、侧栏导航与权限摘要（FR-055）
+         * @description 服务端读取 OM loggedInUser 并按 FR-030–036 判定当前 Persona，读取其侧栏定制一次（SC-002），结果写入会话行。
+         *     同一会话内重复调用保留仍有效的会话选择或“稍后”。读取 Persona 定制失败不使整体失败，navigation.source = fallback_error。
+         *     读取 OM 用户失败按初始化失败返回 502（界面显示“暂时无法加载工作空间”）。
+         */
+        get: operations["getShellSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/shell/persona": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 选择当前 Persona 或“稍后”（FR-032–036）
+         * @description select：先核对最新持有集合，目标不再持有时 409 shell.persona_not_held（正文附最新可选列表），不写 OM。
+         *     核对通过后切换会话中的当前 Persona，并以用户本人身份写 OM defaultPersona、读回确认；
+         *     写入失败或 OM 未保存（原无本人默认值且所选为系统默认）时仍切换，savedAsDefault = false 并附原因。
+         *     defer：会话记为“稍后”，当前 Persona 为未选择，不写 OM。
+         */
+        put: operations["setShellPersona"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/shell/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 领域选择器：当前用户可见的领域层级（FR-037，跳过领域过滤） */
+        get: operations["listShellDomains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/shell/domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 应用当前领域（FR-038）；domainFqn 为 null 表示全部领域
+         * @description 以用户本人身份写 OM defaultDomain（null 时移除）并读回确认，成功后更新会话；失败不改变当前领域。
+         */
+        put: operations["setShellDomain"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/shell/navigation/{personaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * 读取某 Persona 的侧栏定制（当前用户切换后读取，或管理员编辑器读取）
+         * @description 非织境管理员只能读取当前 Persona。管理员读取时附 raw（OM 文档原样，含织境不认识的项）。文档不存在时 source = default。
+         */
+        get: operations["getPersonaNavigation"];
+        /**
+         * 管理员保存某 Persona 的侧栏定制（FR-043–045）
+         * @description 仅织境管理员；以管理员本人身份写 OM docStore（已有则 PATCH，否则 POST）。保存时原样保留织境不认识的项及其位置。
+         *     所有已知模块都不可见时 422 shell.navigation_all_hidden。OM 拒绝时 403 auth.om_forbidden（显示 OM 原文）。
+         */
+        put: operations["savePersonaNavigation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/shell/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 管理员在“设置 → Persona 导航”中可选的全部 Persona（FR-043、FR-044）
+         * @description 仅织境管理员（非管理员 403 shell.admin_required）；以管理员本人身份分页读取 OM GET /v1/personas，
+         *     与 OM“设置 → Personas”列出的范围一致，不按当前领域过滤。
+         */
+        get: operations["listShellPersonas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/shell/task-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前用户在当前领域范围内可见的未结任务总数（FR-051） */
+        get: operations["getShellTaskCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -963,6 +1110,118 @@ export interface components {
             reviewers?: components["schemas"]["Ref"][];
             domains?: components["schemas"]["Ref"][];
             deprecated?: boolean;
+        };
+        PersonaRef: {
+            /** Format: uuid */
+            id: string;
+            fqn: string;
+            /** @description 显示名（OM displayName，缺省为 name） */
+            name: string;
+        };
+        DomainRef: {
+            fqn: string;
+            name: string;
+        };
+        DomainNode: components["schemas"]["DomainRef"] & {
+            children?: components["schemas"]["DomainNode"][];
+        };
+        CurrentPersona: {
+            /** @enum {string} */
+            state: "selected" | "unselected" | "none";
+            persona?: components["schemas"]["PersonaRef"];
+            /** @description unselected 且本会话未点“稍后”时为 true，界面弹出首次选择 */
+            needsChoice?: boolean;
+        };
+        ShellSession: {
+            user: {
+                tenant_id: string;
+                user_id: string;
+                display_name: string;
+                roles: string[];
+            };
+            /** @description 织境管理员（Keycloak realm 角色 admin） */
+            isAdmin: boolean;
+            /** @description 持有集合 = 直接分配 ∪ 团队继承（FR-030） */
+            personas: components["schemas"]["PersonaRef"][];
+            currentPersona: components["schemas"]["CurrentPersona"];
+            currentDomain: components["schemas"]["DomainRef"] | null;
+            navigation: components["schemas"]["ShellNavigation"];
+            /** @description 权限摘要。042 首版无按 OM 权限隐藏的导航项（FR-023）；后续特性按需只增字段 */
+            permissions: {
+                [key: string]: unknown;
+            };
+        };
+        PersonaChoice: {
+            /** @constant */
+            action: "select";
+            /** Format: uuid */
+            personaId: string;
+        } | {
+            /** @constant */
+            action: "defer";
+        };
+        PersonaChoiceResult: {
+            currentPersona: components["schemas"]["CurrentPersona"];
+            savedAsDefault: boolean;
+            /**
+             * @description write_failed：OM 拒绝或不可用；not_persisted：OM 接受但读回不一致（如所选为系统默认）
+             * @enum {string}
+             */
+            notSavedReason?: "write_failed" | "not_persisted";
+            navigation: components["schemas"]["ShellNavigation"];
+        };
+        /** @description 统一错误格式（contracts/schemas/error.json），code = shell.persona_not_held，details.personas 为最新可选列表 */
+        PersonaNotHeld: {
+            /** @constant */
+            code: "shell.persona_not_held";
+            message: string;
+            trace_id: string;
+            details: {
+                personas: components["schemas"]["PersonaRef"][];
+            };
+        };
+        /** @description OM uiCustomization NavigationItem；只有 id = more 的节点可有 children */
+        NavigationItem: {
+            id: string;
+            pageId?: string;
+            title?: string;
+            isHidden: boolean;
+            children?: components["schemas"]["NavigationItem"][];
+        };
+        NavNode: {
+            /** @constant */
+            type: "module";
+            id: string;
+        } | {
+            /** @constant */
+            type: "more";
+            children: string[];
+        };
+        ShellNavigation: {
+            /** @enum {string} */
+            source: "default" | "persona" | "fallback_error";
+            items: components["schemas"]["NavNode"][];
+            /** @description source = fallback_error 时的真实错误（code、message、trace_id） */
+            error?: {
+                [key: string]: unknown;
+            };
+            /** @description 仅管理员读取时返回的 OM 文档原样 */
+            raw?: components["schemas"]["NavigationItem"][];
+        };
+        /**
+         * @description 各特性写接口复用的写结果表达（FR-060，research R9）。
+         *     completed：已生效；pending_approval：OM 202 + X-OpenMetadata-Pending-Change（changeRequestId），未生效；
+         *     in_progress：异步作业（jobId），部分被审批门拦截时附 pendingChangeCount（X-OpenMetadata-Pending-Change-Count）。
+         *     识别规则见 specs/042-ai-shell/contracts/om-client-rules.md 第 4 节；界面反馈用 apps/web/src/shell 导出的 WriteOutcomeNotice。
+         */
+        WriteOutcome: {
+            /** @enum {string} */
+            status: "completed" | "pending_approval" | "in_progress";
+            /** Format: uuid */
+            changeRequestId?: string;
+            pendingChangeCount?: number;
+            jobId?: string;
+            message?: string;
         };
         /** ErrorEnvelope */
         error: {
@@ -1861,6 +2120,242 @@ export interface operations {
             /** @description catalog.not_found */
             404: components["responses"]["Error"];
             502: components["responses"]["Unavailable"];
+        };
+    };
+    getShellSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    setShellPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaChoiceResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description shell.persona_not_held；details.personas 为最新可选列表 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaNotHeld"];
+                };
+            };
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listShellDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        domains: components["schemas"]["DomainNode"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    setShellDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    domainFqn: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currentDomain: components["schemas"]["DomainRef"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description shell.domain_not_found */
+            404: components["responses"]["Error"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getPersonaNavigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellNavigation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    savePersonaNavigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: components["schemas"]["NavigationItem"][];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        outcome: components["schemas"]["WriteOutcome"];
+                        navigation: components["schemas"]["ShellNavigation"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description shell.navigation_all_hidden */
+            422: components["responses"]["Error"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listShellPersonas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        personas: components["schemas"]["PersonaRef"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getShellTaskCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        open: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
         };
     };
 }

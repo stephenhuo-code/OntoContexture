@@ -1,3 +1,4 @@
+import { shellSession } from "./shell-fixtures";
 // 005 组件测试夹具：模拟 BFF 响应（仅测试使用，不进入生产代码；断言基于这些夹具，不基于原型示例值）
 import { vi } from "vitest";
 
@@ -76,6 +77,12 @@ type Route = {
 };
 
 /** 按方法与路径返回夹具；未匹配的请求返回 404，便于发现遗漏。 */
+// 042：受保护页面进入外壳时读取一次会话初始化；未单独声明时返回默认导航、无 Persona、全部领域
+const SHELL_ROUTE: Route = {
+  path: "/bff/v1/shell/session",
+  body: shellSession(),
+};
+
 export function stubBff(routes: Route[]) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
   vi.stubGlobal(
@@ -89,7 +96,7 @@ export function stubBff(routes: Route[]) {
         path: url.pathname,
         body: text ? JSON.parse(text) : undefined,
       });
-      const hit = routes.find(
+      const hit = [...routes, SHELL_ROUTE].find(
         (r) =>
           (r.method ?? "GET") === method &&
           (typeof r.path === "string"

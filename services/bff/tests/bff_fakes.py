@@ -1,6 +1,7 @@
 """bff 单元与契约测试用的替身：内存会话、假 Keycloak、假 OM 与取数。"""
 
 import secrets
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -66,7 +67,30 @@ class FakeSessions:
         return None
 
     async def update_session(self, session_id: str, record: SessionRecord) -> None:
+        # 与 PostgresSessionStore 一致：只写令牌相关列，外壳列保留库中现值
+        current = self.sessions.get(session_id)
+        if current is not None:
+            record = replace(
+                record,
+                persona_id=current.persona_id,
+                persona_state=current.persona_state,
+                domain_fqn=current.domain_fqn,
+            )
         self.sessions[session_id] = record
+
+    async def update_shell_state(
+        self,
+        session_id: str,
+        *,
+        persona_id: str | None,
+        persona_state: str | None,
+        domain_fqn: str | None,
+    ) -> None:
+        record = self.sessions.get(session_id)
+        if record is not None:
+            self.sessions[session_id] = replace(
+                record, persona_id=persona_id, persona_state=persona_state, domain_fqn=domain_fqn
+            )
 
     async def delete_session(self, session_id: str) -> None:
         self.sessions.pop(session_id, None)

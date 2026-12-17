@@ -1,13 +1,19 @@
+// 004/006 导航回归，按 042 新外壳改写（T022）：原有深链、标题与选中态在新侧栏中保持
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubIdentity } from "./shell-test-utils";
 
 afterEach(() => vi.unstubAllGlobals());
-it("身份重新核验期间仍保留本次使用的菜单偏好", async () => {
-  stubIdentity();
+
+const primary = () =>
+  screen.queryByRole("navigation", { name: "一级导航" }) ??
+  screen.getByRole("navigation", { name: "一级导航（已收起）" });
+
+it("身份重新核验期间保留外壳与本次手动折叠状态，不重新初始化外壳", async () => {
+  const paths = stubIdentity();
   await openShell();
-  await userEvent.click(screen.getByRole("button", { name: "收起二级菜单" }));
+  await userEvent.click(screen.getByRole("button", { name: "收起侧栏" }));
   let release: (response: Response) => void = () => {};
   vi.mocked(fetch).mockImplementationOnce(
     () =>
@@ -29,157 +35,77 @@ it("身份重新核验期间仍保留本次使用的菜单偏好", async () => {
     ),
   );
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "展开二级菜单" })).toBeVisible(),
-  );
-});
-it("四入口顺序、名称、品牌与首页二级准确，设备和开发页不入导航", async () => {
-  stubIdentity();
-  await openShell();
-  const nav = screen.getByRole("navigation", { name: "一级导航" });
-  expect(
-    within(nav)
-      .getAllByRole("link")
-      .map((e) => e.getAttribute("aria-label")),
-  ).toEqual(["新建对话", "首页", "资产", "Agent 工作台"]);
-  expect(screen.getByRole("link", { name: "织境" })).toHaveAttribute(
-    "href",
-    "/home",
-  );
-  expect(within(nav).getByRole("link", { name: "首页" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  const secondary = screen.getByRole("navigation", { name: "首页导航" });
-  expect(
-    within(secondary)
-      .getAllByRole("link")
-      .map((e) => e.textContent),
-  ).toEqual(["概览", "审批中心"]);
-  expect(within(secondary).getByRole("link", { name: "概览" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  expect(
-    screen.queryByRole("link", { name: /设备|组件示例/ }),
-  ).not.toBeInTheDocument();
-});
-it.each([
-  ["/home", "概览", "首页"],
-  ["/home/", "概览", "首页"],
-  ["/approvals", "审批中心", "首页"],
-  ["/assets", "数据资产", "资产"],
-  ["/assets/", "数据资产", "资产"],
-  ["/assets/sources", "数据资产", "资产"],
-  ["/agents", "Agent 工作台", "Agent 工作台"],
-  ["/agents/new", "新建对话", "新建对话"],
-])("深链 %s 的标题和选中入口一致", async (path, title, current) => {
-  stubIdentity();
-  await openShell(path);
-  expect(screen.getByRole("heading", { name: title, level: 1 })).toBeVisible();
-  const nav = screen.getByRole("navigation", { name: "一级导航" });
-  expect(within(nav).getByRole("link", { name: current })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-  expect(screen.queryByRole("navigation", { name: "首页导航" }) !== null).toBe(
-    ["/home", "/home/", "/approvals"].includes(path),
-  );
-});
-it("切页保留收起偏好，重复展开操作稳定，重新挂载默认展开", async () => {
-  stubIdentity();
-  const first = await openShell();
-  await userEvent.click(screen.getByRole("button", { name: "收起二级菜单" }));
-  expect(
-    screen.queryByRole("navigation", { name: "首页导航" }),
-  ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("link", { name: "资产" }));
-  await userEvent.click(screen.getByRole("link", { name: "首页" }));
-  expect(
-    screen.queryByRole("navigation", { name: "首页导航" }),
-  ).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "展开二级菜单" }));
-  await userEvent.click(screen.getByRole("button", { name: "收起二级菜单" }));
-  first.unmount();
-  await openShell();
-  expect(screen.getByRole("navigation", { name: "首页导航" })).toBeVisible();
-});
-it("首页二级、历史前后与未知路径可恢复", async () => {
-  stubIdentity();
-  await openShell("/home", true);
-  await userEvent.click(screen.getByRole("link", { name: "审批中心" }));
-  expect(
-    screen.getByRole("heading", { name: "审批中心", level: 1 }),
-  ).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "测试后退" }));
-  expect(screen.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "测试前进" }));
-  expect(screen.getByRole("link", { name: "审批中心" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-it.each(["/unknown/path", "/objects/a/b"])(
-  "未知地址 %s 保留导航并可返回首页",
-  async (path) => {
-    stubIdentity();
-    await openShell(path);
     expect(
-      screen.getByRole("heading", { name: "页面不存在", level: 1 }),
-    ).toBeVisible();
-    expect(screen.getByRole("navigation", { name: "一级导航" })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "返回首页" }));
-    expect(
-      screen.getByRole("heading", { name: "概览", level: 1 }),
-    ).toBeVisible();
-  },
-);
-
-// 006 D2：资产工作空间的二级栏不再有「资产搜索」「数据源」链接，只承载浏览树或类型列表；一级「资产」指向 /assets
-it("资产工作空间的二级栏没有资产搜索与数据源链接，一级入口指向 /assets", async () => {
-  stubIdentity();
-  await openShell("/assets");
-  const rail = document.getElementById("secondary-navigation")!;
-  expect(rail).toBeVisible();
-  expect(
-    within(rail).queryByRole("link", { name: /资产搜索|数据源/ }),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByText("数据接入")).not.toBeInTheDocument();
-  const nav = screen.getByRole("navigation", { name: "一级导航" });
-  expect(within(nav).getByRole("link", { name: "资产" })).toHaveAttribute(
-    "href",
-    "/assets",
+      screen.getByRole("navigation", { name: "一级导航（已收起）" }),
+    ).toBeVisible(),
   );
+  expect(paths.filter((p) => p === "/bff/v1/shell/session")).toHaveLength(1);
 });
 
-it("一级与二级导航每个入口带对应图标（2026-11-08 负责人按附图调整配色与图标）", async () => {
-  stubIdentity();
-  await openShell("/assets");
-  const nav = screen.getByRole("navigation", { name: "一级导航" });
-  expect(
-    within(nav)
-      .getAllByRole("link")
-      .map((a) => a.querySelector("svg")?.getAttribute("data-icon")),
-  ).toEqual(["new", "home", "assets", "agents"]);
-  expect(
-    document.querySelector(".module-label svg")?.getAttribute("data-icon"),
-  ).toBe("module-asset");
-});
-
-it("品牌位为经纬交织图标（2026-11-08 负责人确认），无障碍名称为织境", async () => {
+it("品牌区为织境标识并回到首页，设备、组件示例与旧入口不在导航中", async () => {
   stubIdentity();
   await openShell();
   const brand = screen.getByRole("link", { name: "织境" });
+  expect(brand).toHaveAttribute("href", "/home");
   expect(brand.querySelector("svg")?.getAttribute("data-icon")).toBe("brand");
-  expect(brand.textContent).toBe("");
+  expect(
+    within(primary()).queryByRole("link", {
+      name: /设备|组件示例|数据资产|Agent 工作台|审批中心/,
+    }),
+  ).not.toBeInTheDocument();
 });
 
-it("二级栏可拖动调整宽度：分隔条可用键盘调整，宽度有上下限（负责人 2026-11-08 反馈）", async () => {
+it.each([
+  ["/home", "你好，真实工程师", "home"],
+  ["/home/", "你好，真实工程师", "home"],
+  ["/assets", "数据资产", "explore"],
+  ["/assets/", "数据资产", "explore"],
+  ["/assets/sources", "数据资产", "connections"],
+  ["/agents", "对话尚未开放", null],
+  ["/agents/new", "对话尚未开放", null],
+])("004/006 深链 %s 的标题与侧栏选中一致", async (path, title, module) => {
+  stubIdentity();
+  await openShell(path);
+  expect(screen.getByRole("heading", { name: title })).toBeVisible();
+  const current = within(primary())
+    .getAllByRole("link")
+    .filter((a) => a.getAttribute("aria-current") === "page");
+  expect(current.map((a) => a.getAttribute("data-module"))).toEqual(
+    module ? [module] : [],
+  );
+});
+
+it("/approvals 进入个人空间的待办，个人空间按钮选中", async () => {
+  stubIdentity();
+  await openShell("/approvals");
+  // 重定向在首次渲染后生效
+  await waitFor(() =>
+    expect(
+      within(primary()).getByRole("link", { name: /个人空间/ }),
+    ).toHaveAttribute("aria-current", "page"),
+  );
+});
+
+it("一级导航每个入口带对应图标", async () => {
+  stubIdentity();
+  await openShell("/home");
+  const list = within(primary()).getByRole("list", { name: "导航" });
+  expect(
+    within(list)
+      .getAllByRole("link")
+      .map((a) => a.querySelector("svg")?.getAttribute("data-icon")),
+  ).toEqual(["home", "explore", "connections", "govern", "context-center"]);
+});
+
+// 006 D2 / 042 FR-004：浏览树作为探索页自身左侧栏，拖宽行为不变（负责人 2026-11-08 反馈）
+it("探索页左侧栏可拖动调整宽度：分隔条可用键盘调整，宽度有上下限", async () => {
   localStorage.removeItem("ctx.secondaryWidth");
   stubIdentity();
   await openShell("/assets");
-  const rail = document.getElementById("secondary-navigation")!;
-  const handle = screen.getByRole("separator", { name: "调整二级栏宽度" });
+  const rail = document.getElementById("assets-rail")!;
+  expect(rail).toBeVisible();
+  expect(screen.getByRole("main")).toContainElement(rail);
+  const handle = screen.getByRole("separator", { name: "调整浏览栏宽度" });
   expect(handle).toHaveAttribute("aria-orientation", "vertical");
   const start = Number(handle.getAttribute("aria-valuenow"));
   handle.focus();

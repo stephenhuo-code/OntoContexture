@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { Route, Routes, useParams } from "react-router";
+import { Route, Routes, useLocation, useParams } from "react-router";
 import { SourcesWorkspace } from "../sources/SourcesWorkspace";
 import { CatalogAssetDetailView } from "../sources/CatalogAssetDetailView";
 import { AssetsRail } from "./AssetsRail";
+import { AssetsRailPanel } from "./AssetsRailPanel";
+import { SearchBar } from "./SearchBar";
+import { TopBreadcrumb } from "./TopBreadcrumb";
 import { ExploreView } from "./ExploreView";
 import { GovernanceDetail } from "./GovernanceDetail";
 import { NotFoundPage } from "../../pages/NotFoundPage";
@@ -19,28 +22,41 @@ const CATALOG_TYPES = new Set(["database", "databaseSchema", "table"]);
  */
 export function AssetsWorkspace() {
   const [drawer, setDrawer] = useState(false);
+  const { pathname } = useLocation();
+  // 042 FR-004：浏览树或类型列表只在探索与资产详情显示，连接（/assets/sources/*）不显示
+  const explore = !/^\/assets\/sources(\/|$)/.test(pathname);
   return (
     <AssetsCriteriaProvider>
-      <div className="sources-workspace">
-        {/* 窄屏（≤ 850px）下二级栏目录隐藏，改由“目录”抽屉浏览（沿用 005） */}
-        <button
-          type="button"
-          className="ctx-button ctx-button--secondary tree-mobile"
-          aria-expanded={drawer}
-          onClick={() => setDrawer(!drawer)}
-        >
-          目录
-        </button>
-        {drawer && (
-          <div role="dialog" aria-label="资产目录" className="catalog-drawer">
-            <AssetsRail onPick={() => setDrawer(false)} />
-          </div>
-        )}
-        <Routes>
-          <Route index element={<ExploreView />} />
-          <Route path="sources/*" element={<SourcesWorkspace />} />
-          <Route path=":entityType/:fqn" element={<AssetDetailRoute />} />
-        </Routes>
+      {/* 042 FR-004：面包屑与搜索框在探索页自身页头（原 004/006 全局页头） */}
+      <header className="page-head explore-header">
+        <TopBreadcrumb />
+        <SearchBar />
+      </header>
+      <div className="assets-body">
+        {explore && <AssetsRailPanel />}
+        <div className="sources-workspace page-body">
+          {/* 窄屏（≤ 850px）下左侧栏隐藏，改由“目录”抽屉浏览（沿用 005/006） */}
+          {explore && (
+            <button
+              type="button"
+              className="ctx-button ctx-button--secondary tree-mobile"
+              aria-expanded={drawer}
+              onClick={() => setDrawer(!drawer)}
+            >
+              目录
+            </button>
+          )}
+          {explore && drawer && (
+            <div role="dialog" aria-label="资产目录" className="catalog-drawer">
+              <AssetsRail onPick={() => setDrawer(false)} />
+            </div>
+          )}
+          <Routes>
+            <Route index element={<ExploreView />} />
+            <Route path="sources/*" element={<SourcesWorkspace />} />
+            <Route path=":entityType/:fqn" element={<AssetDetailRoute />} />
+          </Routes>
+        </div>
       </div>
     </AssetsCriteriaProvider>
   );

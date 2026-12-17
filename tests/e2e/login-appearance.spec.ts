@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP_ORIGIN, keycloakLogin } from "./helpers/login";
+import { APP_ORIGIN, enterShell, keycloakLogin } from "./helpers/login";
 
 for (const size of [
   { width: 1280, height: 720 },
@@ -91,6 +91,7 @@ for (const size of [
       fullPage: true,
     });
     await keycloakLogin(page, "engineer1");
+    await enterShell(page);
     await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
   });
 }
@@ -125,5 +126,6 @@ test("realm 有组织时两页登录都应用织境主题（044 US3）", async (
     fullPage: true,
   });
   await keycloakLogin(page, "engineer1");
+  await enterShell(page);
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
 });

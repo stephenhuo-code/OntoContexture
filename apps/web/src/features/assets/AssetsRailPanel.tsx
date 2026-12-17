@@ -1,30 +1,8 @@
-import { useState, type ReactNode, type PointerEvent } from "react";
-import { Link } from "react-router";
-import { zh } from "../i18n/zh-CN";
-import { NavIcon } from "./NavIcon";
-import type { RouteEntry } from "./navigation";
+import { useState, type PointerEvent } from "react";
+import { AssetsRail } from "./AssetsRail";
 
-// 各工作空间的二级栏标题与导航名称；资产工作空间按 005 原型
-const moduleText: Record<
-  RouteEntry["module"],
-  { title?: string; aria: string }
-> = {
-  home: { aria: zh.nav.secondary },
-  asset: { title: zh.nav.assetModule, aria: zh.nav.assetSecondary },
-  agent: { aria: zh.nav.secondary },
-};
-
-const MODULE_ICON: Record<RouteEntry["module"], string> = {
-  home: "home",
-  asset: "module-asset",
-  agent: "agents",
-};
-const ITEM_ICON: Record<string, string> = {
-  overview: "overview",
-  approvals: "approval",
-};
-
-// 二级栏宽度：可拖动或用方向键调整（与 OpenMetadata 左栏一致）；仅保存在本人浏览器
+// 探索页左侧栏（042 FR-004：原 006 二级栏内容移为探索页自身左侧栏）：
+// 可拖动或用方向键调整宽度，宽度只保存在本人浏览器（沿用 006 的键与上下限）
 const WIDTH_KEY = "ctx.secondaryWidth";
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 480;
@@ -55,18 +33,7 @@ function useRailWidth() {
   return [width, set] as const;
 }
 
-export function SecondaryNav({
-  route,
-  path,
-  children,
-}: {
-  route: RouteEntry;
-  path: string;
-  /** 二级栏下方的附加内容（资产工作空间：目录树） */
-  children?: ReactNode;
-}) {
-  const text = moduleText[route.module];
-  const current = path;
+export function AssetsRailPanel() {
   const [width, setWidth] = useRailWidth();
   const drag = (e: PointerEvent<HTMLDivElement>) => {
     e.preventDefault(); // 拖动时不选中页面文字
@@ -87,32 +54,14 @@ export function SecondaryNav({
   };
   return (
     <aside
-      className="secondary-rail"
-      id="secondary-navigation"
+      className="assets-rail"
+      id="assets-rail"
       style={{ width, flexBasis: width }}
     >
-      <div className="module-label">
-        <NavIcon name={MODULE_ICON[route.module]} />
-        {text.title ?? route.label}
-      </div>
-      {route.secondaryItems.length > 0 && (
-        <nav aria-label={text.aria}>
-          {route.secondaryItems.map((item) => (
-            <Link
-              key={item.id}
-              to={item.path}
-              aria-current={current === item.path ? "page" : undefined}
-            >
-              <NavIcon name={ITEM_ICON[item.id] ?? "overview"} />
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {children}
+      <AssetsRail />
       <div
         role="separator"
-        aria-label="调整二级栏宽度"
+        aria-label="调整浏览栏宽度"
         aria-orientation="vertical"
         aria-valuemin={MIN_WIDTH}
         aria-valuemax={MAX_WIDTH}

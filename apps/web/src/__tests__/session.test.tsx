@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { shellSession } from "./shell-fixtures";
 
 const USER = {
   tenant_id: "local",
@@ -31,11 +32,23 @@ function open(path = "/home") {
   );
 }
 afterEach(() => vi.unstubAllGlobals());
-it("身份检查完成后显示真实姓名及首页", async () => {
+/** 042：外壳会话初始化与未结任务数由此应答，不计入各用例自己的请求桩 */
+function stubFetch(fn: (...args: never[]) => unknown) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => response(200)),
+    vi.fn((input: Request | string, ...rest: never[]) => {
+      const url = typeof input === "string" ? input : input.url;
+      const path = new URL(url, "http://localhost").pathname;
+      if (path === "/bff/v1/shell/session")
+        return Promise.resolve(response(200, shellSession()));
+      if (path === "/bff/v1/shell/task-count")
+        return Promise.resolve(response(200, { open: 0 }));
+      return (fn as (...a: unknown[]) => unknown)(input, ...rest);
+    }),
   );
+}
+it("身份检查完成后显示真实姓名及首页", async () => {
+  stubFetch(vi.fn(async () => response(200)));
   open();
   expect(
     await screen.findByRole("heading", { name: /你好，真实工程师/ }),
@@ -44,8 +57,7 @@ it("身份检查完成后显示真实姓名及首页", async () => {
 it.each([undefined, null, ""])(
   "姓名 %s 时回退用户 ID，缺省角色不伪造",
   async (display_name) => {
-    vi.stubGlobal(
-      "fetch",
+    stubFetch(
       vi.fn(async () =>
         response(200, {
           tenant_id: "local",
@@ -63,7 +75,7 @@ it.each([undefined, null, ""])(
 );
 it("401 显示登录入口而不自动跳 SSO", async () => {
   const fetch = vi.fn(async () => response(401, {}));
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   open();
   expect(
     await screen.findByRole("button", { name: "使用企业账号登录" }),
@@ -71,10 +83,7 @@ it("401 显示登录入口而不自动跳 SSO", async () => {
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 it("403 无权限可退出，无登录循环或重试获权", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => response(403, {})),
-  );
+  stubFetch(vi.fn(async () => response(403, {})));
   open();
   expect(
     await screen.findByRole("heading", { name: "无权访问织境" }),
@@ -92,7 +101,7 @@ it.each([500, 502])("%s 故障可重试恢复，不能当作未登录", async (s
     .fn()
     .mockResolvedValueOnce(response(status, {}))
     .mockResolvedValue(response(200));
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   open();
   expect(
     await screen.findByRole("heading", { name: "暂时无法确认身份" }),
@@ -108,8 +117,7 @@ it.each([500, 502])("%s 故障可重试恢复，不能当作未登录", async (s
 it("退出失败保留可重试动作，204 后清除旧用户且不自动 SSO", async () => {
   let attempts = 0;
   const calls: string[] = [];
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (input: Request | string) => {
       const path = new URL(
         typeof input === "string" ? input : input.url,
@@ -125,9 +133,11 @@ it("退出失败保留可重试动作，204 后清除旧用户且不自动 SSO",
   );
   open();
   await screen.findByRole("heading", { name: /你好，真实工程师/ });
-  await userEvent.click(screen.getByRole("button", { name: "退出" }));
+  // 042 FR-028：退出在用户菜单中
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(screen.getByRole("menuitem", { name: "退出" }));
   expect(await screen.findByText("退出未完成，请重试。")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "退出" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "退出" }));
   expect(
     await screen.findByRole("button", { name: "使用企业账号登录" }),
   ).toBeVisible();
@@ -149,7 +159,7 @@ it("重新聚焦时后台核验：页面保留但不可操作，换用户后旧�
           finish = resolve;
         }),
     );
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   open();
   const old = await screen.findByRole("heading", { name: /你好，真实工程师/ });
   fireEvent.focus(window);
@@ -175,8 +185,7 @@ it("重新聚焦时后台核验：页面保留但不可操作，换用户后旧�
 it("同一用户重新聚焦：核验后页面状态保留（打开的弹窗与已填内容不丢）", async () => {
   let finish: (r: Response) => void = () => {};
   let meCalls = 0;
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async (req: Request) => {
       const path = new URL(req.url, "http://localhost").pathname;
       if (path === "/bff/v1/me") {
@@ -210,8 +219,7 @@ it("同一用户重新聚焦：核验后页面状态保留（打开的弹窗与�
 it("页面卸载取消身份请求，迟到响应不能污染下一次身份", async () => {
   let signal: AbortSignal | undefined;
   let finish: (value: Response) => void = () => {};
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn((request: Request) => {
       signal = request.signal;
       return new Promise<Response>((resolve) => {
@@ -223,8 +231,7 @@ it("页面卸载取消身份请求，迟到响应不能污染下一次身份", a
   await waitFor(() => expect(signal).toBeDefined());
   first.unmount();
   expect(signal?.aborted).toBe(true);
-  vi.stubGlobal(
-    "fetch",
+  stubFetch(
     vi.fn(async () => response(200, { ...USER, display_name: "新用户" })),
   );
   open();
@@ -238,7 +245,7 @@ it("公共登录失败页不依赖 Me，只渲染安全恢复说明", async () =
   const fetch = vi.fn(async () => {
     throw Error("offline");
   });
-  vi.stubGlobal("fetch", fetch);
+  stubFetch(fetch);
   open(
     "/auth/error?reason=cancelled&code=PRIVATE&state=PRIVATE&error_description=PRIVATE&return_to=https%3A%2F%2Fevil&trace_id=secret",
   );
@@ -255,10 +262,7 @@ it("公共登录失败页不依赖 Me，只渲染安全恢复说明", async () =
 
 it("长账号可展开完整身份", async () => {
   const name = "很长的中文姓名".repeat(12);
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => response(200, { ...USER, display_name: name })),
-  );
+  stubFetch(vi.fn(async () => response(200, { ...USER, display_name: name })));
   open();
   await screen.findByRole("heading", { name: new RegExp("你好，" + name) });
   await userEvent.click(screen.getByLabelText(new RegExp("当前账号：")));

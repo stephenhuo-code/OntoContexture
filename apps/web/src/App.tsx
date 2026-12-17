@@ -1,8 +1,9 @@
 import { Navigate, Route, Routes } from "react-router";
 import { SessionProvider } from "./auth/SessionProvider";
 import { SessionBoundary } from "./auth/SessionBoundary";
-import { AppShell } from "./layout/AppShell";
-import { uiExamplesEnabled } from "./layout/navigation";
+import { ShellSessionProvider } from "./shell/ShellSessionProvider";
+import { PageHead, ShellLayout } from "./shell/ShellLayout";
+import { MODULE_ROOT_REDIRECTS, uiExamplesEnabled } from "./shell/modules";
 import { HomePage } from "./pages/HomePage";
 import { LoginFailurePage } from "./pages/LoginFailurePage";
 import { ObjectsPage } from "./pages/ObjectsPage";
@@ -10,26 +11,26 @@ import { AssetsWorkspace } from "./features/assets/AssetsWorkspace";
 import { LegacySourcesRedirect } from "./features/assets/LegacySourcesRedirect";
 import { NotOpenPage } from "./pages/NotOpenPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { lazy, Suspense, useState } from "react";
+import { InboxPage } from "./shell/inbox/InboxPage";
+import { lazy, Suspense } from "react";
 import { PageState } from "@contexture/ui";
 import { zh } from "./i18n/zh-CN";
 const UiExamplesPage = uiExamplesEnabled
   ? lazy(() => import("./pages/UiExamplesPage"))
   : null;
 function ProtectedShell() {
-  // 非敏感的布局偏好在身份重新核验期间保留；刷新后此组件重新挂载。
-  const [secondaryOpen, setSecondaryOpen] = useState(true);
+  // 042：身份核验通过后读取一次外壳会话（FR-055），再显示侧栏与页面
   return (
     <SessionProvider>
       <SessionBoundary>
-        <AppShell
-          secondaryOpen={secondaryOpen}
-          toggleSecondary={() => setSecondaryOpen((open) => !open)}
-        />
+        <ShellSessionProvider>
+          <ShellLayout />
+        </ShellSessionProvider>
       </SessionBoundary>
     </SessionProvider>
   );
 }
+const agent = zh.shell.agent;
 export function App() {
   return (
     <Routes>
@@ -39,21 +40,57 @@ export function App() {
         <Route path="/home" element={<HomePage />} />
         <Route path="/assets/*" element={<AssetsWorkspace />} />
         <Route path="/sources/*" element={<LegacySourcesRedirect />} />
-        {["/agents", "/agents/new", "/approvals"].map((path) => (
-          <Route key={path} path={path} element={<NotOpenPage />} />
+        {Object.entries(MODULE_ROOT_REDIRECTS).map(([from, to]) => (
+          <Route
+            key={from}
+            path={from}
+            element={<Navigate to={to} replace />}
+          />
         ))}
-        <Route path="/objects/:typeKey" element={<ObjectsPage />} />
+        {/* 治理与上下文中心各页首版均未开放；未声明的子路径为 404（NotOpenPage 内判断） */}
+        <Route path="/governance/*" element={<NotOpenPage />} />
+        <Route path="/context-center/*" element={<NotOpenPage />} />
+        {["/inbox", "/inbox/tasks"].map((path) => (
+          <Route key={path} path={path} element={<InboxPage />} />
+        ))}
+        <Route
+          path="/approvals"
+          element={<Navigate to="/inbox/tasks" replace />}
+        />
+        {["/agents", "/agents/new"].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={<NotOpenPage title={agent.page} />}
+          />
+        ))}
+        <Route
+          path="/objects/:typeKey"
+          element={
+            <div className="page-body">
+              <ObjectsPage />
+            </div>
+          }
+        />
         {UiExamplesPage && (
           <Route
             path="/__dev/ui"
             element={
-              <Suspense
-                fallback={
-                  <PageState kind="loading" title={zh.examples.loadingTitle} />
-                }
-              >
-                <UiExamplesPage />
-              </Suspense>
+              <>
+                <PageHead title={zh.examples.title} />
+                <div className="page-body">
+                  <Suspense
+                    fallback={
+                      <PageState
+                        kind="loading"
+                        title={zh.examples.loadingTitle}
+                      />
+                    }
+                  >
+                    <UiExamplesPage />
+                  </Suspense>
+                </div>
+              </>
             }
           />
         )}

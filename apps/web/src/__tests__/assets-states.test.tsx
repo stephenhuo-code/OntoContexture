@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { openAssets, page, stubAssets } from "./assets-fixtures";
+import { shellSession } from "./shell-fixtures";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,17 +40,19 @@ it("出错：显示真实错误码与重试入口，不显示任何示例数据�
   expect(screen.queryByRole("article")).not.toBeInTheDocument();
 });
 
-it("零资产：显示空状态并说明可添加数据源或运行开发态导入（FR-015）", async () => {
+it("零资产：显示空状态并说明可在「连接」中添加数据源或运行开发态导入（FR-015；042 FR-004）", async () => {
   stubAssets([
     ...base,
     { method: "POST", path: "/bff/v1/assets/search", body: page([]) },
   ]);
   openAssets();
   expect(await screen.findByText("尚未接入任何数据资产")).toBeVisible();
-  expect(screen.getByText(/添加数据源/, { selector: "p" })).toHaveTextContent(
-    "make dev-metadata",
-  );
-  expect(screen.getByRole("link", { name: "添加数据源" })).toBeVisible();
+  const note = screen.getByText(/添加数据源/, { selector: "p" });
+  expect(note).toHaveTextContent("「连接」");
+  expect(note).toHaveTextContent("make dev-metadata");
+  expect(
+    screen.queryByRole("link", { name: "添加数据源" }),
+  ).not.toBeInTheDocument();
 });
 
 it("加载中：请求未返回时显示加载状态，不显示旧结果", async () => {
@@ -70,6 +73,9 @@ it("加载中：请求未返回时显示加载状态，不显示旧结果", asyn
             headers: { "Content-Type": "application/json" },
           },
         );
+      // 042：外壳会话初始化正常返回，业务请求挂起
+      if (path === "/bff/v1/shell/session")
+        return new Response(JSON.stringify(shellSession()), { status: 200 });
       return new Promise<Response>(() => undefined);
     }),
   );

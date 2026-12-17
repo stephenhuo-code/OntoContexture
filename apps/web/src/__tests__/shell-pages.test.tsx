@@ -7,7 +7,7 @@ it("首页保留四项指标、待办及最近资产，无虚构数量和业务�
   const paths = stubIdentity();
   await openShell();
   expect(
-    screen.getByRole("heading", { name: "你好，真实工程师" }),
+    screen.getByRole("heading", { name: "你好，真实工程师", level: 1 }),
   ).toBeVisible();
   for (const name of [
     "数据资产",
@@ -26,12 +26,18 @@ it("首页保留四项指标、待办及最近资产，无虚构数量和业务�
   expect(
     screen.queryByRole("button", { name: "问 Agent" }),
   ).not.toBeInTheDocument();
-  expect(paths).toEqual(["/bff/v1/me"]);
+  // 只有身份、外壳会话与未结任务数（FR-051）三个外壳请求，没有业务请求
+  expect(paths).toEqual([
+    "/bff/v1/me",
+    "/bff/v1/shell/session",
+    "/bff/v1/shell/task-count",
+  ]);
 });
 it.each([
-  ["/agents", "Agent 工作台"],
-  ["/agents/new", "新建对话"],
-  ["/approvals", "审批中心"],
+  ["/agents", "对话"],
+  ["/agents/new", "对话"],
+  ["/governance/glossary", "术语库"],
+  ["/context-center/overview", "概览"],
 ])("%s 明确未开放并可返回，不请求业务服务", async (path, title) => {
   const paths = stubIdentity();
   await openShell(path);
@@ -42,15 +48,24 @@ it.each([
     screen.queryByRole("button", { name: "重试" }),
   ).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "返回首页" }));
-  expect(screen.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
-  expect(paths).toEqual(["/bff/v1/me"]);
+  expect(
+    screen.getByRole("heading", { name: "你好，真实工程师", level: 1 }),
+  ).toBeVisible();
+  // 只有身份、外壳会话与未结任务数（FR-051）三个外壳请求，没有业务请求
+  expect(paths).toEqual([
+    "/bff/v1/me",
+    "/bff/v1/shell/session",
+    "/bff/v1/shell/task-count",
+  ]);
 });
 it("长中文身份保留完整问候和可用账号操作", async () => {
   const name = "非常长的中文账号名称".repeat(30);
   stubIdentity(name);
   await openShell();
   expect(screen.getByRole("heading", { name: `你好，${name}` })).toBeVisible();
-  expect(screen.getByRole("button", { name: "退出" })).toBeEnabled();
+  // 042 FR-027/028：退出在用户菜单中
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  expect(screen.getByRole("menuitem", { name: "退出" })).toBeEnabled();
 });
 
 // 006 FR-001：/assets 是统一的「数据资产」页面，不再显示「尚未开放」占位；D3：搜索框只在本页出现

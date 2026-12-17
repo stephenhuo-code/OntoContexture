@@ -1,6 +1,6 @@
 // 最终演示第 1–2 步（登录、看到“设备”定义与列表）与第 5 步（直接调 bff：无令牌 401、受众不符 403）
 import { expect, test } from "@playwright/test";
-import { APP_ORIGIN, login } from "./helpers/login";
+import { APP_ORIGIN, login, logout } from "./helpers/login";
 
 test("第 1–2 步：登录后看到设备的定义与列表", async ({ page }) => {
   await login(page);
@@ -28,10 +28,7 @@ test("第 1–2 步：登录后看到设备的定义与列表", async ({ page })
   expect(cookies.map((c) => c.name)).toEqual(["ctx_session"]);
   expect(cookies[0]?.httpOnly).toBe(true);
 
-  await page.getByRole("button", { name: "退出" }).click();
-  await expect(
-    page.getByRole("button", { name: "使用企业账号登录" }),
-  ).toBeVisible();
+  await logout(page); // 042：“退出”在用户菜单中
 });
 
 test("第 5 步：无令牌直接调 bff 返回 401", async ({ request }) => {

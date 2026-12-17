@@ -57,27 +57,19 @@ function setup() {
   ]);
 }
 
-it("页头「数据源管理」进入 /assets/sources，「添加数据源」打开接入向导（US3 场景 1）", async () => {
+it("探索页页头不再有「数据源管理」「添加数据源」入口（042 FR-004，2026-12-17 负责人决定）", async () => {
   setup();
   openAssets();
-  await userEvent.click(
-    await screen.findByRole("link", { name: "数据源管理" }),
-  );
-  expect(screen.getByLabelText("当前地址")).toHaveTextContent(
-    /^\/assets\/sources$/,
-  );
+  const head = (
+    await screen.findByRole("heading", { name: "全部数据资产" })
+  ).closest(".asset-explore__head")!;
+  expect(head.querySelectorAll("a, button")).toHaveLength(0);
   expect(
-    await screen.findByText("数据源管理", {
-      selector: ".asset-breadcrumb strong",
-    }),
-  ).toBeVisible();
-  await userEvent.click(screen.getByRole("link", { name: "数据资产" }));
-  await userEvent.click(
-    await screen.findByRole("link", { name: "添加数据源" }),
-  );
+    screen.queryByRole("link", { name: "数据源管理" }),
+  ).not.toBeInTheDocument();
   expect(
-    await screen.findByRole("dialog", { name: "添加数据源" }),
-  ).toBeVisible();
+    screen.queryByRole("link", { name: "添加数据源" }),
+  ).not.toBeInTheDocument();
 });
 
 it("进入表详情后从面包屑返回，关键词、筛选与页码保持不变（US3 场景 2、FR-015）", async () => {
@@ -105,4 +97,49 @@ it("进入表详情后从面包屑返回，关键词、筛选与页码保持不�
       ?.body as { keyword: string };
     expect(last.keyword).toBe("工单");
   });
+});
+
+// 042 FR-004：搜索框与面包屑在探索页自身页头；浏览树为探索页左侧栏，连接页不显示；窄屏“目录”抽屉不变
+it("探索页自身页头承载面包屑与搜索框，浏览树在探索页左侧", async () => {
+  setup();
+  openAssets();
+  // 先等外壳出现（身份核验期间的登录页也有 main）
+  const search = await screen.findByRole("searchbox", {
+    name: "搜索数据资产",
+  });
+  const main = screen.getByRole("main");
+  expect(main).toContainElement(search);
+  const header = search.closest("header")!;
+  expect(header).toHaveClass("explore-header");
+  expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent(
+    "数据资产",
+  );
+  expect(document.getElementById("assets-rail")).not.toBeNull();
+  expect(within(main).getByRole("button", { name: "目录" })).toBeVisible();
+});
+
+it.each(["/assets/sources", "/assets/sources/mock-mes"])(
+  "%s 不显示浏览树与“目录”抽屉入口，页头仍有面包屑",
+  async (path) => {
+    setup();
+    openAssets(path);
+    expect(
+      await screen.findByText("数据源管理", {
+        selector: ".asset-breadcrumb strong",
+      }),
+    ).toBeVisible();
+    expect(document.getElementById("assets-rail")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "目录" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it("资产详情保留探索页左侧栏与页头搜索框", async () => {
+  setup();
+  openAssets(`/assets/table/${TABLE_FQN}`);
+  expect(
+    await screen.findByRole("searchbox", { name: "搜索数据资产" }),
+  ).toBeVisible();
+  expect(document.getElementById("assets-rail")).not.toBeNull();
 });

@@ -26,4 +26,18 @@ async def _run_async() -> None:
     await engine.dispose()
 
 
-asyncio.run(_run_async())
+def _run_offline() -> None:
+    """离线模式：只生成 SQL（单元测试校验迁移，不需要数据库）。"""
+    context.configure(
+        url=context.config.get_main_option("sqlalchemy.url"),
+        target_metadata=target_metadata,
+        literal_binds=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+if context.is_offline_mode():
+    _run_offline()
+else:
+    asyncio.run(_run_async())

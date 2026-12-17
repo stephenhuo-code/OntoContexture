@@ -49,6 +49,19 @@ export type AssetSummary = components["schemas"]["AssetSummary"];
 export type GlossaryTermDetail = components["schemas"]["GlossaryTermDetail"];
 export type TagDetail = components["schemas"]["TagDetail"];
 
+// 042 AI 视图外壳
+export type ShellSession = components["schemas"]["ShellSession"];
+export type CurrentPersona = components["schemas"]["CurrentPersona"];
+export type PersonaRef = components["schemas"]["PersonaRef"];
+export type DomainRef = components["schemas"]["DomainRef"];
+export type DomainNode = components["schemas"]["DomainNode"];
+export type ShellNavigation = components["schemas"]["ShellNavigation"];
+export type NavNode = components["schemas"]["NavNode"];
+export type NavigationItem = components["schemas"]["NavigationItem"];
+export type PersonaChoice = components["schemas"]["PersonaChoice"];
+export type PersonaChoiceResult = components["schemas"]["PersonaChoiceResult"];
+export type WriteOutcome = components["schemas"]["WriteOutcome"];
+
 /** 统一错误格式（contracts/schemas/error.json） */
 export interface ApiError {
   code: string;

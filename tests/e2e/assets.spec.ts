@@ -278,49 +278,57 @@ test("同名表：卡片面包屑区分服务与 Schema（SC-005）", async ({ p
   for (const p of fqnParts) expect(crumbs).toContain(p);
 });
 
-test("OM 不可用时数据资产页显示真实错误码与重试，不显示示例数据；恢复后正常（FR-015、SC-006）", async ({
-  page,
-}) => {
-  test.setTimeout(600_000);
-  const kubectl = (...args: string[]) =>
-    execFileSync("kubectl", ["-n", "contexture", ...args], { stdio: "pipe" });
-  await login(page, "engineer1", "/assets");
-  await expect(page.getByRole("list", { name: "搜索结果" })).toBeVisible();
-  kubectl("scale", "deploy/openmetadata", "--replicas=0");
-  try {
-    kubectl(
-      "wait",
-      "--for=delete",
-      "pod",
-      "-l",
-      // 排除 OM 定时重建索引任务的 Pod：已完成的 Job Pod 不随缩容删除，会让等待超时（030 T068 实测）
-      "app.kubernetes.io/name=openmetadata,!batch.kubernetes.io/job-name",
-      "--timeout=180s",
-    );
-    await page.reload();
-    const alert = page.getByRole("main").getByRole("alert");
-    await expect(alert).toContainText("upstream.unavailable", {
-      timeout: 60_000,
-    });
-    await expect(alert.getByRole("button", { name: "重试" })).toBeVisible();
-    await expect(page.getByRole("list", { name: "搜索结果" })).toHaveCount(0);
-  } finally {
-    kubectl("scale", "deploy/openmetadata", "--replicas=1");
-    kubectl("rollout", "status", "deploy/openmetadata", "--timeout=480s");
-  }
-  await expect
-    .poll(
-      async () => {
-        const retry = page
-          .getByRole("main")
-          .getByRole("button", { name: "重试" });
-        if (await retry.count()) await retry.first().click();
-        return page.getByRole("list", { name: "搜索结果" }).count();
-      },
-      { timeout: 300_000, intervals: [5_000] },
-    )
-    .toBe(1);
-});
+// 会把 OM 缩容到 0：只在 playwright.config.ts 的 om-down 项目中、其他用例全部结束后单独运行
+test(
+  "OM 不可用时数据资产页显示真实错误码与重试，不显示示例数据；恢复后正常（FR-015、SC-006）",
+  { tag: "@om-down" },
+  async ({ page }) => {
+    test.setTimeout(600_000);
+    const kubectl = (...args: string[]) =>
+      execFileSync("kubectl", ["-n", "contexture", ...args], { stdio: "pipe" });
+    await login(page, "engineer1", "/assets");
+    await expect(page.getByRole("list", { name: "搜索结果" })).toBeVisible();
+    kubectl("scale", "deploy/openmetadata", "--replicas=0");
+    try {
+      kubectl(
+        "wait",
+        "--for=delete",
+        "pod",
+        "-l",
+        // 排除 OM 定时重建索引任务的 Pod：已完成的 Job Pod 不随缩容删除，会让等待超时（030 T068 实测）
+        "app.kubernetes.io/name=openmetadata,!batch.kubernetes.io/job-name",
+        "--timeout=180s",
+      );
+      await page.reload();
+      // 042：刷新时会话初始化同样读 OM，失败即显示整页“暂时无法加载工作空间”，带错误码、重试与退出，
+      // 不进入外壳（spec 042 Edge Cases“会话初始化失败”）；因此这里不在 main 内查找
+      const alert = page
+        .getByRole("alert")
+        .filter({ hasText: "暂时无法加载工作空间" });
+      await expect(alert).toContainText("upstream.unavailable", {
+        timeout: 60_000,
+      });
+      await expect(alert.getByRole("button", { name: "重试" })).toBeVisible();
+      await expect(alert.getByRole("button", { name: "退出" })).toBeVisible();
+      await expect(page.getByRole("main")).toHaveCount(0);
+      await expect(page.getByRole("list", { name: "搜索结果" })).toHaveCount(0);
+    } finally {
+      kubectl("scale", "deploy/openmetadata", "--replicas=1");
+      kubectl("rollout", "status", "deploy/openmetadata", "--timeout=480s");
+    }
+    await expect
+      .poll(
+        async () => {
+          // 整页错误或页面内错误中的“重试”，OM 恢复后外壳与搜索结果重新出现
+          const retry = page.getByRole("button", { name: "重试" });
+          if (await retry.count()) await retry.first().click();
+          return page.getByRole("list", { name: "搜索结果" }).count();
+        },
+        { timeout: 300_000, intervals: [5_000] },
+      )
+      .toBe(1);
+  },
+);
 
 test("视觉：按钮文字可见（不继承全局白字）、图标不超过 20px（验收反馈 2026-11-10）", async ({
   page,

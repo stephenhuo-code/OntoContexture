@@ -132,13 +132,6 @@
 .asset-explore__count {
   color: var(--ctx-muted);
 }
-.asset-explore__actions {
-  display: flex;
-  gap: 8px;
-}
-.asset-explore__actions a {
-  text-decoration: none;
-}
 .asset-explore__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

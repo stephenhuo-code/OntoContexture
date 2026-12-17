@@ -1,0 +1,355 @@
+openapi: 3.1.0
+# 042 增量契约：实施时合入 contracts/openapi/bff.yaml（版本 0.3.1 → 0.4.0，只增不改），
+# 路径追加在已有段落之后（Phase 2 计划 §6），components 中的 Unauthorized / Forbidden / Unavailable / Error 引用主文件已有定义。
+# 新错误码登记到 info.description：shell.persona_not_held（409）、shell.navigation_all_hidden（422）、shell.domain_not_found（404）、shell.persona_not_current（403，非管理员读取非当前 Persona 的导航）、shell.admin_required（403，非管理员保存导航或列出全部 Persona）；
+# 沿用 auth.om_forbidden（403）、upstream.unavailable（502）、upstream.rejected。
+info:
+  title: 织境 bff 接口（042 增量）
+  version: 0.4.0
+  description: |
+    042 AI 视图外壳：会话初始化、当前 Persona 与当前领域、Persona 侧栏定制、待办数，以及供各特性复用的写结果表达 WriteOutcome。
+    所有接口以用户委托令牌调用 OpenMetadata，数据全部来自 OM，不返回示例数据。
+paths:
+  /bff/v1/shell/session:
+    get:
+      operationId: getShellSession
+      summary: 会话初始化：外壳所需的用户、Persona、领域、侧栏导航与权限摘要（FR-055）
+      description: |
+        服务端读取 OM loggedInUser 并按 FR-030–036 判定当前 Persona，读取其侧栏定制一次（SC-002），结果写入会话行。
+        同一会话内重复调用保留仍有效的会话选择或“稍后”。读取 Persona 定制失败不使整体失败，navigation.source = fallback_error。
+        读取 OM 用户失败按初始化失败返回 502（界面显示“暂时无法加载工作空间”）。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShellSession" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bff/v1/shell/persona:
+    put:
+      operationId: setShellPersona
+      summary: 选择当前 Persona 或“稍后”（FR-032–036）
+      description: |
+        select：先核对最新持有集合，目标不再持有时 409 shell.persona_not_held（正文附最新可选列表），不写 OM。
+        核对通过后切换会话中的当前 Persona，并以用户本人身份写 OM defaultPersona、读回确认；
+        写入失败或 OM 未保存（原无本人默认值且所选为系统默认）时仍切换，savedAsDefault = false 并附原因。
+        defer：会话记为“稍后”，当前 Persona 为未选择，不写 OM。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaChoice" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonaChoiceResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: shell.persona_not_held；details.personas 为最新可选列表
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonaNotHeld" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bff/v1/shell/domains:
+    get:
+      operationId: listShellDomains
+      summary: 领域选择器：当前用户可见的领域层级（FR-037，跳过领域过滤）
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [domains]
+                properties:
+                  domains:
+                    type: array
+                    items: { $ref: "#/components/schemas/DomainNode" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bff/v1/shell/domain:
+    put:
+      operationId: setShellDomain
+      summary: 应用当前领域（FR-038）；domainFqn 为 null 表示全部领域
+      description: 以用户本人身份写 OM defaultDomain（null 时移除）并读回确认，成功后更新会话；失败不改变当前领域。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domainFqn]
+              properties:
+                domainFqn: { type: [string, "null"], maxLength: 512 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [currentDomain]
+                properties:
+                  currentDomain:
+                    oneOf:
+                      - { $ref: "#/components/schemas/DomainRef" }
+                      - { type: "null" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: shell.domain_not_found, $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bff/v1/shell/navigation/{personaId}:
+    parameters:
+      - { name: personaId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPersonaNavigation
+      summary: 读取某 Persona 的侧栏定制（当前用户切换后读取，或管理员编辑器读取）
+      description: 非织境管理员只能读取当前 Persona。管理员读取时附 raw（OM 文档原样，含织境不认识的项）。文档不存在时 source = default。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShellNavigation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: savePersonaNavigation
+      summary: 管理员保存某 Persona 的侧栏定制（FR-043–045）
+      description: |
+        仅织境管理员；以管理员本人身份写 OM docStore（已有则 PATCH，否则 POST）。保存时原样保留织境不认识的项及其位置。
+        所有已知模块都不可见时 422 shell.navigation_all_hidden。OM 拒绝时 403 auth.om_forbidden（显示 OM 原文）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 50
+                  items: { $ref: "#/components/schemas/NavigationItem" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [outcome, navigation]
+                properties:
+                  outcome: { $ref: "#/components/schemas/WriteOutcome" }
+                  navigation: { $ref: "#/components/schemas/ShellNavigation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { description: shell.navigation_all_hidden, $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bff/v1/shell/personas:
+    get:
+      operationId: listShellPersonas
+      summary: 管理员在“设置 → Persona 导航”中可选的全部 Persona（FR-043、FR-044）
+      description: |
+        仅织境管理员（非管理员 403 shell.admin_required）；以管理员本人身份分页读取 OM GET /v1/personas，
+        与 OM“设置 → Personas”列出的范围一致，不按当前领域过滤。
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personas]
+                properties:
+                  personas:
+                    type: array
+                    items: { $ref: "#/components/schemas/PersonaRef" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/shell/task-count:
+    get:
+      operationId: getShellTaskCount
+      summary: 当前用户在当前领域范围内可见的未结任务总数（FR-051）
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [open]
+                properties:
+                  open: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  schemas:
+    PersonaRef:
+      type: object
+      required: [id, fqn, name]
+      properties:
+        id: { type: string, format: uuid }
+        fqn: { type: string }
+        name: { type: string, description: 显示名（OM displayName，缺省为 name） }
+    DomainRef:
+      type: object
+      required: [fqn, name]
+      properties:
+        fqn: { type: string }
+        name: { type: string }
+    DomainNode:
+      allOf:
+        - { $ref: "#/components/schemas/DomainRef" }
+        - type: object
+          properties:
+            children:
+              type: array
+              items: { $ref: "#/components/schemas/DomainNode" }
+    CurrentPersona:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [selected, unselected, none] }
+        persona: { $ref: "#/components/schemas/PersonaRef" }
+        needsChoice:
+          type: boolean
+          description: unselected 且本会话未点“稍后”时为 true，界面弹出首次选择
+    ShellSession:
+      type: object
+      required: [user, isAdmin, personas, currentPersona, currentDomain, navigation, permissions]
+      properties:
+        user:
+          type: object
+          required: [tenant_id, user_id, display_name, roles]
+          properties:
+            tenant_id: { type: string }
+            user_id: { type: string }
+            display_name: { type: string }
+            roles: { type: array, items: { type: string } }
+        isAdmin: { type: boolean, description: 织境管理员（Keycloak realm 角色 admin） }
+        personas:
+          type: array
+          description: 持有集合 = 直接分配 ∪ 团队继承（FR-030）
+          items: { $ref: "#/components/schemas/PersonaRef" }
+        currentPersona: { $ref: "#/components/schemas/CurrentPersona" }
+        currentDomain:
+          oneOf:
+            - { $ref: "#/components/schemas/DomainRef" }
+            - { type: "null" }
+        navigation: { $ref: "#/components/schemas/ShellNavigation" }
+        permissions:
+          type: object
+          description: 权限摘要。042 首版无按 OM 权限隐藏的导航项（FR-023）；后续特性按需只增字段
+          additionalProperties: true
+    PersonaChoice:
+      oneOf:
+        - type: object
+          required: [action, personaId]
+          properties:
+            action: { const: select }
+            personaId: { type: string, format: uuid }
+        - type: object
+          required: [action]
+          properties:
+            action: { const: defer }
+    PersonaChoiceResult:
+      type: object
+      required: [currentPersona, savedAsDefault, navigation]
+      properties:
+        currentPersona: { $ref: "#/components/schemas/CurrentPersona" }
+        savedAsDefault: { type: boolean }
+        notSavedReason:
+          type: string
+          enum: [write_failed, not_persisted]
+          description: write_failed：OM 拒绝或不可用；not_persisted：OM 接受但读回不一致（如所选为系统默认）
+        navigation: { $ref: "#/components/schemas/ShellNavigation" }
+    PersonaNotHeld:
+      type: object
+      description: 统一错误格式（contracts/schemas/error.json），code = shell.persona_not_held，details.personas 为最新可选列表
+      required: [code, message, trace_id, details]
+      properties:
+        code: { const: shell.persona_not_held }
+        message: { type: string }
+        trace_id: { type: string }
+        details:
+          type: object
+          required: [personas]
+          properties:
+            personas: { type: array, items: { $ref: "#/components/schemas/PersonaRef" } }
+    NavigationItem:
+      type: object
+      description: OM uiCustomization NavigationItem；只有 id = more 的节点可有 children
+      required: [id, isHidden]
+      properties:
+        id: { type: string, maxLength: 100 }
+        pageId: { type: string }
+        title: { type: string }
+        isHidden: { type: boolean }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/NavigationItem" }
+    NavNode:
+      oneOf:
+        - type: object
+          required: [type, id]
+          properties:
+            type: { const: module }
+            id: { type: string }
+        - type: object
+          required: [type, children]
+          properties:
+            type: { const: more }
+            children: { type: array, items: { type: string } }
+    ShellNavigation:
+      type: object
+      required: [source, items]
+      properties:
+        source: { type: string, enum: [default, persona, fallback_error] }
+        items: { type: array, items: { $ref: "#/components/schemas/NavNode" } }
+        error:
+          type: object
+          description: source = fallback_error 时的真实错误（code、message、trace_id）
+          additionalProperties: true
+        raw:
+          type: array
+          description: 仅管理员读取时返回的 OM 文档原样
+          items: { $ref: "#/components/schemas/NavigationItem" }
+    WriteOutcome:
+      type: object
+      description: |
+        各特性写接口复用的写结果表达（FR-060，research R9）。
+        completed：已生效；pending_approval：OM 202 + X-OpenMetadata-Pending-Change（changeRequestId），未生效；
+        in_progress：异步作业（jobId），部分被审批门拦截时附 pendingChangeCount（X-OpenMetadata-Pending-Change-Count）。
+        识别规则见 specs/042-ai-shell/contracts/om-client-rules.md 第 4 节；界面反馈用 apps/web/src/shell 导出的 WriteOutcomeNotice。
+      required: [status]
+      properties:
+        status: { type: string, enum: [completed, pending_approval, in_progress] }
+        changeRequestId: { type: string, format: uuid }
+        pendingChangeCount: { type: integer, minimum: 0 }
+        jobId: { type: string }
+        message: { type: string }

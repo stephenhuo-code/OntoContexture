@@ -59,8 +59,9 @@ def test_login_failure_reason_enum_includes_not_member() -> None:
         assert re.match(pattern, f"/auth/error?reason={existing}")
 
 
-def test_bff_contract_version_is_0_4_0() -> None:
-    """044 先于 042 合入：契约只新增，版本升到 0.4.0（主协调会话 2026-12-17）。"""
+def test_bff_contract_version_at_least_0_4_0() -> None:
+    """044 先于 042 合入：044 升到 0.4.0，之后只升不降（主协调会话 2026-12-17）。"""
     from contract_helpers import SPEC
 
-    assert SPEC["info"]["version"] == "0.4.0"
+    major, minor, patch = (int(x) for x in SPEC["info"]["version"].split("."))
+    assert (major, minor, patch) >= (0, 4, 0)

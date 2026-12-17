@@ -154,6 +154,29 @@ class FakeOM:
         self.search_timed_out = False
         self.connect_error = False
         self.search_requests: list[tuple[str, dict[str, str]]] = []
+        # 042 外壳：当前用户、Persona、docStore、领域层级、任务数与写信号；每次请求原样记录
+        self.requests: list[httpx.Request] = []
+        self.me: dict[str, Any] = {
+            "id": str(uuid.uuid5(uuid.NAMESPACE_URL, "user1")),
+            "name": "user1",
+            "displayName": "User One",
+            "personas": [],
+            "inheritedPersonas": [],
+            "defaultPersona": None,
+            "defaultDomain": None,
+            "teams": [],
+        }
+        self.personas: dict[str, dict[str, Any]] = {}  # id -> Persona
+        self.documents: dict[str, dict[str, Any]] = {}  # fqn -> docStore Document
+        self.domain_tree: list[dict[str, Any]] = []
+        self.open_tasks = 0
+        self.fail_user_patch: int | None = None  # 注入 PATCH /users/{id} 的错误状态码
+        self.fail_user_read = False
+        self.fail_persona_read: int | None = None  # 注入 GET /personas/{id} 的错误状态码
+        self.tasks_without_total = False  # /tasks/visible 响应缺少 paging.total
+        self.fail_doc_read: int | None = None
+        self.fail_doc_write: int | None = None
+        self.pending_change: str | None = None  # 写 docStore 时返回 202 + 该变更请求 ID
 
     # ---------- 测试辅助 ----------
     def add_tables(
@@ -243,6 +266,176 @@ class FakeOM:
         self.search_docs.append(doc)
         return doc
 
+    # ---------- 042 外壳辅助 ----------
+    def add_persona(
+        self, name: str, *, display: str | None = None, default: bool = False
+    ) -> dict[str, Any]:
+        pid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"persona:{name}"))
+        self.personas[pid] = {
+            "id": pid,
+            "name": name,
+            "fullyQualifiedName": name,
+            "displayName": display or name,
+            "default": default,
+        }
+        return self.personas[pid]
+
+    @staticmethod
+    def ref(entity: dict[str, Any], kind: str) -> dict[str, Any]:
+        return {
+            "id": entity["id"],
+            "type": kind,
+            "name": entity["name"],
+            "fullyQualifiedName": entity["fullyQualifiedName"],
+            "displayName": entity.get("displayName", entity["name"]),
+        }
+
+    def assign(self, *personas: dict[str, Any], inherited: tuple[dict[str, Any], ...] = ()) -> None:
+        self.me["personas"] = [self.ref(p, "persona") for p in personas]
+        self.me["inheritedPersonas"] = [self.ref(p, "persona") for p in inherited]
+
+    def set_default(self, persona: dict[str, Any] | None) -> None:
+        self.me["defaultPersona"] = self.ref(persona, "persona") if persona else None
+
+    def add_domain(self, fqn: str, display: str | None = None) -> dict[str, Any]:
+        name = fqn.split(".")[-1]
+        node = {
+            "id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"domain:{fqn}")),
+            "name": name,
+            "fullyQualifiedName": fqn,
+            "displayName": display or name,
+            "children": [],
+        }
+        parent = fqn.rsplit(".", 1)[0] if "." in fqn else None
+        siblings = self.domain_tree if parent is None else self._domain(parent)["children"]  # type: ignore[index]
+        siblings.append(node)
+        return node
+
+    def _domain(self, fqn: str, nodes: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+        for n in self.domain_tree if nodes is None else nodes:
+            if n["fullyQualifiedName"] == fqn:
+                return n
+            if hit := self._domain(fqn, n["children"]):
+                return hit
+        return None
+
+    def _system_default(self) -> dict[str, Any] | None:
+        return next((p for p in self.personas.values() if p["default"]), None)
+
+    def _logged_in_user(self, fields: str) -> dict[str, Any]:
+        wanted = {f.strip() for f in fields.split(",") if f.strip()}
+        out = {k: self.me[k] for k in ("id", "name", "displayName")}
+        for f in wanted & {"personas", "inheritedPersonas", "teams", "defaultDomain"}:
+            out[f] = self.me[f]
+        if "defaultPersona" in wanted:
+            # OM 读取单个用户时，本人无默认值则回落到系统默认（UserRepository.java:553-554,838-848）
+            sysdef = self._system_default()
+            own = self.me["defaultPersona"]
+            out["defaultPersona"] = own or (self.ref(sysdef, "persona") if sysdef else None)
+        return {k: v for k, v in out.items() if v is not None}
+
+    def _patch_user(self, ops: list[dict[str, Any]]) -> httpx.Response:
+        if self.fail_user_patch:
+            return httpx.Response(self.fail_user_patch, json={"message": "patch rejected"})
+        for op in ops:
+            field = op["path"].lstrip("/")
+            if op["op"] == "remove":
+                self.me[field] = None
+                continue
+            target = op["value"]["id"]
+            if field == "defaultPersona":
+                persona = self.personas.get(target)
+                if persona is None:
+                    return httpx.Response(
+                        404, json={"message": f"persona instance for {target} not found"}
+                    )
+                # 原无本人默认值且写入系统默认 → 不保存（UserRepository.java:2238-2264）
+                if self.me["defaultPersona"] is None and persona["default"]:
+                    continue
+                self.me["defaultPersona"] = self.ref(persona, "persona")
+            elif field == "defaultDomain":
+                dom = next((d for d in self._all_domains() if d["id"] == target), None)
+                if dom is None:
+                    return httpx.Response(
+                        404, json={"message": f"domain instance for {target} not found"}
+                    )
+                self.me["defaultDomain"] = self.ref(dom, "domain")
+        return self._ok(self.me)
+
+    def _all_domains(self, nodes: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for n in self.domain_tree if nodes is None else nodes:
+            out.append(n)
+            out.extend(self._all_domains(n["children"]))
+        return out
+
+    def _write_signal(self, body: Any) -> httpx.Response:
+        if self.pending_change:
+            return httpx.Response(
+                202, json=body, headers={"X-OpenMetadata-Pending-Change": self.pending_change}
+            )
+        return self._ok(body)
+
+    def _shell(
+        self, req: httpx.Request, path: str, q: dict[str, str], body: Any
+    ) -> httpx.Response | None:
+        m = req.method
+        if path == "/users/loggedInUser" and m == "GET":
+            if self.fail_user_read:
+                return httpx.Response(503, text="down")
+            return self._ok(self._logged_in_user(q.get("fields", "")))
+        if (mm := re.fullmatch(r"/users/([0-9a-f-]{36})", path)) and m == "PATCH":
+            if mm.group(1) != self.me["id"]:
+                return httpx.Response(403, json={"message": "not allowed"})
+            return self._patch_user(json.loads(req.content))
+        if path == "/personas" and m == "GET":
+            limit, offset = int(q.get("limit", "10")), int(q.get("offset", "0"))
+            everyone = list(self.personas.values())
+            page = everyone[offset : offset + limit]
+            return self._ok({"data": page, "paging": {"total": len(everyone)}})
+        if (mm := re.fullmatch(r"/personas/([0-9a-f-]{36})", path)) and m == "GET":
+            if self.fail_persona_read:
+                return httpx.Response(
+                    self.fail_persona_read, json={"message": "persona read failed"}
+                )
+            hit = self.personas.get(mm.group(1))
+            return self._ok(hit) if hit else httpx.Response(404, json={"message": "not found"})
+        if (mm := re.fullmatch(r"/docStore/name/(.+)", path)) and m == "GET":
+            if self.fail_doc_read:
+                return httpx.Response(self.fail_doc_read, json={"message": "doc read failed"})
+            doc = self.documents.get(mm.group(1))
+            return self._ok(doc) if doc else httpx.Response(404, json={"message": "not found"})
+        if path == "/docStore" and m == "POST":
+            if self.fail_doc_write:
+                return httpx.Response(self.fail_doc_write, json={"message": "doc write denied"})
+            doc = {**body, "id": str(uuid.uuid4())}
+            self.documents[body["fullyQualifiedName"]] = doc
+            return self._write_signal(doc)
+        if (mm := re.fullmatch(r"/docStore/([0-9a-f-]{36})", path)) and m == "PATCH":
+            if self.fail_doc_write:
+                return httpx.Response(self.fail_doc_write, json={"message": "doc write denied"})
+            doc = next((d for d in self.documents.values() if d["id"] == mm.group(1)), None)
+            if doc is None:
+                return httpx.Response(404, json={"message": "not found"})
+            if self.pending_change:
+                return self._write_signal(doc)  # 待审批：未生效
+            _apply(doc, json.loads(req.content))
+            return self._ok(doc)
+        if (mm := re.fullmatch(r"/domains/name/(.+)", path)) and m == "GET":
+            dom = self._domain(mm.group(1))
+            if dom is None:
+                return httpx.Response(404, json={"message": "not found"})
+            return self._ok({k: v for k, v in dom.items() if k != "children"})
+        if path == "/domains/hierarchy" and m == "GET":
+            limit, offset = int(q.get("limit", "10")), int(q.get("offset", "0"))
+            page = self.domain_tree[offset : offset + limit]
+            return self._ok({"data": page, "paging": {"total": len(self.domain_tree)}})
+        if path == "/tasks/visible" and m == "GET":
+            if self.tasks_without_total:
+                return self._ok({"data": [], "paging": {}})
+            return self._ok({"data": [], "paging": {"total": self.open_tasks}})
+        return None
+
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self._handle)
 
@@ -256,6 +449,9 @@ class FakeOM:
         body = json.loads(req.content) if req.content else None
         q = dict(req.url.params)
         m = req.method
+        self.requests.append(req)
+        if (shell := self._shell(req, path, q, body)) is not None:
+            return shell
 
         if path.startswith("/search/"):
             self.search_requests.append((path, q))
