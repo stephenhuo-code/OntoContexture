@@ -118,14 +118,12 @@ def _record(monkeypatch: Any) -> list[str]:
 
     calls: list[str] = []
     monkeypatch.setattr(seed, "seed_platform", lambda: calls.append("platform"))
-    monkeypatch.setattr(
-        seed.keycloak_test_org,
-        "run",
-        lambda alias: (
-            calls.append(f"org:{alias}")
-            or {"organization_created": 0, "members_added": 0, "members_existing": 3}
-        ),
-    )
+
+    def run(alias: str) -> dict[str, int]:
+        calls.append(f"org:{alias}")
+        return {"organization_created": 0, "members_added": 0, "members_existing": 3}
+
+    monkeypatch.setattr(seed.keycloak_test_org, "run", run)
     return calls
 
 

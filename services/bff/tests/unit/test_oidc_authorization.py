@@ -55,5 +55,5 @@ def test_authorization_requests_only_deployment_organization(settings: BffSettin
 
 def test_token_requests_use_the_same_scope(settings: BffSettings) -> None:
     """刷新与换码使用同一客户端配置，组织作用域随之保留（刷新后令牌仍带组织声明，☁ T030 实测）。"""
-    client = KeycloakOidc(settings)._client()
+    client = KeycloakOidc(settings)._client()  # pyright: ignore[reportPrivateUsage]
     assert client.scope == f"openid profile email organization:{settings.keycloak_organization}"
