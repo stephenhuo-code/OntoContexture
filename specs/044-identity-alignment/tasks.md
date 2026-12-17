@@ -140,11 +140,11 @@ description: "044 身份与组织对齐的任务清单"
 
 **Independent Test**：组织成员与非成员分别登录，前者成功，后者看到“不属于本部署组织”，OM 中无档案（spec US2 场景 1–4）。
 
-- [ ] T022 [P] [US2] 在 `services/bff/tests/unit/test_oidc_authorization.py` 写失败的单元测试：
+- [X] T022 [P] [US2] 在 `services/bff/tests/unit/test_oidc_authorization.py` 写失败的单元测试：
   - `authorization_url` 的 `scope` 等于 `openid profile email organization:demo-factory`（取自 `keycloak_organization`）。
   - `scope` 中不出现单独的 `organization`（research E4 第 3 项）。
   - 刷新请求不覆盖 `scope`。
-- [ ] T023 [US2] 修改 `services/bff/src/contexture_bff/adapters/keycloak.py`：授权请求的 scope 加 `organization:<alias>`。让 T022 通过
+- [X] T023 [US2] 修改 `services/bff/src/contexture_bff/adapters/keycloak.py`：授权请求的 scope 加 `organization:<alias>`。让 T022 通过
 - [ ] T024 [US2] 在 `services/bff/tests/unit/test_auth_api.py` 写失败的单元测试：
   - 回调时令牌没有 `organization`，或其中不含 alias（列表和对象两种形状都测）：
     - 303 重定向到 `/auth/error?reason=not_member&trace_id=…&return_to=…`；
