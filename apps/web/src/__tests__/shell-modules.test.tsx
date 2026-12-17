@@ -99,14 +99,18 @@ it("未开放项标“未开放”、次要色，可点击进入未开放页", a
   expect(item).toHaveAttribute("aria-current", "page");
 });
 
-it("二级图标条只显示有图标的静态项与当前项指示，没有展开入口", async () => {
+it("二级图标条只显示顶部展开按钮、有图标的静态项与当前项指示", async () => {
   stubShellApi();
   setWidth(800);
   await openShell("/context-center/articles");
   const rail = screen.getByRole("navigation", {
     name: "上下文中心导航（已收起）",
   });
-  expect(within(rail).queryByRole("button")).not.toBeInTheDocument();
+  expect(
+    within(rail)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label")),
+  ).toEqual(["展开上下文中心导航"]);
   expect(within(rail).getAllByRole("link")).toHaveLength(6);
   expect(within(rail).getByRole("link", { name: "文章" })).toHaveAttribute(
     "aria-current",

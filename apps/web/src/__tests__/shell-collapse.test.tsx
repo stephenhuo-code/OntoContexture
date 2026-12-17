@@ -37,9 +37,10 @@ async function clickModule(label: string) {
     screen.getByRole("navigation", { name: "一级导航（已收起）" });
   await userEvent.click(within(nav).getByRole("link", { name: label }));
 }
+/** 主栏图标条没有展开按钮（二级图标条顶部有，FR-015 2026-12-17 再次修订） */
 const noExpandButtons = () =>
   expect(
-    screen.queryByRole("button", { name: /^展开/ }),
+    screen.queryByRole("button", { name: "展开侧栏" }),
   ).not.toBeInTheDocument();
 
 it("普通宽度无二级导航：主栏展开、无二级栏", async () => {
@@ -69,7 +70,7 @@ it.each([
   expect(sub(label)).toBe(s);
 });
 
-it("图标条没有展开按钮；二级栏收起后点主栏“治理”重新展开，主栏不展开", async () => {
+it("主栏图标条没有展开按钮；二级栏收起后点主栏“治理”重新展开，主栏不展开", async () => {
   stubIdentity();
   await openShell("/governance/metrics", true);
   await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
@@ -86,6 +87,24 @@ it("图标条没有展开按钮；二级栏收起后点主栏“治理”重新�
     ),
   ).toHaveAttribute("aria-current", "page");
   expect(expandedCount()).toBe(1);
+});
+
+it("二级图标条最上方的展开按钮：二级栏展开、主栏保持图标条", async () => {
+  stubIdentity();
+  await openShell("/governance/metrics");
+  await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
+  const rail = screen.getByRole("navigation", { name: "治理导航（已收起）" });
+  const expand = within(rail).getByRole("button", { name: "展开治理导航" });
+  expect(rail.querySelector("button, a")).toBe(expand);
+  await userEvent.click(expand);
+  expect(main()).toBe("rail");
+  expect(sub()).toBe("expanded");
+  expect(
+    within(screen.getByRole("navigation", { name: "治理导航" })).getByRole(
+      "link",
+      { name: /指标/ },
+    ),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 it("在无二级导航的模块收起主栏后，点击任一无二级导航的模块（含当前模块）展开主栏并进入", async () => {

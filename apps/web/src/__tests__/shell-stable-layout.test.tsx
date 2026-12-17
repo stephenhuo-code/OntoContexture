@@ -42,6 +42,23 @@ it("宽度：主栏 236、主图标条 64、二级栏 172、二级图标条 56�
   );
 });
 
+it("导航列表从上到下依次排列，不按栏高平均分布", () => {
+  expect(prop(".shell-list", "align-content")).toBe("start");
+});
+
+it("二级图标条顶部的展开按钮与展开时的标题行同高，图标与展开时的二级项纵向对齐", async () => {
+  stubIdentity();
+  await openShell("/governance/glossary");
+  await userEvent.click(screen.getByRole("button", { name: "收起治理导航" }));
+  const rail = screen.getByRole("navigation", { name: "治理导航（已收起）" });
+  const head = rail.firstElementChild!;
+  expect(head).toHaveClass("sub-head");
+  expect(head.nextElementSibling).toHaveClass("shell-list");
+  expect(head.querySelector("button")?.getAttribute("aria-label")).toBe(
+    "展开治理导航",
+  );
+});
+
 it("两种状态的纵向节奏一致：主栏与图标条的间距相同，对话位置固定高度", () => {
   expect(prop(".main-rail", "gap") ?? "0").toBe(
     prop(".main-panel", "gap") ?? "0",
