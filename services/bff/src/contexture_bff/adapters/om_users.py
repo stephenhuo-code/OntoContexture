@@ -1,26 +1,37 @@
-"""织境登录时在 OpenMetadata 建档用户并同步团队成员（005，research R13）。
+"""织境登录时在 OpenMetadata 建档用户并同步团队成员（005 research R13；044 data-model“同步”）。
 
 OM 的 API 调用不建档、不按令牌声明入组（只有 OM 自身界面登录才会），因此由 BFF
 在织境登录回调与会话刷新时：
 - 以 ``contexture-bff`` 服务账号（client credentials；OM 中为普通用户，角色
 ContextureUserProvisioner）调用 OM；
-- 用户不存在则创建（用户名 = preferred_username）；
-- 按令牌中的织境角色计算应在的团队（admin、ai-engineer），加入应在的、移出不应在的；已一致时不写。
-OM 或 Keycloak 不可用时抛出 ``upstream.unavailable``，登录失败，不静默跳过。
+- 用户不存在且需要入任何团队时创建（用户名 = preferred_username）；
+- 应在的团队 = 令牌织境角色对应的职能团队（admin、ai-engineer）
+  + 令牌 ``groups`` 中各组完整路径派生的组织团队（044，规则见 contexture_bff.identity）；
+  加入应在的、移出不应在的；已一致时不写；
+- 只在“别名--”开头的团队与职能团队范围内移出，其他团队永不改动（044 FR-004）；
+- 不建团队、不改团队属性，权限仍只有 team EditUsers（044 FR-005）；
+- 组没有对应团队、团队不是 Group、组名派生不合法：跳过并回调 ``on_skip``，不阻断登录（044 FR-006）；
+令牌没有 ``groups`` 声明：回调 ``on_skip(None, "groups_claim_missing")``，移出全部组织团队。
+OM 或 Keycloak 不可用时抛出 ``upstream.unavailable``；
+成员写入失败抛出 ``auth.om_provision_failed``，登录失败，不静默跳过（FR-007）。
 """
 
 import json
 import time
-from collections.abc import Iterable
-from typing import Any
+from collections.abc import Callable, Iterable
+from typing import Any, cast
+from urllib.parse import quote
 
 import httpx
 
+from contexture_bff.identity import FUNCTION_TEAMS, in_scope, team_name
 from contexture_core import telemetry
 from contexture_core.errors import ContextureError, UpstreamUnavailable
 
-TEAMS = ("admin", "ai-engineer")
+TEAMS = FUNCTION_TEAMS
 EMAIL_DOMAIN = "contexture.local"  # 与 OM authorizer.principalDomain 一致
+
+OnSkip = Callable[[str | None, str], None]
 
 
 class OmUserSync:
@@ -76,51 +87,95 @@ class OmUserSync:
             raise UpstreamUnavailable("OpenMetadata 不可用", details={"upstream": "openmetadata"})
         return resp
 
-    async def _ensure_user(self, username: str, *, create: bool) -> str | None:
-        resp = await self._call("GET", f"/users/name/{username}")
-        if resp.status_code == 404:
-            if not create:
-                return None
-            resp = await self._call(
-                "POST", "/users", json={"name": username, "email": f"{username}@{EMAIL_DOMAIN}"}
-            )
-        if resp.status_code >= 400:
-            raise ContextureError(
-                "auth.om_provision_failed",
-                f"无法在 OpenMetadata 中建档用户 {username}",
-                status_code=502,
-            )
-        return str(resp.json()["id"])
+    @staticmethod
+    def _failed(message: str) -> ContextureError:
+        return ContextureError("auth.om_provision_failed", message, status_code=502)
 
-    async def sync(self, username: str, roles: Iterable[str]) -> None:
-        wanted = set(roles) & set(TEAMS)
-        # 无织境角色且 OM 中尚无此用户：无需建档
-        uid = await self._ensure_user(username, create=bool(wanted))
-        if uid is None:
-            return
-        for team in TEAMS:
-            resp = await self._call("GET", f"/teams/name/{team}", params={"fields": "users"})
-            if resp.status_code >= 400:
-                raise ContextureError(
-                    "auth.om_provision_failed", f"OpenMetadata 团队 {team} 不可用", status_code=502
-                )
-            body = resp.json()
-            members = [str(u["id"]) for u in body.get("users") or []]
-            if team in wanted and uid not in members:
-                ops = [{"op": "add", "path": "/users/0", "value": {"id": uid, "type": "user"}}]
-            elif team not in wanted and uid in members:
-                ops = [{"op": "remove", "path": f"/users/{members.index(uid)}"}]
-            else:
+    async def _get_user(self, username: str) -> dict[str, Any] | None:
+        resp = await self._call(
+            "GET", f"/users/name/{quote(username, safe='')}", params={"fields": "teams"}
+        )
+        if resp.status_code == 404:
+            return None
+        if resp.status_code >= 400:
+            raise self._failed(f"无法读取 OpenMetadata 用户 {username}")
+        return resp.json()
+
+    async def _create_user(self, username: str) -> dict[str, Any]:
+        """建档并返回用户；并发首次登录时另一请求已先建档（409），改为重读该用户。"""
+        resp = await self._call(
+            "POST", "/users", json={"name": username, "email": f"{username}@{EMAIL_DOMAIN}"}
+        )
+        if resp.status_code == 409:
+            existing = await self._get_user(username)
+            if existing is not None:
+                return existing
+        if resp.status_code >= 400:
+            raise self._failed(f"无法在 OpenMetadata 中建档用户 {username}")
+        return resp.json()
+
+    async def _get_team(self, name: str) -> dict[str, Any] | None:
+        resp = await self._call("GET", f"/teams/name/{quote(name, safe='')}")
+        if resp.status_code == 404:
+            return None
+        if resp.status_code >= 400:
+            raise self._failed(f"OpenMetadata 团队 {name} 不可用")
+        return resp.json()
+
+    async def _add(self, team: dict[str, Any], uid: str) -> None:
+        ops = [{"op": "add", "path": "/users/0", "value": {"id": uid, "type": "user"}}]
+        resp = await self._call(
+            "PATCH",
+            f"/teams/{team['id']}",
+            content=json.dumps(ops).encode(),
+            headers={"Content-Type": "application/json-patch+json"},
+        )
+        if resp.status_code >= 400:
+            raise self._failed(f"无法同步 OpenMetadata 团队 {team['name']}")
+
+    async def _remove(self, name: str, tid: str, uid: str) -> None:
+        resp = await self._call("DELETE", f"/teams/{tid}/users/{uid}")
+        if resp.status_code >= 400 and resp.status_code != 404:  # 404：已被并发移出
+            raise self._failed(f"无法同步 OpenMetadata 团队 {name}")
+
+    async def sync(
+        self,
+        username: str,
+        roles: Iterable[str],
+        groups: Iterable[str] | None,
+        *,
+        alias: str,
+        on_skip: OnSkip,
+    ) -> None:
+        wanted_func = set(roles) & set(TEAMS)
+        wanted_org: dict[str, str] = {}  # 团队名 -> 组路径
+        if groups is None:
+            on_skip(None, "groups_claim_missing")
+        else:
+            for path in groups:
+                name = team_name(alias, path)
+                if name is None:
+                    on_skip(path, "invalid_group_name")
+                else:
+                    wanted_org.setdefault(name, path)
+        user = await self._get_user(username)
+        if user is None:
+            # 无需入任何团队且 OM 中尚无此用户：无需建档
+            if not (wanted_func or wanted_org):
+                return
+            user = await self._create_user(username)
+        uid = str(user["id"])
+        teams = cast("list[dict[str, Any]]", user.get("teams") or [])
+        current = {str(t["name"]): str(t["id"]) for t in teams}
+        wanted = wanted_func | set(wanted_org)
+        for name in sorted(wanted - set(current)):
+            team = await self._get_team(name)
+            if name in wanted_org and (team is None or team.get("teamType") != "Group"):
+                on_skip(wanted_org[name], "team_missing" if team is None else "team_not_group")
                 continue
-            patched = await self._call(
-                "PATCH",
-                f"/teams/{body['id']}",
-                content=json.dumps(ops).encode(),
-                headers={"Content-Type": "application/json-patch+json"},
-            )
-            if patched.status_code >= 400:
-                raise ContextureError(
-                    "auth.om_provision_failed",
-                    f"无法同步 OpenMetadata 团队 {team}",
-                    status_code=502,
-                )
+            if team is None:
+                raise self._failed(f"OpenMetadata 团队 {name} 不可用")
+            await self._add(team, uid)
+        for name, tid in sorted(current.items()):
+            if name not in wanted and in_scope(alias, name):
+                await self._remove(name, tid, uid)

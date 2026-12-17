@@ -157,12 +157,12 @@
 | --- | --- |
 | 通信 | 浏览器经 `bff`（REST + OpenAPI 3.1）；Agent 取数与取上下文经 MCP；无消息中间件；批处理由 Airflow 编排 |
 | 模型接入 | 模型服务（OpenAI、DeepSeek、私有化模型）只在 AI 网关中配置：服务商地址、模型名、key（K8s Secret / KMS）、路由与配额；按人与 Agent 的模型权限和 token 配额用网关自带能力实现（与 LiteLLM 基本对齐，不额外开发）；用量看 Langfuse；Omnigent 以“OpenAI 兼容网关”方式连接 AI 网关，用委托令牌认证，不持有任何厂商 key（ADR-0013） |
-| 用户与界面 | 最终用户（业务人员）在 Paperclip 中与数字员工对话；数据处理与治理人员使用织境主应用与轻量助手，完整工作台官方嵌入；Web 仅 admin / ai-engineer 准入；复用企业 IdP 不联动 Paperclip 应用会话，织境退出只结束自身会话（ADR-0003、004 spec） |
+| 用户与界面 | 最终用户（业务人员）在 Paperclip 中与数字员工对话；数据处理与治理人员使用织境主应用与轻量助手，完整工作台官方嵌入；Web 仅 admin / ai-engineer 准入；复用企业 IdP 不联动 Paperclip 应用会话，织境退出只结束自身会话（ADR-0003、004 spec）。登录只请求本部署的 Keycloak 组织（`organization:<别名>`），令牌中没有该组织即拒绝（`not_member`），会话刷新时同样校验；登录与刷新时 `bff` 在 OM 建档用户，并按织境角色与 Keycloak 组完整路径同步职能团队与组织团队的成员关系——只加入、移出，不建团队；组没有对应团队时跳过并审计，不阻断登录（005、044 spec） |
 | 数字员工平台 | 阶段一选定 Paperclip（Keycloak 单点登录）：经 MCP 连接 AI 网关；织境以下发 CLI 把数字员工推送到 Paperclip（011）；默认权限按 Keycloak 角色，工具清单写入 Paperclip 工具策略；完整轨迹经 Paperclip 插件回传 Langfuse（013） |
 | 外部 Agent 接入 | 不绑定外部框架；客户自建平台经标准 MCP 接入 AI 网关（MCP 授权规范，Keycloak 作授权服务器）；身份分三档：A 每个 Agent 一个客户端、B 平台作为一个客户端（平台内 Agent 为声明属性，注明未验证）、C 服务账号；网关侧必记轨迹，平台侧可选回传（ADR-0010） |
 | 令牌 | Keycloak 登录；Agent 以客户端身份做标准令牌交换（sub = 人，azp = Agent，受众收窄）；无人值守 Agent 用服务账号 |
 | 授权 | 阶段一只到身份、角色与工具一级（AI 网关 CEL 规则）；数据层授权推迟到阶段二（宪法 IV 例外） |
-| 审计 | AI 网关记录每次 MCP 调用；OM 自身记录写操作审计 |
+| 审计 | AI 网关记录每次 MCP 调用；OM 自身记录写操作审计；`bff` 为登录拒绝（非组织成员）与团队同步跳过写 `action=login` 审计事件（044） |
 | 租户 | 阶段一单租户：一套环境只服务一个客户，可有多个用户与 Agent；`tenant_id` 作为部署常量写入审计、追踪与日志；多租户设计见 ADR-0007（暂缓，是否采用另行评估） |
 | 可观测 | 公共库注入关联属性（`contracts/otel/attributes.md`），trace 经 MCP `_meta` 传播，经 OTel Collector 汇聚 |
 

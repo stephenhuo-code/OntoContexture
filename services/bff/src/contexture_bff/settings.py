@@ -21,6 +21,9 @@ class BffSettings(CoreSettings):
     # 005 research R13：登录与会话刷新时在 OM 建档用户并同步团队（OM 不可用则登录失败）。
     # 仅不涉及 OM 的身份集成测试关闭
     om_user_sync: bool = True
+    # 044：本部署对应的 Keycloak 组织别名（必填，所有环境；spec FR-008）。
+    # 登录只请求 organization:<别名>，令牌中没有该组织即拒绝登录
+    keycloak_organization: str
 
     @property
     def redirect_uri(self) -> str:

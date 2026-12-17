@@ -69,7 +69,8 @@ class KeycloakOidc:
             client_id=self.settings.client_id,
             client_secret=self.settings.client_secret.get_secret_value(),
             redirect_uri=self.settings.redirect_uri,
-            scope="openid profile email",
+            # 044 FR-008：只请求本部署组织（不请求单独的 organization，多组织用户会停在选择页）
+            scope=f"openid profile email organization:{self.settings.keycloak_organization}",
             timeout=10,
         )
 

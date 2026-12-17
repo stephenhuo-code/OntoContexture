@@ -80,3 +80,27 @@ it("公共失败恢复页也复用品牌布局且不请求身份", async () => {
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.queryByText("PRIVATE")).not.toBeInTheDocument();
 });
+it("不属于本部署组织时显示专门提示，而非通用的响应无效（044 FR-009）", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <MemoryRouter
+      initialEntries={[
+        "/auth/error?reason=not_member&trace_id=0123456789abcdef0123456789abcdef",
+      ]}
+    >
+      <App />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole("heading", { name: "无法登录织境" })).toBeVisible();
+  expect(
+    screen.getByText("你的账号不属于本部署的组织，请联系企业管理员。"),
+  ).toBeVisible();
+  expect(screen.queryByText("登录未完成")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "重新登录" })).toHaveAttribute(
+    "href",
+    "/bff/v1/auth/login?return_to=%2Fhome",
+  );
+  expect(screen.getByRole("link", { name: "返回首页" })).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+});

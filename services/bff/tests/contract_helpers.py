@@ -31,7 +31,9 @@ def check(body: Any, name: str) -> None:
 
 def make(om: FakeOM, roles: tuple[str, ...] = ("ai-engineer",)) -> TestClient:
     app = create_app(
-        BffSettings(tenant_id="local", public_url="http://testserver"),
+        BffSettings(
+            tenant_id="local", public_url="http://testserver", keycloak_organization="demo-factory"
+        ),
         services=Services(
             sessions=FakeSessions(),
             oidc=FakeOidc(),

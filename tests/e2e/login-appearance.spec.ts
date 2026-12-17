@@ -94,3 +94,36 @@ for (const size of [
     await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
   });
 }
+
+test("realm 有组织时两页登录都应用织境主题（044 US3）", async ({ page }) => {
+  await page.goto(APP_ORIGIN + "/home");
+  await page
+    .getByRole("button", { name: "使用企业账号登录", exact: true })
+    .click();
+  // 第一页：只有用户名
+  await expect(page.locator(".oc-identity")).toBeVisible();
+  await expect(page.locator("#username")).toBeVisible();
+  await expect(page.locator("#password")).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /构建企业AI Ready数据/ }),
+  ).toBeVisible();
+  await page.locator("#username").fill("engineer1");
+  await page.locator("input[type=submit],button[type=submit]").first().click();
+  // 第二页：密码，同一主题布局
+  await expect(page.locator(".oc-identity")).toBeVisible();
+  await expect(page.locator("#password")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /构建企业AI Ready数据/ }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("identity-password.png"),
+    fullPage: true,
+  });
+  await keycloakLogin(page, "engineer1");
+  await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
+});

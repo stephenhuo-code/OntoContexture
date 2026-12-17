@@ -51,7 +51,8 @@
             "columns",
             "api",
             "document",
-            "mcp_tool"
+            "mcp_tool",
+            "team"
           ]
         },
         "ref": {
@@ -84,6 +85,10 @@
       "items": {
         "type": "string"
       }
+    },
+    "reason": {
+      "type": "string",
+      "description": "机器可读原因码（044：not_member、team_missing、team_not_group、invalid_group_name、groups_claim_missing）"
     },
     "result_summary": {
       "type": "object",

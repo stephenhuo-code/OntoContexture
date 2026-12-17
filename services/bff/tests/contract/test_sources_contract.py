@@ -90,7 +90,9 @@ def test_secret_required_matches_contract() -> None:
 def test_contract_documents_secret_required() -> None:
     from contract_helpers import SPEC
 
-    assert SPEC["info"]["version"] == "0.3.1"
+    # 0.3.1 引入；之后的版本只新增（044 升到 0.4.0）
+    major, minor, patch = (int(x) for x in SPEC["info"]["version"].split("."))
+    assert (major, minor, patch) >= (0, 3, 1)
     assert "source.secret_required" in SPEC["info"]["description"]
     for path, op in (
         ("/bff/v1/sources/{name}", "put"),

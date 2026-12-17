@@ -39,6 +39,11 @@ export const zh = {
       title: "登录暂未完成",
       description: "服务处理遇到问题，请重新登录。",
     },
+    // 044 FR-009：签名令牌中没有本部署组织（措辞待负责人验收确认）
+    not_member: {
+      title: "无法登录织境",
+      description: "你的账号不属于本部署的组织，请联系企业管理员。",
+    },
   },
   relogin: "重新登录",
   home: "返回首页",

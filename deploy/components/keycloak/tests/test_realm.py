@@ -181,3 +181,27 @@ def test_bff_service_account_token(
     assert claims["preferred_username"] == "service-account-contexture-bff"
     assert claims["azp"] == "contexture-bff"
     assert OM_AUDIENCE in audiences(claims)
+
+
+def test_login_token_has_full_group_paths(
+    imported: tuple[KeycloakEnv, Admin, dict[str, Any]],
+) -> None:
+    """044：组成员映射器给登录令牌加上完整组路径；交换给 OM 的令牌不扩大受众。"""
+    env, admin, _ = imported
+    parent = admin.http.post(f"/{REALM}/groups", json={"name": "t044-工厂"})
+    assert parent.status_code in (201, 409)
+    pid = next(
+        g["id"] for g in admin.http.get(f"/{REALM}/groups", params={"search": "t044-工厂"}).json()
+    )
+    child = admin.http.post(f"/{REALM}/groups/{pid}/children", json={"name": "质检 甲班"})
+    assert child.status_code in (201, 409)
+    cid = next(
+        g["id"]
+        for g in admin.http.get(f"/{REALM}/groups/{pid}/children").json()
+        if g["name"] == "质检 甲班"
+    )
+    uid = admin.user_id("user1")
+    assert admin.http.put(f"/{REALM}/users/{uid}/groups/{cid}").status_code == 204
+    claims = jwt_claims(user1_token(env))
+    assert claims["groups"] == ["/t044-工厂/质检 甲班"]
+    assert {"contexture-bff", "contexture-ai-gateway"} <= set(audiences(claims))
