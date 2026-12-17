@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 织境 bff 接口
-  version: 0.3.1
+  version: 0.4.0
   description: |
     织境 Web 的后端（BFF 模式，ADR-0003）。
     取数不经自建 REST 服务：bff 经 AI 网关以 MCP 调用 MCP Toolbox 的工具（ADR-0013），契约在 contracts/mcp/。
@@ -16,6 +16,7 @@ info:
     006 资产搜索与摘要错误码：search.invalid_criteria（422）、search.window_exceeded（422）、search.index_missing（503）、
     search.timeout（504）；沿用 upstream.unavailable、catalog.not_found、auth.om_forbidden。浏览器只提交结构化条件，
     BFF 生成并校验 OM 查询；数据全部来自 OpenMetadata，不返回示例数据。
+    044（0.4.0）：登录失败恢复页 reason 新增 not_member（签名令牌中没有部署配置的 Keycloak 组织）；只新增，不改动已有内容。
 servers:
   - url: /
 security:
@@ -859,10 +860,10 @@ components:
       headers:
         Location:
           required: true
-          description: 固定 /auth/error，reason 枚举；可选 32 位十六进制 trace_id 与编码的安全站内 return_to。不得包含敏感回调参数。
+          description: 固定 /auth/error，reason 枚举（044 新增 not_member：签名令牌中没有本部署组织）；可选 32 位十六进制 trace_id 与编码的安全站内 return_to。不得包含敏感回调参数。
           schema:
             type: string
-            pattern: '^/auth/error\?reason=(cancelled|invalid_response|unavailable|internal)(&|$)'
+            pattern: '^/auth/error\?reason=(cancelled|invalid_response|unavailable|internal|not_member)(&|$)'
         Cache-Control:
           required: true
           schema: { type: string, enum: [no-store] }

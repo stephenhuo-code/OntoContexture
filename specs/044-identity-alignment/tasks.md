@@ -36,14 +36,14 @@ description: "044 身份与组织对齐的任务清单"
 
 **目的**：配置项、派生规则、契约与审计事件，US1、US2 共用。
 
-- [ ] T002 [P] 写失败的契约测试，放在 `services/bff/tests/contract/test_session_contract.py`：
+- [X] T002 [P] 写失败的契约测试，放在 `services/bff/tests/contract/test_session_contract.py`：
   - `/auth/error` 重定向的 `reason` 接受 `not_member`。
   - pattern 为 `^/auth/error\?reason=(cancelled|invalid_response|unavailable|internal|not_member)(&|$)`（contracts/changes.md）。
-- [ ] T003 [P] 写失败的契约测试，放在 `services/bff/tests/contract/test_audit_contract.py`：
+- [X] T003 [P] 写失败的契约测试，放在 `services/bff/tests/contract/test_audit_contract.py`：
   - 用 `contracts/schemas/audit-event.json` 校验 `resource.kind="team"`，以及带可选字符串字段 `reason` 的事件（`action=login`）。
   - 现有事件不带 `reason` 时仍然合法。
-- [ ] T004 修改 `contracts/openapi/bff.yaml`：在 `/auth/error` 的 `reason` 说明与 pattern 中加入 `not_member`（含义：签名令牌中没有本部署组织）。让 T002 通过；`info.version` 由 `0.3.1` 升到 `0.4.0`，只新增、不改动已有内容（主协调会话 2026-12-17：044 先合入，042 顺延为 0.5.0）。ts-api 由合并后的契约重新生成，本任务只在契约测试需要时运行生成命令
-- [ ] T005 修改 `contracts/schemas/audit-event.json`：
+- [X] T004 修改 `contracts/openapi/bff.yaml`：在 `/auth/error` 的 `reason` 说明与 pattern 中加入 `not_member`（含义：签名令牌中没有本部署组织）。让 T002 通过；`info.version` 由 `0.3.1` 升到 `0.4.0`，只新增、不改动已有内容（主协调会话 2026-12-17：044 先合入，042 顺延为 0.5.0）。ts-api 由合并后的契约重新生成，本任务只在契约测试需要时运行生成命令
+- [X] T005 修改 `contracts/schemas/audit-event.json`：
   - `resource.kind` 的 enum 加 `"team"`。
   - `properties` 加 `"reason": {"type": "string", "description": "机器可读原因码（044：not_member、team_missing、team_not_group、invalid_group_name、groups_claim_missing）"}`。
   - 让 T003 通过。
