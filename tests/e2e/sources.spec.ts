@@ -97,13 +97,21 @@ test("US1：接入 MES 并首采，统计等于 003 金标准，响应无明文�
     page.getByRole("table", { name: "运行记录" }).getByText("成功"),
   ).toBeVisible({ timeout: 240_000 });
 
-  // 不刷新页面：左侧浏览树随运行结束自动更新（005 负责人 2026-11-08 反馈；006 起为数据资产浏览树，节点显示服务的显示名称）
+  // 不刷新页面：浏览树随运行结束自动更新（005 负责人 2026-11-08 反馈；006 起为数据资产浏览树，节点显示服务的显示名称）。
+  // 042 起浏览树只在“探索”显示，连接页不显示（042 plan.md、research.md）：经一级导航进入探索（应用内导航，
+  // 不整页刷新）核对，再后退回数据源详情
+  await page
+    .getByRole("navigation", { name: /^一级导航/ })
+    .getByRole("link", { name: "探索", exact: true })
+    .click();
   const browse = page.getByRole("navigation", { name: "数据资产浏览树" });
   await browse.getByRole("button", { name: "展开 数据库" }).click();
   await browse.getByRole("button", { name: "展开 Mysql" }).click();
   await expect(
     browse.getByRole("button", { name: /^E2E MES \d+$/ }),
   ).toBeVisible({ timeout: 30_000 });
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/assets/sources/${SERVICE}`));
 
   await page.getByRole("tab", { name: "概览" }).click();
   await expect(page.locator(".metric", { hasText: "已采集表" })).toContainText(
@@ -243,7 +251,9 @@ test("US3：MES / QMS / Doris 四层目录浏览、面包屑与表结构", async
   await page.getByRole("link", { name: "← 返回所属数据源" }).click();
   await expect(page).toHaveURL(new RegExp(`/assets/sources/${SERVICE}$`));
 
-  // QMS / Doris：浏览树逐层为 服务类型 → 服务 → 库 → Schema（006 FR-006）；Schema 详情经新地址进入
+  // QMS / Doris：浏览树逐层为 服务类型 → 服务 → 库 → Schema（006 FR-006）；Schema 详情经新地址进入。
+  // 042 起浏览树只在“探索”显示（连接页不显示）
+  await page.goto("/assets");
   const tree = page.getByRole("navigation", { name: "数据资产浏览树" });
   const level = async (label: string) => {
     await tree
@@ -509,13 +519,10 @@ test("SC-007：1280 / 768 / 390 视口下列表、详情四页签、向导、资
     await page.goto("/assets/sources");
     await expect(page.getByRole("table", { name: "数据源列表" })).toBeVisible();
     await check("数据源列表");
-    // “目录”抽屉入口只在窄屏（≤ 850px）出现；宽屏目录在二级栏
-    const drawerToggle = page.getByRole("button", {
-      name: "目录",
-      exact: true,
-    });
-    if (width > 850) await expect(drawerToggle).toBeHidden();
-    else await expect(drawerToggle).toBeVisible();
+    // 042 起连接页不显示浏览树，任何宽度都没有“目录”抽屉入口；探索页的抽屉在下方表资产页核对
+    await expect(
+      page.getByRole("button", { name: "目录", exact: true }),
+    ).toBeHidden();
     await page.getByRole("button", { name: "添加数据源" }).click();
     await expect(
       page.getByRole("dialog", { name: "添加数据源" }),
@@ -571,59 +578,67 @@ test("SC-007：1280 / 768 / 390 视口下列表、详情四页签、向导、资
   }
 });
 
-test("场景 F：OpenMetadata 不可用时 /assets/sources 显示真实错误与重试，不显示示例数据；恢复后正常", async ({
-  page,
-}) => {
-  test.setTimeout(600_000);
-  const kubectl = (...args: string[]) =>
-    execFileSync("kubectl", ["-n", "contexture", ...args], { stdio: "pipe" });
-  // 正常态：数据源列表，或（单独运行本场景时）空状态
-  const main = page.getByRole("main");
-  const healthy = main
-    .getByRole("table", { name: "数据源列表" })
-    .or(main.getByRole("heading", { name: "还没有数据源" }));
-  await login(page, "engineer1", "/assets/sources");
-  await expect(healthy).toBeVisible();
-  kubectl("scale", "deploy/openmetadata", "--replicas=0");
-  try {
-    kubectl(
-      "wait",
-      "--for=delete",
-      "pod",
-      "-l",
-      // 排除 OM 定时重建索引任务的 Pod：已完成的 Job Pod 不随缩容删除，会让等待超时（030 T068 实测）
-      "app.kubernetes.io/name=openmetadata,!batch.kubernetes.io/job-name",
-      "--timeout=180s",
-    );
-    await page.reload();
-    await expect(page.getByText("错误码 upstream.unavailable")).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(
-      page.getByRole("main").getByRole("button", { name: "重试" }),
-    ).toBeVisible();
-    await expect(page.getByRole("table", { name: "数据源列表" })).toHaveCount(
-      0,
-    );
-    await expect(page.getByText(/mock-|MES 生产执行系统|采集成功/)).toHaveCount(
-      0,
-    );
-  } finally {
-    kubectl("scale", "deploy/openmetadata", "--replicas=1");
-    kubectl("rollout", "status", "deploy/openmetadata", "--timeout=480s");
-  }
-  await expect
-    .poll(
-      async () => {
-        await page
-          .getByRole("main")
-          .getByRole("button", { name: "重试" })
-          .click({ timeout: 1000 })
-          .catch(() => undefined);
-        return healthy.count();
-      },
-      { timeout: 240_000, intervals: [5000] },
-    )
-    .toBe(1);
-  await expect(page.getByText("错误码 upstream.unavailable")).toHaveCount(0);
-});
+// 会把 OM 缩容到 0：只在 playwright.config.ts 的 om-down 项目中、其他用例全部结束后单独运行
+test(
+  "场景 F：OpenMetadata 不可用时 /assets/sources 显示真实错误与重试，不显示示例数据；恢复后正常",
+  { tag: "@om-down" },
+  async ({ page }) => {
+    test.setTimeout(600_000);
+    const kubectl = (...args: string[]) =>
+      execFileSync("kubectl", ["-n", "contexture", ...args], { stdio: "pipe" });
+    // 正常态：数据源列表，或（单独运行本场景时）空状态
+    const main = page.getByRole("main");
+    const healthy = main
+      .getByRole("table", { name: "数据源列表" })
+      .or(main.getByRole("heading", { name: "还没有数据源" }));
+    await login(page, "engineer1", "/assets/sources");
+    await expect(healthy).toBeVisible();
+    kubectl("scale", "deploy/openmetadata", "--replicas=0");
+    try {
+      kubectl(
+        "wait",
+        "--for=delete",
+        "pod",
+        "-l",
+        // 排除 OM 定时重建索引任务的 Pod：已完成的 Job Pod 不随缩容删除，会让等待超时（030 T068 实测）
+        "app.kubernetes.io/name=openmetadata,!batch.kubernetes.io/job-name",
+        "--timeout=180s",
+      );
+      await page.reload();
+      // 042：刷新时会话初始化同样读 OM，失败即显示整页“暂时无法加载工作空间”，带错误码、重试与退出，
+      // 不进入外壳（spec 042 Edge Cases“会话初始化失败”）；因此不在 main 内查找
+      const failure = page
+        .getByRole("alert")
+        .filter({ hasText: "暂时无法加载工作空间" });
+      await expect(failure).toContainText("upstream.unavailable", {
+        timeout: 60_000,
+      });
+      await expect(failure.getByRole("button", { name: "重试" })).toBeVisible();
+      await expect(page.getByRole("main")).toHaveCount(0);
+      await expect(page.getByRole("table", { name: "数据源列表" })).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByText(/mock-|MES 生产执行系统|采集成功/),
+      ).toHaveCount(0);
+    } finally {
+      kubectl("scale", "deploy/openmetadata", "--replicas=1");
+      kubectl("rollout", "status", "deploy/openmetadata", "--timeout=480s");
+    }
+    await expect
+      .poll(
+        async () => {
+          // 整页错误或页面内错误中的“重试”
+          await page
+            .getByRole("button", { name: "重试" })
+            .first()
+            .click({ timeout: 1000 })
+            .catch(() => undefined);
+          return healthy.count();
+        },
+        { timeout: 240_000, intervals: [5000] },
+      )
+      .toBe(1);
+    await expect(page.getByText("upstream.unavailable")).toHaveCount(0);
+  },
+);

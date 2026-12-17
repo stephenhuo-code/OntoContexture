@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { APP_ORIGIN, keycloakLogin, login } from "./helpers/login";
+import {
+  APP_ORIGIN,
+  enterShell,
+  keycloakLogin,
+  login,
+  logout,
+} from "./helpers/login";
 
 test("保留 SSO 的退出后登录仍需密码，错误密码不能进入，刷新保持登录", async ({
   page,
@@ -10,10 +16,7 @@ test("保留 SSO 的退出后登录仍需密码，错误密码不能进入，刷
   );
   await page.reload();
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
-  await page.getByRole("button", { name: "退出", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "使用企业账号登录", exact: true }),
-  ).toBeVisible();
+  await logout(page);
   await page
     .getByRole("button", { name: "使用企业账号登录", exact: true })
     .click();
@@ -24,6 +27,7 @@ test("保留 SSO 的退出后登录仍需密码，错误密码不能进入，刷
     401,
   );
   await keycloakLogin(page, "engineer1");
+  await enterShell(page);
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
   const newCookie = (await page.context().cookies(APP_ORIGIN)).find(
     (c) => c.name === "ctx_session",
@@ -38,6 +42,7 @@ test("保留 SSO 的退出后登录仍需密码，错误密码不能进入，刷
     ).status(),
   ).toBe(401);
   await page.reload();
+  await enterShell(page);
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
 });
 
@@ -51,10 +56,7 @@ test("真实登录、账号、本地退出和旧 Cookie 失效", async ({ page }
   expect(cookie?.sameSite).toBe("Lax");
   await page.goto(APP_ORIGIN + "/home?history=1");
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
-  await page.getByRole("button", { name: "退出", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "使用企业账号登录", exact: true }),
-  ).toBeVisible();
+  await logout(page);
   const denied = await page.request.get(APP_ORIGIN + "/bff/v1/me", {
     headers: { Cookie: `ctx_session=${cookie?.value}` },
   });
@@ -128,6 +130,7 @@ test("取消回调回到安全恢复页，重新登录生成新请求", async ({
   );
   expect(nextState === state).toBe(false);
   await keycloakLogin(page, "engineer1");
+  await enterShell(page);
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
 });
 
