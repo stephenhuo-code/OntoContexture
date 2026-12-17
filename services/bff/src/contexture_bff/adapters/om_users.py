@@ -101,13 +101,18 @@ class OmUserSync:
             raise self._failed(f"无法读取 OpenMetadata 用户 {username}")
         return resp.json()
 
-    async def _create_user(self, username: str) -> str:
+    async def _create_user(self, username: str) -> dict[str, Any]:
+        """建档并返回用户；并发首次登录时另一请求已先建档（409），改为重读该用户。"""
         resp = await self._call(
             "POST", "/users", json={"name": username, "email": f"{username}@{EMAIL_DOMAIN}"}
         )
+        if resp.status_code == 409:
+            existing = await self._get_user(username)
+            if existing is not None:
+                return existing
         if resp.status_code >= 400:
             raise self._failed(f"无法在 OpenMetadata 中建档用户 {username}")
-        return str(resp.json()["id"])
+        return resp.json()
 
     async def _get_team(self, name: str) -> dict[str, Any] | None:
         resp = await self._call("GET", f"/teams/name/{quote(name, safe='')}")
@@ -158,11 +163,10 @@ class OmUserSync:
             # 无需入任何团队且 OM 中尚无此用户：无需建档
             if not (wanted_func or wanted_org):
                 return
-            uid, current = await self._create_user(username), {}
-        else:
-            uid = str(user["id"])
-            teams = cast("list[dict[str, Any]]", user.get("teams") or [])
-            current = {str(t["name"]): str(t["id"]) for t in teams}
+            user = await self._create_user(username)
+        uid = str(user["id"])
+        teams = cast("list[dict[str, Any]]", user.get("teams") or [])
+        current = {str(t["name"]): str(t["id"]) for t in teams}
         wanted = wanted_func | set(wanted_org)
         for name in sorted(wanted - set(current)):
             team = await self._get_team(name)
