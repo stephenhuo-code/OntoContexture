@@ -67,6 +67,15 @@ class FakeSessions:
         return None
 
     async def update_session(self, session_id: str, record: SessionRecord) -> None:
+        # 与 PostgresSessionStore 一致：只写令牌相关列，外壳列保留库中现值
+        current = self.sessions.get(session_id)
+        if current is not None:
+            record = replace(
+                record,
+                persona_id=current.persona_id,
+                persona_state=current.persona_state,
+                domain_fqn=current.domain_fqn,
+            )
         self.sessions[session_id] = record
 
     async def update_shell_state(

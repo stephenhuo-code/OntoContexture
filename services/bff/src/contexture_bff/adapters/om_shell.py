@@ -292,9 +292,13 @@ class ShellService:
             return user, SwitchResult(resolution, False, "write_failed")
         # OM 读取时把“无本人默认值”回落为系统默认，读回无法区分是否真正保存；
         # 且系统默认 Persona 按 FR-036 视为无默认值，因此所选为系统默认时一律视为未保存。
-        saved = (user.get("defaultPersona") or {}).get(
-            "id"
-        ) == persona_id and not await self.is_system_default(ctx, persona_id)
+        saved = (user.get("defaultPersona") or {}).get("id") == persona_id
+        if saved:
+            try:
+                saved = not await self.is_system_default(ctx, persona_id)
+            except ContextureError:
+                # PATCH 已被 OM 接受，只是无法确认是否为系统默认：切换照常生效，按未保存报告
+                saved = False
         return user, SwitchResult(resolution, saved, None if saved else "not_persisted")
 
     async def list_domains(self, ctx: RequestContext) -> list[dict[str, Any]]:
@@ -406,7 +410,13 @@ class ShellService:
         page = await self.om.request(
             ctx, "GET", "/tasks/visible", params={"statusGroup": "open", "limit": 1}
         )
-        return int(((page or {}).get("paging") or {}).get("total", 0))
+        total = ((page or {}).get("paging") or {}).get("total")
+        if not isinstance(total, int):
+            # 不伪造 0（宪法：出错如实报告）
+            raise ContextureError(
+                "upstream.rejected", "OpenMetadata 未返回未结任务总数", status_code=502
+            )
+        return total
 
     async def list_personas(self, ctx: RequestContext) -> list[dict[str, Any]]:
         """编辑器的 Persona 列表：OM 全部 Persona（同 OM 设置 → Personas），分页取完。"""

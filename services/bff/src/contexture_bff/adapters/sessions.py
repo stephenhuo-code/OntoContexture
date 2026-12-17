@@ -44,6 +44,10 @@ login_requests_table = sa.Table(
 )
 
 
+# 042 外壳列（迁移 0002）：只由 update_shell_state 写
+SHELL_COLUMNS = frozenset({"persona_id", "persona_state", "domain_fqn"})
+
+
 @dataclass
 class SessionRecord:
     user_id: str
@@ -153,11 +157,11 @@ class PostgresSessionStore:
         )
 
     async def update_session(self, session_id: str, record: SessionRecord) -> None:
+        """令牌刷新只写令牌相关列；外壳列只经 update_shell_state 写，不写回旧值。"""
         t = sessions_table
+        values = {k: v for k, v in record.__dict__.items() if k not in SHELL_COLUMNS}
         async with self.engine.begin() as conn:
-            await conn.execute(
-                t.update().where(t.c.id_hash == _hash(session_id)).values(**record.__dict__)
-            )
+            await conn.execute(t.update().where(t.c.id_hash == _hash(session_id)).values(**values))
 
     async def update_shell_state(
         self,

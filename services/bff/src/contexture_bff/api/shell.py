@@ -5,7 +5,7 @@ import logging
 import time
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Request
+from fastapi import APIRouter, Body, Path, Request
 from pydantic import BaseModel, Field
 
 from contexture_bff.adapters.om_client import OmScope, current_om_scope
@@ -118,9 +118,14 @@ async def _save_shell(
     current_om_scope.set(OmScope(persona_id=persona_id, domain_fqn=domain_fqn))
 
 
+UUID_PATTERN = r"^[0-9a-fA-F-]{36}$"
+# 路径参数 personaId：契约 format: uuid，与 SelectPersona.personaId 同一校验
+PersonaIdPath = Annotated[str, Path(pattern=UUID_PATTERN)]
+
+
 class SelectPersona(BaseModel):
     action: Literal["select"]
-    personaId: Annotated[str, Field(pattern=r"^[0-9a-fA-F-]{36}$")]  # noqa: N815 契约字段名
+    personaId: Annotated[str, Field(pattern=UUID_PATTERN)]  # noqa: N815 契约字段名
 
 
 class DeferPersona(BaseModel):
@@ -202,7 +207,7 @@ async def get_domains(request: Request, ctx: WebContext) -> dict[str, Any]:
 
 
 class DomainChoice(BaseModel):
-    domainFqn: Annotated[str | None, Field(max_length=512)]  # noqa: N815 契约字段名
+    domainFqn: Annotated[str | None, Field(min_length=1, max_length=512)]  # noqa: N815 契约字段名
 
 
 @router.put("/domain")
@@ -235,7 +240,9 @@ async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) ->
 
 
 @router.get("/navigation/{persona_id}")
-async def get_navigation(request: Request, ctx: WebContext, persona_id: str) -> dict[str, Any]:
+async def get_navigation(
+    request: Request, ctx: WebContext, persona_id: PersonaIdPath
+) -> dict[str, Any]:
     """读取某 Persona 的侧栏定制：非管理员只能读当前 Persona；管理员附 raw。"""
     svc = shell_service(request)
     admin = "admin" in ctx.roles
@@ -266,7 +273,7 @@ class NavigationSave(BaseModel):
 
 @router.put("/navigation/{persona_id}")
 async def put_navigation(
-    request: Request, ctx: WebContext, persona_id: str, body: NavigationSave
+    request: Request, ctx: WebContext, persona_id: PersonaIdPath, body: NavigationSave
 ) -> dict[str, Any]:
     """管理员保存某 Persona 的侧栏定制（FR-043–FR-045）。"""
     started = time.monotonic()
