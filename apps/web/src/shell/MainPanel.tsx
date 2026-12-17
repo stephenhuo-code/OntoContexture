@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { zh } from "../i18n/zh-CN";
 import { AgentSlot } from "./AgentSlot";
 import { NavIcon } from "./icons";
-import { NavList, type NavEntry } from "./nav-items";
+import { NavList, type Activate, type NavEntry } from "./nav-items";
 import { UserCard } from "./UserCard";
 
 export interface PrimaryProps {
@@ -11,6 +11,7 @@ export interface PrimaryProps {
   current: string | null;
   inbox: boolean;
   loading: boolean;
+  onActivate: Activate;
 }
 
 export function BrandLink() {
@@ -31,6 +32,7 @@ export function MainPanel({
   current,
   loading,
   inbox,
+  onActivate,
   collapse,
 }: PrimaryProps & { collapse: () => void }) {
   return (
@@ -54,6 +56,7 @@ export function MainPanel({
           current={current}
           rail={false}
           loading={loading}
+          onActivate={onActivate}
         />
       </div>
       <UserCard rail={false} inbox={inbox} />

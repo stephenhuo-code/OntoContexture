@@ -37,18 +37,24 @@ export function reachable(entries: NavEntry[]): Set<string> {
   );
 }
 
+/** 点击一级模块时通知外壳按 FR-015 展开对应面板（2026-12-17 修订） */
+export type Activate = (module: ShellModule) => void;
+
 function ModuleLink({
   module,
   current,
   rail,
+  onActivate,
 }: {
   module: ShellModule;
   current: boolean;
   rail: boolean;
+  onActivate?: Activate;
 }) {
   const link = (
     <Link
       to={module.entry}
+      onClick={() => onActivate?.(module)}
       className="shell-item"
       data-module={module.id}
       aria-current={current ? "page" : undefined}
@@ -67,10 +73,12 @@ function MoreButton({
   modules,
   current,
   rail,
+  onActivate,
 }: {
   modules: ShellModule[];
   current: string | null;
   rail: boolean;
+  onActivate?: Activate;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
@@ -119,7 +127,10 @@ function MoreButton({
               className="shell-menu-item"
               data-module={m.id}
               aria-current={m.id === current ? "page" : undefined}
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                onActivate?.(m);
+              }}
             >
               <NavIcon name={m.icon} strokeWidth={1.5} />
               <span className="ellipsis">{m.label}</span>
@@ -136,11 +147,13 @@ export function NavList({
   current,
   rail,
   loading,
+  onActivate,
 }: {
   entries: NavEntry[];
   current: string | null;
   rail: boolean;
   loading: boolean;
+  onActivate?: Activate;
 }) {
   if (loading)
     return (
@@ -164,6 +177,7 @@ export function NavList({
             module={e.module}
             current={e.module.id === current}
             rail={rail}
+            onActivate={onActivate}
           />
         ) : (
           <MoreButton
@@ -171,6 +185,7 @@ export function NavList({
             modules={e.modules}
             current={current}
             rail={rail}
+            onActivate={onActivate}
           />
         ),
       )}

@@ -5,11 +5,9 @@ export default {
     primaryCollapsed: "一级导航（已收起）",
     navList: "导航",
     collapseMain: "收起侧栏",
-    expandMain: "展开侧栏",
     subNav: (module: string) => `${module}导航`,
     subNavCollapsed: (module: string) => `${module}导航（已收起）`,
     collapseSub: (module: string) => `收起${module}导航`,
-    expandSub: (module: string) => `展开${module}导航`,
     notOpenTag: "未开放",
     notOpenHint: (label: string) => `${label}（未开放）`,
     modules: {

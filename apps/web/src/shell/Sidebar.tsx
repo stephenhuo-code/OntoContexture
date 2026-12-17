@@ -27,13 +27,14 @@ export function Sidebar() {
     current,
     inbox: match.inbox,
     loading: navLoading,
+    onActivate: collapse.activate,
   };
   return (
     <div className="shell-sidebar">
       {layout.main === "expanded" ? (
         <MainPanel {...primary} collapse={collapse.collapseMain} />
       ) : (
-        <Rail {...primary} expand={collapse.expandMain} />
+        <Rail {...primary} />
       )}
       {subModule && layout.sub === "expanded" && (
         <SubPanel
@@ -43,11 +44,7 @@ export function Sidebar() {
         />
       )}
       {subModule && layout.sub === "rail" && (
-        <SubRail
-          module={subModule}
-          current={match.sub}
-          expand={collapse.expandSub}
-        />
+        <SubRail module={subModule} current={match.sub} />
       )}
     </div>
   );
