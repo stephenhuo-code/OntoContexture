@@ -25,3 +25,12 @@ users:
     lastName: One
     credentials: [{ type: password, value: user1, temporary: false }]
     realmRoles: [business-user]
+  # 044：不加入组织，用于验证“非组织成员被拒绝”；有织境角色，排除角色原因
+  - username: outsider1
+    enabled: true
+    email: outsider1@contexture.local
+    emailVerified: true
+    firstName: Outsider
+    lastName: One
+    credentials: [{ type: password, value: outsider1, temporary: false }]
+    realmRoles: [ai-engineer]
