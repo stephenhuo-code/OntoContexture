@@ -102,6 +102,7 @@ description: "044 身份与组织对齐的任务清单"
   - 已一致时零写入；对同一输入连续执行两次，第二次零写入（并发幂等）。
   - 报错（FR-007）：OM 返回 503 → `UpstreamUnavailable`；职能团队 404 → `auth.om_provision_failed`（保持 005）；`PATCH` / `DELETE` 返回 4xx（404 除外）→ `auth.om_provision_failed`。
   - `DELETE` 返回 404（已被并发移出）视为成功。
+  - FR-005：以上所有用例中，FakeOM 记录的写操作只能是三种：`POST /users`（建档）、对团队 `users` 路径的 JSON Patch、`DELETE /teams/{id}/users/{userId}`。不得出现 `POST /teams`、`PUT /teams`，也不得出现修改 `name`、`displayName`、`parents`、`defaultRoles`、`defaultPersona`、`owners` 的 Patch。用一个公共断言函数在每个用例结束时检查。
 - [ ] T015 [US1] 重写 `services/bff/src/contexture_bff/adapters/om_users.py` 的 `OmUserSync.sync`，按 data-model 的同步算法实现，让 T013、T014 通过：
   - 当前团队取自 `fields=teams`。
   - 加入沿用团队 JSON Patch `add /users/0`；移出用 `DELETE /teams/{id}/users/{userId}`。
@@ -119,7 +120,7 @@ description: "044 身份与组织对齐的任务清单"
 - [ ] T019 [US1] 在 `deploy/components/keycloak/config/contexture.yaml` 的 `contexture-bff.protocolMappers` 加入上述映射器，名称 `groups-full-path`，注释“044：组完整路径，登录同步 OM 团队成员（负责人决定 2026-12-17）”。让 T018 通过
 - [ ] T020 [US1] ☁ 写集群集成测试 `services/bff/tests/integration/test_identity_sync_cluster.py`（`-m cluster`，参照 `test_sources_cluster.py` 的写法），只用测试对象：
   - **准备**：
-    - 以 provisioner（`tools.om_config.provisioner_token`）在 OM 组织根 `demo-factory` 下建 `Department` `demo-factory--t044-工厂`，再在其下建 `Group` `demo-factory--t044-工厂--质检 甲班` 与 `demo-factory--t044-工厂--乙班`。组织根不存在时测试先建，并登记清理。
+    - 以 provisioner（`tools.om_config.provisioner_token`）在 OM 组织根 `demo-factory` 下建 `Department` `demo-factory--t044-工厂`，再在其下建 `Group` `demo-factory--t044-工厂--质检 甲班` 与 `demo-factory--t044-工厂--乙班`。组织根 `demo-factory`（BusinessUnit）不由测试创建：测试开始时只读检查它是否存在，存在则在其下建测试团队；不存在则 `pytest.skip`，原因写“组织根未预建（另行初始化特性或管理员）”，并在 T039 中如实记入 acceptance。测试只创建、删除 `demo-factory--t044-` 开头的团队，以及 `t044-` 开头的 Keycloak 组和用户。
     - 在共享 Keycloak 建组 `/t044-工厂/质检 甲班`、`/t044-工厂/乙班`、`/t044-工厂/缺团队`，以及测试用户 `t044-member`，并把该用户加入 `demo-factory` 组织。
   - **断言**：
     - 经 `browser_session` 登录后，该用户在“质检 甲班”团队中（中文和空格按名读取，R13 待实测项）。
@@ -159,11 +160,17 @@ description: "044 身份与组织对齐的任务清单"
 - [ ] T027 [US2] 文案放 042 拆分后的 i18n 模块；044 合入时 042 尚未合入，则先加在现有 `apps/web/src/i18n/zh-CN.ts` 的 `failure` 中（042 同步 main 时迁移）。加 `not_member`，在 `apps/web/src/pages/LoginFailurePage.tsx` 加分支，让 T026 通过。运行 `corepack pnpm --filter @contexture/web test` 与 lint
 - [ ] T028 [P] [US2] 先写失败的测试 `tools/tests/test_keycloak_test_org.py`，用 httpx `MockTransport` 模拟 Keycloak 管理接口，然后实现 `tools/keycloak_test_org.py`（测试专用；模块文档写明“初始化特性交付后由其取代”）。要求：
   - 以 `contexture-provisioner` 客户端凭证取令牌（复用 `tools.om_config.provisioner_token` 的环境变量 `KEYCLOAK_URL`、`KEYCLOAK_REALM`、`KEYCLOAK_PROVISIONER_CLIENT_ID/SECRET`；凭证不打印、不写盘）。
-  - 组织：`GET /admin/realms/{realm}/organizations?search=<alias>&exact=true` 找不到时，`POST` 创建 `{"name": "示例零部件厂", "alias": alias, "enabled": true}`（名称取自 org-draft §0）。
+  - 组织：`GET /admin/realms/{realm}/organizations?first=0&max=100` 列出全部组织，在本地按 `alias` 字段精确匹配；找不到时 `POST` 创建 `{"name": "示例零部件厂", "alias": alias, "enabled": true}`（名称取自 org-draft §0）。返回满 100 条时报错并停止，不猜测。理由：Keycloak 26.8 的 `search` 参数按名称和域名搜索，是否匹配别名未核实（research R13）。
   - 成员：对 `admin1`、`engineer1`、`user1`（取自 `deploy/components/keycloak/config/test-users.yaml`），不是成员的 `POST /organizations/{id}/members`（请求体为 user id）。
   - 幂等，只增不删；输出新增与已存在的计数。
-  - 测试覆盖首次创建、重复运行零写入、用户不存在时报错并停止。
-- [ ] T029 [US2] 在 `tools/seed.py` 中调用 `tools.keycloak_test_org`，alias 取 `CTX_KEYCLOAK_ORGANIZATION`，默认 `demo-factory`。只在测试环境执行，依据与 Keycloak `withTestUsers` 一致；判断方式以 `tools/seed.py` 现有环境变量为准，没有就新增 `CTX_SEED_TEST_USERS=1` 并在 `Makefile` `seed` 目标中设置。不改 `tools/cloud`（`cloud-seed` 已调用 `tools.seed`）。补 `tools/tests` 的单元测试
+  - 测试覆盖首次创建、重复运行零写入、用户不存在时报错并停止；realm 中已有同名但别名不同的组织时，仍新建本别名的组织。
+- [ ] T029 [US2] 在 `tools/seed.py` 中默认调用 `tools.keycloak_test_org`：
+  - alias 取 `CTX_KEYCLOAK_ORGANIZATION`，未设置时用 `demo-factory`。
+  - 新增命令行开关 `--no-test-org`，用于不需要测试账号的环境。
+  - 依据：`make seed` / `make cloud-seed` 本身就是测试环境的示例数据入口（`tools/seed.py` 模块文档写的是“端到端骨架的示例数据”）。
+  - 不新增环境变量，不改 `Makefile` 的 `seed` 目标，不改 `tools/cloud`（`toolbox.sh:47` 的 `cloud-seed` 原样调用 `tools.seed`）。
+  - 测试账号在 realm 中不存在（未导入 test-users）时，脚本报错并停止。
+  - 在 `tools/tests` 补单元测试：默认会调用；`--no-test-org` 时不调用。
 - [ ] T030 [US2] ☁ 在 `services/bff/tests/integration/test_auth_flow.py` 增加 Testcontainers 用例（临时 Keycloak 26.8.0）：
   - **准备**：开启 realm Organizations（`PUT realm {"organizationsEnabled": true}`），建组织 `demo-factory` 并加入测试用户；另建一个非成员用户。在 `tests/support/keycloak.py` 增加辅助函数 `enable_organization(env, alias, members)`。
   - **断言**：
@@ -205,6 +212,7 @@ description: "044 身份与组织对齐的任务清单"
   - 在 `specs/044-identity-alignment/quickstart.md` 注明各环境必须设置 `CTX_KEYCLOAK_ORGANIZATION`，并说明新环境需由管理员（或另行初始化特性）预建团队。
 - [ ] T038 本机全量验证：`make lint`、`make test`（覆盖率门禁；新增和修改行覆盖率不低于 80%）、`corepack pnpm --filter @contexture/web test`。结果写入 acceptance 草稿
 - [ ] T039 ☁ 验收窗口：向主协调会话预约集群，按顺序执行：
+  0. 预约时请主协调会话确认：组织根 `demo-factory` 是否由管理员手工预建（由负责人决定，044 不自行创建）。
   1. 部署本分支：BFF、web、Keycloak 导入。
   2. `make cloud-seed`。
   3. 运行 T020、T030–T035 的 ☁ 测试与 `make e2e`。

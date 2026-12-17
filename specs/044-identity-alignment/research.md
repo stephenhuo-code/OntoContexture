@@ -684,6 +684,7 @@ Paperclip 与织境共用该 realm，其浏览器登录同样变为两页；负�
 | FR-010 更正 | 不记录“用户还属于其他组织” | 只请求 `organization:<alias>` 时令牌只含本组织（E4 第 3 项），BFF 无从得知；spec 已更正 |
 | 审计契约 | `resource.kind` 加 `team`，新增可选 `reason` | 现有 schema `additionalProperties=false`，无处放原因码；向后兼容 |
 | 刷新时组织校验失败 | 沿用刷新失败的现有处理（删除会话） | 不新增错误码 |
+| 测试脚本按别名查找组织 | 列出全部组织后在本地按 `alias` 精确匹配，不用 `search` 参数 | Keycloak 26.8 文档中 `search` 按名称和域名搜索，是否匹配别名未核实（speckit-analyze U2，2026-12-17） |
 | 两页登录 | 只需改 `tests/support/keycloak.py` `submit_login`；`tests/support/cluster.py` 与 Playwright `helpers/login.ts` 已兼容两页 | 代码核对 2026-12-17 |
 | 登录主题 | 现有 `contexture` 主题脚本已分别处理用户名与密码节点；e2e 核对两页外观，有问题在主题内修复，不做原型 | `extensions/keycloak/themes/contexture/login/resources/js/contexture.js` |
 
