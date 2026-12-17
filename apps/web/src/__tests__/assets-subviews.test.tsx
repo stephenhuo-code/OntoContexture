@@ -57,27 +57,19 @@ function setup() {
   ]);
 }
 
-it("页头「数据源管理」进入 /assets/sources，「添加数据源」打开接入向导（US3 场景 1）", async () => {
+it("探索页页头不再有「数据源管理」「添加数据源」入口（042 FR-004，2026-12-17 负责人决定）", async () => {
   setup();
   openAssets();
-  await userEvent.click(
-    await screen.findByRole("link", { name: "数据源管理" }),
-  );
-  expect(screen.getByLabelText("当前地址")).toHaveTextContent(
-    /^\/assets\/sources$/,
-  );
+  const head = (
+    await screen.findByRole("heading", { name: "全部数据资产" })
+  ).closest(".asset-explore__head")!;
+  expect(head.querySelectorAll("a, button")).toHaveLength(0);
   expect(
-    await screen.findByText("数据源管理", {
-      selector: ".asset-breadcrumb strong",
-    }),
-  ).toBeVisible();
-  await userEvent.click(screen.getByRole("link", { name: "数据资产" }));
-  await userEvent.click(
-    await screen.findByRole("link", { name: "添加数据源" }),
-  );
+    screen.queryByRole("link", { name: "数据源管理" }),
+  ).not.toBeInTheDocument();
   expect(
-    await screen.findByRole("dialog", { name: "添加数据源" }),
-  ).toBeVisible();
+    screen.queryByRole("link", { name: "添加数据源" }),
+  ).not.toBeInTheDocument();
 });
 
 it("进入表详情后从面包屑返回，关键词、筛选与页码保持不变（US3 场景 2、FR-015）", async () => {
