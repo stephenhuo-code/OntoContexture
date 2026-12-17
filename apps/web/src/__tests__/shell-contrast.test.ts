@@ -53,7 +53,15 @@ function prop(selector: string, name: string) {
 }
 
 const nav = parse(/--ctx-nav:\s*(#[0-9a-f]{6})/i.exec(tokens)![1]!);
-const sub = parse(prop(".sub-panel", "background"));
+/** 解析颜色：var(--ctx-*) 取 tokens.css 的值，三位十六进制展开为六位 */
+function color(value: string): RGBA {
+  const token = /^var\((--ctx-[a-z-]+)\)$/.exec(value)?.[1];
+  const raw = token
+    ? new RegExp(`${token}:\\s*(#[0-9a-f]+)`, "i").exec(tokens)![1]!
+    : value;
+  return parse(raw.length === 4 ? raw.replace(/(\w)/g, "$1$1") : raw);
+}
+const surface = color("var(--ctx-surface)");
 const hover = parse(prop(".shell-item:hover", "background"));
 const selected = parse(prop('.shell-item[aria-current="page"]', "background"));
 
@@ -66,18 +74,59 @@ const foregrounds = {
   选中文字: prop('.shell-item[aria-current="page"]', "color"),
 };
 
+// 二级栏（治理、上下文中心）按确认原型为浅色：白底、浅灰悬停、浅主色选中底配主色文字
+const SUB = [".sub-panel", ".sub-rail"];
+const subProp = (suffix: string, name: string) => {
+  const values = SUB.map((root) => prop(`${root}${suffix}`, name));
+  expect(new Set(values).size).toBe(1);
+  return values[0]!;
+};
+const subHover = color(subProp(" .shell-item:hover", "background"));
+const subSelected = color(
+  subProp(' .shell-item[aria-current="page"]', "background"),
+);
+const subForegrounds = {
+  标题: prop(".sub-head", "color"),
+  导航文字: subProp(" .shell-item", "color"),
+  未开放项: subProp(" .shell-item.is-not-open", "color"),
+  未开放标记: prop(".sub-panel .not-open-tag", "color"),
+  分组标题: prop(".sub-sec", "color"),
+  区块说明: prop(".sub-note", "color"),
+  展开收起: prop(".sub-toggle", "color"),
+  选中文字: subProp(' .shell-item[aria-current="page"]', "color"),
+};
+
 it("沿用深色侧栏 --ctx-nav: #18243b", () => {
   expect(prop(".main-panel", "background")).toBe("var(--ctx-nav)");
   expect(/--ctx-nav:\s*#18243b/i.test(tokens)).toBe(true);
 });
 
+it("二级栏为浅色：背景 --ctx-surface，分隔线 --ctx-border", () => {
+  for (const root of SUB) {
+    expect(prop(root, "background")).toBe("var(--ctx-surface)");
+    expect(prop(root, "border-right")).toBe("1px solid var(--ctx-border)");
+  }
+});
+
 it.each(Object.entries(foregrounds))(
-  "%s 在主栏、二级栏及悬停、选中背景上对比度 ≥ 4.5:1",
+  "主栏 %s 在背景、悬停、选中上对比度 ≥ 4.5:1",
   (_, color) => {
     const fg = parse(color);
-    for (const base of [nav, sub])
-      for (const bg of [base, over(hover, base), over(selected, base)])
-        expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of [nav, over(hover, nav), over(selected, nav)])
+      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  },
+);
+
+it.each(Object.entries(subForegrounds))(
+  "二级栏 %s 在白底、悬停、选中上对比度 ≥ 4.5:1",
+  (_, value) => {
+    const fg = color(value);
+    for (const bg of [
+      surface,
+      over(subHover, surface),
+      over(subSelected, surface),
+    ])
+      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   },
 );
 
