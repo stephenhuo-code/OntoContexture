@@ -6,7 +6,7 @@
 
 部署本特性前，管理员在 Keycloak realm 中确认：
 
-1. realm 已开启 Organizations，且存在别名等于 `CTX_KEYCLOAK_ORGANIZATION` 的组织（测试环境由 `make seed` / `make cloud-seed` 建立并加入测试账号）。
+1. realm 已开启 Organizations，且存在别名等于 `CTX_KEYCLOAK_ORGANIZATION` 的组织。测试环境（含新建的 kind / lite）由 `make seed` / `make cloud-seed` 处理：realm 未开启 Organizations 时先开启，再建组织并加入测试账号（`tools/keycloak_test_org.py`，测试专用；PR #5 评审修正）。客户环境由管理员开启并建组织。
 2. `organization` 客户端作用域可被 `contexture-bff` 请求：Keycloak 26.8.0 默认把它设为 `contexture-bff` 的可选作用域（research E4 第 2 项）；如被移除，需在客户端的 Client scopes 中加回为 Optional。
 3. 需要同步成员的 OM 团队已按 [contracts/team-name-derivation.md](contracts/team-name-derivation.md) 预建。
 
