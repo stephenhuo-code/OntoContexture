@@ -264,3 +264,9 @@ def test_write_outcome_cites_om_client_rules() -> None:
     """T053：WriteOutcome 描述引用 OM 写响应信号的识别规则，供各特性复用时查阅。"""
     description = SPEC["components"]["schemas"]["WriteOutcome"]["description"]
     assert "specs/042-ai-shell/contracts/om-client-rules.md 第 4 节" in description
+
+
+def test_bff_contract_version_is_0_5_0_after_044() -> None:
+    """044 先合入占用 0.4.0，042 顺延到 0.5.0，并在说明里登记（主协调会话 2026-12-17）。"""
+    assert SPEC["info"]["version"] == "0.5.0"
+    assert "042（0.5.0）" in SPEC["info"]["description"]
