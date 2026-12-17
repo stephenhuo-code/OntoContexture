@@ -68,11 +68,11 @@ description: "044 身份与组织对齐的任务清单"
   - `deploy/charts/bff/templates/_helpers.tpl` 的 `bff.env` 加 `- { name: CTX_KEYCLOAK_ORGANIZATION, value: {{ required "config.keycloakOrganization 必填（044）" .Values.config.keycloakOrganization | quote }} }`。
   - 本地（kind）直接使用 chart 默认值 `deploy/charts/bff/values.yaml`（`deploy/helmfile.yaml.gotmpl` 只对云端叠加 `deploy/charts/bff/values-cloud.yaml.gotmpl`）；核对后者没有把该值覆盖为空，云端同样为 `demo-factory`。
   - 运行 `helm template` 或 `make components-check`，确认渲染出该变量。
-- [ ] T011 [P] 在 `services/bff/tests/unit/test_audit.py` 写失败的单元测试，测 `build_login_audit_event(claims, *, tenant_id, trace_id, resource_kind, ref, reason, decision=None, policy_refs=None)`：
+- [X] T011 [P] 在 `services/bff/tests/unit/test_audit.py` 写失败的单元测试，测 `build_login_audit_event(claims, *, tenant_id, trace_id, resource_kind, ref, reason, decision=None, policy_refs=None)`：
   - 字段取值：`action="login"`、`source_service="bff"`；`token_id`、`user_id`、`agent_id` 分别取 `jti`、`sub`、`azp`。
   - 生成的事件能通过 `audit-event.json` 校验。
   - contracts/changes.md 表中的五种场景各一个用例：`not_member`（`decision=deny`，`policy_refs=["organization:demo-factory"]`）、`team_missing`、`team_not_group`、`invalid_group_name`、`groups_claim_missing`。
-- [ ] T012 在 `services/bff/src/contexture_bff/audit.py` 实现 `build_login_audit_event` 和 `audit_login(...)`（写入 `contexture_bff.audit` logger，与 `audit_write` 一致），让 T011 通过
+- [X] T012 在 `services/bff/src/contexture_bff/audit.py` 实现 `build_login_audit_event` 和 `audit_login(...)`（写入 `contexture_bff.audit` logger，与 `audit_write` 一致），让 T011 通过
 
 **Checkpoint**：契约、配置、派生规则和审计就绪。
 
