@@ -62,23 +62,48 @@ function color(value: string): RGBA {
   return parse(raw.length === 4 ? raw.replace(/(\w)/g, "$1$1") : raw);
 }
 
-const PANELS = [".main-panel", ".main-rail", ".sub-panel", ".sub-rail"];
 const surface = color("var(--ctx-surface)");
-const hover = color(prop(".shell-item:hover", "background"));
-const selected = color(prop('.shell-item[aria-current="page"]', "background"));
+const MAIN = [".main-panel", ".main-rail"];
+const SUB = [".sub-panel", ".sub-rail"];
+/** 同一属性在一组面板上的取值须一致，返回该值 */
+const same = (roots: string[], suffix: string, name: string) => {
+  const values = roots.map((root) => prop(`${root}${suffix}`, name));
+  expect(new Set(values).size).toBe(1);
+  return values[0]!;
+};
 
-const foregrounds = {
+// 主栏（2026-12-17 修订）：整列浅灰底，悬停加深一级，选中浅主色底
+const mainBg = color(same(MAIN, "", "background"));
+const mainBgs = [
+  mainBg,
+  color(same(MAIN, " .shell-item:hover", "background")),
+  color(same(MAIN, ' .shell-item[aria-current="page"]', "background")),
+];
+const mainForegrounds = {
   品牌名: prop(".shell-brand", "color"),
-  二级标题: prop(".sub-head", "color"),
   导航文字: prop(".shell-item", "color"),
   未开放项: prop(".shell-item.is-not-open", "color"),
   未开放标记: prop(".not-open-tag", "color"),
   区块说明: prop(".shell-note", "color"),
+  用户名: prop(".user-name", "color"),
+  领域名称: prop(".user-domain", "color"),
+  选中文字: same(MAIN, ' .shell-item[aria-current="page"]', "color"),
+};
+
+// 二级栏：白底，悬停浅灰，选中浅主色底
+const subBgs = [
+  surface,
+  over(color(prop(".shell-item:hover", "background")), surface),
+  over(color(prop('.shell-item[aria-current="page"]', "background")), surface),
+];
+const subForegrounds = {
+  二级标题: prop(".sub-head", "color"),
+  导航文字: prop(".shell-item", "color"),
+  未开放项: prop(".shell-item.is-not-open", "color"),
+  未开放标记: prop(".not-open-tag", "color"),
   分组标题: prop(".sub-sec", "color"),
   二级说明: prop(".sub-note", "color"),
   展开收起: prop(".sub-toggle", "color"),
-  用户名: prop(".user-name", "color"),
-  领域名称: prop(".user-domain", "color"),
   选中文字: prop('.shell-item[aria-current="page"]', "color"),
 };
 
@@ -93,21 +118,30 @@ it("应用底色为浅灰 --ctx-background；菜单区与内容区为白色圆�
   }
 });
 
-it("菜单区内主栏与二级栏均为白底，以 1px --ctx-border 分隔；不再使用深色 --ctx-nav", () => {
-  for (const panel of PANELS) {
-    expect(prop(panel, "background")).toBe("var(--ctx-surface)");
-    expect(prop(panel, "border-right")).toBe("1px solid var(--ctx-border)");
-  }
+it("一级菜单整列浅灰底（与选中底色深浅相近），二级栏白底；以 1px --ctx-border 分隔；不再使用深色 --ctx-nav", () => {
+  expect(contrast(mainBg, surface)).toBeGreaterThan(1.05);
+  expect(contrast(mainBg, surface)).toBeLessThan(1.2);
+  for (const root of SUB)
+    expect(prop(root, "background")).toBe("var(--ctx-surface)");
+  for (const root of [...MAIN, ...SUB])
+    expect(prop(root, "border-right")).toBe("1px solid var(--ctx-border)");
   expect(prop(".shell-sidebar > :last-child", "border-right")).toBe("0");
   expect(shell).not.toMatch(/--ctx-nav/);
 });
 
-it.each(Object.entries(foregrounds))(
-  "%s 在白底、悬停、选中背景上对比度 ≥ 4.5:1",
+it.each(Object.entries(mainForegrounds))(
+  "一级菜单 %s 在浅灰底、悬停、选中背景上对比度 ≥ 4.5:1",
   (_, value) => {
-    const fg = color(value);
-    for (const bg of [surface, over(hover, surface), over(selected, surface)])
-      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    for (const bg of mainBgs)
+      expect(contrast(color(value), bg)).toBeGreaterThanOrEqual(4.5);
+  },
+);
+
+it.each(Object.entries(subForegrounds))(
+  "二级栏 %s 在白底、悬停、选中背景上对比度 ≥ 4.5:1",
+  (_, value) => {
+    for (const bg of subBgs)
+      expect(contrast(color(value), bg)).toBeGreaterThanOrEqual(4.5);
   },
 );
 
