@@ -583,6 +583,12 @@ OM 2.1.1 只允许管理员给团队新增默认角色、策略或设置默认 P
 
 Paperclip 与织境共用该 realm，其浏览器登录同样变为两页；负责人 2026-12-16 确认目前没有 Paperclip 在用。
 
+**044 实施后的处理（T036，2026-12-17）**
+
+- 两页登录适配（上面第 2 项）：已完成——`tests/support/keycloak.py` 的 `submit_login` 兼容两页（T033），e2e 登录辅助函数原本已兼容，另加两页主题与非成员用例（T034、T035）。
+- 组织成员关系：共享环境 `demo-factory` 组织中测试账号（admin1、engineer1、user1）的成员关系，此后由 `make cloud-seed`（`tools/keycloak_test_org.py`，测试专用，幂等只增不删）维护；`outsider1` 专门不加入。组织不存在时该脚本也会按别名创建（测试环境）。
+- 上面第 1 项（realm `organizationsEnabled` 与正式组织的脚本化创建、纳入部署流程）以及领域的脚本化：按负责人 2026-12-16 决定移交另行初始化特性（spec Out of Scope），不在 044 内完成；在该特性交付前，本节登记的手工改动继续有效，回滚方法不变。
+
 ## R9. 领域方案的输入：OM 按用户所选领域在服务端缩小列表（042 R8a 转达，2026-12-16 本会话复核源码）
 
 **事实**（OM 2.1.1，`openmetadata-service/src/main/java/org/openmetadata/service/` 下）

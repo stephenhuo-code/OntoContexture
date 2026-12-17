@@ -205,8 +205,8 @@ description: "044 身份与组织对齐的任务清单"
 
 ## Phase 6: Polish & 验收
 
-- [ ] T036 [P] 更新 `specs/044-identity-alignment/research.md` 的 R8：共享环境的 `demo-factory` 组织成员关系，此后由 `make cloud-seed`（`tools/keycloak_test_org.py`，测试专用）维护；组织创建与领域的脚本化移交另行初始化特性（spec Out of Scope）
-- [ ] T037 [P] 更新文档：
+- [X] T036 [P] 更新 `specs/044-identity-alignment/research.md` 的 R8：共享环境的 `demo-factory` 组织成员关系，此后由 `make cloud-seed`（`tools/keycloak_test_org.py`，测试专用）维护；组织创建与领域的脚本化移交另行初始化特性（spec Out of Scope）
+- [X] T037 [P] 更新文档：
   - `docs/` 中 005 登录同步的说明：组织校验、组团队同步、跳过与审计。
   - `deploy/charts/bff/values.yaml` 的注释。
   - 在 `specs/044-identity-alignment/quickstart.md` 注明各环境必须设置 `CTX_KEYCLOAK_ORGANIZATION`，并说明新环境需由管理员（或另行初始化特性）预建团队。
