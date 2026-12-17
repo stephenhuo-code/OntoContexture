@@ -156,8 +156,8 @@ description: "044 身份与组织对齐的任务清单"
 - [X] T025 [US2] 实现组织校验，让 T024 通过：
   - `services/bff/src/contexture_bff/api/auth.py` 回调中，在 `verify` 之后、`sync_om_user` 之前调用 `identity.has_organization`；不通过时 `_failure("not_member", target)`。
   - `services/bff/src/contexture_bff/api/deps.py` 刷新路径做同样的校验，不通过时删除会话并抛出 `InvalidToken`。
-- [ ] T026 [P] [US2] 在 `apps/web/src/__tests__/login-page.test.tsx` 写失败的测试：`/auth/error?reason=not_member` 显示 spec FR-009 规定的文案（标题“无法登录织境”，说明“你的账号不属于本部署的组织，请联系企业管理员。”），不再落入通用的“响应无效”；保留“重新登录”与“返回首页”。（主协调会话分工 2026-12-17：`LoginFailurePage.tsx` 上 `not_member` 由 044 负责，042 不改此页）
-- [ ] T027 [US2] 文案放 042 拆分后的 i18n 模块；044 合入时 042 尚未合入，则先加在现有 `apps/web/src/i18n/zh-CN.ts` 的 `failure` 中（042 同步 main 时迁移）。加 `not_member`，在 `apps/web/src/pages/LoginFailurePage.tsx` 加分支，让 T026 通过。运行 `corepack pnpm --filter @contexture/web test` 与 lint
+- [X] T026 [P] [US2] 在 `apps/web/src/__tests__/login-page.test.tsx` 写失败的测试：`/auth/error?reason=not_member` 显示 spec FR-009 规定的文案（标题“无法登录织境”，说明“你的账号不属于本部署的组织，请联系企业管理员。”），不再落入通用的“响应无效”；保留“重新登录”与“返回首页”。（主协调会话分工 2026-12-17：`LoginFailurePage.tsx` 上 `not_member` 由 044 负责，042 不改此页）
+- [X] T027 [US2] 文案放 042 拆分后的 i18n 模块；044 合入时 042 尚未合入，则先加在现有 `apps/web/src/i18n/zh-CN.ts` 的 `failure` 中（042 同步 main 时迁移）。加 `not_member`，在 `apps/web/src/pages/LoginFailurePage.tsx` 加分支，让 T026 通过。运行 `corepack pnpm --filter @contexture/web test` 与 lint
 - [ ] T028 [P] [US2] 先写失败的测试 `tools/tests/test_keycloak_test_org.py`，用 httpx `MockTransport` 模拟 Keycloak 管理接口，然后实现 `tools/keycloak_test_org.py`（测试专用；模块文档写明“初始化特性交付后由其取代”）。要求：
   - 以 `contexture-provisioner` 客户端凭证取令牌（复用 `tools.om_config.provisioner_token` 的环境变量 `KEYCLOAK_URL`、`KEYCLOAK_REALM`、`KEYCLOAK_PROVISIONER_CLIENT_ID/SECRET`；凭证不打印、不写盘）。
   - 组织：`GET /admin/realms/{realm}/organizations?first=0&max=100` 列出全部组织，在本地按 `alias` 字段精确匹配；找不到时 `POST` 创建 `{"name": "示例零部件厂", "alias": alias, "enabled": true}`（名称取自 org-draft §0）。返回满 100 条时报错并停止，不猜测。理由：Keycloak 26.8 的 `search` 参数按名称和域名搜索，是否匹配别名未核实（research R13）。
