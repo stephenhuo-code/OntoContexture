@@ -211,14 +211,14 @@ description: "044 身份与组织对齐的任务清单"
   - `deploy/charts/bff/values.yaml` 的注释。
   - 在 `specs/044-identity-alignment/quickstart.md` 注明各环境必须设置 `CTX_KEYCLOAK_ORGANIZATION`，并说明新环境需由管理员（或另行初始化特性）预建团队。
 - [X] T038 本机全量验证：`make lint`、`make test`（覆盖率门禁；新增和修改行覆盖率不低于 80%）、`corepack pnpm --filter @contexture/web test`。结果写入 acceptance 草稿
-- [ ] T039 ☁ 验收窗口：向主协调会话预约集群，按顺序执行：
+- [X] T039 ☁ 验收窗口：向主协调会话预约集群，按顺序执行：
   0. 预约时请主协调会话确认：组织根 `demo-factory` 是否由管理员手工预建（由负责人决定，044 不自行创建）。
   1. 部署本分支：BFF、web、Keycloak 导入。
   2. `make cloud-seed`。
   3. 运行 T020、T030–T035 的 ☁ 测试与 `make e2e`。
   4. 执行前后各导出一次 om-inventory 并比对，预期只有本特性的测试对象被创建并清理，以及测试账号的组织成员关系变化。
   - 结果如实写入 acceptance；环境原因失败的项写明原因与处理方式。
-- [ ] T040 编写 `specs/044-identity-alignment/acceptance.md`（宪法“开发流程与质量门禁”）：
+- [X] T040 编写 `specs/044-identity-alignment/acceptance.md`（宪法“开发流程与质量门禁”）：
   - 前置条件：已部署、已 `cloud-seed`、管理员已预建示例团队或使用 T020 的测试团队；部署前管理员已确认组织作用域可用（见 quickstart“部署前置”）。
   - 写明 `not_member` 文案措辞（spec FR-009），由负责人验收时确认。
   - 逐步操作，命令可直接复制：成员登录、改组后重登、非成员被拒、缺团队时登录不受阻并可查到审计、范围外团队不变。

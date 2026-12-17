@@ -589,110 +589,14 @@ Paperclip 与织境共用该 realm，其浏览器登录同样变为两页；负�
 - 组织成员关系：共享环境 `demo-factory` 组织中测试账号（admin1、engineer1、user1）的成员关系，此后由 `make cloud-seed`（`tools/keycloak_test_org.py`，测试专用，幂等只增不删）维护；`outsider1` 专门不加入。组织不存在时该脚本也会按别名创建（测试环境）。
 - 上面第 1 项（realm `organizationsEnabled` 与正式组织的脚本化创建、纳入部署流程）以及领域的脚本化：按负责人 2026-12-16 决定移交另行初始化特性（spec Out of Scope），不在 044 内完成；在该特性交付前，本节登记的手工改动继续有效，回滚方法不变。
 
-## R9. 领域方案的输入：OM 按用户所选领域在服务端缩小列表（042 R8a 转达，2026-12-16 本会话复核源码）
+**共享环境手工改动（二）：OM 组织根团队**
 
-**事实**（OM 2.1.1，`openmetadata-service/src/main/java/org/openmetadata/service/` 下）
-
-- 每个请求在 `security/JwtFilter.java:440-463` 解析用户已保存的所选领域（`ActiveDomainContext.resolve` → 用户的 `defaultDomain`）；bot 令牌与个人访问令牌不带这一项。
-- 列表接口经 `resources/EntityResource.java:797` → `util/EntityUtil.java:1099` `addDomainQueryParam` → `jdbi3/DomainNavFilter.java` 缩小结果：实体支持领域、且调用方没有显式传 `?domain=` 时生效。源码注释说明这是显示偏好，不是访问控制，不阻止按名称或 ID 直接读取。团队、数据产品、服务概览列表也走这个钩子（`TeamRepository.java:715` 等）。
-- 搜索（`/search`）不走这个钩子，不在服务端缩小。
-
-**对 044 的影响**
-
-1. 织境经 BFF 以用户交换令牌调用 OM（不是 bot），所以用户在 OM 中选定领域后，005 的数据源列表等**只列出该领域的服务**；没有领域的服务不出现在列表中。
-2. 因此 Q7a 接入的 `mock-mes`、`mock-qms`、`mock-dw` 在接入完成后要按示例配置（org-draft §0，方案甲）设领域：MES → 生产，QMS → 质量，数仓 → 质量。这一步算在 044 的领域方案里（以 OM 管理员身份执行，见 R11 的 E7，已于 2026-12-16 执行）。
-3. 夹具 F6（无领域资产 `devtest-dw.dwd_inspection_value`）复核：选定领域后它不在列表接口中出现，但仍能经 `/search` 搜到；这正是 F6 要验证的“选中‘质量’时被排除”的对象之一——列表靠服务端缩小，搜索靠 042 OM 调用规则 §3 第 7 行附加的领域过滤。F6 保留，042 的断言需区分列表接口与搜索接口两条路径。
-4. `ctx031-mes` 与 `devtest-*` 不设领域时，选定任一领域的用户在列表中看不到它们（`devtest-*` 的领域只在表级，服务级没有领域）。这是预期行为，在 spec 与 acceptance 中说明。
-
-## R10. E6：表级领域覆盖服务继承的领域（夹具 F4、F5；2026-12-16 共享 OM，只用 t044- 实体，脚本 `experiments/e6_table_domain_override.py`）
-
-管理员（工具箱 provisioner）建领域 `t044-quality`（含子域 `t044-quality.t044-incoming`）、兄弟领域 `t044-quality-system`，以及无连接的服务 `t044-svc`（服务级领域 `t044-quality`）与两张描述含“检验”的表。
-
-| # | 操作 | 结果 |
-| --- | --- | --- |
-| 1 | 建表后读取领域 | 两张表都继承 `t044-quality`（`inherited: true`） |
-| 2 | 表 1 的 `domains` 改为子域（JSON Patch replace） | 200；领域为 `t044-quality.t044-incoming`，不再标为继承 |
-| 3 | 表 2 改为兄弟领域 `t044-quality-system` | 200；领域为 `t044-quality-system` |
-| 4 | 搜索“检验”，按 042 规则 §3 第 7 行过滤（term `D` 或 prefix `D.`） | 选 `t044-quality`：只有表 1（含子域、排除前缀相同的兄弟领域）；选 `t044-quality-system`：只有表 2 |
-
-结论：OM 2.1.1 允许在表级覆盖从服务继承的领域，F4、F5 可按 org-draft §0.1 在 QMS 服务归“质量”的前提下逐表设置；042 的前缀规则在真实索引上成立。清理：按精确前缀列出 1 个服务、3 个领域，与创建清单一致后逐个按名称删除，复核为空。
-
-## R11. E7：给 mock-* 数据源设领域（**已执行**，2026-12-16 第二个集群窗口；脚本 `experiments/e7_mock_service_domains.py`）
-
-- **方案（负责人已确认方案内容）**：
-  - 新建 Source-aligned 领域 `production`（生产）和 `quality`（质量）。
-  - `mock-mes` 归 `production`；`mock-qms`、`mock-dw` 归 `quality`。
-  - 不动 `ctx031-mes` 和 `devtest-*`，不建示例子域“来料检验”“质量体系”。
-  - 领域已存在或服务已有领域时停止，不覆盖。
-- **放行**：自动审核要求负责人直接放行。第一个窗口内未获放行，顺延；负责人随后在 044 会话直接放行（原话“执行”），主协调会话另开窗口执行。
-- **执行身份**：工具箱 provisioner（OM 管理员），经 `ctx_toolbox_run` 在工具箱 Pod 内执行。
-- **结果**：
-
-| 步骤 | 结果 |
+| 项 | 内容 |
 | --- | --- |
-| 执行前快照 22:38:16Z | 238 条；与第一个窗口的 `om_pre_domain.json` 比对差异 0（窗口之间无人改动） |
-| 服务执行前 | 三个服务的 `domains` 都为空 |
-| 建领域 | `production`、`quality`，类型均为 Source-aligned |
-| 服务执行后 | `mock-mes` = `production`；`mock-qms`、`mock-dw` = `quality` |
-| 表继承抽查 | `mock-mes.default.mes.work_order` → `production`；`mock-qms.qms.public.inspection_record`、`mock-dw.default.mock_dw.dwd_inspection_value` → `quality` |
-| 执行后快照 22:39:35Z | 240 条；缺失 0、重复 0、变化 0，新增 2（`domains:production`、`domains:quality`），结论通过 |
-
-- om-inventory 不记录服务的 `domains` 字段，所以三个服务的领域变化不在比对结果里；这一变化由 E7 脚本在执行前后直接读取 OM 核对。
-- **回滚办法**：移除三个服务的领域，再按精确名称删除两个领域。
-- **R8 补充**：这两个领域与服务归属是共享环境的手工改动，044 合入前由初始化脚本（R12）声明式产生同样结果。
-
-## R12. 负责人决定 2026-12-16：044 收窄范围（经主协调会话转达；取代 R5 中 BFF 建团队的方案）
-
-**平台代码只保留三项**
-
-1. **成员同步**：扩展 005 现有 `adapters/om_users.py` 的 `sync`。
-   - 登录时按令牌 `groups`（Keycloak realm 组完整路径，按 N1 派生 OM 团队名）同步用户的团队成员关系；realm 角色对应的职能团队（现有 `admin`、`ai-engineer`）一并同步。
-   - 只做加入和移出，不在登录时建团队；BFF 服务账号不新增 team `Create`。
-   - 组在 OM 中没有对应团队时跳过，记日志和审计，不阻断登录。
-2. **组织校验**：请求 `organization:<部署配置的别名>` 作用域。令牌中没有该组织就拒绝登录（R5.4 异常场景）。依据：E4c，非成员请求 `organization:<alias>` 能登录，但令牌中没有组织声明。
-3. **两页登录适配**：测试与 e2e 适配两页登录，包括 Playwright 登录步骤和临时 Keycloak 的 `submit_login`（R8）。
-
-**交给配置或初始化脚本，不写平台代码**
-
-- **Keycloak**：组织、组、角色、`groups` 映射器，由管理员手动配置或用初始化脚本配置。组织无法通过 config-cli 6.5.1 导入（E4），要用管理接口脚本创建。
-- **OM**：
-  - 按 Keycloak 组树预建团队。
-  - 团队默认角色、默认 Persona、Persona、领域和资产归属，扩展 `om_config.py` 或单独写初始化脚本，从声明式配置读取（D2）。
-- **示例数据**：示例配置、测试用户和 F1–F6 夹具用同一套初始化脚本，并标注为测试环境专用。
-
-**作废（保留为调研记录）**
-
-- R5 中 BFF 登录时建团队、BFF 作为负责人管辖组织根子树、team `Create` 授权。E4b 的结论保留为调研记录。
-- S1 + S2 简化为：新增组后重跑初始化脚本，在此之前该组的成员同步会被跳过。
-
-**对已有调研的影响**
-
-- R5.5 的失败处理中，“建团队并发”与“团队类型冲突”两项不再由 BFF 处理；后者改由初始化脚本按 T1 校验。
-- R5.6 的局限仍然存在。组改名或移动后，新路径在 OM 中没有团队，同步被跳过，要等重跑初始化脚本。
-- R8 中“组织创建脚本化”由初始化脚本承担。
-
-**负责人决定 2026-12-17（044 spec 评审）**
-
-- 初始化脚本（Keycloak 组织、组、映射与 OM 团队、默认值、Persona、领域、资产归属的声明式预建，测试示例配置与 F1–F6 夹具，以及 R8、R11 手工改动的脚本化）另行特性交付，044 不做。
-- 其余四项按 spec 默认：组织别名在所有环境必填；对应团队不能放成员时跳过并记录；令牌没有组声明时移出所有组织团队；配置外对象是否删除随初始化脚本移出。
-- 044 平台代码只剩两项：成员同步与组织校验。另有测试的两页登录适配；测试所需的组织、组与团队由测试自行准备。
-
-## R13. plan 阶段决定（2026-12-17）
-
-| 项 | 决定 | 依据 / 备选 |
-| --- | --- | --- |
-| 组路径映射器 | 写进现有 `contexture.yaml`（`contexture-bff` 客户端的组成员映射器，完整路径） | 负责人决定 2026-12-17；备选“交给初始化特性或手工”未采纳 |
-| 测试账号的组织成员关系 | 测试模式下由 `tools/keycloak_test_org.py`（经 `tools/seed.py`，即 `make seed` / `make cloud-seed`）以已有 `contexture-provisioner` 服务账号创建组织并加入测试账号；测试专用，初始化特性交付后由它取代 | 负责人问“能否用默认的 Keycloak 超级管理员完成初始化”：部署已有 bootstrap 管理员（`<release>-keycloak-admin`，导入 Job 使用）和带 realm-management 权限的 `contexture-provisioner`（E5 即用它建组织），无需新账号；选后者以免脚本持有超级管理员凭证 |
-| 组织别名配置 | BFF 新增必填 `CTX_KEYCLOAK_ORGANIZATION`；授权请求 `scope=openid profile email organization:<alias>` | spec 决定“所有环境必填”；E4 第 3 项（不请求裸 `organization`） |
-| 团队名派生 | `alias` 为组织根；组团队名 = `alias` + `--` + 各段（contracts/team-name-derivation.md） | `.` 会让 FQN 加引号；`/` 在 URL 中会被编码为 `%2F`，有的服务器会拒绝；中文、空格的按名读取待集成测试核实 |
-| 同步范围判定 | 名称前缀 `alias--` + 职能团队 | 避免逐级读取上级团队；前缀由派生规则保证 |
-| 成员写入方式 | 加入：团队 JSON Patch（005 现有）；移出：`DELETE /teams/{id}/users/{userId}`；当前团队来自 `GET /users/name/{u}?fields=teams` | OM 2.1.1 `TeamResource.java` `deleteTeamUser`，与 PATCH 同为 `EDIT_USERS`，不扩权 |
-| FR-010 更正 | 不记录“用户还属于其他组织” | 只请求 `organization:<alias>` 时令牌只含本组织（E4 第 3 项），BFF 无从得知；spec 已更正 |
-| 审计契约 | `resource.kind` 加 `team`，新增可选 `reason` | 现有 schema `additionalProperties=false`，无处放原因码；向后兼容 |
-| 刷新时组织校验失败 | 沿用刷新失败的现有处理（删除会话） | 不新增错误码 |
-| 测试脚本按别名查找组织 | 列出全部组织后在本地按 `alias` 精确匹配，不用 `search` 参数 | Keycloak 26.8 文档中 `search` 按名称和域名搜索，是否匹配别名未核实（speckit-analyze U2，2026-12-17） |
-| 两页登录 | 只需改 `tests/support/keycloak.py` `submit_login`；`tests/support/cluster.py` 与 Playwright `helpers/login.ts` 已兼容两页 | 代码核对 2026-12-17 |
-| 登录主题 | 现有 `contexture` 主题脚本已分别处理用户名与密码节点；e2e 核对两页外观，有问题在主题内修复，不做原型 | `extensions/keycloak/themes/contexture/login/resources/js/contexture.js` |
-
-**待实测（tasks 中以集成测试覆盖）**：刷新后的令牌是否保留 `organization` 声明（作用域随会话保留，【推断】）；中文、空格与 `--` 团队名的按名读取。
-
+| 时间 | 2026-12-17，T039 验收窗口 |
+| 决定 | 负责人在主协调会话决定由 044 建立，并于 2026-12-17 在 044 会话直接批准 |
+| 执行身份 | 云端工具箱内的 `contexture-provisioner` 服务账号；脚本 `experiments/t039_create_om_org_root.py`（已存在则不改动） |
+| 改动 | 共享 OM 新建团队 `demo-factory`（BusinessUnit，上级 Organization，显示名“示例零部件厂”），id `6d554217-0c92-46f2-9e6d-9a635749a2c9` |
+| 前后核对 | om-inventory 240 → 241，唯一差异为该团队 |
+| 回滚 | 以管理员身份删除团队 `demo-factory`（先确认其下没有子团队） |
+| 后续 | 将由初始化脚本特性脚本化 |

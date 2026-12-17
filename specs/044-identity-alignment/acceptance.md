@@ -10,7 +10,7 @@
 | P2 | BFF 已设置组织别名 | `kubectl -n contexture get deploy contexture-bff -o jsonpath='{.spec.template.spec.containers[0].env}' \| grep -o 'CTX_KEYCLOAK_ORGANIZATION[^}]*'` 显示 `demo-factory` |
 | P3 | 部署前置（quickstart 第 0 节）：realm 已开启 Organizations，`demo-factory` 组织存在，`contexture-bff` 客户端可请求 `organization` 作用域 | 共享环境已于 2026-12-16 手工开启（research R8） |
 | P4 | 已执行 `make cloud-seed`：测试账号 admin1、engineer1、user1 是 `demo-factory` 成员，`outsider1` 不是 | 输出含“Keycloak：组织 demo-factory（测试专用）……” |
-| P5 | OM 中组织根团队 `demo-factory`（BusinessUnit）及需要同步的团队已由管理员预建，或使用集群测试 T020 自建的 `demo-factory--t044-` 测试团队 | OM 界面“设置 → 团队” |
+| P5 | OM 中组织根团队 `demo-factory`（BusinessUnit）已于 2026-12-17 建立（第 4.4 节）；步骤 2–4 需要的组织团队须由管理员在其下预建（团队名规则见 `contracts/team-name-derivation.md`），未预建时步骤 2 只能看到职能团队 | OM 界面“设置 → 团队” |
 
 ## 2. 登录失败页文案（FR-009，请负责人确认措辞）
 
@@ -69,7 +69,18 @@ US2 场景 3（同时属于多个组织）：共享环境只有一个组织，�
 | `services/bff/tests/integration/test_identity_sync_cluster.py`（`-m cluster`） | 组变化后 OM 团队成员随之变化、中文与空格团队名、缺团队跳过、范围外团队不动；`outsider1` 被拒绝且 OM 中不建档 |
 | `make e2e` | 两页登录主题；`outsider1` 看到 `not_member` 提示；既有用例在两页登录下通过 |
 
-<!-- T039-RESULTS -->
+### 4.4 验收窗口结果（T039，2026-12-17）
+
+| 项 | 结果 |
+| --- | --- |
+| 部署 | 提交 `6e014c9c4882`，集群内构建（`tools/cloud/build.sh all`），镜像 `bff:ws-6e014c9c4882`、`web:ws-6e014c9c4882`；随后 `tools/cloud/deploy.sh`（沿用该稳定版本，同步 Keycloak 导入），冒烟全部通过；`CTX_KEYCLOAK_ORGANIZATION=demo-factory` |
+| `cloud-seed` | 组织 `demo-factory` 已存在（新建 0），成员新增 admin1、engineer1、user1（3） |
+| 第 0 步：OM 组织根 | 负责人 2026-12-17 在 044 会话批准；以 `experiments/t039_create_om_org_root.py` 建 `demo-factory`（BusinessUnit，上级 Organization，显示名“示例零部件厂”），登记见 research R8 |
+| Testcontainers（工具箱内） | `test_realm.py` 10 passed（含 `groups` 完整路径）；`test_auth_flow.py` 18 passed——含成员令牌只带本部署组织、**刷新后令牌仍带组织（R13 待实测项已证实）**、非成员 `not_member`、移出组织后下一次刷新结束会话、两页与单页登录。首次运行 3 个新用例失败，原因是用例排在停启 Postgres 的故障用例之后（容器重启后映射端口变化），属测试顺序问题，已前移（提交 `654b367`）并重跑通过 |
+| `-m cluster`（044） | `test_identity_sync_cluster.py` 2 passed：组变化后 OM 团队成员随之变化、中文与空格团队名按名读取正常、缺团队跳过、范围外团队不动；`outsider1` 被拒绝且 OM 中无档案 |
+| e2e | Python 端到端 16 passed；浏览器端到端 27 passed、1 skipped、1 failed：sources US1（MES 首采）与“OM 不可用”用例并行时超时，属 030 A3 / 031 已登记的已知问题，单独重跑通过（1.1 分钟）。044 新增的两页登录主题与 `not_member` 用例通过。另手工运行了 `e2e:ui`（030 A1：云端无法运行，`cloud-e2e` 本就跳过），失败不计 |
+| om-inventory 比对 | 240 → 241 条，唯一差异为新增团队 `demo-factory`；`t044-` 测试团队、测试用户与 e2e 测试服务均已清理 |
+| realm 比对 | 全量快照（realm 设置、browser 流程、客户端、客户端作用域、默认作用域、组织、管理事件）前后一致；用户增加 `outsider1`（导入）；组织 `demo-factory` 成员由空变为 admin1、engineer1、user1；无残留组 |
 
 ## 5. 已知限制（spec Known Limitations）
 
