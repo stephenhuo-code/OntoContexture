@@ -63,7 +63,7 @@ description: "044 身份与组织对齐的任务清单"
   - `services/bff/tests/unit/test_auth_api.py`
   - `services/bff/tests/integration/test_auth_flow.py`
   - 改完全部单元和契约测试仍通过。
-- [ ] T010 [P] 部署配置：
+- [X] T010 [P] 部署配置：
   - `deploy/charts/bff/values.yaml` 的 `config` 加 `keycloakOrganization: demo-factory`（注释：组织别名，必填，044）。
   - `deploy/charts/bff/templates/_helpers.tpl` 的 `bff.env` 加 `- { name: CTX_KEYCLOAK_ORGANIZATION, value: {{ required "config.keycloakOrganization 必填（044）" .Values.config.keycloakOrganization | quote }} }`。
   - 本地（kind）直接使用 chart 默认值 `deploy/charts/bff/values.yaml`（`deploy/helmfile.yaml.gotmpl` 只对云端叠加 `deploy/charts/bff/values-cloud.yaml.gotmpl`）；核对后者没有把该值覆盖为空，云端同样为 `demo-factory`。
