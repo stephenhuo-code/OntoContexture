@@ -43,3 +43,7 @@ python -m pytest -q services/bff/tests/unit/test_my_data_identity.py 结果 10 f
 ## 输出约束红灯
 
 7e2699c 分离回查与分桶证据后 18 项通过。新增输出校验 2 failed、3 passed。缺少严格非负统计模型，摘要保留重复 user 以及无关 role 引用。独立统计超时、缺映射和异常分页形状断言已通过。
+
+## 输出约束绿灯
+
+bb101af 新增的五项均已通过。严格 Stats 在 app/my_data.py 定义并由 api/my_data.py 作为响应模型应用。公开引用按类型和 UUID 去重，额外角色或不可核字段标记 unavailable，实体类型不符拒绝。T013 的拒绝和超时场景分别位于 test_my_data_access.py 和 test_my_data_summary.py。

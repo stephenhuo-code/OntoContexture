@@ -32,7 +32,7 @@
 ### 测试先行
 
 - [ ] T012 [P] [US1] 在 `services/bff/tests/contract/test_my_data_search.py` 写 POST /bff/v1/my-data/search（searchMyData）失败测试，覆盖两个 tab、页界、非法关键词与类型、注入身份、items 上限、more、overflow 三态、issues 及权限和上游错误。 覆盖 priorPrefix 缺失、漂移和 next/end/interrupted 互斥及 stopReason。
-- [ ] T013 [P] [US1] 在 `services/bff/tests/contract/test_my_data_stats.py` 写 GET /bff/v1/my-data/stats（getMyDataStats）失败测试，拒绝局部参数，校验三个必填字段、独立 null、负数拒绝、失权和超时。
+- [X] T013 [P] [US1] 在 `services/bff/tests/contract/test_my_data_stats.py` 写 GET /bff/v1/my-data/stats（getMyDataStats）失败测试，拒绝局部参数，校验三个必填字段、独立 null、负数拒绝、失权和超时。
 - [ ] T014 [P] [US1] 在 `services/bff/tests/unit/test_my_data_owned.py` 写归属、领域与统计失败测试，覆盖 nested 同一引用、同名错配、组织占位、成员读取失败、无域例外、零分片、缺桶、重复文档及超窗排序。 构造第 25/26、9,999/10,000 项重复、窗口外跨索引重复、相同排序值、插删及前缀不足。
 - [ ] T015 [P] [US1] 在 `apps/web/src/features/my-data/MyDataPanel.test.tsx` 写菜单和 #assets、逐层 Esc、加载/配置/空/拒绝、后页失败、独立统计重试、旧请求及切域成功/失败/失权失败测试。 断言中断不显示末页或空集，保留可见有效页并从首页重查。
 - [ ] T016 [P] [US1] 在 `services/bff/tests/integration/test_my_data_owned.py` 编写真实委托与计数对账用例，验证本人、团队、角色交叉、全部/父/子域、授权差异及窗口外精确值，执行待预约。
@@ -42,7 +42,7 @@
 
 ### 最小实现与复测
 
-- [ ] T018 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 定义搜索及统计模型，约束“owned 或 following，去端空白，按 Unicode 码点最多 200，空为全部，类型限 006，页 1..400。固定 25 条”。total、table、database 必填，“三项分别为精确非负整数或 null”。 续页和对应摘要必须带 priorPrefix，首页禁传，限制 64 位小写十六进制。
+- [X] T018 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 定义搜索及统计模型，约束“owned 或 following，去端空白，按 Unicode 码点最多 200，空为全部，类型限 006，页 1..400。固定 25 条”。total、table、database 必填，“三项分别为精确非负整数或 null”。 续页和对应摘要必须带 priorPrefix，首页禁传，限制 64 位小写十六进制。
 - [ ] T019 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 从 loggedInUser 获取实际团队，识别 Organization 占位。区分无团队和未知。复用 006 转义与类型白名单，query_filter 合取未删除、可见性及本人或当前团队 type+UUID，禁止扩展祖先。按 R3 组合精确域与点前缀，纯 tag 豁免，混合仅 page 允许无域。
 - [ ] T020 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 contracts/integration.md 连续分页约定先核全局唯一、授权、稳定补键，单次取至多 10,000 项前缀，验证分片、精确总数、键唯一和前缀摘要再切页。禁止裸 offset、重复跳行及估算 overflow。无证据时关闭受影响能力，返回 interrupted 和原因或按权限拒绝。
 - [ ] T021 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 以 entityTypeCounts 查询全混合 23 个非列目标，排除局部筛选，检查超时、分片、权限一致与跨索引唯一性。缺桶按 R4 独立精确回查，无法证明的项返回 null，不用窗口或近似值。

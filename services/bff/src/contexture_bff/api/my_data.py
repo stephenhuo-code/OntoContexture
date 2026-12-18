@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Path, Request
 
 from contexture_bff.api.deps import services, session_row, settings
 from contexture_bff.api.sources import WebContext
-from contexture_bff.app.my_data import MyData, Search, Selection, unconfigured
+from contexture_bff.app.my_data import MyData, Search, Selection, Stats, unconfigured
 from contexture_core.errors import ContextureError, InvalidToken
 
 
@@ -56,7 +56,7 @@ async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, A
     return await reader.search(body)
 
 
-@router.get("/stats", operation_id="getMyDataStats")
+@router.get("/stats", operation_id="getMyDataStats", response_model=Stats)
 async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
     reader = await authorized(request, ctx)
     return await reader.stats()

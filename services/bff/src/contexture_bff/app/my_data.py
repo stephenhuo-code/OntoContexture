@@ -20,6 +20,12 @@ class ClosedModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, alias_generator=to_camel)
 
 
+class Stats(ClosedModel):
+    total: int | None = Field(ge=0)
+    table: int | None = Field(ge=0)
+    database: int | None = Field(ge=0)
+
+
 class Search(ClosedModel):
     tab: Literal["owned", "following"]
     page: int = Field(ge=1, le=400)
@@ -178,7 +184,10 @@ class MyData:
             path = COLLECTIONS[entity_type] + "/name/" + quote(asset.fqn, safe="")
         fields = SUMMARY_FIELDS.get("table" if parent_id else entity_type, SUMMARY_FIELDS["*"])
         data = await self._read(path, {"fields": fields})
-        entity = {**data, "entityType": "table" if parent_id else entity_type}
+        expected_type = "table" if parent_id else entity_type
+        if data.get("entityType", expected_type) != expected_type:
+            raise om.changed()
+        entity = {**data, "entityType": expected_type}
         om.verify_entity(
             entity,
             self.scope,
@@ -198,7 +207,24 @@ class MyData:
         refs = governance(
             {k: entity[k] for k in ("owners", "domains") if isinstance(entity.get(k), list)}
         )
-        missing = [k for k in ("domains", "owners") if not isinstance(entity.get(k), list)]
+        missing: list[str] = []
+        for field, allowed in (("owners", {"user", "team"}), ("domains", {"domain"})):
+            public: dict[tuple[str, str], dict[str, Any]] = {}
+            raw = entity.get(field)
+            if not isinstance(raw, list) or len(raw) != len(refs[field]):
+                missing.append(field)
+            for r in refs[field]:
+                if (
+                    not isinstance(r["type"], str)
+                    or r["type"] not in allowed
+                    or not om.valid_uuid(r["id"])
+                    or not all(isinstance(v, str) for v in r.values())
+                ):
+                    if field not in missing:
+                        missing.append(field)
+                    continue
+                public.setdefault((r["type"], r["id"]), r)
+            refs[field] = list(public.values())
         if item["follow"] == "unknown":
             missing.append("follow")
         result: dict[str, Any] = {

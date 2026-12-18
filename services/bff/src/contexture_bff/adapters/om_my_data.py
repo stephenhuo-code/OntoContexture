@@ -67,7 +67,7 @@ def _membership(raw: Any, team_types: Mapping[str, str] | None) -> tuple[str, ..
         return None
     members: set[str] = set()
     for ref in raw:
-        if not isinstance(ref, dict) or ref.get("type") != "team" or not _valid_uuid(ref.get("id")):
+        if not isinstance(ref, dict) or ref.get("type") != "team" or not valid_uuid(ref.get("id")):
             return None
         team = ref["id"]
         kind = team_types.get(team)
@@ -83,7 +83,7 @@ def _table_ids(raw: Any) -> frozenset[str] | None:
         return None
     tables: set[str] = set()
     for ref in raw:
-        if not isinstance(ref, dict) or not ref.get("type") or not _valid_uuid(ref.get("id")):
+        if not isinstance(ref, dict) or not ref.get("type") or not valid_uuid(ref.get("id")):
             return None
         if ref["type"] == "table" and not ref.get("deleted"):
             tables.add(ref["id"])
@@ -112,7 +112,7 @@ async def read_scope(
     )
     if (
         not isinstance(record, dict)
-        or not _valid_uuid(user)
+        or not valid_uuid(user)
         or record.get("id") != user
         or record.get("deleted")
     ):
@@ -327,7 +327,7 @@ def _uuid(value: Any) -> str:
         raise unavailable() from exc
 
 
-def _valid_uuid(value: Any) -> bool:
+def valid_uuid(value: Any) -> bool:
     if not isinstance(value, str):
         return False
     try:
@@ -374,7 +374,7 @@ def _follow(src: dict[str, Any], scope: Scope) -> str:
             return "unknown"
         return "following" if src["id"] in scope.followed_tables else "absent"
     followers = src.get("followers")
-    if not isinstance(followers, list) or not all(_valid_uuid(x) for x in followers):
+    if not isinstance(followers, list) or not all(valid_uuid(x) for x in followers):
         return "unknown"
     return "following" if scope.user in followers else "absent"
 
@@ -510,7 +510,7 @@ def column_by_fqn(entity: dict[str, Any], fqn: str) -> dict[str, Any]:
 def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
     followers = entity.get("followers")
     if not isinstance(followers, list) or not all(
-        isinstance(x, dict) and _valid_uuid(x.get("id")) for x in followers
+        isinstance(x, dict) and valid_uuid(x.get("id")) for x in followers
     ):
         return None
     actual = any(x["id"] == scope.user for x in followers)
@@ -548,6 +548,6 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
         return None
     verify_entity(src, scope, "table", table_id)
     followers = src.get("followers")
-    if not isinstance(followers, list) or not all(_valid_uuid(v) for v in followers):
+    if not isinstance(followers, list) or not all(valid_uuid(v) for v in followers):
         return None
     return scope.user in followers
