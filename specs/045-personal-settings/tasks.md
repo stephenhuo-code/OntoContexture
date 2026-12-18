@@ -6,6 +6,17 @@
 
 路径相对仓库根。编号为推荐执行顺序，P 仅允许在所列并行组内分文件并行。US 标签对应规格故事。各故事分别验证本增量，完整回归在收尾。真实依赖用例先提交测试并待预约，不以未执行代替红测。每阶段先按正式契约写测试，运行并确认因目标行为缺失失败，**先提交红测，再提交最小实现，复验通过后单独重构**。不得用缺环境、缺依赖或跳过测试充当红测或通过。真实验证统一待预约，未验证的写路径保持禁用。失败修复同样先提交复现测试。保留提交历史。
 
+## B1-R2-045 离线证据
+
+共同基线 fead068。复跑命令和受信时限约束见 [验证指南](quickstart.md)。本轮 BFF 200 例和 Web 92 例通过，范围限指定测试。真实依赖、全套回归、差异覆盖率与手验未通过本轮确认。
+
+| 范围 | 证据与限制 |
+| --- | --- |
+| T020、T026、T027、T029、T031、T067、T068 部分 | 915797c → 46b03db 绑定读取工厂。de78e6c → 133f868 复现并修复复核失败和导航返回。54df765、866a0af、addc8cb 补跨区、移动与身份测试。真实注册和内存读取已覆盖，成员写后刷新、受信预算、真实切域和联合端到端仍待验证。 |
+| T033、T034、T042 | b423cb1 → 41f3b47 统一主体校验。5840ad9 → 3571b0d 验证同账号新登录及 049 插槽重读。资料测试分布在 test_settings_profile.py、test_settings_profile_contract.py 和 JointSections.test.tsx。T033 的未知原文、本人错配、净化后不符、读回失败和默认投影已测。T034、T042 的未覆盖分支及真实双向编辑仍待核验。 |
+| T046、T051 | 6526b22 → 338ebed 复现并修复来源展示，addc8cb 验证换人。联合执行权限契约、分项摘要、资料入口和直接定位测试。T047 待预约。 |
+| T056、T057、T060 | 0b054d6 → b13ec6a 拒绝错误持有引用。4367e88 → 10ece17 修复资料与会话优先级不一致。854f9d3 验证写失败仍读回原默认，1b734eb 复用同一持有投影。含 046 test_persona_current.py 和 test_persona_directory.py、042 切换与新旧契约、Web 标签及反馈。T055 和真实重名联验待预约。 |
+
 ## Phase 1 · Setup
 
 - [X] T001 核对 `.specify/feature.json`、实际工作树和分支、`.specify/memory/constitution.md`、方案提交 525d5cc 及 `specs/045-personal-settings/quickstart.md` 的工具与依赖版本，在本工作树离线初始化锁定依赖。
@@ -62,7 +73,7 @@
 ### 先提交失败测试
 
 - [X] T032 [P] [US2] 在 `services/bff/tests/contract/test_settings_profile_contract.py` 覆盖 GET /bff/v1/settings/profile（getSettingsProfile）及 PATCH /bff/v1/settings/profile/bio（updateSettingsBio），必填 originalDescription 可为 null 或字符串，description 仅字符串，额外键、目标和补丁拒绝。断言 200、202、401、403、409、422、502、503。核对 personalDefault 必填，ready 加 persona 引用或 null，其他状态只含 status。
-- [ ] T033 [P] [US2] 在 `services/bff/tests/unit/test_settings_profile.py` 覆盖身份错配、验证状态不明、已验证技术邮箱、未知简介、字段白名单、清空、过期基线、净化和读回失败，确保不泄露邮箱、不误报成功。补 H、D、S 不完整与系统回退、持有失效、重名和写失败后仍为原默认的投影。
+- [X] T033 [P] [US2] 在 `services/bff/tests/unit/test_settings_profile.py` 覆盖身份错配、验证状态不明、已验证技术邮箱、未知简介、字段白名单、清空、过期基线、净化和读回失败，确保不泄露邮箱、不误报成功。补 H、D、S 不完整与系统回退、持有失效、重名和写失败后仍为原默认的投影。
 - [ ] T034 [P] [US2] 在 `apps/web/src/shell/settings/ProfileSection.test.tsx` 验证只读头、所属团队和领域、Persona、权限入口、插槽独立失败、纯文本多行、未改禁保存、四种取消、失败留稿与冲突重读。核对默认失败不显示未设置、持有失败不显示零项。
 - [ ] T035 [P] [US2] 在 `services/bff/tests/integration/test_settings_bio.py` 写真实本人委托的新增、修改、清空、同版本双写、旧稿覆盖、旧稿清空、扩展并发和失败回滚断言。校验无关字段和他人不变，实跑待预约。
 - [ ] T036 [P] [US2] 在 `tests/e2e/settings-profile.spec.ts` 写双窗口和重登验证，冲突时保留输入、禁止直接覆盖，主动重读须提示放弃草稿。检查 049 扩展与简介分别保存和撤权清理，实跑待预约。
@@ -85,7 +96,7 @@
 
 - [X] T044 [P] [US3] 在 `services/bff/tests/contract/test_settings_permissions_contract.py` 验证 GET /bff/v1/settings/permissions（getSettingsPermissions）仅本人，membership、digest 都必填。“ready 的空数组为已知空，非 ready 仅 status”，后者仅 denied、failed、unconfigured，拒绝混入旧统计。逐路径断言 PolicySummary 必填 allowedOperations、deniedOperations，数组内唯一，允许为空和跨集合重叠。
 - [X] T045 [P] [US3] 在 `services/bff/tests/unit/test_settings_permissions.py` 验证角色、策略、团队按 OM 摘要计数，规则沿来源累计，允许与拒绝重叠，团队直接策略角色可空。摘要缺字段时整块失效，不以零填充。直接允许、团队拒绝同一操作须能区分来源。
-- [ ] T046 [P] [US3] 在 `apps/web/src/shell/settings/PermissionsSection.test.tsx` 覆盖两块独立加载、空数据、部分与完整失败、待配置、仅摘要撤权、外层失权、换人、重试及迟到回填。分别断言允许和拒绝路径，移除来源后无残留。
+- [X] T046 [P] [US3] 在 `apps/web/src/shell/settings/PermissionsSection.test.tsx` 覆盖两块独立加载、空数据、部分与完整失败、待配置、仅摘要撤权、外层失权、换人、重试及迟到回填。分别断言允许和拒绝路径，移除来源后无残留。
 - [ ] T047 [P] [US3] 在 `tests/e2e/settings-permissions.spec.ts` 写真实直接与继承来源、撤权、恢复和浏览返回测试，断言旧统计与受限关系残留为零，实跑待预约。
 
 ### 实现与复验
@@ -93,7 +104,7 @@
 - [X] T048 [US3] 在 `services/bff/src/contexture_bff/adapters/om_settings.py` 分别读取本人 teams、roles、inheritedRoles 和 /v1/permissions/debug/me。保留 source、teamPath 子到父、role、policies 和 ruleCount。各计数为非负整数，禁止反推资产权限、透传条件或拼装遗漏计数。按每条授予路径内的策略规则 effect 分类生成两组操作，保留实际空集合，缺规则或无法追溯时摘要失效。
 - [X] T049 [US3] 在 `services/bff/src/contexture_bff/api/settings.py` 返回独立 Membership 与 PermissionDigest 结果，资格失败清全部，摘要拒绝区分临时失败，保留独立可读关系。禁用跨主体缓存并审计读取。
 - [X] T050 [US3] 在 `apps/web/src/shell/settings/PermissionsSection.tsx` 注册只读权限页，分路径展示直接、继承、策略、规则和两组操作，明确实际目标另核。刷新立即清旧摘要，部分失败只显示独立可用块，外层撤权清内容及历史。关联显示每个操作的允许与拒绝来源。
-- [ ] T051 [US3] 运行 `apps/web/src/shell/settings/PermissionsSection.test.tsx` 及 T044–T045，转绿后重构来源展示，复验资料入口和直接定位等价，T047 待预约。
+- [X] T051 [US3] 运行 `apps/web/src/shell/settings/PermissionsSection.test.tsx` 及 T044–T045，转绿后重构来源展示，复验资料入口和直接定位等价，T047 待预约。
 
 ## Phase 6 · US4 区分当前 Persona 与本人默认（P1）
 
@@ -108,11 +119,11 @@
 
 ### 实现与复验
 
-- [ ] T056 [US4] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 按 042 FR-031、FR-033、FR-036 复核持有、本人详情默认及最新系统值，初始化与切换失败不提交。默认等于系统或已失效均无有效本人默认，自动采用不写。与 046 串行合入其游标和判重结果，不另写分页。仅 045 修改该文件，接入 046 导出的游标和判重逻辑及其专项测试。
-- [ ] T057 [US4] 在 `services/bff/src/contexture_bff/api/shell.py` 保留有效会话选择和稍后规则，选择前再核权，仅读回目标仍持有且不同于已核实系统值才报保存。输出可选固定名与消歧标记，无完整授权集合不猜测。缺失集合不得归为空持有。
+- [X] T056 [US4] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 按 042 FR-031、FR-033、FR-036 复核持有、本人详情默认及最新系统值，初始化与切换失败不提交。默认等于系统或已失效均无有效本人默认，自动采用不写。与 046 串行合入其游标和判重结果，不另写分页。仅 045 修改该文件，接入 046 导出的游标和判重逻辑及其专项测试。
+- [X] T057 [US4] 在 `services/bff/src/contexture_bff/api/shell.py` 保留有效会话选择和稍后规则，选择前再核权，仅读回目标仍持有且不同于已核实系统值才报保存。输出可选固定名与消歧标记，无完整授权集合不猜测。缺失集合不得归为空持有。
 - [ ] T058 [US4] 在 `apps/web/src/shell/ShellSessionProvider.tsx`、`apps/web/src/shell/PersonaPicker.tsx` 实现首次未选禁确认、稍后限本会话、切换不跳页不改权、导航等待和“已切换并保存为默认 Persona”“已切换”“已切换，默认 Persona 保存失败”三种反馈。选择结果落地、重登和已知系统值变化时失效重取 profile 的 personalDefault。
 - [X] T059 [US4] 在 `apps/web/src/shell/settings/PersonaLabel.tsx`、`apps/web/src/shell/UserMenu.tsx`、`apps/web/src/shell/settings/ProfileSection.tsx` 与 `apps/web/src/shell/PersonaNavEditor.tsx` 消费 046 重名规则。重复显示名并列固定名，相同只列一次，唯一时简洁，按 UUID 选取。仅织境管理员不借用管理目录。
-- [ ] T060 [US4] 运行 `apps/web/src/shell/settings/persona.test.tsx` 及 T052–T053，转绿后重构选择逻辑，复验已设 A 改选系统 B 仅“已切换”，重登重算。系统改 A 后仅仍持有且读回 B 才默认 B。T055 与 046/047 重名联验待预约。
+- [X] T060 [US4] 运行 `apps/web/src/shell/settings/persona.test.tsx` 及 T052–T053，转绿后重构选择逻辑，复验已设 A 改选系统 B 仅“已切换”，重登重算。系统改 A 后仅仍持有且读回 B 才默认 B。T055 与 046/047 重名联验待预约。
 
 ## Phase 7 · US5 设置紧凑侧栏（P1）
 

@@ -1,6 +1,6 @@
 # 045 验证指南
 
-本轮只允许第一节。后续命令与场景供获准实施后执行，未提供环境通过结论。
+本轮已授权本地开发与离线检查。真实依赖、浏览器联验、部署及写入验证仍待单独预约。
 
 ## 离线评审
 
@@ -29,6 +29,26 @@ PY
 ```
 
 预期为 045-personal-settings 及同名指针，两次 diff 无输出，断言通过。按[分区协议](contracts/integration.md)与[模型](data-model.md)检查强制会话、八个可见性键和写入失败分支。无需开启本地服务。
+
+## B1-R2-045 离线回归
+
+在本工作树使用已准备的锁定依赖和本树源码。与其他分支共用的重型检查锁只负责本机调度。以下均为定向单元与契约检查，不启动服务。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests:$PWD"
+flock /tmp/onto-phase2-b1-heavy.lock python -m pytest -q \
+  services/bff/tests/unit/test_settings*.py services/bff/tests/contract/test_settings*.py \
+  services/bff/tests/unit/test_shell_*.py services/bff/tests/contract/test_shell_contract.py \
+  services/bff/tests/unit/test_persona_current.py services/bff/tests/unit/test_persona_directory.py
+flock /tmp/onto-phase2-b1-heavy.lock pnpm --filter @contexture/web test \
+  src/shell/settings src/__tests__/shell-persona src/__tests__/shell-nav-editor \
+  src/__tests__/shell-usermenu --maxWorkers=1 --no-fsModuleCache --testTimeout=15000
+```
+
+- 047 生产装配使用 `timeout=None`，受信入口未传聚合截止点时返回 503。仅测试客户端在 ASGI state 注入夹具截止点。不得用浏览器请求头或 OM 单次请求超时代替。混合检索未核准。
+- 048 本人范围来自公共门禁，已验证类型集合为空，完整关注关系未确认。未知统计必须为 null。047 与 048 不凭登录实例、会话标识或令牌签发范围证明。
+- 049 保留按请求绑定的本人和管理授权、审计目标。生产不预建跨请求的自定义属性实例。个人简介与个人值尚无 V7 写入证据。
+- 预约后的 `tests/e2e/settings-integration.spec.ts` 使用现有 045 专用 ADMIN、MEMBER 夹具。前者是双管理员，后者无 Persona 管理权且是固定名 t045-a 的直接成员。要求 047 具备受信聚合时限，049 可读本人值。此脚本未经真实运行。
 
 ## 实施后的前置与自动化
 
