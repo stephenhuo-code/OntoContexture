@@ -74,14 +74,28 @@ class Directory:
 
     async def scan(self, path: str, **params: Any) -> AsyncIterator[Row]:
         seen: set[str] = set()
+        identities: set[str] = set()
+        total: int | None = None
         while True:
             body = await self.get(self.ctx, path, {"limit": 100, **params})
             if not isinstance(body, dict) or not isinstance(body.get("paging"), dict):
                 raise invalid()
-            for item in rows(body.get("data")):
+            paging = body["paging"]
+            if "total" in paging:
+                reported = paging["total"]
+                if type(reported) is not int or reported < 0 or total not in (None, reported):
+                    raise invalid()
+                total = reported
+            batch = rows(body.get("data"))
+            identities.update(entity_id(item) for item in batch)
+            after = paging.get("after")
+            if total is not None and (
+                len(identities) > total or (after is None and len(identities) != total)
+            ):
+                raise invalid()
+            for item in batch:
                 if not item.get("deleted"):
                     yield item
-            after = body["paging"].get("after")
             if after is None:
                 return
             if not isinstance(after, str) or not after or after in seen:
