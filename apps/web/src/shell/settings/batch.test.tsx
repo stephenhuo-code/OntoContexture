@@ -28,6 +28,28 @@ const access = {
   memberTeams: "denied",
   assets: "visible",
 };
+it("App 实际组合只注册八个分区和一个个人值插槽，卸载时全部撤回", async () => {
+  const keys = [
+    "profile",
+    "permissions",
+    "preferences",
+    "navigation",
+    "members",
+    "personas",
+    "assets",
+    "properties",
+  ] as const;
+  const start = settingsRegistry.getSnapshot();
+  stubShellApi({ loginInstance });
+  const shell = await openShell();
+  for (const key of keys) expect(settingsRegistry.section(key)).toBeDefined();
+  expect(settingsRegistry.extension()).toBeDefined();
+  expect(settingsRegistry.getSnapshot() - start).toBe(9);
+  shell.unmount();
+  for (const key of keys) expect(settingsRegistry.section(key)).toBeUndefined();
+  expect(settingsRegistry.extension()).toBeUndefined();
+  expect(settingsRegistry.getSnapshot() - start).toBe(18);
+});
 it("未授权不加载，撤回不留入口，有权成员传分项资格、领域与本人会话信号", async () => {
   let previous: AbortSignal | undefined;
   const members = vi.fn(async () => ({
