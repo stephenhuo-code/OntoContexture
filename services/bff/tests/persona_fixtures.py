@@ -13,6 +13,7 @@ class PersonaOM(FakeOM):
     def __init__(self, count: int = 0, *, admin: bool = True) -> None:
         super().__init__()
         self.admin = admin
+        self.view_all: bool | None = None
         self.failure = ""
         for i in range(count):
             row = self.add_persona(f"P{i:03}", display="同名" if i in (0, count - 1) else f"组{i}")
@@ -24,6 +25,17 @@ class PersonaOM(FakeOM):
     def _shell(
         self, req: httpx.Request, path: str, q: dict[str, str], body: Any
     ) -> httpx.Response | None:
+        if req.method == "GET" and path == f"/permissions/user/{self.me['id']}":
+            if self.view_all is None:
+                return httpx.Response(503)
+            return self._ok(
+                {
+                    "resource": "user",
+                    "permissions": [
+                        {"operation": "ViewAll", "access": "allow" if self.view_all else "deny"}
+                    ],
+                }
+            )
         if path != "/personas" or req.method != "GET":
             return super()._shell(req, path, q, body)
         start = int(q.get("after", "token+0=").split("+")[1][:-1])
