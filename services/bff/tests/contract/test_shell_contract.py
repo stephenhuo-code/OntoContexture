@@ -298,3 +298,12 @@ def test_persona_ref_legacy_and_disambiguated() -> None:
     check({**legacy, "fixedName": "QE", "disambiguate": True}, "PersonaRef")
     with pytest.raises(jsonschema.ValidationError):
         check({**legacy, "disambiguate": "yes"}, "PersonaRef")
+
+
+def test_navigation_success_must_verify_document() -> None:
+    om, qe, _ = two_personas()
+    client, _ = make_shell(om, roles=("admin",))
+    resp = client.put(f"/bff/v1/shell/navigation/{qe['id']}", json={"items": nav()})
+    assert resp.status_code == 200
+    operations = [req.method for req in om.requests if "/docStore" in req.url.path]
+    assert operations == ["GET", "POST", "GET"]
