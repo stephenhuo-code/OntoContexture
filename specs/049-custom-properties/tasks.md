@@ -72,7 +72,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 ### 实现与验证
 
-- [ ] T039 [US2] 在 services/bff/src/contexture_bff/app/custom_properties.py 实现 revision、非空 name、value 必传。「本人值输入仅用字符串或 null。空串、纯空白或显式 null 清空单项。文本两端按 OM 的 trim 语义移除空白，内部连续空格保留，界面保持其可见。」「整数按相同首尾处理后先验证 ^-?[0-9]+$，再比较绝对值数字长度与 9007199254740991，精确转为十进制整数，允许负号、前导零，−0 读回 0。严拒小数、指数、加号和近似值。禁止把失败输入转换为空值。」去前导零后比较，拒绝非 ASCII 数字，不舍入。
+- [X] T039 [US2] 在 services/bff/src/contexture_bff/app/custom_properties.py 实现 revision、非空 name、value 必传。「本人值输入仅用字符串或 null。空串、纯空白或显式 null 清空单项。文本两端按 OM 的 trim 语义移除空白，内部连续空格保留，界面保持其可见。」「整数按相同首尾处理后先验证 ^-?[0-9]+$，再比较绝对值数字长度与 9007199254740991，精确转为十进制整数，允许负号、前导零，−0 读回 0。严拒小数、指数、加号和近似值。禁止把失败输入转换为空值。」去前导零后比较，拒绝非 ASCII 数字，不舍入。
 - [ ] T040 [US2] 在 services/bff/src/contexture_bff/adapters/om_custom_properties.py 只取 045 会话核实的本人 UUID，读 /permissions/user/{id}、user 类型定义与 /users/{id}?fields=extension，保证 JSON 整数无损。拒绝任意用户参数，不将缺投影当空。
 - [ ] T041 [US2] 在 services/bff/src/contexture_bff/app/custom_properties.py 先 require_personal，再分别判 ViewCustomFields、EditCustomFields，仅完整结果缺对应项时回退 ViewAll、EditAll，拒绝或未决不回退。返回 items，每行必含 definition、state、editable。「absent 表示确认未填，present 表示有准确的可见值，unrepresentable 表示无法准确展示。授权失败不返回行。」「所有 displayValue 均为字符串。」仅 present 带非空 displayValue。「未填行无 displayValue，0 和文本“0”均属于 present。」历史其他类型与超限准确原文只读，复杂或遮罩值不可准确展示，未读全、已删除或授权不明禁写。
 - [ ] T042 [US2] 待预约，在 services/bff/tests/integration/test_custom_properties_values.py 中仅经 045 受审计的条件写适配运行 upstream_gate，不调用 049 写路由，先验证 G1/G3/G4。单独证明 User.extension 版本推进、条件原子入库、事务回滚、跨副本、审批、精度、遮罩、清空及邻项完整性，含同会话与普通非条件写者，保留脱敏测试证据，不能沿用简介验证结论。
@@ -95,9 +95,9 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 ### 实现与验证
 
-- [ ] T050 [US3] 在 services/bff/src/contexture_bff/app/custom_properties.py 定义创建投影。「仅返回类别与定义数组。无管理动作、版本标记或表单必填标记。」必传 target 与 items，target 仅 glossary、glossaryTerm，复用 T012 原类型、完整键、显示信息和 supported。
-- [ ] T051 [US3] 在 services/bff/src/contexture_bff/adapters/om_custom_properties.py 限定 GET /metadata/types/name/{target}/customProperties，只有合法 200 数组可判空，403 拒绝，404 依赖异常，畸形报 502，读取不可用报 503。
-- [ ] T052 [US3] 在 services/bff/src/contexture_bff/app/custom_properties.py 仅由受信 WebContext 与 session_row 确定身份，目标只取枚举，由 OM 定义接口按本人委托核 Type.ViewBasic，拒绝及未知均不返回定义，不接受自报资格，不依赖 personal、033 页面、创建写权、定义写权或表单。在 services/bff/src/contexture_bff/api/custom_properties.py 暴露 GET /creation/{target}，复测 services/bff/tests/contract/test_custom_properties_creation.py，无创建抽屉。
+- [X] T050 [US3] 在 services/bff/src/contexture_bff/app/custom_properties.py 定义创建投影。「仅返回类别与定义数组。无管理动作、版本标记或表单必填标记。」必传 target 与 items，target 仅 glossary、glossaryTerm，复用 T012 原类型、完整键、显示信息和 supported。
+- [X] T051 [US3] 在 services/bff/src/contexture_bff/adapters/om_custom_properties.py 限定 GET /metadata/types/name/{target}/customProperties，只有合法 200 数组可判空，403 拒绝，404 依赖异常，畸形报 502，读取不可用报 503。
+- [X] T052 [US3] 在 services/bff/src/contexture_bff/app/custom_properties.py 仅由受信 WebContext 与 session_row 确定身份，目标只取枚举，由 OM 定义接口按本人委托核 Type.ViewBasic，拒绝及未知均不返回定义，不接受自报资格，不依赖 personal、033 页面、创建写权、定义写权或表单。在 services/bff/src/contexture_bff/api/custom_properties.py 暴露 GET /creation/{target}，复测 services/bff/tests/contract/test_custom_properties_creation.py，无创建抽屉。
 - [ ] T053 [US3] 待预约，单独运行 services/bff/tests/integration/test_custom_properties_creation.py，SC-005 八组可辨且跨类误配为零，提交通过的实现，再重构 services/bff/src/contexture_bff/app/custom_properties.py 定义投影复用并回归本故事，跨故事回归由 T054 执行。
 
 **检查点** 049 独立读路径可单验。033 联合结果另记，050 配置管理暂缓。

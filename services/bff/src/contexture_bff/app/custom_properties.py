@@ -1,0 +1,262 @@
+"""自定义属性的请求校验、按身份读取及只读投影。"""
+
+import re
+from typing import Annotated, Any, Literal, NoReturn, Protocol
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic.alias_generators import to_camel
+
+from contexture_bff.adapters.om_client import MASK, OmClient
+from contexture_bff.adapters.om_custom_properties import PropertyReader
+from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError
+
+Category = Literal["user", "table", "glossaryTerm"]
+Target = Literal["glossary", "glossaryTerm"]
+Kind = Literal["string", "integer"]
+Text = Annotated[str, Field(min_length=1)]
+# JavaScript String.trim 使用的 WhiteSpace 与 LineTerminator，不含 U+0085。
+SPACE = "\t\n\v\f\r \xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff" + "".join(
+    map(chr, range(0x2000, 0x200B))
+)
+LIMIT = "9007199254740991"
+
+
+def parse_value(raw: str | None, kind: Kind) -> int | str | None:
+    value = (raw or "").strip(SPACE)
+    if not value:
+        return None
+    if kind == "string":
+        return value
+    digits = value.removeprefix("-").lstrip("0") or "0"
+    if not re.fullmatch(r"-?[0-9]+", value) or (len(digits), digits) > (len(LIMIT), LIMIT):
+        raise ContextureError(
+            "properties.invalid_input", f"请输入 -{LIMIT} 至 {LIMIT} 的十进制整数", status_code=422
+        )
+    return -int(digits) if value.startswith("-") else int(digits)
+
+
+class Draft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, alias_generator=to_camel)
+    revision: Text
+    name: Text
+
+
+class DefinitionDraft(Draft):
+    display_name: str | None = None
+
+    @field_validator("description", mode="before", check_fields=False)
+    @classmethod
+    def required_description(cls, v: object) -> str:
+        if not isinstance(v, str) or not v.strip(SPACE):
+            raise ValueError("请填写描述")
+        return v.strip(SPACE)
+
+    @field_validator("display_name")
+    @classmethod
+    def display(cls, v: str | None) -> str | None:
+        return v.strip(SPACE) or None if v is not None else None
+
+
+class PropertyEdit(DefinitionDraft):
+    description: Text | None = None
+
+    @model_validator(mode="after")
+    def changed(self) -> "PropertyEdit":
+        if not self.model_fields_set.intersection({"display_name", "description"}):
+            raise ValueError("请填写显示名或描述")
+        return self
+
+
+class PropertyCreate(DefinitionDraft):
+    field_type: Kind
+    description: Text
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def no_null(cls, v: object) -> object:
+        if v is None:
+            raise ValueError("显示名须为文本")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, v: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.,;%#@!'(){}\[\]|=+?`-]{0,255}", v):
+            raise ValueError("属性名格式不正确")
+        return v.rstrip(" ")
+
+
+class MyPropertyEdit(Draft):
+    value: str | None
+
+
+def malformed() -> NoReturn:
+    raise ContextureError(
+        "properties.invalid_response", "属性数据不完整，无法准确展示", status_code=502
+    )
+
+
+def forbidden() -> NoReturn:
+    raise ContextureError("auth.om_forbidden", "无权访问该属性", status_code=403)
+
+
+def blocked() -> NoReturn:
+    raise ContextureError(
+        "om.conditional_write_unavailable", "尚未确认安全写入能力", status_code=503
+    )
+
+
+def definitions(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        malformed()
+    result: list[dict[str, Any]] = []
+    keys: set[str] = set()
+    for prop in raw:
+        if not isinstance(prop, dict):
+            malformed()
+        name = prop.get("name")
+        ref = prop.get("propertyType")
+        if not isinstance(name, str) or not name or name in keys or not isinstance(ref, dict):
+            malformed()
+        kind = ref.get("name")
+        if not isinstance(kind, str) or not kind or ref.get("type") != "type" or ref.get("deleted"):
+            malformed()
+        keys.add(name)
+        row: dict[str, Any] = {
+            "name": name,
+            "fieldType": kind,
+            "supported": kind in ("string", "integer"),
+        }
+        for field in ("displayName", "description"):
+            value = prop.get(field)
+            if value is not None:
+                if not isinstance(value, str):
+                    malformed()
+                row[field] = value
+        result.append(row)
+    return result
+
+
+def entity_id(raw: Any) -> UUID:
+    if not isinstance(raw, dict) or raw.get("deleted") or not isinstance(raw.get("id"), str):
+        malformed()
+    try:
+        return UUID(raw["id"])
+    except ValueError:
+        malformed()
+
+
+def grants(raw: Any, resource: str) -> dict[str, bool]:
+    if (
+        not isinstance(raw, dict)
+        or raw.get("resource") != resource
+        or not isinstance(raw.get("permissions"), list)
+    ):
+        malformed()
+    result: dict[str, bool] = {}
+    for permission in raw["permissions"]:
+        if not isinstance(permission, dict):
+            malformed()
+        op = permission.get("operation")
+        access = permission.get("access")
+        if (
+            not isinstance(op, str)
+            or not op
+            or op in result
+            or access not in ("allow", "deny", "notAllow", "conditionalAllow", "conditionalDeny")
+        ):
+            malformed()
+        result[op] = access == "allow"
+    return result
+
+
+def value_row(prop: dict[str, Any], extension: dict[str, Any]) -> dict[str, Any]:
+    name = prop["name"]
+    value = extension.get(name)
+    row: dict[str, Any] = {"definition": prop, "editable": False, "state": "unrepresentable"}
+    if value is None or value == "":
+        row["state"] = "absent"
+    elif name != "password" and value != MASK:
+        if isinstance(value, str) or type(value) is int:
+            row.update(state="present", displayValue=str(value))
+        elif isinstance(value, bool) and not prop["supported"]:
+            row.update(state="present", displayValue=str(value).lower())
+    return row
+
+
+class PersonalAccess(Protocol):
+    """045 适配边界。核验本人和可选的管理入口，返回受信的 OM 用户 UUID。"""
+
+    async def __call__(self, ctx: RequestContext, *, management: bool) -> str: ...
+
+
+class CustomProperties:
+    def __init__(self, om: OmClient, access: PersonalAccess) -> None:
+        self.om = om
+        self.access = access
+
+    async def creation(self, ctx: RequestContext, target: Target) -> dict[str, Any]:
+        raw = await PropertyReader(self.om, ctx).creation(target)
+        return {"target": target, "items": definitions(raw)}
+
+    async def catalog(
+        self,
+        ctx: RequestContext,
+        category: Category,
+        draft: PropertyEdit | PropertyCreate | None = None,
+    ) -> dict[str, Any]:
+        await self.access(ctx, management=True)
+        reader = PropertyReader(self.om, ctx)
+        raw = await reader.definitions(category)
+        uid = entity_id(raw)
+        if raw.get("name") != category:
+            malformed()
+        items = definitions(raw.get("customProperties"))
+        permissions = grants(await reader.permissions("type", uid), "type")
+        if draft is not None:
+            create = isinstance(draft, PropertyCreate)
+            if not permissions.get("Create" if create else "EditAll"):
+                forbidden()
+            if create and any(x["name"].rstrip(" ").lower() == draft.name.lower() for x in items):
+                raise ContextureError("properties.name_conflict", "属性名已存在", status_code=409)
+            blocked()
+        return {
+            "category": category,
+            "typeRef": {"id": str(uid), "type": "type"},
+            "items": items,
+            "canCreate": False,
+            "canEdit": False,
+            "createTypes": [],
+            "unavailable": ["createProtection", "editProtection"],
+        }
+
+    async def values(
+        self, ctx: RequestContext, draft: MyPropertyEdit | None = None
+    ) -> dict[str, Any]:
+        uid = entity_id({"id": await self.access(ctx, management=False)})
+        reader = PropertyReader(self.om, ctx)
+        perms = grants(await reader.permissions("user", uid), "user")
+        if not perms.get("ViewCustomFields", perms.get("ViewAll", False)):
+            forbidden()
+        if draft and not perms.get("EditCustomFields", perms.get("EditAll", False)):
+            forbidden()
+        raw = await reader.definitions("user")
+        entity_id(raw)
+        if raw.get("name") != "user":
+            malformed()
+        items = definitions(raw.get("customProperties"))
+        user = await reader.user(uid)
+        if entity_id(user) != uid or not isinstance(user.get("extension"), dict):
+            malformed()
+        rows = [value_row(item, user["extension"]) for item in items]
+        if draft:
+            prop = next((item for item in items if item["name"] == draft.name), None)
+            if not prop:
+                raise ContextureError("upstream.not_found", "属性已不存在", status_code=404)
+            if not prop["supported"]:
+                forbidden()
+            parse_value(draft.value, prop["fieldType"])
+            blocked()
+        return {"items": rows, "unavailable": "editProtection"}

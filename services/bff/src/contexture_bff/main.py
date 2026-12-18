@@ -20,7 +20,18 @@ from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
-from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
+from contexture_bff.api import (
+    assets,
+    auth,
+    catalog,
+    custom_properties,
+    deps,
+    me,
+    objects,
+    shell,
+    sources,
+)
+from contexture_bff.app.custom_properties import CustomProperties
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, TokenVerifier
 from contexture_core.config import load_settings
@@ -47,6 +58,8 @@ class Services:
     asset_reader: AssetReader | None = None
     # 042：AI 视图外壳（会话初始化、Persona 与领域、侧栏定制、待办数）
     shell: ShellService | None = None
+    # 049 仅在 045 公共审计与权限接入后配置。
+    custom_properties: CustomProperties | None = None
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -160,6 +173,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(catalog.router)
     app.include_router(assets.router)
     app.include_router(shell.router)
+    app.include_router(custom_properties.router)
     return app
 
 
