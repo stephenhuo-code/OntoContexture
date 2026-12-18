@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import replace
 from typing import cast
 
@@ -6,6 +7,7 @@ from fastapi import FastAPI
 from my_data_samples import BASE, client
 
 from contexture_bff.api.deps import current_context
+from contexture_core.auth import RequestContext
 
 
 def test_cookie_role_and_authority_are_independent() -> None:
@@ -18,13 +20,17 @@ def test_cookie_role_and_authority_are_independent() -> None:
         assert r.json()["code"] == "mydata.unconfigured"
 
 
+def _identity(value: RequestContext) -> Callable[[], RequestContext]:
+    return lambda: value
+
+
 def test_mismatched_scope_and_cross_origin() -> None:
     for ctx in (
         replace(user_context(), tenant_id="other"),
         replace(user_context(), user_id="other"),
     ):
         c = client()
-        cast(FastAPI, c.app).dependency_overrides[current_context] = lambda ctx=ctx: ctx
+        cast(FastAPI, c.app).dependency_overrides[current_context] = _identity(ctx)
         assert c.get(BASE + "/stats").status_code == 403
     assert (
         client()

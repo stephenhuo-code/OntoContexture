@@ -5,9 +5,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Request
 
-from contexture_bff.api.deps import session_row, settings
+from contexture_bff.api.deps import services, session_row, settings
 from contexture_bff.api.sources import WebContext
-from contexture_bff.app.my_data import Search, Selection, unconfigured
+from contexture_bff.app.my_data import MyData, Search, Selection, unconfigured
 from contexture_core.errors import ContextureError, InvalidToken
 
 
@@ -36,27 +36,40 @@ async def require_session(request: Request, ctx: WebContext) -> None:
         raise ContextureError("mydata.invalid", "不支持的请求参数", status_code=422)
 
 
+async def authorized(request: Request, ctx: WebContext) -> MyData:
+    access = services(request).my_data
+    if access is None:
+        raise unconfigured()
+    scope = await access.authorize(ctx)
+    row = await session_row(request)
+    if row is None or scope.domain != row[1].domain_fqn:
+        raise unconfigured()
+    return MyData(access, ctx, scope)
+
+
 router = APIRouter(prefix="/bff/v1/my-data", dependencies=[Depends(require_session)])
 
 
 @router.post("/search", operation_id="searchMyData")
-async def search(body: Search) -> dict[str, Any]:
-    raise unconfigured()
+async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, Any]:
+    return await (await authorized(request, ctx)).search(body)
 
 
 @router.get("/stats", operation_id="getMyDataStats")
-async def stats() -> dict[str, Any]:
-    raise unconfigured()
+async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
+    return await (await authorized(request, ctx)).stats()
 
 
 @router.post("/summary", operation_id="getMyDataSummary")
-async def summary(body: Selection) -> dict[str, Any]:
-    raise unconfigured()
+async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[str, Any]:
+    return await (await authorized(request, ctx)).summary(body)
 
 
 @router.get("/tables/{tableId}/follow", operation_id="getMyDataFollow")
-async def follow_state(table_id: Annotated[UUID, Path(alias="tableId")]) -> dict[str, Any]:
-    raise unconfigured()
+async def follow_state(
+    request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
+) -> dict[str, Any]:
+    return await (await authorized(request, ctx)).relation(str(table_id))
 
 
 @router.put("/tables/{tableId}/follow", operation_id="followMyDataTable")

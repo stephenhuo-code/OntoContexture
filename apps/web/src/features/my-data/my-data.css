@@ -1,0 +1,131 @@
+.md-panel {
+  color: var(--ctx-ink);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.md-panel header,
+.md-panel nav,
+.md-panel .md-tools,
+.md-panel [role="tablist"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.md-panel h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+.md-panel h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 20px 0 12px;
+}
+.md-panel button {
+  cursor: pointer;
+}
+.md-panel button:disabled {
+  cursor: default;
+}
+.md-panel [role="tablist"] {
+  border-bottom: 1px solid var(--ctx-border);
+}
+.md-panel [role="tab"] {
+  padding: 8px 4px;
+  border-bottom: 2px solid transparent;
+}
+.md-panel [aria-selected="true"] {
+  color: var(--ctx-primary);
+  border-bottom-color: currentColor;
+}
+.md-panel input,
+.md-panel select,
+.md-counts > div,
+.md-split > div,
+.md-asset {
+  background: var(--ctx-surface);
+  border: 1px solid var(--ctx-border);
+  border-radius: var(--ctx-radius);
+  padding: 10px 14px;
+  min-width: 0;
+}
+.md-panel input {
+  flex: 1 1 180px;
+}
+.md-counts,
+.md-split {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.md-counts > div {
+  color: var(--ctx-muted);
+  font-size: 13px;
+}
+.md-counts strong {
+  display: block;
+  color: var(--ctx-ink);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.md-split {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.md-split > div {
+  padding: 6px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.md-split [aria-pressed] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--ctx-radius);
+}
+.md-split [aria-pressed="true"],
+.md-split [aria-pressed]:hover {
+  background: color-mix(in srgb, var(--ctx-primary) 9%, var(--ctx-surface));
+  color: var(--ctx-primary);
+}
+.md-panel small,
+.md-asset dt {
+  color: var(--ctx-muted);
+  display: block;
+}
+.md-asset {
+  padding: 18px;
+}
+.md-asset dl {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.md-asset dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.md-panel [role="alert"],
+.md-panel [role="status"] {
+  margin: 0;
+  background: var(--ctx-background);
+  padding: 10px;
+  border-radius: var(--ctx-radius);
+}
+@container (max-width:560px) {
+  .md-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-counts > div {
+    padding: 8px;
+  }
+  .md-split > div {
+    max-height: 30vh;
+  }
+}

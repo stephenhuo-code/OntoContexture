@@ -239,7 +239,7 @@ def _in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
     return False
 
 
-def _owned(src: dict[str, Any], scope: Scope) -> bool:
+def owned_by_scope(src: dict[str, Any], scope: Scope) -> bool:
     owners = src.get("owners")
     if scope.teams is None or not isinstance(owners, list):
         return False
@@ -325,7 +325,7 @@ def page_result(
     items: list[dict[str, Any]] = []
     for idx, row in enumerate(rows):
         item = _project(row, scope, kind)
-        if tab == "owned" and not _owned(row["_source"], scope):
+        if tab == "owned" and not owned_by_scope(row["_source"], scope):
             raise unavailable()
         if tab == "following" and item["follow"] != "following":
             return interrupted("syncing")
@@ -350,3 +350,92 @@ def page_result(
     if more:
         result["prefix"] = _prefix(keys)
     return result
+
+
+def verify_entity(
+    entity: dict[str, Any],
+    scope: Scope,
+    kind: str | None,
+    expected_id: str,
+    expected_fqn: str | None = None,
+) -> None:
+    if (
+        entity.get("deleted") is not False
+        or entity.get("id") != expected_id
+        or (expected_fqn is not None and entity.get("fullyQualifiedName") != expected_fqn)
+    ):
+        raise changed()
+    if not _in_domain(entity, scope, kind):
+        raise unavailable()
+
+
+def changed() -> ContextureError:
+    return ContextureError("mydata.changed", "资产已变更，请重新检索", status_code=409)
+
+
+def column_by_fqn(entity: dict[str, Any], fqn: str) -> dict[str, Any]:
+    roots = entity.get("columns")
+    if not isinstance(roots, list):
+        raise changed()
+    pending = list(roots)
+    matches: list[dict[str, Any]] = []
+    while pending:
+        entry = pending.pop()
+        if not isinstance(entry, dict):
+            raise changed()
+        if entry.get("fullyQualifiedName") == fqn:
+            matches.append(entry)
+        children = entry.get("children")
+        if isinstance(children, list):
+            pending.extend(children)
+        elif children is not None:
+            raise changed()
+    if len(matches) != 1:
+        raise changed()
+    return matches[0]
+
+
+def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
+    followers = entity.get("followers")
+    if not isinstance(followers, list) or not all(
+        isinstance(x, dict) and x.get("id") for x in followers
+    ):
+        return None
+    actual = any(x["id"] == scope.user for x in followers)
+    if scope.followed_tables is None or (entity["id"] in scope.followed_tables) != actual:
+        return None
+    return actual
+
+
+def follow_query(table_id: str) -> dict[str, Any]:
+    return {
+        "index": INDEXES["table"],
+        "q": "*",
+        "from": 0,
+        "size": 1,
+        "track_total_hits": "true",
+        "deleted": "false",
+        "query_filter": json.dumps(
+            {
+                "query": {
+                    "bool": {"filter": [{"term": {"id": table_id}}, {"term": {"deleted": False}}]}
+                }
+            }
+        ),
+    }
+
+
+def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | None:
+    if _total(body) != 1:
+        return None
+    rows = body["hits"].get("hits")
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        return None
+    src = rows[0].get("_source")
+    if not isinstance(src, dict) or src.get("entityType") != "table":
+        return None
+    verify_entity(src, scope, "table", table_id)
+    followers = src.get("followers")
+    if not isinstance(followers, list) or not all(isinstance(v, str) for v in followers):
+        return None
+    return scope.user in followers

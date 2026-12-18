@@ -21,3 +21,9 @@
 ## 读取与面板红灯
 
 基础重构 1370d91 前后同组 BFF 33 项均通过。新增 test_my_data_summary.py 得 24 通过、4 失败，授权夹具下检索、统计、列摘要及核对均仍为 503。Web scope 通过，面板套件缺 MyDataPanel 模块。24 类仅验证构造的投影，不证明实际映射可用。
+
+## 读取与面板局部绿灯
+
+红测 92cf01d 后，BFF 同组 61 passed。pytest-cov 限 api.my_data、app.my_data、adapters.om_my_data 的语句覆盖率 88.03%。Web 新增后页失败、切域失败、摘要和统计重试测试后 7 passed，Vitest 单 worker 对 my-data 目录的行覆盖率由 67.39% 提升至 92.75%。Ruff、ESLint、Prettier、Web tsc 通过。按本树源路径与项目严格选项运行 Pyright，0 错误，78 警告。局部覆盖不能代替变更行和全套门禁。
+
+048 导出 features/my-data/section.ts 的 assetsSection。待 045 包装其 scope、signal、restored、pickDomain 和 applyDomain。范围键或主体变化重挂载，无持久化用户缓存。T011 仅验证本区隔离，真实外壳恢复另按 T025–026、T058 验证。T036、T037 在内存组合下完成。BFF Services.my_data 缺省为空，未接入公共权限和审计时拒绝服务。写路由不执行 OM 变更。G1–G5 未签通过。

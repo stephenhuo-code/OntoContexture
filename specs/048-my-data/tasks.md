@@ -21,7 +21,7 @@
 - [X] T008 先按 T004 验证 T005 静态组通过，记录其行为组及 T006–T007 预期失败，先提交失败测试。在 `packages/ts-api/src/bff.d.ts` 通过 `pnpm --filter @contexture/ts-api generate` 重新生成，执行 `pnpm --filter @contexture/ts-api check`，冲突时从合并后的正式契约重生成。后续故事如契约变更须重走此顺序。
 - [ ] T009 在 `services/bff/src/contexture_bff/app/my_data.py` 定义“tenant_id、会话代次、主体、OM user UUID、0..n 个实际 team UUID、shell_scope、授权代次”，复用 WebContext、045 require_personal 和 042 本人委托，限定签名租户、有效会话、Web 角色及 OM 管理员或本人 ViewAll，拒绝不确定资格。
 - [ ] T010 在 `services/bff/src/contexture_bff/api/my_data.py` 实现统一请求准入、无正文操作校验、同源防跨站、private/no-store 及 401/403/404/409/422/502/503/504 映射。先接入 045 公共审计，逐次记录受信主体、tenant_id、调用方及 Agent 身份（适用时）、令牌来源类别、授权依据、目标 ID 或查询范围与实际字段范围、动作、结果、时间和 trace_id。拒绝和未知同样记录，未认证主体标未知，禁记凭据、查询原文和证明。
-- [ ] T011 在 `apps/web/src/features/my-data/scope.ts` 以会话、租户、主体、授权、领域和归属代次隔离查询，绑定 045 signal/epoch，退出、换人、失权时终止读取并销毁旧状态。通过 T006–T007 后提交最小实现，提取公共守卫并回归。
+- [X] T011 在 `apps/web/src/features/my-data/scope.ts` 以会话、租户、主体、授权、领域和归属代次隔离查询，绑定 045 signal/epoch，退出、换人、失权时终止读取并销毁旧状态。通过 T006–T007 后提交最小实现，提取公共守卫并回归。
 
 **检查点** T005 静态组先绿，行为组独立执行。T027 只认拥有分组，T039 加入只读摘要及双标签，T054 提交绿灯前重跑全部行为组，T056 执行全套离线验证。任何阶段不得以局部结果宣称全套通过或跳过后续组。045 提供 SettingsHost、准入及恢复约定，公共 OmClient 扩展仅由 045 统筹。T005 分组随各故事转绿，全部通过前不可合并。
 
@@ -72,8 +72,8 @@
 - [ ] T033 [US2] 在 `services/bff/src/contexture_bff/api/my_data.py` 约束资产“entityType、id、fqn、name、可选 displayName”，name、id、fqn 非空，列为“tableColumn、完整列 FQN 作 id、父 table UUID”，非列仅用 OM UUID 且禁止 parentTableId。摘要含“一项资产、0..n 个领域、0..n 个可见 owner、可选 description”。
 - [ ] T034 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 R7 区分 24 类检索、归属和关注证据。实现 following 的本人直接 UUID 过滤，按每次完整重读的 F 过滤表，非表按本人 followers，禁止使用会话待核列表替代，排除列与无依据类型，不要求拥有。区分 unsupported、unavailable 与真实空集，沿用同一窗口和域规则。
 - [ ] T035 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 复用 006 按名摘要，校验类型、UUID、全名与父表完整路径。只投影可见字段，多 owner 按 type+id 保留，缺权限标 unavailable，不返回原始 HTML、联系方式或 followers。
-- [ ] T036 [US2] 在 `services/bff/src/contexture_bff/app/my_data.py` 重新核对 search 范围和选中引用，阻止旧页、越域与任意引用绕过。于 `services/bff/src/contexture_bff/api/my_data.py` 接通 getMyDataSummary，未核实写资格保持只读。 对照 priorPrefix 重新核验目标仍在该页。
-- [ ] T037 [US2] 在 `apps/web/src/features/my-data/AssetBrowser.tsx` 实现两标签、搜索资产、单类型、清除、页重置及全范围重新检索。切标签清条件和选择，超长清旧结果，纯 tag 提示统计口径，关注隐藏三卡。区分暂无记录、无匹配和能力不足。
+- [X] T036 [US2] 在 `services/bff/src/contexture_bff/app/my_data.py` 重新核对 search 范围和选中引用，阻止旧页、越域与任意引用绕过。于 `services/bff/src/contexture_bff/api/my_data.py` 接通 getMyDataSummary，未核实写资格保持只读。 对照 priorPrefix 重新核验目标仍在该页。
+- [X] T037 [US2] 在 `apps/web/src/features/my-data/AssetBrowser.tsx` 实现两标签、搜索资产、单类型、清除、页重置及全范围重新检索。切标签清条件和选择，超长清旧结果，纯 tag 提示统计口径，关注隐藏三卡。区分暂无记录、无匹配和能力不足。
 - [ ] T038 [US2] 在 `apps/web/src/features/my-data/AssetSummary.tsx` 展示名称、显示名、类型、领域、团队、个人负责人和描述，缺描述显示“暂无描述”。保留有效选择或选首项，空时清摘要，失败独立重试。通过 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入列表与摘要，切域恢复两标签条件并丢弃过期响应。
 - [ ] T039 [US2] 对照 `specs/048-my-data/prototype/index.html` 的筛选、列摘要、只读及局部失败，复跑 T005 owned/summary、T012、T028–T030，提交绿灯。在 `apps/web/src/features/my-data/AssetBrowser.tsx` 提取统一重置逻辑，回归并独立提交重构，在 `specs/048-my-data/test-evidence.md` 记录差异。
 
