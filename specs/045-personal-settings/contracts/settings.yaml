@@ -1,0 +1,216 @@
+openapi: 3.1.0
+info:
+  title: 个人中心与设置（待合入 BFF）
+  version: 0.1.0
+security:
+  - session: []
+paths:
+  /bff/v1/settings/access:
+    get:
+      operationId: getSettingsAccess
+      responses:
+        '200':
+          description: 仅返回本人获准投影，模块状态独立
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsAccess' }
+        '401': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '403': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '503': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        default: { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+  /bff/v1/settings/profile:
+    get:
+      operationId: getSettingsProfile
+      responses:
+        '200':
+          description: 仅返回本人获准投影，模块状态独立
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsProfile' }
+        '401': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '403': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '503': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        default: { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+  /bff/v1/settings/permissions:
+    get:
+      operationId: getSettingsPermissions
+      responses:
+        '200':
+          description: 仅返回本人获准投影，模块状态独立
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsPermissions' }
+        '401': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '403': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '503': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        default: { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+  /bff/v1/settings/profile/bio:
+    patch:
+      operationId: updateSettingsBio
+      description: 只接收原文与新文。本人版本校验、条件写及读回要求见 integration.md。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BioEdit' }
+      responses:
+        '200':
+          description: 已完成且重读一致
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BioConfirmed' }
+        '202':
+          description: 待审批或进行中，未确认更新
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BioPending' }
+        '409': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '502': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '422': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '401': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '403': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        '503': { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+        default: { $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error' }
+components:
+  securitySchemes:
+    session: { $ref: '../../../contracts/openapi/bff.yaml#/components/securitySchemes/session' }
+  schemas:
+    Visibility:
+      type: string
+      enum: [visible, denied, unknown]
+    EntityReference: { $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/Ref' }
+    Unavailable:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [denied, failed, unconfigured] }
+    SettingsAccess:
+      type: object
+      additionalProperties: false
+      required: [personal, navigation, personas, members, memberUsers, memberTeams, properties, assets]
+      properties:
+        personal: { $ref: '#/components/schemas/Visibility' }
+        navigation: { $ref: '#/components/schemas/Visibility' }
+        personas: { $ref: '#/components/schemas/Visibility' }
+        members: { $ref: '#/components/schemas/Visibility' }
+        memberUsers: { $ref: '#/components/schemas/Visibility' }
+        memberTeams: { $ref: '#/components/schemas/Visibility' }
+        properties: { $ref: '#/components/schemas/Visibility' }
+        assets: { $ref: '#/components/schemas/Visibility' }
+    ProfileCoreResult:
+      oneOf:
+        - { $ref: '#/components/schemas/Unavailable' }
+        - { $ref: '#/components/schemas/ProfileCore' }
+    ProfileAffiliationsResult:
+      oneOf:
+        - { $ref: '#/components/schemas/Unavailable' }
+        - { $ref: '#/components/schemas/ProfileAffiliations' }
+    MembershipResult:
+      oneOf:
+        - { $ref: '#/components/schemas/Unavailable' }
+        - { $ref: '#/components/schemas/Membership' }
+    PermissionDigestResult:
+      oneOf:
+        - { $ref: '#/components/schemas/Unavailable' }
+        - { $ref: '#/components/schemas/PermissionDigest' }
+    SettingsProfile:
+      type: object
+      additionalProperties: false
+      required: [core, affiliations]
+      properties:
+        core: { $ref: '#/components/schemas/ProfileCoreResult' }
+        affiliations: { $ref: '#/components/schemas/ProfileAffiliationsResult' }
+    ProfileCore:
+      type: object
+      additionalProperties: false
+      required: [status, preferredName, contactEmail, description, canEditDescription]
+      properties:
+        status: { type: string, const: ready }
+        preferredName: { type: [string, 'null'] }
+        contactEmail: { type: [string, 'null'], format: email }
+        description: { type: [string, 'null'] }
+        canEditDescription: { type: boolean }
+    ProfileAffiliations:
+      type: object
+      additionalProperties: false
+      required: [status, teams, domains]
+      properties:
+        status: { type: string, const: ready }
+        teams: { type: array, items: { $ref: '#/components/schemas/EntityReference' } }
+        domains: { type: array, items: { $ref: '#/components/schemas/EntityReference' } }
+    SettingsPermissions:
+      type: object
+      additionalProperties: false
+      required: [membership, digest]
+      properties:
+        membership: { $ref: '#/components/schemas/MembershipResult' }
+        digest: { $ref: '#/components/schemas/PermissionDigestResult' }
+    Membership:
+      type: object
+      additionalProperties: false
+      required: [status, teams, directRoles, inheritedRoles]
+      properties:
+        status: { type: string, const: ready }
+        teams: { type: array, items: { $ref: '#/components/schemas/EntityReference' } }
+        directRoles: { type: array, items: { $ref: '#/components/schemas/EntityReference' } }
+        inheritedRoles: { type: array, items: { $ref: '#/components/schemas/EntityReference' } }
+    PermissionDigest:
+      type: object
+      additionalProperties: false
+      required: [status, totalRoles, totalPolicies, totalRules, teamCount, effectiveOperations, deniedOperations, grants]
+      properties:
+        status: { type: string, const: ready }
+        totalRoles: { type: integer, minimum: 0 }
+        totalPolicies: { type: integer, minimum: 0 }
+        totalRules: { type: integer, minimum: 0 }
+        teamCount: { type: integer, minimum: 0 }
+        effectiveOperations: { type: array, items: { type: string } }
+        deniedOperations: { type: array, items: { type: string } }
+        grants: { type: array, items: { $ref: '#/components/schemas/PermissionGrant' } }
+    PermissionGrant:
+      type: object
+      additionalProperties: false
+      required: [source, teamPath, role, policies]
+      properties:
+        source: { type: string }
+        teamPath: { type: array, items: { $ref: '#/components/schemas/EntityReference' } }
+        role: { oneOf: [{ $ref: '#/components/schemas/EntityReference' }, { type: 'null' }] }
+        policies: { type: array, items: { $ref: '#/components/schemas/PolicySummary' } }
+    PolicySummary:
+      type: object
+      additionalProperties: false
+      required: [policy, ruleCount]
+      properties:
+        policy: { $ref: '#/components/schemas/EntityReference' }
+        ruleCount: { type: integer, minimum: 0 }
+    BioEdit:
+      type: object
+      additionalProperties: false
+      required: [originalDescription, description]
+      properties:
+        originalDescription: { type: [string, 'null'] }
+        description: { type: string }
+    BioConfirmed:
+      type: object
+      additionalProperties: false
+      required: [description, outcome]
+      properties:
+        description: { type: [string, 'null'] }
+        outcome:
+          allOf:
+            - { $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/WriteOutcome' }
+            - type: object
+              properties:
+                status: { type: string, enum: [completed] }
+    BioPending:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome:
+          allOf:
+            - { $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/WriteOutcome' }
+            - type: object
+              properties:
+                status: { type: string, enum: [pending_approval, in_progress] }
