@@ -1,0 +1,190 @@
+"""联合基线的真实资格、委托、审计及目录策略，传输只在内存中。"""
+
+import json
+import logging
+from typing import Any
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
+from bff_fakes import user_context
+from custom_properties_helpers import TYPE, USER, item, permissions, property_client
+from sources_helpers import FakeExchanger
+
+from contexture_bff.adapters.om_client import PERSONA_HEADER, OmClient, OmScope, current_om_scope
+from contexture_bff.adapters.om_custom_properties import PropertyReader
+from contexture_bff.app import custom_properties
+from contexture_core.errors import ContextureError
+
+ROOT = "/bff/v1/custom-properties"
+
+
+def transport(handler: Any) -> OmClient:
+    return OmClient(
+        om_url="https://om.invalid",
+        exchanger=FakeExchanger(),
+        http=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+
+@pytest.mark.parametrize(
+    "case,status",
+    [
+        ("ok", 200),
+        ("wrong", 403),
+        ("personal", 403),
+        ("type", 403),
+        ("unknown", 503),
+        ("category", 403),
+        ("timeout", 503),
+    ],
+)
+async def test_runtime(case: str, status: int, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="contexture_bff.audit")
+    paths = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        path = request.url.path.removeprefix("/api/v1")
+        paths.append(path)
+        if path == "/metadata/types/name/user":
+            if case == "category":
+                return httpx.Response(403, text="private")
+            if case == "timeout":
+                raise httpx.ReadTimeout("private")
+        return httpx.Response(
+            200,
+            json={
+                "/users/loggedInUser": {
+                    "id": USER,
+                    "name": "other" if case == "wrong" else "user1",
+                },
+                f"/permissions/user/{USER}": permissions(
+                    "user",
+                    ViewAll="deny" if case == "personal" else "allow",
+                    EditCustomFields="allow",
+                ),
+                "/permissions/type": {}
+                if case == "unknown"
+                else permissions(
+                    "type", ViewBasic="deny" if case == "type" else "allow", ViewAll="deny"
+                ),
+                "/metadata/types/name/user": {
+                    "id": TYPE,
+                    "name": "user",
+                    "customProperties": [item()],
+                },
+                f"/permissions/type/{TYPE}": permissions("type", Create="allow", EditAll="allow"),
+                f"/users/{USER}": {"id": USER, "extension": {"a.b": "private"}},
+                "/metadata/types/name/glossary/customProperties": [item()],
+            }[path],
+        )
+
+    async with property_client(
+        service=custom_properties.build_custom_properties(transport(respond))
+    ) as client:
+        result = await client.get(ROOT + "/definitions/user")
+        assert result.status_code == status
+        if status == 200:
+            assert not result.json()["canEdit"] and not result.json()["canCreate"]
+            assert "revision" not in result.json()
+        else:
+            assert "items" not in result.text
+        paths.clear()
+        values = await client.get(ROOT + "/me/values")
+        assert "/permissions/type" not in paths
+        if case in ("ok", "type", "unknown"):
+            assert values.json()["items"][0]["editable"] is False
+            assert paths.count(f"/users/{USER}") == 1
+            assert (
+                await client.patch(
+                    ROOT + "/me/values",
+                    json={"name": "a.b", "revision": "secretRev", "value": "private"},
+                )
+            ).status_code == 503
+        else:
+            assert values.status_code == status and "private" not in values.text
+        paths.clear()
+        assert (await client.get(ROOT + "/creation/glossary")).status_code == 200
+        assert paths == ["/metadata/types/name/glossary/customProperties"]
+    events = [
+        json.loads(r.getMessage()) for r in caplog.records if r.name == "contexture_bff.audit"
+    ]
+    assert {
+        "read",
+        *(["write"] if case == "ok" else []),
+        *(["authz_deny"] if status == 403 else []),
+    } <= {e["action"] for e in events}
+    assert all(
+        e["trace_id"]
+        and e["tenant_id"] == "local"
+        and e["user_id"] == "user-1-id"
+        and e["resource"]["kind"] == "api"
+        for e in events
+    )
+    if case == "ok":
+        assert any(e["resource"]["ref"] == f"user/{USER}/extension" for e in events)
+        assert any(e["resource"]["ref"] == f"type/{TYPE}/customProperties" for e in events)
+    assert not any(s in caplog.text for s in ("private", "secretRev", "access-token", "om-token"))
+
+
+STRING = {"id": USER, "category": "field", "name": "string"}
+INTEGER = {"id": TYPE, "category": "field", "name": "integer"}
+
+
+@pytest.mark.parametrize("domain", [None, "division"])
+async def test_field_directory(domain: str | None) -> None:
+    def respond(r: httpx.Request) -> httpx.Response:
+        assert r.headers[PERSONA_HEADER] == USER
+        assert r.method == "GET"
+        if r.url.path.endswith("/tables"):
+            assert r.url.params.get("domain") == domain
+            return httpx.Response(200, json={})
+        assert "domain" not in r.url.params
+        if r.url.path.endswith("/permissions/type"):
+            return httpx.Response(200, json={})
+        assert r.url.params["category"] == "field" and r.url.params["limit"] == "100"
+        return httpx.Response(
+            200,
+            json={"data": [STRING, INTEGER], "paging": {}}
+            if r.url.params.get("after") == "next"
+            else {"data": [STRING], "paging": {"after": "next"}},
+        )
+
+    token = current_om_scope.set(OmScope(persona_id=USER, domain_fqn=domain))
+    try:
+        om = transport(respond)
+        ctx = user_context()
+        for path in ("/tables", "/permissions/type"):
+            await om.request(ctx, "GET", path)
+        assert await PropertyReader(om, ctx).field_types() == {
+            "string": {"id": USER, "type": "type"},
+            "integer": {"id": TYPE, "type": "type"},
+        }
+    finally:
+        current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {},
+        INTEGER | {"deleted": True},
+        INTEGER | {"category": "entity"},
+        INTEGER | {"id": USER},
+        INTEGER | {"name": "string"},
+        INTEGER | {"id": "bad"},
+    ],
+)
+async def test_unsafe_directory(other: dict[str, Any]) -> None:
+    om = AsyncMock(spec=OmClient)
+    om.request.return_value = {"data": [STRING, other], "paging": {}}
+    with pytest.raises(ContextureError):
+        await PropertyReader(om, user_context()).field_types()
+
+
+async def test_repeated_cursor() -> None:
+    om = AsyncMock(spec=OmClient)
+    om.request.side_effect = [{"data": [STRING, INTEGER], "paging": {"after": "next"}}] * 2
+    with pytest.raises(ContextureError):
+        await PropertyReader(om, user_context()).field_types()
