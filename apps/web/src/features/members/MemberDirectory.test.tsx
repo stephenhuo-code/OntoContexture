@@ -106,3 +106,32 @@ it("invalidates only this epoch and rereads after removal without losing inherit
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByText(/fixed/)).not.toBeInTheDocument();
 });
+it("distinguishes a personal denial and restarts an invalidated search", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(page(a, "x"))
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "authz.denied", message: "private" },
+        { status: 403 },
+      ),
+    )
+    .mockResolvedValueOnce(page(a));
+  vi.stubGlobal("fetch", fetch);
+  render(<MemberDirectory openMember={vi.fn()} />);
+  fireEvent.click(await screen.findByText("下一页"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("访问受限");
+  expect(screen.queryByText("alice")).toBeNull();
+  fireEvent.click(screen.getByText("重试"));
+  expect(await screen.findByText("alice")).toBeVisible();
+  expect(new URL(fetch.mock.calls[2][0].url).searchParams.has("after")).toBe(
+    false,
+  );
+});
+it("removes only the selected identity and preserves the other page", async () => {
+  const onChange = vi.fn();
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(page(a)));
+  render(<MemberCandidateList selected={[a, b]} onChange={onChange} />);
+  fireEvent.click(await screen.findByRole("checkbox"));
+  expect(onChange).toHaveBeenCalledWith([b]);
+});

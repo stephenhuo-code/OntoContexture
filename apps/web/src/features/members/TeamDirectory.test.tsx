@@ -109,4 +109,5 @@ it("replays loaded tree pages and the current member page on return without savi
     "true",
   );
   expect(await screen.findByText("乙用户")).toBeVisible();
+  expect(screen.getByText("乙用户").closest("button")).toHaveFocus();
 });
