@@ -211,3 +211,33 @@ async def test_bad_path(session: tuple[LocalClient, Any], path: str) -> None:
     r = await client.get(PREFIX + "/teams/" + ID + "/users", params={"path": path})
     assert r.status_code == 422
     rt.read.assert_not_awaited()
+
+
+async def test_public_audit_and_scope_binding(session: tuple[LocalClient, Any]) -> None:
+    import re
+
+    from bff_fakes import user_context
+
+    from contexture_bff.api import members
+
+    factory = getattr(members, "build_runtime", None)
+    assert callable(factory), "047 must bind public audit before serving any data"
+    client, _ = session
+    service = client.app.state.services
+    record = Mock()
+    personal = AsyncMock(return_value={"isAdmin": True})
+    get = AsyncMock(return_value={"data": [], "paging": {}})
+    runtime = factory(personal=personal, get=get, audit_operation=record, timeout=5)
+    service.members = runtime
+    result = await client.get(url("/users"), params={"q": "sensitive"})
+    assert result.status_code == 200
+    args = record.call_args
+    assert args.args[0].user_id == user_context().user_id
+    assert args.kwargs["outcome"] == "completed"
+    assert args.kwargs["caller"] == "members"
+    assert re.fullmatch(r"[A-Za-z0-9_./:{}-]{1,180}", args.kwargs["basis"])
+    assert "sensitive" not in str(args.kwargs)
+    personal.side_effect = ContextureError("authz.denied", "private", status_code=403)
+    assert (await client.get(url("/users"))).status_code == 403
+    assert record.call_args.kwargs["outcome"] == "denied"
+    get.assert_awaited_once()

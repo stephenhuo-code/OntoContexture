@@ -80,3 +80,78 @@ it("never requests user data in team-only mode", async () => {
   expect(screen.queryByText(/^成员/, { selector: "h3" })).toBeNull();
   expect(fetch.mock.calls.some(([r]) => r.url.includes("/users"))).toBe(false);
 });
+
+it.each(["close", "escape"])(
+  "unregisters before asking the host to go back (%s)",
+  async (mode) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ code: "auth.om_forbidden" }, { status: 403 }),
+        ),
+    );
+    let layer: (() => void) | undefined;
+    const returned = vi.fn();
+    render(
+      <MembersAdapter
+        {...props}
+        target={{ section: "members", userId: "u" }}
+        signal={new AbortController().signal}
+        access={{ memberUsers: "visible", memberTeams: "denied" }}
+        back={() => {
+          if (!layer) returned();
+        }}
+        pushLayer={(fn) => {
+          layer = fn;
+          return () => {
+            layer = undefined;
+          };
+        }}
+      />,
+    );
+    await screen.findByRole("alert");
+    expect(layer).toBeDefined();
+    if (mode === "close")
+      fireEvent.click(screen.getByLabelText("关闭成员详情"));
+    else act(() => layer?.());
+    expect(returned).toHaveBeenCalledTimes(1);
+  },
+);
+it("restores search under fresh permissions without persisting results", async () => {
+  const fetch = vi
+    .fn()
+    .mockImplementation(async () =>
+      Response.json({
+        items: [{ user: { id: "u", type: "user", name: "alice" } }],
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  let state: unknown;
+  const view = render(
+    <MembersAdapter
+      {...props}
+      access={{ memberUsers: "visible", memberTeams: "visible" }}
+      signal={new AbortController().signal}
+      remember={(s) => {
+        state = s;
+      }}
+    />,
+  );
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ali" } });
+  fireEvent.click(await screen.findByRole("button", { name: /alice/ }));
+  view.unmount();
+  render(
+    <MembersAdapter
+      {...props}
+      epoch={3}
+      access={{ memberUsers: "visible", memberTeams: "visible" }}
+      signal={new AbortController().signal}
+      restored={state}
+    />,
+  );
+  expect(screen.getByRole("searchbox")).toHaveValue("ali");
+  expect(JSON.stringify(state)).not.toContain("alice");
+  await screen.findByRole("button", { name: /alice/ });
+});
