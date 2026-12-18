@@ -138,3 +138,25 @@ class TrustedRead:
         if path.startswith("/tables/"):
             return self.entity
         raise AssertionError(path)
+
+
+def type_manifest() -> tuple[
+    list[dict[str, Any]], list[tuple[str, str]], list[str], dict[str, Any]
+]:
+    """全部域、无实际组。按契约顺序独立列出拥有键与本人直接关注 ID。"""
+    rows: list[dict[str, Any]] = []
+    owned: list[tuple[str, str]] = []
+    following: list[str] = []
+    for i, kind in enumerate(TYPES, start=100):
+        number = 1 if kind == "table" else i
+        key = str(UUID(int=number))
+        row = hit(number, kind, followers=[ME])
+        if kind == "tableColumn":
+            row = cases()["column"]
+            key = "svc.db.schema.item1.x"
+        if kind not in {"tableColumn", "glossaryTerm", "tag", "apiCollection"}:
+            following.append(key)
+        rows.append(row)
+        owned.append((kind, key))
+    placeholder = hit(500, owners=[{"type": "team", "id": OTHER, "name": "Organization"}])
+    return rows, owned, following, placeholder

@@ -280,7 +280,7 @@ async def test_quoted_nested_column_rename_and_ambiguous_path() -> None:
     data = await reader.summary(selection)
     assert data["description"] == "correct" and data["item"]["follow"] == "unsupported"
     assert gate.params[-1]["fields"] == "owners,domains,columns"
-    gate.entity["columns"].append(leaf)
+    gate.entity["columns"].append({**leaf})
     with pytest.raises(ContextureError, match="资产已变更"):
         await reader.summary(selection)
     gate.entity["columns"].pop()
