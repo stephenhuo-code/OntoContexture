@@ -191,3 +191,34 @@ async def test_summary_rejects_asset_moved_out_of_current_domain() -> None:
             )
     finally:
         current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("excluded", ["bot", "deleted", "denied", "renamed"])
+async def test_stale_owner_ref_not_a_user_directory(excluded: str) -> None:
+    user = {"type": "user", "name": "old-name", "id": str(UUID(int=12345))}
+    summary = AsyncMock(
+        return_value={
+            "ref": {"id": A, "entityType": "table", "fqn": "s.t"},
+            "governance": {"owners": [OWNER, user], "domains": []},
+        }
+    )
+    search = Search(response(ASSET))
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path == "/users/" + user["id"]:
+            if excluded == "denied":
+                raise ContextureError("auth.om_forbidden", "denied", status_code=403)
+            return dict(user, name="fresh", deleted=excluded == "deleted", isBot=excluded == "bot")
+        return await search.get(ctx, path, params)
+
+    result = await MemberReader(get, summary=summary)(
+        user_context(),
+        "getMemberTeamAsset",
+        {"teamId": G, "path": [G], "assetId": A},
+        {**ACCESS, "memberUsers": "visible"},
+    )
+    assert "old-name" not in str(result)
+    assert result["users"] == {
+        "state": "ready",
+        "value": [dict(user, name="fresh")] if excluded == "renamed" else [],
+    }
