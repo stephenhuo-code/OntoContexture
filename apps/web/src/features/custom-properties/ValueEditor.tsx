@@ -1,20 +1,10 @@
+import { integerText, limit } from "./validation";
 import { useState } from "react";
 import type { values } from "./read";
 import { type EditorProps, usePropertyEditor } from "./usePropertyEditor";
 import { PropertyWriteFeedback } from "./PropertyWriteFeedback";
 
 type Row = Awaited<ReturnType<typeof values>>["items"][number];
-const limit = "9007199254740991";
-function integerText(raw: string) {
-  if (!/^-?[0-9]+$/.test(raw)) return undefined;
-  const digits = raw.replace(/^-?0*/, "") || "0";
-  if (
-    digits.length > limit.length ||
-    (digits.length === limit.length && digits > limit)
-  )
-    return undefined;
-  return raw.startsWith("-") && digits !== "0" ? "-" + digits : digits;
-}
 export function editable(row: Row) {
   return (
     row.editable &&

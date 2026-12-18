@@ -31,6 +31,23 @@ def invalid_directory() -> NoReturn:
     raise ContextureError("properties.invalid_response", "无法核实属性类型", status_code=502)
 
 
+def field_identity(row: Any) -> tuple[UUID, str]:
+    if (
+        not isinstance(row, dict)
+        or row.get("category") != "field"
+        or row.get("deleted", False) is not False
+    ):
+        invalid_directory()
+    name = row.get("name")
+    if not isinstance(name, str) or not name.strip() or not isinstance(row.get("id"), str):
+        invalid_directory()
+    try:
+        uid = UUID(row["id"])
+    except ValueError:
+        invalid_directory()
+    return uid, name
+
+
 class PropertyReader:
     def __init__(self, om: OmClient, ctx: RequestContext) -> None:
         self.om = om
@@ -87,23 +104,7 @@ class PropertyReader:
             ):
                 invalid_directory()
             for row in page["data"]:
-                if (
-                    not isinstance(row, dict)
-                    or row.get("category") != "field"
-                    or row.get("deleted", False) is not False
-                ):
-                    invalid_directory()
-                name = row.get("name")
-                if (
-                    not isinstance(name, str)
-                    or not name.strip()
-                    or not isinstance(row.get("id"), str)
-                ):
-                    invalid_directory()
-                try:
-                    uid = UUID(row["id"])
-                except ValueError:
-                    invalid_directory()
+                uid, name = field_identity(row)
                 if ids.setdefault(uid, name) != name:
                     invalid_directory()
                 if name in ("string", "integer"):

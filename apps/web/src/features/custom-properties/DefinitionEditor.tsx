@@ -1,3 +1,4 @@
+import { nameError } from "./validation";
 import { useState } from "react";
 import { categories, type catalog, type Definition } from "./read";
 import { type EditorProps, usePropertyEditor } from "./usePropertyEditor";
@@ -39,20 +40,9 @@ export function DefinitionEditor(
         body: { ...base, description: text },
       });
     }
-    if (
-      name.length > 256 ||
-      !/^[A-Za-z0-9][A-Za-z0-9 _.,;%#@!'(){}[\]|=+?`-]*$/.test(name)
-    )
-      return editor.fail(
-        "属性名须为 1–256 个允许的字符，以英文字母或数字开头。",
-      );
+    const error = nameError(name, items);
+    if (error) return editor.fail(error);
     const key = name.trimEnd();
-    if (
-      items.some(
-        (i) => i.name.replace(/ +$/, "").toLowerCase() === key.toLowerCase(),
-      )
-    )
-      return editor.fail("属性名已存在");
     if (
       (fieldType !== "string" && fieldType !== "integer") ||
       !createTypes.includes(fieldType)
