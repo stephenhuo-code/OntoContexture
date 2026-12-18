@@ -1,6 +1,7 @@
 """047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
 
 import asyncio
+import logging
 import math
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
@@ -10,8 +11,9 @@ from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from pydantic import TypeAdapter, ValidationError
 
 from contexture_bff.adapters import om_personas
@@ -36,7 +38,7 @@ from contexture_bff.app.members import Labels, MemberReader
 from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError, InvalidToken
+from contexture_core.errors import ContextureError, InvalidToken, current_trace_id
 
 
 @dataclass
@@ -206,6 +208,29 @@ async def session(request: Request) -> None:
         raise InvalidToken()
 
 
+def observe(request: Request, operation: str, status: int) -> None:
+    elapsed = asyncio.get_running_loop().time() - request.state.member_start
+    calls = getattr(request.state, "member_calls", 0)
+    tags = {
+        "operation": operation,
+        "status": status,
+        "unverified": getattr(request.state, "member_unverified", False),
+    }
+    meter = metrics.get_meter(__name__)
+    meter.create_histogram("members.duration", unit="s").record(elapsed, tags)
+    meter.create_histogram("members.upstream.calls").record(calls, tags)
+    logging.getLogger(__name__).info(
+        "members.read",
+        extra={
+            **tags,
+            "trace_id": current_trace_id(),
+            "duration": elapsed,
+            "calls": calls,
+            "rows": getattr(request.state, "member_rows", None),
+        },
+    )
+
+
 class MemberRoute(APIRoute):
     """在 Depends、参数校验失败时使用同一审计出口，不保存请求内容。"""
 
@@ -227,6 +252,7 @@ class MemberRoute(APIRoute):
                 "members.read", record_exception=False, set_status_on_exception=False
             ) as span:
                 span.set_attribute("operation", self.operation_id or "members")
+                status = 500
                 try:
                     start = asyncio.get_running_loop().time()
                     request.state.member_start = start
@@ -240,13 +266,21 @@ class MemberRoute(APIRoute):
                     ]
                     async with asyncio.timeout_at(min(ends, default=None)) as admission:
                         request.state.member_admission = admission
-                        return await audited(request)
+                        response = await audited(request)
+                        status = response.status_code
+                        return response
                 except TimeoutError as exc:
-                    span.set_attribute("status", 504)
+                    status = 504
                     raise error("members.timeout", 504) from exc
                 except ContextureError as exc:
-                    span.set_attribute("status", exc.status_code)
+                    status = exc.status_code
                     raise
+                except RequestValidationError:
+                    status = 422
+                    raise
+                finally:
+                    span.set_attribute("status", status)
+                    observe(request, self.operation_id or "members", status)
 
         async def audited(request: Request) -> Response:
             outcome = "failed"
@@ -347,6 +381,7 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[R
             yield state
         finally:
             _active_budget.reset(token)
+            request.state.member_calls = state.calls
             span.set_attribute("upstream.calls", state.calls)
             watcher.cancel()
             await asyncio.gather(watcher, return_exceptions=True)
@@ -423,6 +458,8 @@ async def execute(
         span.set_attributes({"status": status, "unverified": unverified})
         if count is not None:
             span.set_attribute("rows", count)
+        request.state.member_rows = count
+        request.state.member_unverified = unverified
         event = audit_scope(ctx, operation, params, basis, status, count)
         event["unverified"] = unverified
         await rt.audit(ctx, event)
