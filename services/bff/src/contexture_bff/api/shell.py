@@ -1,11 +1,13 @@
 """/bff/v1/shell/*（042）：会话初始化、Persona 与领域、侧栏定制与待办数；仅 admin / ai-engineer。"""
 
+import hashlib
+import hmac
 import json
 import logging
 import time
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Path, Request
+from fastapi import APIRouter, Body, Path, Request, Response
 from pydantic import BaseModel, Field
 
 from contexture_bff.adapters.om_client import OmScope, current_om_scope
@@ -50,8 +52,15 @@ def _user(ctx: RequestContext) -> dict[str, Any]:
     }
 
 
+def _login_instance(session_id: str) -> str:
+    """只作登录连续性比较，不能用于授权或签名。"""
+    return hashlib.sha256(f"contexture:settings:resume:v1:{session_id}".encode()).hexdigest()
+
+
 @router.get("/session")
-async def get_shell_session(request: Request, ctx: WebContext) -> dict[str, Any]:
+async def get_shell_session(
+    request: Request, response: Response, ctx: WebContext
+) -> dict[str, Any]:
     """会话初始化（FR-055，research R3）：读用户 → 判定当前 Persona → 写回会话行。"""
     started = time.monotonic()
     svc = shell_service(request)
@@ -87,7 +96,9 @@ async def get_shell_session(request: Request, ctx: WebContext) -> dict[str, Any]
         has_domain=domain_fqn is not None,
         navigation_source=navigation["source"],
     )
+    response.headers["Cache-Control"] = "no-store"
     return {
+        **({"loginInstance": _login_instance(row[0])} if row else {}),
         "user": _user(ctx),
         "isAdmin": "admin" in ctx.roles,
         "personas": holdings(user),
@@ -207,6 +218,7 @@ async def get_domains(request: Request, ctx: WebContext) -> dict[str, Any]:
 
 
 class DomainChoice(BaseModel):
+    expectedLoginInstance: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None  # noqa: N815
     domainFqn: Annotated[str | None, Field(min_length=1, max_length=512)]  # noqa: N815 契约字段名
 
 
@@ -216,6 +228,13 @@ async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) ->
     started = time.monotonic()
     svc = shell_service(request)
     row = await session_row(request)
+    if choice.expectedLoginInstance is not None:
+        if row is None:
+            raise ContextureError("auth.invalid_token", "请重新登录", status_code=401)
+        if row[1].user_id != ctx.user_id or not hmac.compare_digest(
+            choice.expectedLoginInstance, _login_instance(row[0])
+        ):
+            raise ContextureError("settings.session_changed", "当前会话已改变", status_code=409)
     try:
         current = await svc.apply_domain(ctx, choice.domainFqn)
     except ContextureError as exc:
