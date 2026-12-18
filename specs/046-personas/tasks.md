@@ -4,6 +4,11 @@
 
 **执行规则** 每项生产变更先评审契约并提交失败测试，记录预期失败，再单独提交最小通过实现，最后在绿测下重构并复跑。缺陷先提交复现测试。每组 [P] 仅表示同组不同文件可并行，按编号串行合入共享文件。真实依赖、写能力证明和浏览器联验全部待预约，须获准后串行使用隔离环境。门禁未通过保持拒绝，挂起相应正向任务，继续独立工作，不得用禁写通过代替功能验收。
 
+## B1-R2-046 离线进度
+
+- 按共同基线 `fead068` 执行。045 独占 App、外壳、main.py 组合注册，046 使用现成装配。T011、T018、T061 通过本区定向测试核对。T014 使用 PersonaOM 子类及 test_persona_navigation.py 验证相同路径，保留共享 om_fake.py。T035 的组件联验分布在 PersonaForm.test.tsx、PersonasSection.test.tsx、DirectMembers.test.tsx。
+- T025、T032、T035、T042、T046 完成的是组件及内存交互。没有启用浏览器管理写传输。G1–G3、候选状态通知、在线授权、变更后的全部活动投影重取及真实冲突仍须按原任务验证。T060 已核读回与失败分支，缺失 FQN 时 042 仍回退到 name，交 045 核对。见 [本轮证据](test-evidence.md#b1-r2-046--2026-12-18)。
+
 ## Phase 1 · Setup
 
 - [X] T001 在 specs/046-personas/test-evidence.md 建立仅用于测试的证据索引，核对分支指针、规格 ed6862a、方案 f3c1faf、联合稿 741ff97 与 specs/046-personas/prototype/index.html，按 V1–V7 登记夹具、预期、实测、阻塞、证据和红绿提交号。原型仅对照交互和状态。
@@ -19,7 +24,7 @@
 - [X] T008 [P] 在 services/bff/tests/unit/test_persona_audit.py 先提交读、写、拒绝、校验失败及未知结果的 045 审计接入红测，断言主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id 完整且无凭据。
 - [X] T009 本分支只将本区增量汇入 contracts/openapi/bff.yaml，在结构红测提交后按合并稿运行 pnpm --filter @contexture/ts-api generate 和 check，核对 packages/ts-api/src/bff.d.ts、兼容字段和结构测试转绿。分区可依草案隔离并行开发。
 - [ ] T010 045 公共审计就绪后在 services/bff/src/contexture_bff/app/personas.py 实现本区授权、审计和结果处理。复用 require_personal(ctx)，每次核实 OM 管理员及目标动作，未知拒绝。读、写、前置拒绝均记录受信主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id，禁记凭据、标签、正文及名单。结果仅 completed、pending_approval、in_progress，核实状态仅 verified、unverified、deferred。
-- [ ] T011 在 services/bff/src/contexture_bff/api/personas.py 导出会话路由与严格校验依赖，保留静态 system-default 优先顺序，接入前置拒绝审计。本分支在 services/bff/src/contexture_bff/main.py 仅追加本区依赖与路由，主协调后续串行集成，047 可见性由 045 注入。未经核实的写能力返回 503 om.conditional_write_unavailable，禁止代理任意头或补丁。
+- [X] T011 在 services/bff/src/contexture_bff/api/personas.py 导出会话路由与严格校验依赖，保留静态 system-default 优先顺序，接入前置拒绝审计。本分支在 services/bff/src/contexture_bff/main.py 仅追加本区依赖与路由，主协调后续串行集成，047 可见性由 045 注入。未经核实的写能力返回 503 om.conditional_write_unavailable，禁止代理任意头或补丁。
 - [ ] T012 在 apps/web/src/features/personas/api.ts 实现已提交红测对应的客户端封装、身份与代次隔离、失效及 042 WriteOutcomeNotice，只有 completed 且 verified 才显示生效。复跑基础组转绿，再重构错误映射。
 
 **检查点** 基础组只验契约结构、客户端、授权及公共审计接入。真实验证前读写与拒绝审计必须先红后绿，包含前置失败和脱敏。各故事先在自己的契约测试中逐操作核 FastAPI 与 OpenAPI、纯 Bearer 401、403、404、409、422、502/503/504 及成功响应，按适用行为提交失败测试，再实现并复跑本组及已有回归。未接入场景记录依赖，不能伪造响应、跳过失败或宣称全套通过。
@@ -31,18 +36,18 @@ FR-001、FR-002、FR-003、FR-004、FR-014 → SC-001、SC-002、SC-004。独验
 ### 失败测试
 
 - [X] T013 [P] [US1] 在 services/bff/tests/contract/test_persona_reads.py 覆盖 listManagedPersonas、getManagedPersona 和 042 原名单响应，断言 limit 默认 20、范围 1–100、after 非空、失效 409、无 next 即结束、权限与成员投影隔离。覆盖空页和过滤页必填 canCreate、canCreateWithMembers，仅允许 false/false、true/false、true/true。
-- [ ] T014 [P] [US1] 在 services/bff/tests/om_fake.py 对普通 Persona 列表只认 after、忽略 offset，在 services/bff/tests/unit/test_shell_personas.py 先复现重复首批，再测 100/101/200/201、重复 ID、游标循环、总数矛盾、空中间页与中断重试。
+- [X] T014 [P] [US1] 在 services/bff/tests/om_fake.py 对普通 Persona 列表只认 after、忽略 offset，在 services/bff/tests/unit/test_shell_personas.py 先复现重复首批，再测 100/101/200/201、重复 ID、游标循环、总数矛盾、空中间页与中断重试。
 - [X] T015 [P] [US1] 在 apps/web/src/features/personas/PersonasSection.test.tsx 覆盖入口与直达、Q3 首页末页重名、固定名回退、跨页筛选、描述命中、清除搜索、空状态、返回焦点、身份变化及迟到响应。
 - [ ] T016 [P] [US1] 在 tests/e2e/persona-directory.spec.ts 编写 V1、V2 双入口与五身份场景，比较切域前后集合及首次选择、头像、个人和团队默认、成员引用、确认框的名称。跨区断言随对应分区可用后联验。
 
 ### 实现与复验
 
 - [X] T017 [US1] 在 services/bff/src/contexture_bff/adapters/om_personas.py 实现本人 GET /personas 每批 100，复用 045 目录无领域策略与本人委托，混合搜索保留无域页面，不覆盖授权，沿 paging.after 至无后续。不靠短页或 total 停止，缺页或重复则标不完整。仅管理按需读 fields=users。
-- [ ] T018 [US1] 在 services/bff/src/contexture_bff/adapters/om_personas.py 导出独立授权的完整选择投影与判重函数，不取成员。交 045 接入 om_shell.py，保留 PersonaRef.name 展示语义并附兼容字段。用 services/bff/tests/unit/test_shell_personas.py 验证集成。
+- [X] T018 [US1] 在 services/bff/src/contexture_bff/adapters/om_personas.py 导出独立授权的完整选择投影与判重函数，不取成员。交 045 接入 om_shell.py，保留 PersonaRef.name 展示语义并附兼容字段。用 services/bff/tests/unit/test_shell_personas.py 验证集成。
 - [X] T019 [US1] 在 services/bff/src/contexture_bff/app/personas.py 按 type=persona 与 UUID 建模，name 固定，displayName、description 可空，systemDefault 来自 default。完整 users 按 user UUID 去重得 directCount，完整空集为 0，不确定为 null，禁用 userCount。先按可见全集计算 nameCollision，再按去首尾空白、英文不分大小写包含匹配三字段，固定名与 UUID 排序，重算查询和范围摘要验证页界。
 - [ ] T020 [US1] 在 services/bff/src/contexture_bff/api/personas.py 接入两个管理 GET，返回管理页与详情。directMembers 未核实时为 null，已核实返回 047 UserRef，每页含空页按 G1/G2、本人权限和 047 候选资格返回两个创建信号，未知为假。详情分别计算 canEdit、canManageMembers 和可用基线，禁用未获权操作。
 - [X] T021 [US1] 在 apps/web/src/features/personas/label.ts 导出 Q3 统一名称规则，映射 nameCollision 与 disambiguate，重名并列固定名，二者相同只列一次，禁止反推固定名。045 接入首次选择、头像与默认，047 接入成员引用。
-- [ ] T022 [US1] 在 apps/web/src/features/personas/PersonasSection.tsx 实现列表与详情，在 apps/web/src/features/personas/index.ts 导出 PersonasAdapter 与展示逻辑。由 045 注册、注销。保留固定名、筛选、滚动和焦点，区分未配置、空、无匹配、局部失败和无权，使用 signal、epoch、pushLayer 清理。
+- [X] T022 [US1] 在 apps/web/src/features/personas/PersonasSection.tsx 实现列表与详情，在 apps/web/src/features/personas/index.ts 导出 PersonasAdapter 与展示逻辑。由 045 注册、注销。保留固定名、筛选、滚动和焦点，区分未配置、空、无匹配、局部失败和无权，使用 signal、epoch、pushLayer 清理。
 - [ ] T023 [US1] 复跑 T013–T016 已接入场景，在 services/bff/src/contexture_bff/adapters/om_personas.py 重构遍历与投影边界，按 specs/046-personas/quickstart.md V1、V2 预约真实集合核对及 042 回归，记录请求数、耗时、内存与尚待联验的引用。
 
 ## Phase 4 · US2 创建和维护职能说明（P1）
@@ -52,7 +57,7 @@ FR-005、FR-006、FR-007、FR-015 → SC-003、SC-007。独验 V3，以空目录
 ### 失败测试
 
 - [ ] T024 [P] [US2] 在 services/bff/tests/contract/test_persona_edit.py 覆盖 createManagedPersona、editManagedPersona，拒绝额外字段、改名、缺基线、空编辑、重复用户、重复名称与非法字符，覆盖 128/129 字符边界及受理后未核实。
-- [ ] T025 [P] [US2] 在 apps/web/src/features/personas/PersonaForm.test.tsx 验证新建跳详情、显示名回退、描述安全显示、清空与取消、重名冲突留稿、重复点击和读回失败不重发。测试两种创建权限独立收紧、拒绝与能力变化不丢选择。
+- [X] T025 [P] [US2] 在 apps/web/src/features/personas/PersonaForm.test.tsx 验证新建跳详情、显示名回退、描述安全显示、清空与取消、重名冲突留稿、重复点击和读回失败不重发。测试两种创建权限独立收紧、拒绝与能力变化不丢选择。
 - [ ] T026 [P] [US2] 在 services/bff/tests/integration/test_persona_edit.py 编写真实 OM 能力测试，覆盖并发同名 POST、初始关系失败回滚、同版本资料竞争、审批后条件、编辑当前默认不误清其他项，比较前后版本及副作用。
 - [ ] T027 [P] [US2] 在 tests/e2e/persona-edit.spec.ts 编写 V3 场景，分别预置授权、拒绝和已有名称，重新进入比对名称、描述、直接关系、默认和取消前后状态。
 
@@ -62,7 +67,7 @@ FR-005、FR-006、FR-007、FR-015 → SC-003、SC-007。独验 V3，以空目录
 - [X] T029 [US2] 在 services/bff/src/contexture_bff/api/personas.py 落实“创建按首尾去空白后 1–128 字符校验 name，拒绝双冒号、英文双引号、大于号和 U+0000 至 U+001F。显示名去首尾空白后最多 128 字符，空值回退到 name。”编辑省略字段保持原值，null 清空。必填 baseline 非空且至少一个修改字段。
 - [ ] T030 [US2] 仅对已放行路径在 services/bff/src/contexture_bff/adapters/om_personas.py 实现 POST 一次提交可选 users UUID 数组及单体字段 PATCH。复用 045 request_versioned、request_write_if_match，同一受信 EntityTag 以数值版本生成 W/"<version>"，拒绝无版本、强标签回传、星号、跨实体和无条件重试。
 - [ ] T031 [US2] 在 services/bff/src/contexture_bff/app/personas.py 校验会话、目标、版本与原值摘要，复核 047 候选，限制补丁为 displayName 和 description，条件失败转 409，独立读回核实。在 services/bff/src/contexture_bff/api/personas.py 接通创建、编辑并保留受限路径拒绝。
-- [ ] T032 [US2] 在 apps/web/src/features/personas/PersonaForm.tsx 实现可选 047 MemberCandidateList、只读固定名与说明表单，接入 apps/web/src/features/personas/PersonasSection.tsx。按 canCreate 和 canCreateWithMembers 控制提交和候选，未获准带成员不得静默丢弃选择。核实创建后才进入对应详情，失败保留有权输入，取消不写。
+- [X] T032 [US2] 在 apps/web/src/features/personas/PersonaForm.tsx 实现可选 047 MemberCandidateList、只读固定名与说明表单，接入 apps/web/src/features/personas/PersonasSection.tsx。按 canCreate 和 canCreateWithMembers 控制提交和候选，未获准带成员不得静默丢弃选择。核实创建后才进入对应详情，失败保留有权输入，取消不写。
 - [ ] T033 [US2] 在 apps/web/src/features/personas/PersonaForm.tsx 绿测后重构字段归一化，复跑 T024–T027，预约真实 V3，在 specs/046-personas/test-evidence.md 分项记录 047 接入、审批及仍被阻断的写路径。
 
 ## Phase 5 · US3 分配成员并核对来源（P1）
@@ -72,7 +77,7 @@ FR-004、FR-007、FR-008、FR-009、FR-015 → SC-004、SC-007。独验 V4，用
 ### 失败测试
 
 - [ ] T034 [P] [US3] 在 services/bff/tests/contract/test_persona_members.py 覆盖 changePersonaDirectMembers，校验 baseline、add、remove 必填且不允许额外属性，拒绝重复、交集、无变化、越权、失效用户和过期基线。
-- [ ] T035 [P] [US3] 在 apps/web/src/features/personas/DirectMembers.test.tsx 验证 047 搜索换页、撤销勾选、隐藏成员、候选失败、继承提示、零直接人数、冲突重载和 openMember 返回焦点、变更后 047 活动引用重取与换人隔离。
+- [X] T035 [P] [US3] 在 apps/web/src/features/personas/DirectMembers.test.tsx 验证 047 搜索换页、撤销勾选、隐藏成员、候选失败、继承提示、零直接人数、冲突重载和 openMember 返回焦点、变更后 047 活动引用重取与换人隔离。
 - [ ] T036 [P] [US3] 在 services/bff/tests/integration/test_persona_members.py 编写两管理员同一初读后交错增删的双顺序测试，含用户侧改分配、版本合并、当前默认、审批与中途失败，核对每次版本、完整关系和旧默认。
 - [ ] T037 [P] [US3] 在 tests/e2e/persona-members.spec.ts 编写 046 与 047 双入口 V4，对照姓名、登录名、简介、团队、直接及继承角色与 Persona、来源团队和不可见字段。验证目录与组资产无写入口。
 - [ ] T038 [P] [US3] 在 services/bff/tests/integration/test_persona_context_access.py 先写 043/044/047 离组专项测试。按 V4 交叉本人默认、系统回退、唯一团队和重叠来源，比较刷新、重登同步后持有、旧项切换、指定 /{id}/context 与 /me/context 实际授权。残留默认恢复失效目标访问时报告阻塞，禁止清默认绕过。
@@ -82,7 +87,7 @@ FR-004、FR-007、FR-008、FR-009、FR-015 → SC-004、SC-007。独验 V4，用
 - [ ] T039 [US3] 待预约运行 T036 的底座能力探针，在 specs/046-personas/test-evidence.md 登记 G1、G2。所有关系写者均须推进可比较版本，条件到达存储且事务失败无残留。单靠读前比较、JSON Patch test 或重试均不放行。
 - [ ] T040 [US3] 在 services/bff/src/contexture_bff/app/personas.py 以完整直接基线 U 验证“要求 A、R 无重复且互斥，A 不属于 U，R 属于 U，至少一项变化。目标为 (U 去掉 R) 并入 A。”复用 047 本人范围复核有效、非 Bot、可见的已建档用户，不限建档来源，不调用自身 HTTP。
 - [ ] T041 [US3] 通过 T039 后在 services/bff/src/contexture_bff/adapters/om_personas.py 对 /users 按完整目标集合执行 045 条件 PATCH，读回全部直接 UUID，未触碰关系和团队不变。在 services/bff/src/contexture_bff/api/personas.py 接通路由，拒绝不完整关系及过期名单，未通过保持禁写。
-- [ ] T042 [US3] 在 apps/web/src/features/personas/DirectMembers.tsx 接入 047 MemberCandidateList，使用“type=user，id，name，可选 displayName、fullyQualifiedName”的 UserRef，仅提交 type 与 UUID 增删键。跨页保留选择，移除前提示团队继承仍有效，409 只允许重读、核对和重新确认。
+- [X] T042 [US3] 在 apps/web/src/features/personas/DirectMembers.tsx 接入 047 MemberCandidateList，使用“type=user，id，name，可选 displayName、fullyQualifiedName”的 UserRef，仅提交 type 与 UUID 增删键。跨页保留选择，移除前提示团队继承仍有效，409 只允许重读、核对和重新确认。
 - [ ] T043 [US3] 在 apps/web/src/features/personas/PersonasSection.tsx 接入成员区与 045 openMember(userId)，按 memberUsers 核权复用 047 MemberDetailDialog。核实成功后通知 047 失效并重取活动候选、名单和详情，未打开投影下次重取，刷新管理列表、详情并通知 045 重读当前持有，未确认不改计数。
 - [ ] T044 [US3] 在 apps/web/src/features/personas/DirectMembers.tsx 绿测后重构选择状态，复跑 T034–T038，预约 V4 并在 specs/046-personas/test-evidence.md 记录双方交错证据、保留关系与重新确认结果。
 
@@ -93,7 +98,7 @@ FR-004、FR-009、FR-010、FR-011、FR-014、FR-015 → SC-005、SC-007。独验
 ### 失败测试
 
 - [ ] T045 [P] [US4] 在 services/bff/tests/contract/test_persona_default.py 覆盖 getPersonaSystemDefault、changePersonaSystemDefault，current 仅完整空集为 null，canChange 必填。baseline 非空，expectedId、targetId 必填且均为 UUID 或 null，两值须不同。验证未知、多个默认、409 和能力关闭 503。
-- [ ] T046 [P] [US4] 在 apps/web/src/features/personas/SystemDefault.test.tsx 先覆盖 defaults.ts 当前项、系统回退与切换结果展示，再编写 Q4 设置、替换、取消过期、从无到有、再次变化及读取失败测试。旧取消只能显示最新对象或未设置，不得变为设置、取消另一对象或自动重放。
+- [X] T046 [P] [US4] 在 apps/web/src/features/personas/SystemDefault.test.tsx 先覆盖 defaults.ts 当前项、系统回退与切换结果展示，再编写 Q4 设置、替换、取消过期、从无到有、再次变化及读取失败测试。旧取消只能显示最新对象或未设置，不得变为设置、取消另一对象或自动重放。
 - [X] T047 [P] [US4] 在 services/bff/tests/unit/test_persona_current.py 复现个人原为空或 A 再选系统 B、系统变动、失效持有、单项、多项、稍后、无项以及切换失败与仅保存失败。
 - [ ] T048 [P] [US4] 在 services/bff/tests/integration/test_persona_default.py 编写不同目标同时设置、替换与取消、已默认项资料或名单编辑交错、延迟审批及回滚测试，核对全量默认、版本和受影响的非目标关系。
 - [ ] T049 [P] [US4] 在 tests/e2e/persona-default.spec.ts 编写 V5，覆盖双管理员重确认、头像切换、045 本人资料、刷新与退出重登，分别验证门禁关闭与获准后的正向行为。
@@ -113,7 +118,7 @@ FR-001、FR-003、FR-004、FR-012、FR-013、FR-014、FR-015 → SC-001、SC-002
 
 ### 失败测试
 
-- [ ] T056 [P] [US5] 在 services/bff/tests/contract/test_persona_navigation.py 覆盖 042 GET /shell/personas、GET 与 PUT /shell/navigation/{personaId} 的完整 /bff/v1 路径、原认证和返回形状，验证本人文档授权、无文档、读取失败、拒绝及已写未核实。
+- [X] T056 [P] [US5] 在 services/bff/tests/contract/test_persona_navigation.py 覆盖 042 GET /shell/personas、GET 与 PUT /shell/navigation/{personaId} 的完整 /bff/v1 路径、原认证和返回形状，验证本人文档授权、无文档、读取失败、拒绝及已写未核实。
 - [ ] T057 [P] [US5] 在 apps/web/src/features/personas/navigation.test.tsx 测试末页预选、目标消失、中途失败、排序、更多移入移出、显隐、恢复默认和取消。空组、隐藏组、未知项不能抵消全隐藏。
 - [ ] T058 [P] [US5] 在 tests/e2e/shell-navigation.spec.ts 增补 V6 两入口、无本人 ViewAll 的仅织境管理员、仅 OM 管理员、双管理员、普通用户、撤权和本人写权允许或拒绝场景。按 042 SC-004 断言菜单至切换不超过 3 次点击、切换后 2 秒内新侧栏可见。
 - [ ] T059 [P] [US5] 在 services/bff/tests/integration/test_persona_navigation.py 编写真实 docStore 读回验证，比较未知项、相对位置、其他字段和其他 Persona，核对审批与异步不提前生效。
@@ -121,7 +126,7 @@ FR-001、FR-003、FR-004、FR-012、FR-013、FR-014、FR-015 → SC-001、SC-002
 ### 实现与复验
 
 - [ ] T060 [US5] 在 specs/046-personas/contracts/integration.md 核对导航专项要求并交 045 接入 om_shell.py 与 api/shell.py。按真实 FQN 定位，仅明确不存在可创建，保留其他字段，拒绝全隐藏，复核织境管理员及本人目标读写权。用 services/bff/tests/contract/test_persona_navigation.py 核实 completed 后重新 GET，不以本地合并报成功。
-- [ ] T061 [US5] 在 apps/web/src/features/personas/PersonasSection.tsx 仅向双管理员提供 open({section:"navigation",personaId})。沿用 045 独立 navigation 注册，织境管理员无需本人 ViewAll 即可独立选择，不发个人资料和管理请求。
+- [X] T061 [US5] 在 apps/web/src/features/personas/PersonasSection.tsx 仅向双管理员提供 open({section:"navigation",personaId})。沿用 045 独立 navigation 注册，织境管理员无需本人 ViewAll 即可独立选择，不发个人资料和管理请求。
 - [ ] T062 [US5] 由 045 将完整授权 ID 预选和名称规则接入现有编辑器，046 用 apps/web/src/features/personas/navigation.test.tsx 复验失效不回落首项、重名、排序及未知项、全隐藏提示“至少保留一个可见的导航项”。拒绝且仍有查看权时留稿，仅核实后更新本人当前侧栏，他人下次进入或切换生效。
 - [ ] T063 [US5] 绿测后重构 tests/e2e/shell-navigation.spec.ts 共享断言，复跑 T056–T059 和 T014，预约 V6，在 specs/046-personas/test-evidence.md 登记两入口权限、三页完整性、点击时延与读回证据。
 
