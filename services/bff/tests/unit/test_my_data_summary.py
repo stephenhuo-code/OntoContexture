@@ -3,58 +3,11 @@ from typing import Any, cast
 import pytest
 from contract_helpers import check
 from fastapi import FastAPI
-from my_data_samples import BASE, GROUP, ME, TABLE, TYPES, cases, client, hit, response
+from my_data_samples import BASE, ME, TABLE, TYPES, TrustedRead, cases, client, hit, response
 
-from contexture_bff.adapters.om_my_data import Evidence, Scope
+from contexture_bff.adapters.om_my_data import Scope
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
-
-
-class TrustedRead:
-    """测试组合点。仅返回当前请求已核实的作用域及授权投影。"""
-
-    def __init__(self) -> None:
-        self.scope = Scope(ME, (GROUP,), frozenset(), None)
-        self.verified = frozenset(TYPES)
-        self.evidence = Evidence(
-            ownership=self.verified,
-            following=self.verified,
-            summary=self.verified,
-            counts=self.verified,
-            mixed=True,
-        )
-        self.row = hit(1)
-        self.params: list[dict[str, Any]] = []
-        self.entity: dict[str, Any] = {
-            **self.row["_source"],
-            "description": "<b>visible</b>",
-            "owners": [
-                {"type": "user", "id": ME, "email": "private"},
-                {"type": "team", "id": GROUP},
-            ],
-            "followers": [],
-        }
-        self.denied = False
-
-    async def authorize(self, ctx: RequestContext) -> Scope:
-        assert ctx.user_id == "user-1-id"
-        if self.denied:
-            raise ContextureError("mydata.denied", "无权", status_code=403)
-        return self.scope
-
-    async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
-        self.params.append(params)
-        if path == "/search/query":
-            if params["size"] == 0:
-                return response(total=0)
-            return response(self.row)
-        if path == "/search/entityTypeCounts":
-            return response(total=10001) | {
-                "aggregations": {"entityType": {"buckets": [{"key": "table", "doc_count": 10001}]}}
-            }
-        if path.startswith("/tables/"):
-            return self.entity
-        raise AssertionError(path)
 
 
 def test_bound_reads_and_revocation() -> None:

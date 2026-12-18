@@ -33,3 +33,38 @@ def test_relation_and_receipt_match_openapi() -> None:
             Relation.model_validate(invalid)
     with pytest.raises(ValidationError):
         Receipt.model_validate({"outcome": {"status": "completed"}})
+
+
+def test_current_scope_only_and_no_proof_transport_on_writes() -> None:
+    from typing import cast
+
+    from fastapi import FastAPI
+    from my_data_samples import ME, OTHER, TrustedRead
+
+    from contexture_bff.adapters.om_my_data import Scope
+
+    gate = TrustedRead()
+    c = client()
+    app = cast(FastAPI, c.app)
+    app.state.services.my_data = gate
+    path = f"{BASE}/tables/{TABLE}/follow"
+    gate.entity["owners"] = []
+    assert c.get(path).status_code == 404
+    assert c.get(f"{BASE}/tables/{OTHER}/follow").status_code == 404
+    for raw in ["forged", "expired", "wrong-session", "wrong-table"]:
+        headers = {"X-My-Data-Recheck": raw}
+        denied = c.get(path, headers=headers)
+        assert denied.status_code == 404 and "following" not in denied.text
+        for method in ["PUT", "DELETE"]:
+            assert c.request(method, path, headers=headers).status_code == 422
+    gate.entity["followers"] = [{"id": ME}]
+    gate.scope = Scope(ME, (), frozenset({TABLE}), "other")
+    assert c.get(path).status_code == 503
+    gate.scope = Scope(ME, (), frozenset({TABLE}), None)
+    assert c.get(path).json() == {"following": True, "indexStatus": "unknown"}
+    gate.denied = True
+    assert c.get(path).status_code == 403
+    ops = app.openapi()["paths"][BASE + "/tables/{tableId}/follow"]
+    for method in ("get", "put", "delete"):
+        headers = [p["name"] for p in ops[method]["parameters"] if p["in"] == "header"]
+        assert ("X-My-Data-Recheck" in headers) == (method == "get")
