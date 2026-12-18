@@ -1,3 +1,4 @@
+import { useFollow, FollowNotice, type FollowPort } from "./TableFollow";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@contexture/ui";
 import { TYPE_LABEL } from "../assets/labels";
@@ -11,6 +12,7 @@ export interface MyDataPanelProps {
   scope: MyDataScope;
   signal: AbortSignal;
   restored?: Resume;
+  followPort?: FollowPort;
   pickDomain: () => Promise<string | null | undefined>;
   applyDomain: (domain: string | null, resume: Resume) => Promise<void>;
 }
@@ -67,6 +69,7 @@ function Panel({
   scope,
   signal,
   restored,
+  followPort,
   pickDomain,
   applyDomain,
 }: MyDataPanelProps) {
@@ -78,6 +81,7 @@ function Panel({
   const [problem, setProblem] = useState("");
   const reset = (tab: Resume["tab"]) => setSelection({ tab });
   const revoke = useCallback(() => setRevoked(true), []);
+  const follow = useFollow(followPort, signal, revoke);
   const keyword = selection.keyword?.trim() ?? "";
   const type = selection.type,
     tab = selection.tab;
@@ -165,12 +169,14 @@ function Panel({
           ))}
         </select>
       </div>
+      <FollowNotice state={follow} />
       {Array.from(keyword).length > 200 ? (
         <p role="alert">关键词最多 200 个字符</p>
       ) : (
         <AssetBrowser
           key={JSON.stringify(filters)}
           filters={filters}
+          follow={follow}
           signal={signal}
           revoke={revoke}
           clear={() => reset(tab)}

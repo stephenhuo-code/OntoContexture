@@ -1,3 +1,4 @@
+import { type FollowState, TableFollow } from "./TableFollow";
 import { Button } from "@contexture/ui";
 import { useEffect, useMemo, useState } from "react";
 import { ApiFailure } from "../../api";
@@ -17,6 +18,7 @@ type Props = {
   filters: Omit<Search, "page" | "priorPrefix">;
   signal: AbortSignal;
   clear: () => void;
+  follow?: FollowState;
   revoke: () => void;
 };
 type Loaded = { result: Page; query: Search };
@@ -26,7 +28,13 @@ const stopLabels = {
   incomplete: "暂时无法核实完整结果",
   syncing: "关注列表同步中",
 };
-export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
+export function AssetBrowser({
+  filters,
+  signal,
+  clear,
+  revoke,
+  follow,
+}: Props) {
   const slots = useMemo(
     () => ({ list: requestSlot(signal), detail: requestSlot(signal) }),
     [signal],
@@ -40,7 +48,16 @@ export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
   const [busy, setBusy] = useState(true);
   const [detailError, setDetailError] = useState("");
   const [detailRetry, setDetailRetry] = useState(0);
-  const item = loaded?.result.items[selected];
+  const result = loaded?.result;
+  const items =
+    result?.items
+      .map((row, i) => ({ row, i }))
+      .filter(
+        ({ row }) =>
+          filters.tab !== "following" || follow?.current(row)?.value !== false,
+      ) ?? [];
+  const chosen = items.find(({ i }) => i === selected) ?? items[0];
+  const item = chosen?.row;
   useEffect(() => {
     const current = slots.list.next();
     const query: Search = {
@@ -90,7 +107,7 @@ export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
       });
     return () => slots.detail.cancel();
   }, [item, loaded, slots, detailRetry, revoke]);
-  const result = loaded?.result;
+
   const filtered = !!(filters.keyword || filters.type);
   const activePage = loaded?.query.page ?? 1;
   return (
@@ -120,7 +137,7 @@ export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
       {!!result?.issues.length && (
         <p role="status">部分类型暂时无法核实关注关系</p>
       )}
-      {result && !result.items.length && !result.issues.length && (
+      {result && !items.length && !result.issues.length && (
         <p>
           {filtered ? "无匹配结果" : "暂无记录"}
           {filtered && (
@@ -160,10 +177,10 @@ export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
       {result && item && (
         <div className="md-split">
           <div aria-label="资产列表">
-            {result.items.map((row, i) => (
+            {items.map(({ row, i }) => (
               <button
                 key={row.asset.entityType + row.asset.id}
-                aria-pressed={i === selected}
+                aria-pressed={i === chosen?.i}
                 onClick={() => {
                   if (i !== selected) {
                     setDetail(undefined);
@@ -173,7 +190,8 @@ export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
               >
                 <span>
                   {row.displayName || row.name}
-                  {row.follow === "following" && (
+                  {(follow?.current(row)?.value ??
+                    row.follow === "following") && (
                     <span aria-label="已关注"> ★</span>
                   )}
                 </span>
@@ -191,8 +209,11 @@ export function AssetBrowser({ filters, signal, clear, revoke }: Props) {
                 重试摘要
               </Button>
             </div>
-          ) : detail ? (
-            <AssetSummary data={detail} />
+          ) : detail && detail.item.asset.id === item.asset.id ? (
+            <>
+              <AssetSummary data={detail} />
+              {follow && <TableFollow summary={detail} state={follow} />}
+            </>
           ) : (
             <p role="status">正在读取摘要…</p>
           )}
