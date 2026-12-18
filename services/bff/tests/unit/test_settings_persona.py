@@ -56,3 +56,17 @@ def test_revoked_on_reread_never_reported_saved() -> None:
     assert response.status_code == 409
     assert response.json()["details"]["personas"] == []
     assert sessions.sessions[SESSION_ID].persona_id is None
+
+
+def test_lost_current_and_target_clears_session() -> None:
+    om = FakeOM()
+    first = om.add_persona("First")
+    other = om.add_persona("Other")
+    om.assign(first, inherited=(other,))
+    client, sessions = make_shell(om)
+    assert choose(client, first).status_code == 200
+    om.assign()
+    om.requests.clear()
+    assert choose(client, other).status_code == 409
+    assert sessions.sessions[SESSION_ID].persona_id is None
+    assert not any(req.method == "PATCH" for req in om.requests)

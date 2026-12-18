@@ -45,3 +45,71 @@ def test_bio_gate() -> None:
     assert client.patch(url, json={**data, "userId": "x"}).status_code == 422
     assert client.patch(url, json=data).status_code == 503
     assert not any(r.method == "PATCH" for r in om.requests)
+
+
+@pytest.mark.parametrize("mode", ["same", "system", "unheld", "unknown", "incomplete"])
+def test_personal_default_states(mode: str) -> None:
+    om = PersonalOM()
+    p = om.add_persona("one", display="同名", default=mode == "system")
+    q = om.add_persona("two", display="同名")
+    if mode != "unheld":
+        om.assign(p, inherited=(q,))
+    om.me["defaultPersona"] = om.ref(p, "persona")
+    if mode == "unknown":
+        om.fail_persona_read = 503
+    if mode == "incomplete":
+        del om.me["inheritedPersonas"]
+    client, _ = make_shell(om)
+    body = client.get("/bff/v1/settings/profile").json()
+    check(body, "SettingsProfile")
+    result = body["personalDefault"]
+    if mode in ("unknown", "incomplete"):
+        assert result == {"status": "failed"}
+    elif mode == "same":
+        assert result["persona"] == {
+            "id": p["id"],
+            "type": "persona",
+            "name": "同名",
+            "fixedName": "one",
+            "disambiguate": True,
+        }
+    else:
+        assert result == {"status": "ready", "persona": None}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"description": "new"},
+        {"originalDescription": 1, "description": "new"},
+        {"originalDescription": None, "description": False},
+        {"originalDescription": "a", "description": "b", "patch": []},
+        {"originalDescription": None, "description": None},
+    ],
+)
+def test_bio_only_two_fields(body: dict[str, Any]) -> None:
+    client, _ = make_shell(PersonalOM())
+    assert client.patch("/bff/v1/settings/profile/bio", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("status", [200, 202, 403, 409, 502, 503])
+def test_bio_response_mapping(monkeypatch: pytest.MonkeyPatch, status: int) -> None:
+    from contexture_bff.api import settings
+    from contexture_core.errors import ContextureError
+
+    async def operation(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        assert args[3:] == (None, "new")
+        if status == 200:
+            return {"description": "new", "outcome": {"status": "completed"}}
+        if status == 202:
+            return {"outcome": {"status": "in_progress", "jobId": "job"}}
+        raise ContextureError("settings.error", "保存失败", status_code=status)
+
+    monkeypatch.setattr(settings, "save_bio", operation)
+    client, _ = make_shell(PersonalOM())
+    reply = client.patch(
+        "/bff/v1/settings/profile/bio", json={"originalDescription": None, "description": "new"}
+    )
+    assert reply.status_code == status
+    if status in (200, 202):
+        check(reply.json(), "BioConfirmed" if status == 200 else "BioPending")
