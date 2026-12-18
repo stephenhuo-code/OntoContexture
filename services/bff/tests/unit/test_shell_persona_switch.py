@@ -82,9 +82,18 @@ def test_write_failure_still_switches(status: int) -> None:
     assert body["notSavedReason"] == "write_failed"
     assert body["currentPersona"] == {
         "state": "selected",
-        "persona": {"id": qe["id"], "fqn": "QualityEngineer", "name": "质量工程师"},
+        "persona": {
+            "id": qe["id"],
+            "fqn": "QualityEngineer",
+            "name": "质量工程师",
+            "fixedName": "QualityEngineer",
+            "disambiguate": False,
+        },
     }
     assert sessions.sessions[SESSION_ID].persona_id == qe["id"]
+    assert sessions.sessions[SESSION_ID].persona_state == "selected"
+    assert len(user_patches(om)) == 1
+    assert om.me["defaultPersona"] is None
 
 
 @pytest.mark.parametrize("status", [403, 503])
