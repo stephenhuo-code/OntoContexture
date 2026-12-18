@@ -1,3 +1,9 @@
+import { useEffect } from "react";
+import { registerSettingsSection } from "./shell/settings";
+import { ProfileSection } from "./shell/settings/ProfileSection";
+import { PermissionsSection } from "./shell/settings/PermissionsSection";
+import { PreferencesSection } from "./shell/settings/PreferencesSection";
+import { PersonaNavEditor } from "./shell/PersonaNavEditor";
 import { Navigate, Route, Routes } from "react-router";
 import { SessionProvider } from "./auth/SessionProvider";
 import { SessionBoundary } from "./auth/SessionBoundary";
@@ -19,6 +25,15 @@ const UiExamplesPage = uiExamplesEnabled
   ? lazy(() => import("./pages/UiExamplesPage"))
   : null;
 function ProtectedShell() {
+  useEffect(() => {
+    const dispose = [
+      registerSettingsSection("profile", ProfileSection),
+      registerSettingsSection("permissions", PermissionsSection),
+      registerSettingsSection("preferences", PreferencesSection),
+      registerSettingsSection("navigation", PersonaNavEditor),
+    ];
+    return () => dispose.reverse().forEach((remove) => remove());
+  }, []);
   // 042：身份核验通过后读取一次外壳会话（FR-055），再显示侧栏与页面
   return (
     <SessionProvider>

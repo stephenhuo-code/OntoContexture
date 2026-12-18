@@ -64,13 +64,17 @@ export const loadDomains = async (signal?: AbortSignal) =>
     )
   ).domains;
 
-export const applyDomain = async (domainFqn: string | null) =>
+export const applyDomain = async (
+  domainFqn: string | null,
+  expectedLoginInstance?: string,
+) =>
   (
     await call<{ currentDomain: DomainRef | null }>(
       "PUT",
       "/bff/v1/shell/domain",
       {
         domainFqn,
+        expectedLoginInstance,
       },
     )
   ).currentDomain;

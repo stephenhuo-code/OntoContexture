@@ -44,14 +44,18 @@ interface State {
   pending?: { key: string; layout: Layout };
 }
 
-export function useCollapse(moduleId: string | null, hasSub: boolean) {
+export function useCollapse(
+  moduleId: string | null,
+  hasSub: boolean,
+  compact = false,
+) {
   const narrow = useNarrow();
   const keyOf = (id: string | null) =>
-    `${id ?? ""}|${narrow ? "narrow" : "normal"}`;
+    `${id ?? ""}|${compact}|${narrow ? "narrow" : "normal"}`;
   const key = keyOf(moduleId);
   const [state, setState] = useState<State>(() => ({
     key,
-    layout: initialLayout(narrow, hasSub),
+    layout: initialLayout(narrow || (compact && !hasSub), hasSub),
   }));
   let layout = state.layout;
   if (state.key !== key) {
@@ -59,7 +63,7 @@ export function useCollapse(moduleId: string | null, hasSub: boolean) {
     layout =
       state.pending?.key === key
         ? state.pending.layout
-        : initialLayout(narrow, hasSub);
+        : initialLayout(narrow || (compact && !hasSub), hasSub);
     setState({ key, layout });
   }
   const set = (next: Layout) => setState({ key, layout: next });

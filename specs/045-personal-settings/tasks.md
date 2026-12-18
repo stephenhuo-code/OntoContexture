@@ -45,12 +45,12 @@
 
 ### 实现与复验
 
-- [ ] T023 [US1] 在 `services/bff/src/contexture_bff/api/settings.py` 实现 access，强制 WebContext 加 session_row 和一致身份。按协议三态与或合成、unknown 不放行、no-store。向 `services/bff/src/contexture_bff/main.py` 提供本区依赖与路由增量，保留原装配，接入已有审计。由主协调串行装配。按公共协议对全部 045 操作接入授权前拒绝及读写结果审计。
+- [X] T023 [US1] 在 `services/bff/src/contexture_bff/api/settings.py` 实现 access，强制 WebContext 加 session_row 和一致身份。按协议三态与或合成、unknown 不放行、no-store。向 `services/bff/src/contexture_bff/main.py` 提供本区依赖与路由增量，保留原装配，接入已有审计。由主协调串行装配。按公共协议对全部 045 操作接入授权前拒绝及读写结果审计。
 - [ ] T024 [US1] 在 `apps/web/src/shell/settings/history.ts` 建立 BrowseFrame 页内栈，replaceState 保留背景路径、查询与 history.state。显式入口清栈，未知设置目标回资料核权，不改其他合法锚点。返回仅恢复已核权的目标、标签、搜索、类型、页码、选中、焦点和滚动。
 - [ ] T025 [US1] 在 `apps/web/src/shell/settings/SettingsHost.tsx`、`apps/web/src/shell/ShellLayout.tsx` 和 `apps/web/src/shell/shell.css` 挂载唯一宿主，保留 Outlet 和资产上下文。按联合稿实现账户、工作空间、功能分组、禁用 050、空组隐藏、当前位置、窄屏导航及无侧栏 assets。
 - [ ] T026 [US1] 在 `apps/web/src/shell/settings/layers.tsx` 与 `apps/web/src/shell/settings/SettingsHost.tsx` 实现 pushLayer、焦点圈定与恢复，Esc 逐层消费，编辑阻断外层操作，取消、子关闭、子遮罩或 Esc 清稿，失败留稿。042 首选对话框只允许确认或稍后。
 - [ ] T027 [US1] 在 `apps/web/src/auth/SessionProvider.tsx`、`apps/web/src/shell/settings/scope.ts` 按租户、主体、登录实例、视图代次和请求序号隔离缓存。401、换人、关闭、直达或失权清理对应状态、在途请求、提示和草稿，禁止旧结果回填。在 `services/bff/src/contexture_bff/api/shell.py` 与 `apps/web/src/shell/api.ts` 接入仅供比较的 loginInstance、expectedLoginInstance。按协议派生与核验，不暴露凭据、不代签 048，复跑 T012。
-- [ ] T028 [US1] 在 `apps/web/src/shell/UserMenu.tsx` 接入生成客户端，按原型排列资料头、领域、Persona、我的数据与关注、设置和退出，保留待办。支持键盘、子菜单、外部关闭及仅退出织境会话的失败重试，普通设置进偏好，仅导航可用时进导航。
+- [X] T028 [US1] 在 `apps/web/src/shell/UserMenu.tsx` 接入生成客户端，按原型排列资料头、领域、Persona、我的数据与关注、设置和退出，保留待办。支持键盘、子菜单、外部关闭及仅退出织境会话的失败重试，普通设置进偏好，仅导航可用时进导航。
 - [ ] T029 [US1] 在 `apps/web/src/shell/PersonaNavEditor.tsx` 和 `apps/web/src/shell/settings/NavigationSection.tsx` 复用 042 独立编辑器，织境管理员单独准入，046 详情双管理员才预选。按本人 OM 目标读写权显隐、拒绝留稿、成功读回，不加载管理信息。completed 后独立 GET 同目标比较 raw。回退、失败和不符均未确认，不更新外壳，仍可读时留稿。审批、异步等待生效再读。验证 T022 的本地组件测试。
 - [ ] T030 [US1] 在 `apps/web/src/shell/settings/domainResume.ts`、`apps/web/src/shell/DomainPicker.tsx` 与 `apps/web/src/shell/browser.ts` 复用 042 层级搜索、预选、未变禁用、应用和清除。成功重载一次性消费同标签页同登录实例与预期域的 tab、keyword、type，重核后从第一页重查，删除旧分页、选择、摘要。失败保留旧域与浏览状态，身份不明不恢复。应用前校验登录实例，重载先删意图，两次强制网络核对 ShellSession 夹住重新核权步骤，通知遗漏也不得回填。
 - [ ] T031 [US1] 在 `apps/web/src/App.tsx` 和 `apps/web/src/shell/settings/SettingsHost.tsx` 由 045 独占安装、注销可用的适配器与 openMember(userId)，允许团队定位及成员详情逐层返回。未注册不挂载或预取。运行 `apps/web/src/shell/settings/SettingsHost.test.tsx` 及 T019–T021、042/006 回归，转绿后重构宿主边界。
@@ -126,8 +126,8 @@
 
 ### 实现与复验
 
-- [ ] T064 [US5] 在 `apps/web/src/shell/settings/compact.ts` 实现“localStorage 按版本、租户、登录人分段编码键，仅保存布尔值”。读失败或非法值按常规初态，写失败仅本页生效并提示。
-- [ ] T065 [US5] 在 `apps/web/src/shell/settings/PreferencesSection.tsx` 注册偏好页并连接 `apps/web/src/shell/useCollapse.ts`，即时应用开关。宽度 ≤850px 两栏初始仅图标，宽屏有二级时仅二级展开，无二级按偏好，临时开合不改存储。
+- [X] T064 [US5] 在 `apps/web/src/shell/settings/compact.ts` 实现“localStorage 按版本、租户、登录人分段编码键，仅保存布尔值”。读失败或非法值按常规初态，写失败仅本页生效并提示。
+- [X] T065 [US5] 在 `apps/web/src/shell/settings/PreferencesSection.tsx` 注册偏好页并连接 `apps/web/src/shell/useCollapse.ts`，即时应用开关。宽度 ≤850px 两栏初始仅图标，宽屏有二级时仅二级展开，无二级按偏好，临时开合不改存储。
 - [ ] T066 [US5] 复跑 `apps/web/src/shell/settings/compact.test.ts` 与 T062，转绿后重构初始化和互斥处理，检查刷新、切模块和跨断点重算及原 042 显式导航，T063 待预约。
 
 ## Phase 8 · Polish 与联合验收

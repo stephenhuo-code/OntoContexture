@@ -1,3 +1,4 @@
+import { personaLabel as label } from "./settings/PersonaLabel";
 // 设置 → Persona 导航（FR-043–FR-045，D7 乙）：仅管理员；以管理员本人身份写 OM
 import type {
   NavigationItem,
@@ -8,7 +9,7 @@ import type {
 import { Button } from "@contexture/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import type { SectionContext } from "./settings/registry";
 import { ApiFailure } from "../api";
 import { zh } from "../i18n/zh-CN";
 import { loadAllPersonas, loadNavigation, saveNavigation } from "./api";
@@ -259,8 +260,23 @@ function EditorBody({
       const current =
         session.currentPersona.state === "selected" &&
         session.currentPersona.persona?.id === persona.id;
-      if (current && result.outcome.status === "completed")
-        update({ navigation: result.navigation });
+      if (result.outcome.status === "completed") {
+        const verified = await loadNavigation(persona.id).catch(
+          () => undefined,
+        );
+        if (
+          !verified ||
+          verified.source !== "persona" ||
+          !Array.isArray(verified.raw) ||
+          JSON.stringify(itemsFrom(draftFrom(navRaw(verified)))) !==
+            JSON.stringify(itemsFrom(draft))
+        ) {
+          setFailure("未确认导航已保存，请重新读取配置");
+          setSaving(false);
+          return;
+        }
+        if (current) update({ navigation: verified });
+      }
       notify(outcomeText(result.outcome, current));
       onClose();
     } catch (error) {
@@ -282,7 +298,7 @@ function EditorBody({
             >
               {personas.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {label(p)}
                 </option>
               ))}
             </select>
@@ -343,7 +359,7 @@ function navRaw(nav: ShellNavigation): NavigationItem[] | undefined {
     : undefined;
 }
 
-export function PersonaNavEditor({ onClose }: { onClose: () => void }) {
+export function PersonaNavEditor({ close: onClose, target }: SectionContext) {
   const { session } = useShellSession();
   // OM 中的全部 Persona（与 OM 设置 → Personas 一致）；管理员本人通常不持有 Persona
   const all = useQuery({
@@ -354,76 +370,43 @@ export function PersonaNavEditor({ onClose }: { onClose: () => void }) {
   });
   const personas = all.data ?? [];
   const current = session.currentPersona.persona;
-  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const [picked, setPicked] = useState<string | undefined>(
+    target.section === "navigation" ? target.personaId : undefined,
+  );
   const personaId =
     picked ??
     (current && personas.some((p) => p.id === current.id)
       ? current.id
       : personas[0]?.id);
   const persona = personas.find((p) => p.id === personaId);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return createPortal(
-    <div className="shell-scrim">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-        className="shell-modal is-wide"
-      >
-        <div className="shell-modal-head">
-          <h2 id="settings-title">{t.title}</h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={zh.shell.close}
-            onClick={onClose}
-          >
-            ×
-          </button>
+  return (
+    <div className="settings-main">
+      {all.isPending ? (
+        <div className="shell-modal-body">
+          <p role="status" className="shell-muted">
+            {t.loading}
+          </p>
         </div>
-        <div className="settings">
-          <nav aria-label={t.sections} className="settings-nav">
-            <span className="shell-item" aria-current="page">
-              <NavIcon name="user" strokeWidth={1.5} />
-              <span>{t.section}</span>
-            </span>
-            <p className="shell-muted">{t.sectionHint}</p>
-          </nav>
-          <div className="settings-main">
-            {all.isPending ? (
-              <div className="shell-modal-body">
-                <p role="status" className="shell-muted">
-                  {t.loading}
-                </p>
-              </div>
-            ) : all.isError ? (
-              <div className="shell-modal-body">
-                <p role="alert" className="shell-warn">
-                  {failureText(all.error)}
-                </p>
-              </div>
-            ) : persona ? (
-              <EditorBody
-                key={persona.id}
-                persona={persona}
-                personas={personas}
-                onPersona={setPicked}
-                onClose={onClose}
-              />
-            ) : (
-              <div className="shell-modal-body">
-                <h3>{t.noPersona}</h3>
-                <p className="shell-muted">{t.noPersonaHint}</p>
-              </div>
-            )}
-          </div>
+      ) : all.isError ? (
+        <div className="shell-modal-body">
+          <p role="alert" className="shell-warn">
+            {failureText(all.error)}
+          </p>
         </div>
-      </div>
-    </div>,
-    document.body,
+      ) : persona ? (
+        <EditorBody
+          key={persona.id}
+          persona={persona}
+          personas={personas}
+          onPersona={setPicked}
+          onClose={onClose}
+        />
+      ) : (
+        <div className="shell-modal-body">
+          <h3>{t.noPersona}</h3>
+          <p className="shell-muted">{t.noPersonaHint}</p>
+        </div>
+      )}
+    </div>
   );
 }

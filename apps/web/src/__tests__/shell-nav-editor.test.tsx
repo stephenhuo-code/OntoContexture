@@ -6,7 +6,10 @@ import type { NavigationItem, ShellNavigation } from "@contexture/ts-api";
 import { DEFAULT_NAV, MODULE_IDS, QE, SQE } from "./shell-fixtures";
 import { openShell, stubShellApi } from "./shell-test-utils";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
 
 const admin = {
   isAdmin: true,
