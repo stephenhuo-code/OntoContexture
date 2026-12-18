@@ -30,7 +30,7 @@ def ready(value: Any) -> Row:
 
 
 def issue(exc: ContextureError) -> Row:
-    if exc.status_code == 401:
+    if exc.status_code in (401, 404):
         raise exc
     return {"state": "denied" if exc.status_code == 403 else "unavailable"}
 
@@ -44,6 +44,8 @@ async def user_rows(
     if group:
         params["team"] = group["name"]
     async for user in directory.scan("/users", **params):
+        if type(user.get("isBot")) is not bool:
+            raise invalid()
         if user.get("isBot") is not False:
             continue
         item = ref(user, "user")

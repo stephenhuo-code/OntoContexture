@@ -33,6 +33,10 @@ def batch(body: Any) -> tuple[int, list[Any]]:
         or not isinstance(shards, dict)
         or type(shards.get("total")) is not int
         or shards["total"] <= 0
+        or type(shards.get("successful")) is not int
+        or type(shards.get("failed")) is not int
+        or type(shards.get("skipped", 0)) is not int
+        or not 0 <= shards.get("skipped", 0) <= shards["total"]
         or shards.get("successful") != shards["total"]
         or shards.get("failed") != 0
         or body.get("terminated_early")
@@ -121,8 +125,13 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
                 raise Incomplete
             if not owned(item.get("owners"), group) or not in_scope(item, domain):
                 continue
-            if not await directory.visible(kind, key):
-                continue
+            try:
+                if not await directory.visible(kind, key):
+                    continue
+            except ContextureError as exc:
+                if exc.code == "members.access_unknown":
+                    raise Incomplete from exc
+                raise
             if not item.get("fullyQualifiedName") or not item.get("name"):
                 raise Incomplete
             asset: Row = {

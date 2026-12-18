@@ -34,6 +34,8 @@ def permission(data: Any, resource: str, *, full: bool = False) -> Visibility:
         seen.add(op)
         if op in allowed and row["access"] == "allow":
             grant = True
+    if not seen.intersection({"ViewAll", "ViewBasic"}):
+        return "unknown"
     return "visible" if grant else "denied"
 
 

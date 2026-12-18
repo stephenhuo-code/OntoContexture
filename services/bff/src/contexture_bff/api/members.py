@@ -1,12 +1,13 @@
 """047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi.routing import APIRoute
 from pydantic import TypeAdapter, ValidationError
 
 from contexture_bff.adapters.om_members import DirectoryGet, Row
@@ -37,6 +38,7 @@ class MemberRuntime:
     read: Callable[[RequestContext, str, dict[str, Any], dict[str, Visibility]], Awaitable[object]]
     audit: Callable[[RequestContext, dict[str, Any]], Awaitable[None]]
     timeout: float | None
+    admission_audit: Callable[..., None]
 
 
 def build_runtime(
@@ -78,7 +80,12 @@ def build_runtime(
         )
 
     return MemberRuntime(
-        personal, access, MemberReader(read, labels=labels, summary=summary), audit, timeout
+        personal,
+        access,
+        MemberReader(read, labels=labels, summary=summary),
+        audit,
+        timeout,
+        audit_operation,
     )
 
 
@@ -88,7 +95,46 @@ async def session(request: Request) -> None:
         raise InvalidToken()
 
 
-router = APIRouter(prefix="/bff/v1/members", dependencies=[Depends(session)])
+async def admitted(request: Request, ctx: WebContext) -> None:
+    request.state.member_ctx = ctx
+
+
+class MemberRoute(APIRoute):
+    """在 Depends、参数校验失败时使用同一审计出口，不保存请求内容。"""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def wrapped(request: Request) -> Response:
+            outcome = "failed"
+            try:
+                return await handler(request)
+            except ContextureError as exc:
+                if exc.status_code in (401, 403):
+                    outcome = "denied"
+                raise
+            finally:
+                runtime = services(request).members
+                if runtime and not getattr(request.state, "member_started", False):
+                    ctx = getattr(request.state, "member_ctx", None)
+                    runtime.admission_audit(
+                        ctx,
+                        caller="members",
+                        token_source="session" if ctx else "unknown",
+                        basis="web.admission",
+                        target=self.operation_id or "members",
+                        action="read",
+                        outcome=outcome,
+                    )
+
+        return wrapped
+
+
+router = APIRouter(
+    prefix="/bff/v1/members",
+    dependencies=[Depends(session), Depends(admitted)],
+    route_class=MemberRoute,
+)
 
 
 def error(code: str, status: int) -> ContextureError:
@@ -138,6 +184,7 @@ async def execute(
     rt = services(request).members
     if rt is None:
         raise error("members.not_configured", 503)
+    request.state.member_started = True
     basis = "personal"
     status = 500
     count = 0

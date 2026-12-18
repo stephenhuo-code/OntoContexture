@@ -13,6 +13,13 @@ Cursor = Annotated[str, Field(min_length=1, max_length=512, pattern=r"^[A-Za-z0-
 class Projection(BaseModel):
     model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
 
+    @model_validator(mode="after")
+    def absent_or_non_null(self) -> Self:
+        # 可选字段缺失与显式 null 不等价，只有 ready.value 按类型允许 null。
+        if any(k != "value" and getattr(self, k) is None for k in self.model_fields_set):
+            raise ValueError("未提供的可选字段应省略")
+        return self
+
 
 class Ref(Projection):
     id: UUID
