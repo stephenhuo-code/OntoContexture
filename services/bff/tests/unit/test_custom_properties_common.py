@@ -277,3 +277,73 @@ async def test_condition_signal_no_replay(case: str, caplog: pytest.LogCaptureFi
     assert not any(
         s in caplog.text for s in ("private-body", "pending-id", "access-token", "om-token")
     )
+
+
+async def test_read_baseline_binds_entity_context_and_projection() -> None:
+    from dataclasses import replace
+    from uuid import UUID
+
+    from contexture_bff.app.custom_properties import check_revision, edit_revision
+
+    version = 1
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path.endswith("/users/" + USER)
+        assert request.url.params["fields"] == "extension"
+        return httpx.Response(
+            200, json={"id": USER, "version": version, "extension": {"A.b~/0": 0}}
+        )
+
+    ctx = replace(user_context(), session_id="session-one")
+    om = transport(respond)
+    reader = PropertyReader(om, ctx)
+    body, tag = await reader.versioned("user", UUID(USER))
+    projection = {"definitions": [item("A.b~/0", "integer")], "extension": body["extension"]}
+    base = edit_revision(ctx, tag, "user", projection)
+    assert base and "A.b" not in base and USER not in base
+    check_revision(base, edit_revision(ctx, tag, "user", dict(reversed(list(projection.items())))))
+    for delta in (
+        {"extension": {}},
+        {"extension": {"A.b~/0": "0"}},
+        {"definitions": [item("a.b~/0", "integer")]},
+        {"definitions": [item("A.b~/0", "string")]},
+    ):
+        with pytest.raises(ContextureError) as err:
+            check_revision(base, edit_revision(ctx, tag, "user", projection | delta))
+        assert err.value.status_code == 409
+    for field in ("session_id", "tenant_id", "user_id"):
+        other = replace(ctx, **{field: "other"})
+        _, other_tag = await PropertyReader(om, other).versioned("user", UUID(USER))
+        assert edit_revision(other, other_tag, "user", projection) != base
+    version = 2
+    _, new = await reader.versioned("user", UUID(USER))
+    assert edit_revision(ctx, new, "user", projection) != base
+    for invalid in (None, other_tag):
+        with pytest.raises(ContextureError):
+            edit_revision(ctx, invalid, "user", projection)
+
+
+async def test_type_versioned_baseline() -> None:
+    from uuid import UUID
+
+    from contexture_bff.app.custom_properties import edit_revision
+
+    ctx = user_context()
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET" and request.url.path.endswith("/metadata/types/" + TYPE)
+        assert request.url.params["fields"] == "customProperties"
+        return httpx.Response(200, json={"id": TYPE, "version": 1.25, "customProperties": [item()]})
+
+    reader = PropertyReader(transport(respond), ctx)
+    body, tag = await reader.versioned("type", UUID(TYPE))
+    assert (
+        len(
+            {
+                edit_revision(ctx, tag, category, body)
+                for category in ("user", "table", "glossaryTerm")
+            }
+        )
+        == 3
+    )

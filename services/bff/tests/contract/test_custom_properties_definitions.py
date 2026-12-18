@@ -98,3 +98,35 @@ async def test_definitions_protected(
     resp = await client.request(method, ROOT + "user", json={"revision": "r", **body})
     assert resp.status_code == expected
     assert all(call.args[1] == "GET" for call in req.await_args_list)
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+@pytest.mark.parametrize("category", ["user", "table", "glossaryTerm"])
+@pytest.mark.parametrize("result", ["conflict", "pending_approval", "in_progress", "completed"])
+async def test_definition_write_contract(method: str, category: str, result: str) -> None:
+    """仅替换应用层，覆盖真实路由及审计；没有 OM 写权限开关。"""
+    from unittest.mock import AsyncMock
+
+    from contexture_bff.app.custom_properties import check_revision
+
+    async def submit(*args: object) -> dict[str, str]:
+        check_revision("old", "fresh" if result == "conflict" else "old")
+        return {
+            "status": result,
+            **({"changeRequestId": "id"} if result == "pending_approval" else {}),
+        }
+
+    service = AsyncMock()
+    service.catalog.side_effect = submit
+    body = {"name": "A.b", "description": "d", "revision": "old"}
+    if method == "post":
+        body["fieldType"] = "integer"
+    async with property_client(service=service) as client:
+        response = await client.request(method, ROOT + category, json=body)
+    if result == "conflict":
+        assert response.status_code == 409 and response.json()["code"] == "properties.conflict"
+        jsonschema.validate(response.json(), ERROR)
+    else:
+        assert response.status_code == 200 and response.json()["status"] == result
+        check(response.json(), "WriteOutcome")
+    service.catalog.assert_awaited_once()

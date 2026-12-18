@@ -156,3 +156,37 @@ async def test_schema_and_measurements(case: str, caplog: pytest.LogCaptureFixtu
     assert metric["upstream_ms"] >= 0 and metric["calls"] == 2 and metric["pages"] == 0
     assert metric["readback_ms"] is None
     assert not any(s in caplog.text for s in ("sensitive", "privateRev", "access-token", "a.b"))
+
+
+async def test_request_scoped_real_access_rechecks_identity(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    import logging
+
+    caplog.set_level(logging.INFO, logger="contexture_bff")
+    read = AsyncMock(
+        side_effect=[
+            {"id": USER, "name": "user1", "isAdmin": True},
+            permissions("user", ViewCustomFields="allow"),
+            {"name": "user", "id": TYPE, "customProperties": [item()]},
+            {"id": USER, "extension": {"a.b": "privateBody"}},
+            {"id": USER, "name": "user1", "deleted": True},
+            {"id": USER, "name": "user1", "isAdmin": True},
+            permissions("user", ViewCustomFields="deny", ViewAll="allow"),
+        ]
+    )
+    monkeypatch.setattr(OmClient, "request", read)
+    async with property_client(shared=True) as client:
+        path = ROOT + "/me/values"
+        assert "privateBody" in (await client.get(path)).text
+        for _ in range(2):
+            response = await client.get(path)
+            assert response.status_code == 403 and "privateBody" not in response.text
+    assert [c.args[2] for c in read.await_args_list].count("/users/loggedInUser") == 3
+    assert all(c.args[1] == "GET" for c in read.await_args_list)
+    events = [json.loads(r.message) for r in caplog.records if r.name == "contexture_bff.audit"]
+    assert [
+        e["action"] for e in events if e["result_summary"]["caller"] == "getMyCustomPropertyValues"
+    ] == ["read", "authz_deny", "authz_deny"]
+    assert "privateBody" not in caplog.text
