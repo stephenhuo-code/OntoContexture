@@ -232,3 +232,48 @@ async def test_045_read_version_owned_by_same_subject(
                 etag=tag,
                 patch=[{"op": "test", "path": "/name", "value": "user"}],
             )
+
+
+@pytest.mark.parametrize("case", ["pending", "empty", "timeout", "conflict"])
+async def test_condition_signal_no_replay(case: str, caplog: pytest.LogCaptureFixture) -> None:
+    """045 的信号契约。仅在内存测试同实体 test 操作，不构造任何变更。"""
+    path = f"/metadata/types/{TYPE}"
+    seen = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        if request.method == "GET":
+            return httpx.Response(200, json={"id": TYPE, "version": 1.25})
+        assert request.headers["if-match"] == 'W/"1.25"'
+        if case == "timeout":
+            raise httpx.ReadTimeout("private-body")
+        if case == "conflict":
+            return httpx.Response(412)
+        if case == "pending":
+            return httpx.Response(202, headers={"X-OpenMetadata-Pending-Change": "pending-id"})
+        return httpx.Response(202)
+
+    om = transport(respond)
+    ctx = user_context()
+    _, tag = await om.request_versioned(ctx, path)
+    result = om.request_write_if_match(
+        ctx, "PATCH", path, etag=tag, patch=[{"op": "test", "path": "/id", "value": TYPE}]
+    )
+    if case in ("timeout", "conflict"):
+        with pytest.raises(ContextureError) as exc:
+            await result
+        if case == "conflict":
+            assert exc.value.code == "om.precondition_failed"
+        else:
+            assert exc.value.status_code >= 500
+    else:
+        body, outcome = await result
+        if case == "pending":
+            assert outcome.status == "pending_approval"
+        else:
+            # 没有正文就没有可供核对的实体，无论公共 outcome 如何均不可证明成功。
+            assert body is None
+    assert seen == ["GET", "PATCH"]
+    assert not any(
+        s in caplog.text for s in ("private-body", "pending-id", "access-token", "om-token")
+    )

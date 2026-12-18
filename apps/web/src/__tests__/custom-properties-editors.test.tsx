@@ -298,3 +298,67 @@ it("读取 401 通知设置宿主撤销旧身份", async () => {
     window.removeEventListener("settings-expired", expired);
   }
 });
+it("撤回权限时清除定义原稿，下一次读取不显示旧类别", async () => {
+  const { get, write } = setup("catalog");
+  write.mockRejectedValueOnce(new ApiFailure(403));
+  await edit();
+  get.mockResolvedValueOnce(Response.json({}, { status: 403 }));
+  change(screen.getByLabelText("描述"), "敏感说明");
+  save();
+  await screen.findByRole("alert");
+  expect(screen.queryByDisplayValue("敏感说明")).toBeNull();
+  expect(screen.queryByText("原名")).toBeNull();
+});
+it.each([
+  ["-9007199254740991", "-9007199254740991"],
+  [" 9007199254740991 ", "9007199254740991"],
+  ["000023", "23"],
+])("整数无损编辑 %s", async (text, value) => {
+  const { write } = setup("integer", "0");
+  await edit();
+  change(screen.getByRole("textbox"), text);
+  save();
+  expect(write.mock.calls[0][0].body.value).toBe(value);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+it("编辑中身份失效后旧草稿不可见，禁止切换至其他人", async () => {
+  const { controller, write } = setup();
+  await edit();
+  change(screen.getByRole("textbox"), "草稿");
+  act(() => controller.abort());
+  expect(screen.queryByDisplayValue("草稿")).toBeNull();
+  expect(write).not.toHaveBeenCalled();
+});
+it("仅有编辑能力可改现有说明，不能新增、编辑历史定义或重写未变化字段", async () => {
+  const write = vi.fn().mockResolvedValue(done);
+  const get = vi.fn(async () =>
+    Response.json({
+      category: "user",
+      typeRef: { type: "type", id: "type" },
+      revision: "r",
+      canCreate: false,
+      canEdit: true,
+      createTypes: [],
+      items: [definition, historical],
+    }),
+  );
+  vi.stubGlobal("fetch", get);
+  render(
+    <CustomPropertiesSection
+      epoch={1}
+      signal={new AbortController().signal}
+      write={write}
+      remember={vi.fn()}
+    />,
+  );
+  await edit();
+  expect(screen.queryByRole("button", { name: /新增|编辑 old/ })).toBeNull();
+  change(screen.getByLabelText("描述"), " 新说明 ");
+  save();
+  expect(write.mock.calls[0][0].body).toEqual({
+    revision: "r",
+    name: "a.b",
+    description: "新说明",
+  });
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+});
