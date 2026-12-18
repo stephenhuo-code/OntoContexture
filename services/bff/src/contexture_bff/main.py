@@ -23,6 +23,7 @@ from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
 from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
+from contexture_bff.api import members as member_api
 from contexture_bff.api import settings as personal_settings
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_bff.settings import BffSettings
@@ -82,6 +83,8 @@ class Services:
             self.member_visibility = members.member_visibility(
                 SettingsAccessService(om).require_personal, permission
             )
+
+    members: member_api.MemberRuntime | None = None
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -196,6 +199,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(assets.router)
     app.include_router(shell.router)
     app.include_router(personal_settings.router)
+    app.include_router(member_api.router)
     return app
 
 

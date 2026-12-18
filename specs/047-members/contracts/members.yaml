@@ -1,0 +1,900 @@
+openapi: 3.1.0
+info:
+  title: 047 成员与团队只读契约草案
+  version: 0.1.0
+  description: 独立评审片段，合入 BFF 时复用 session 与统一 Error。所有操作重新检查本人资格。
+security:
+- session: []
+paths:
+  /bff/v1/members/users:
+    get:
+      operationId: listMemberUsers
+      summary: 目录与 046 已建档非 Bot 候选，按本人权限过滤
+      parameters:
+      - $ref: '#/components/parameters/MemberQ'
+      - $ref: '#/components/parameters/MemberLimit'
+      - $ref: '#/components/parameters/MemberAfter'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberUserPage'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+  /bff/v1/members/users/{userId}:
+    get:
+      operationId: getMemberUser
+      summary: 046 和 047 共用的只读成员详情
+      parameters:
+      - $ref: '#/components/parameters/MemberUserId'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberDetail'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+  /bff/v1/members/teams:
+    get:
+      operationId: listMemberTeams
+      summary: 完整可见父路径下的一层团队
+      parameters:
+      - $ref: '#/components/parameters/MemberParent'
+      - $ref: '#/components/parameters/MemberLimit'
+      - $ref: '#/components/parameters/MemberAfter'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberTeamPage'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+  /bff/v1/members/teams/{teamId}:
+    get:
+      operationId: getMemberTeam
+      summary: 校验或定位完整路径后读取团队
+      parameters:
+      - $ref: '#/components/parameters/MemberTeamId'
+      - $ref: '#/components/parameters/MemberLocate'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamDetail'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+  /bff/v1/members/teams/{teamId}/users:
+    get:
+      operationId: listMemberTeamUsers
+      summary: 仅对具备两项权限者返回可见成员，部门含下级并去重
+      parameters:
+      - $ref: '#/components/parameters/MemberTeamId'
+      - $ref: '#/components/parameters/MemberPath'
+      - $ref: '#/components/parameters/MemberLimit'
+      - $ref: '#/components/parameters/MemberAfter'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberUserPage'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+  /bff/v1/members/teams/{teamId}/assets:
+    get:
+      operationId: listMemberTeamAssets
+      summary: 本组在当前领域的可见资产。不可核实无 items 或 next
+      parameters:
+      - $ref: '#/components/parameters/MemberTeamId'
+      - $ref: '#/components/parameters/MemberPath'
+      - $ref: '#/components/parameters/MemberLimit'
+      - $ref: '#/components/parameters/MemberAfter'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberAssetPage'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+  /bff/v1/members/teams/{teamId}/assets/{assetId}:
+    get:
+      operationId: getMemberTeamAsset
+      summary: 经归属与权限复核的只读资产摘要
+      parameters:
+      - $ref: '#/components/parameters/MemberTeamId'
+      - $ref: '#/components/parameters/MemberAssetId'
+      - $ref: '#/components/parameters/MemberPath'
+      responses:
+        '200':
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamAssetSummary'
+        '401':
+          $ref: '#/components/responses/MemberError401'
+        '403':
+          $ref: '#/components/responses/MemberError403'
+        '404':
+          $ref: '#/components/responses/MemberError404'
+        '409':
+          $ref: '#/components/responses/MemberError409'
+        '422':
+          $ref: '#/components/responses/MemberError422'
+        '502':
+          $ref: '#/components/responses/MemberError502'
+        '503':
+          $ref: '#/components/responses/MemberError503'
+        '504':
+          $ref: '#/components/responses/MemberError504'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: ctx_session
+  parameters:
+    MemberQ:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 姓名或用户名的字面子串，去首尾空白后空串等同未提供
+    MemberLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    MemberAfter:
+      name: after
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+        pattern: ^[A-Za-z0-9_-]+$
+      description: 上页 next，作用域或可见前缀失效返回 409
+    MemberParent:
+      name: parentPath
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+        minItems: 1
+        uniqueItems: true
+      style: form
+      explode: false
+      description: 完整父路径，省略表示组织标题下的第一层
+    MemberPath:
+      name: path
+      in: query
+      required: true
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+        minItems: 1
+        uniqueItems: true
+      style: form
+      explode: false
+      description: 完整可见路径，末项必须是 teamId
+    MemberLocate:
+      name: path
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+        minItems: 1
+        uniqueItems: true
+      style: form
+      explode: false
+      description: 省略时按团队 ID 定位第一条完整可见路径
+    MemberUserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemberTeamId:
+      name: teamId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemberAssetId:
+      name: assetId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    MemberError401:
+      description: 会话失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+    MemberError403:
+      description: 没有权限
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+    MemberError404:
+      description: 对象或路径不可用
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+    MemberError409:
+      description: 查询范围或可见前缀已变化
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+    MemberError422:
+      description: 无效参数或不适用的团队类型
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+    MemberError502:
+      description: 上游结果无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+    MemberError503:
+      description: 本区未配置、当前请求资格未知或依赖暂不可用，按 code 区分
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/MemberError'
+            - type: object
+              properties:
+                code:
+                  enum: [members.not_configured, members.access_unknown, members.unavailable]
+    MemberError504:
+      description: 超时
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MemberError'
+  schemas:
+    UserRef:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: user
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    TeamRef:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: team
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    RoleRef:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: role
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    MemberDomainRef:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: domain
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    PersonaLabel:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - name
+      - disambiguate
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: persona
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+        disambiguate:
+          type: boolean
+          description: 完整获准集合中的显示名冲突，须同时展示固定名
+    MemberBlockIssue:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      properties:
+        state:
+          type: string
+          enum:
+          - denied
+          - unavailable
+    MemberRow:
+      type: object
+      additionalProperties: false
+      required:
+      - user
+      properties:
+        user:
+          $ref: '#/components/schemas/UserRef'
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRef'
+    RoleSet:
+      type: object
+      additionalProperties: false
+      required:
+      - direct
+      - inherited
+      properties:
+        direct:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleRef'
+        inherited:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleRef'
+    MemberInheritedPersona:
+      type: object
+      additionalProperties: false
+      required:
+      - persona
+      - sources
+      properties:
+        persona:
+          $ref: '#/components/schemas/PersonaLabel'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRef'
+    PersonaSet:
+      type: object
+      additionalProperties: false
+      required:
+      - direct
+      - inherited
+      properties:
+        direct:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonaLabel'
+        inherited:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberInheritedPersona'
+    MemberDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - user
+      - teams
+      - roles
+      - personas
+      properties:
+        user:
+          $ref: '#/components/schemas/UserRef'
+        description:
+          type: string
+        teams:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamRef'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+        roles:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                $ref: '#/components/schemas/RoleSet'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+        personas:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                $ref: '#/components/schemas/PersonaSet'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+    MemberPath:
+      type: array
+      items:
+        type: string
+        format: uuid
+      minItems: 1
+      uniqueItems: true
+    TeamNode:
+      type: object
+      additionalProperties: false
+      required:
+      - team
+      - teamType
+      - path
+      - hasVisibleChildren
+      properties:
+        team:
+          $ref: '#/components/schemas/TeamRef'
+        teamType:
+          type: string
+          enum:
+          - BusinessUnit
+          - Division
+          - Department
+          - Group
+        path:
+          $ref: '#/components/schemas/MemberPath'
+        hasVisibleChildren:
+          type: boolean
+    TeamDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - node
+      - defaultRoles
+      properties:
+        node:
+          $ref: '#/components/schemas/TeamNode'
+        defaultRoles:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoleRef'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+        defaultPersona:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                oneOf:
+                - $ref: '#/components/schemas/PersonaLabel'
+                - type: 'null'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+      if:
+        properties:
+          node:
+            properties:
+              teamType:
+                const: Group
+      then:
+        required:
+        - defaultPersona
+      else:
+        not:
+          required:
+          - defaultPersona
+    TeamAsset:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - entityType
+      - fqn
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        entityType:
+          type: string
+          enum:
+          - table
+          - storedProcedure
+          - databaseSchema
+          - database
+          - chart
+          - dashboard
+          - dashboardDataModel
+          - pipeline
+          - topic
+          - container
+          - directory
+          - file
+          - spreadsheet
+          - worksheet
+          - searchIndex
+          - mlmodel
+          - dataProduct
+          - metric
+          - glossaryTerm
+          - tag
+          - apiCollection
+          - apiEndpoint
+          - page
+        fqn:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+    TeamAssetSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - asset
+      - domains
+      - teams
+      properties:
+        asset:
+          $ref: '#/components/schemas/TeamAsset'
+        domains:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberDomainRef'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+        teams:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamRef'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+        users:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - state
+            - value
+            properties:
+              state:
+                type: string
+                const: ready
+              value:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserRef'
+          - $ref: '#/components/schemas/MemberBlockIssue'
+    MemberUserPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberRow'
+        next:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: ^[A-Za-z0-9_-]+$
+    MemberTeamPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamNode'
+        next:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: ^[A-Za-z0-9_-]+$
+    MemberAssetPage:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - state
+        - items
+        properties:
+          state:
+            type: string
+            const: ready
+          items:
+            type: array
+            items:
+              $ref: '#/components/schemas/TeamAsset'
+          next:
+            type: string
+            minLength: 1
+            maxLength: 512
+            pattern: ^[A-Za-z0-9_-]+$
+      - type: object
+        additionalProperties: false
+        required:
+        - state
+        properties:
+          state:
+            type: string
+            const: unverified
+    MemberError:
+      $ref: ../../../contracts/schemas/error.json

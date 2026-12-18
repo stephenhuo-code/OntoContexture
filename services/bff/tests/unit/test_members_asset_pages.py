@@ -1,0 +1,224 @@
+from typing import Any
+from unittest.mock import AsyncMock
+from uuid import UUID
+
+import pytest
+from bff_fakes import user_context
+
+from contexture_bff.adapters.om_client import OmScope, current_om_scope
+from contexture_bff.app.members import Access, MemberReader
+from contexture_core.errors import ContextureError
+
+G = str(UUID(int=1))
+A = str(UUID(int=2))
+OWNER = {"type": "team", "id": G, "name": "G"}
+ASSET = {
+    "id": A,
+    "name": "a",
+    "entityType": "table",
+    "fullyQualifiedName": "s.t",
+    "owners": [OWNER],
+    "domains": [],
+    "deleted": False,
+}
+ACCESS: Access = {"memberUsers": "denied", "memberTeams": "visible"}
+
+
+def response(*assets: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "timed_out": False,
+        "_shards": {"total": 2, "successful": 2, "failed": 0},
+        "hits": {
+            "total": {"value": len(assets), "relation": "eq"},
+            "hits": [{"sort": [a["id"]], "_source": a} for a in assets],
+        },
+    }
+
+
+class Search:
+    def __init__(self, *pages: dict[str, Any]):
+        self.pages = list(pages)
+        self.queries: list[dict[str, Any]] = []
+
+    async def get(self, ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path == "/teams":
+            return {"data": [dict(OWNER, teamType="Group")], "paging": {}}
+        if path.startswith("/permissions/"):
+            return {
+                "resource": path.split("/")[2],
+                "permissions": [{"operation": "ViewBasic", "access": "allow"}],
+            }
+        assert path == "/search/query"
+        self.queries.append(params)
+        return self.pages.pop(0)
+
+    async def run(self, domain: str | None = None, **params: Any) -> Any:
+        token = current_om_scope.set(OmScope(domain_fqn=domain))
+        try:
+            reader = MemberReader(self.get)
+            return await reader(
+                user_context(), "listMemberTeamAssets", {"teamId": G, "path": [G], **params}, ACCESS
+            )
+        finally:
+            current_om_scope.reset(token)
+
+
+async def test_zero_or_unknown() -> None:
+    assert await Search(response()).run() == {"state": "ready", "items": []}
+    for result in (
+        {},
+        dict(response(), _shards={"total": 0, "failed": 0, "successful": 0}),
+        response(dict(ASSET, owners=None)),
+        dict(response(), hits={"total": {"value": 0, "relation": "gte"}, "hits": []}),
+    ):
+        assert await Search(result).run() == {"state": "unverified"}
+    for result in (
+        dict(response(), timed_out=True),
+        dict(response(), _shards={"total": 2, "failed": 1, "successful": 1}),
+    ):
+        with pytest.raises(ContextureError) as ex:
+            await Search(result).run()
+        assert ex.value.status_code in (502, 504)
+
+
+@pytest.mark.parametrize(
+    ("kind", "domain", "visible"),
+    [
+        ("tableColumn", "D", False),
+        ("tag", "D2", False),
+        ("table", "D.child", True),
+        ("table", None, False),
+        ("page", None, True),
+        ("table", "D", True),
+    ],
+)
+async def test_mixed(kind: str, domain: str | None, visible: bool) -> None:
+    asset = dict(ASSET, entityType=kind, domains=[{"fullyQualifiedName": domain}] if domain else [])
+    assert bool((await Search(response(asset)).run("D"))["items"]) == visible
+    other = dict(asset, owners=[dict(OWNER, type="user"), dict(OWNER, id=A)])
+    assert (await Search(response(other)).run("D"))["items"] == []
+
+
+async def test_advance_after_filtered_batches() -> None:
+    first = response(dict(ASSET, owners=[dict(OWNER, type="user")]))
+    second = response(dict(ASSET, id=str(UUID(int=3))))
+    for r in (first, second):
+        r["hits"]["total"]["value"] = 2
+    search = Search(first, second)
+    result = await search.run()
+    assert len(result["items"]) == 1
+    assert search.queries[1]["search_after"] == [A]
+    assert search.queries[1]["from"] == 0
+    assert (await Search(first, first).run()) == {"state": "unverified"}
+
+
+async def test_deep_window() -> None:
+    pages = []
+    for i in range(0, 10001, 100):
+        batch = response(
+            *(
+                dict(ASSET, id=str(UUID(int=j + 2)), owners=[] if j < 10000 else [OWNER])
+                for j in range(i, min(i + 100, 10001))
+            )
+        )
+        batch["hits"]["total"]["value"] = 10001
+        pages.append(batch)
+    assert len((await Search(*pages).run())["items"]) == 1
+
+
+async def test_summary_rechecks_owner() -> None:
+    summary = AsyncMock(
+        return_value={
+            "ref": {"id": A, "entityType": "table", "fqn": "s.t"},
+            "name": "a",
+            "governance": {"owners": [OWNER, dict(OWNER, type="user")], "domains": []},
+        }
+    )
+    search = Search(response(ASSET), response(ASSET))
+    read = MemberReader(search.get, summary=summary)
+    params = {"teamId": G, "path": [G], "assetId": A}
+    data = await read(user_context(), "getMemberTeamAsset", params, ACCESS)
+    assert "users" not in data and data["teams"]["value"] == [OWNER]
+    summary.return_value["governance"]["owners"] = []
+    with pytest.raises(ContextureError):
+        await read(user_context(), "getMemberTeamAsset", params, ACCESS)
+
+
+async def test_uncertain_permissions_are_not_confirmed_empty() -> None:
+    search = Search(response(ASSET))
+    old = search.get
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/table/"):
+            return {"resource": "table", "permissions": []}
+        return await old(ctx, path, params)
+
+    reader = MemberReader(get)
+    result = await reader(
+        user_context(), "listMemberTeamAssets", {"teamId": G, "path": [G]}, ACCESS
+    )
+    assert result == {"state": "unverified"}
+
+
+async def test_invalid_shard_evidence() -> None:
+    for shards in (
+        {"total": 1, "successful": True, "failed": False},
+        {"total": 2, "successful": 2, "failed": 0, "skipped": 3},
+    ):
+        assert await Search(dict(response(), _shards=shards)).run() == {"state": "unverified"}
+
+
+async def test_summary_rejects_asset_moved_out_of_current_domain() -> None:
+    summary = AsyncMock(
+        return_value={
+            "ref": {"entityType": "table", "id": A, "fqn": "s.t"},
+            "governance": {
+                "owners": [OWNER],
+                "domains": [{"type": "domain", "id": G, "name": "D2", "fullyQualifiedName": "D2"}],
+            },
+        }
+    )
+    search = Search(response(dict(ASSET, domains=[{"fullyQualifiedName": "D"}])))
+    read = MemberReader(search.get, summary=summary)
+    token = current_om_scope.set(OmScope(domain_fqn="D"))
+    try:
+        with pytest.raises(ContextureError):
+            await read(
+                user_context(),
+                "getMemberTeamAsset",
+                {"teamId": G, "path": [G], "assetId": A},
+                ACCESS,
+            )
+    finally:
+        current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("excluded", ["bot", "deleted", "denied", "renamed"])
+async def test_stale_owner_ref_not_a_user_directory(excluded: str) -> None:
+    user = {"type": "user", "name": "old-name", "id": str(UUID(int=12345))}
+    summary = AsyncMock(
+        return_value={
+            "ref": {"id": A, "entityType": "table", "fqn": "s.t"},
+            "governance": {"owners": [OWNER, user], "domains": []},
+        }
+    )
+    search = Search(response(ASSET))
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path == "/users/" + user["id"]:
+            if excluded == "denied":
+                raise ContextureError("auth.om_forbidden", "denied", status_code=403)
+            return dict(user, name="fresh", deleted=excluded == "deleted", isBot=excluded == "bot")
+        return await search.get(ctx, path, params)
+
+    result = await MemberReader(get, summary=summary)(
+        user_context(),
+        "getMemberTeamAsset",
+        {"teamId": G, "path": [G], "assetId": A},
+        {**ACCESS, "memberUsers": "visible"},
+    )
+    assert "old-name" not in str(result)
+    assert result["users"] == {
+        "state": "ready",
+        "value": [dict(user, name="fresh")] if excluded == "renamed" else [],
+    }

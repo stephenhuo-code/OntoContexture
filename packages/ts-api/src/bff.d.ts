@@ -701,6 +701,125 @@ export interface paths {
         patch: operations["updateSettingsBio"];
         trace?: never;
     };
+    "/bff/v1/members/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 目录与 046 已建档非 Bot 候选，按本人权限过滤 */
+        get: operations["listMemberUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 046 和 047 共用的只读成员详情 */
+        get: operations["getMemberUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 完整可见父路径下的一层团队 */
+        get: operations["listMemberTeams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 校验或定位完整路径后读取团队 */
+        get: operations["getMemberTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 仅对具备两项权限者返回可见成员，部门含下级并去重 */
+        get: operations["listMemberTeamUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本组在当前领域的可见资产。不可核实无 items 或 next */
+        get: operations["listMemberTeamAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 经归属与权限复核的只读资产摘要 */
+        get: operations["getMemberTeamAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -815,6 +934,158 @@ export interface components {
                 status?: "pending_approval" | "in_progress";
             };
         };
+        UserRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "user";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        TeamRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "team";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        RoleRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "role";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        MemberDomainRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "domain";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        PersonaLabel: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "persona";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+            /** @description 完整获准集合中的显示名冲突，须同时展示固定名 */
+            disambiguate: boolean;
+        };
+        MemberBlockIssue: {
+            /** @enum {string} */
+            state: "denied" | "unavailable";
+        };
+        MemberRow: {
+            user: components["schemas"]["UserRef"];
+            teams?: components["schemas"]["TeamRef"][];
+        };
+        RoleSet: {
+            direct: components["schemas"]["RoleRef"][];
+            inherited: components["schemas"]["RoleRef"][];
+        };
+        MemberInheritedPersona: {
+            persona: components["schemas"]["PersonaLabel"];
+            sources: components["schemas"]["TeamRef"][];
+        };
+        PersonaSet: {
+            direct: components["schemas"]["PersonaLabel"][];
+            inherited: components["schemas"]["MemberInheritedPersona"][];
+        };
+        MemberDetail: {
+            user: components["schemas"]["UserRef"];
+            description?: string;
+            teams: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["TeamRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            roles: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["RoleSet"];
+            } | components["schemas"]["MemberBlockIssue"];
+            personas: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["PersonaSet"];
+            } | components["schemas"]["MemberBlockIssue"];
+        };
+        MemberPath: string[];
+        TeamNode: {
+            team: components["schemas"]["TeamRef"];
+            /** @enum {string} */
+            teamType: "BusinessUnit" | "Division" | "Department" | "Group";
+            path: components["schemas"]["MemberPath"];
+            hasVisibleChildren: boolean;
+        };
+        TeamDetail: {
+            node: components["schemas"]["TeamNode"];
+            defaultRoles: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["RoleRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            defaultPersona?: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["PersonaLabel"] | null;
+            } | components["schemas"]["MemberBlockIssue"];
+        };
+        TeamAsset: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entityType: "table" | "storedProcedure" | "databaseSchema" | "database" | "chart" | "dashboard" | "dashboardDataModel" | "pipeline" | "topic" | "container" | "directory" | "file" | "spreadsheet" | "worksheet" | "searchIndex" | "mlmodel" | "dataProduct" | "metric" | "glossaryTerm" | "tag" | "apiCollection" | "apiEndpoint" | "page";
+            fqn: string;
+            name: string;
+            displayName?: string;
+        };
+        TeamAssetSummary: {
+            asset: components["schemas"]["TeamAsset"];
+            domains: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["MemberDomainRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            teams: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["TeamRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            users?: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["UserRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+        };
+        MemberUserPage: {
+            items: components["schemas"]["MemberRow"][];
+            next?: string;
+        };
+        MemberTeamPage: {
+            items: components["schemas"]["TeamNode"][];
+            next?: string;
+        };
+        MemberAssetPage: {
+            /** @constant */
+            state: "ready";
+            items: components["schemas"]["TeamAsset"][];
+            next?: string;
+        } | {
+            /** @constant */
+            state: "unverified";
+        };
+        MemberError: components["schemas"]["error"];
         Me: {
             tenant_id: string;
             user_id: string;
@@ -1416,6 +1687,81 @@ export interface components {
         };
     };
     responses: {
+        /** @description 会话失效 */
+        MemberError401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 没有权限 */
+        MemberError403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 对象或路径不可用 */
+        MemberError404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 查询范围或可见前缀已变化 */
+        MemberError409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 无效参数或不适用的团队类型 */
+        MemberError422: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 上游结果无效 */
+        MemberError502: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 本区未配置、当前请求资格未知或依赖暂不可用，按 code 区分 */
+        MemberError503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"] & {
+                    /** @enum {unknown} */
+                    code?: "members.not_configured" | "members.access_unknown" | "members.unavailable";
+                };
+            };
+        };
+        /** @description 超时 */
+        MemberError504: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
         /** @description 浏览器登录未完成，跳转同源公共恢复页；原因只影响展示，不授予身份或权限。 */
         LoginFailure: {
             headers: {
@@ -1465,6 +1811,20 @@ export interface components {
         };
     };
     parameters: {
+        /** @description 姓名或用户名的字面子串，去首尾空白后空串等同未提供 */
+        MemberQ: string;
+        MemberLimit: number;
+        /** @description 上页 next，作用域或可见前缀失效返回 409 */
+        MemberAfter: string;
+        /** @description 完整父路径，省略表示组织标题下的第一层 */
+        MemberParent: string[];
+        /** @description 完整可见路径，末项必须是 teamId */
+        MemberPath: string[];
+        /** @description 省略时按团队 ID 定位第一条完整可见路径 */
+        MemberLocate: string[];
+        MemberUserId: string;
+        MemberTeamId: string;
+        MemberAssetId: string;
         SourceName: string;
         PipelineKind: "metadata" | "lineage";
     };
@@ -2650,6 +3010,250 @@ export interface operations {
             502: components["responses"]["Error"];
             503: components["responses"]["Error"];
             default: components["responses"]["Error"];
+        };
+    };
+    listMemberUsers: {
+        parameters: {
+            query?: {
+                /** @description 姓名或用户名的字面子串，去首尾空白后空串等同未提供 */
+                q?: components["parameters"]["MemberQ"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUserPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    getMemberUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["MemberUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberDetail"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberTeams: {
+        parameters: {
+            query?: {
+                /** @description 完整父路径，省略表示组织标题下的第一层 */
+                parentPath?: components["parameters"]["MemberParent"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTeamPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    getMemberTeam: {
+        parameters: {
+            query?: {
+                /** @description 省略时按团队 ID 定位第一条完整可见路径 */
+                path?: components["parameters"]["MemberLocate"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDetail"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberTeamUsers: {
+        parameters: {
+            query: {
+                /** @description 完整可见路径，末项必须是 teamId */
+                path: components["parameters"]["MemberPath"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUserPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberTeamAssets: {
+        parameters: {
+            query: {
+                /** @description 完整可见路径，末项必须是 teamId */
+                path: components["parameters"]["MemberPath"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberAssetPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    getMemberTeamAsset: {
+        parameters: {
+            query: {
+                /** @description 完整可见路径，末项必须是 teamId */
+                path: components["parameters"]["MemberPath"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+                assetId: components["parameters"]["MemberAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamAssetSummary"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
         };
     };
 }
