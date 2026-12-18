@@ -3,7 +3,7 @@
 from typing import Any
 
 from contexture_bff.adapters.om_client import OmClient
-from contexture_bff.adapters.om_settings import permitted, read_self
+from contexture_bff.adapters.om_settings import permitted, read_self, verify_subject
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -41,8 +41,7 @@ async def save_bio(
         )
     path = f"/users/{user_id}"
     latest, tag = await om.request_versioned(ctx, path, persona=False, domain_rule="none")
-    if latest.get("name") != ctx.username or latest.get("deleted") or latest.get("isBot"):
-        raise ContextureError("authz.denied", "本人身份不一致", status_code=403)
+    verify_subject(ctx, latest)
     if "description" not in latest:
         raise ContextureError("settings.profile_incomplete", "无法确认简介原文", status_code=503)
     if latest["description"] != original:

@@ -8,8 +8,11 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 from contexture_bff.adapters.om_client import OmClient, WriteOutcome
+from contexture_bff.adapters.om_personas import checked_entity
+from contexture_bff.adapters.om_settings import verify_subject
 from contexture_bff.audit import audit_write
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -205,20 +208,33 @@ class ShellService:
             persona=False,
             domain_rule="none",
         )
-        if not isinstance(user, dict) or not user.get("id"):
+        if not isinstance(user, dict):
             raise ContextureError("upstream.rejected", "本人信息不完整", status_code=502)
-        for key in ("personas", "inheritedPersonas"):
-            refs = user.get(key)
-            if not isinstance(refs, list) or any(
-                not isinstance(ref, dict)
-                or ref.get("type") != "persona"
-                or not ref.get("id")
-                or not ref.get("name")
-                for ref in refs
-            ):
-                raise ContextureError(
-                    "upstream.rejected", "无法核实 Persona 持有关系", status_code=502
-                )
+        return self.checked_personas(ctx, user)
+
+    def checked_personas(self, ctx: RequestContext, user: dict[str, Any]) -> dict[str, Any]:
+        """个人资料与外壳使用相同的完整性、直接分配优先和判重规则。"""
+        verify_subject(ctx, user)
+        try:
+            user = user.copy()
+            user["id"] = str(UUID(str(user.get("id"))))
+            default = user.get("defaultPersona")
+            if default is not None:
+                if not isinstance(default, dict) or default.get("type") != "persona":
+                    raise ValueError("defaultPersona")
+                user["defaultPersona"] = {**default, "id": str(UUID(str(default.get("id"))))}
+            for key in ("personas", "inheritedPersonas"):
+                refs = user.get(key)
+                if not isinstance(refs, list) or any(
+                    not isinstance(ref, dict) or ref.get("type") != "persona" or ref.get("deleted")
+                    for ref in refs
+                ):
+                    raise ValueError(key)
+                user[key] = [checked_entity(ref) for ref in refs]
+        except ValueError as exc:
+            raise ContextureError(
+                "upstream.rejected", "无法核实本人及 Persona 持有关系", status_code=502
+            ) from exc
         if self.collisions:
             # 仅完整持有集合判重。直接和继承重复引用以直接分配为准。
             held = {row["id"]: row for row in [*user["inheritedPersonas"], *user["personas"]]}
@@ -328,8 +344,13 @@ class ShellService:
         }
         try:
             await self._patch_user(ctx, user, [op])
-            latest = await self.load_user(ctx)
         except ContextureError:
+            return user, SwitchResult(resolution, False, "write_failed")
+        try:
+            latest = await self.load_user(ctx)
+        except ContextureError as exc:
+            if exc.code == "authz.denied":
+                raise
             return user, SwitchResult(resolution, False, "write_failed")
         if latest["id"] != user["id"]:
             raise ContextureError("authz.denied", "本人身份不一致", status_code=403)

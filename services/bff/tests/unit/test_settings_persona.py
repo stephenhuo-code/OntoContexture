@@ -70,3 +70,48 @@ def test_lost_current_and_target_clears_session() -> None:
     assert choose(client, other).status_code == 409
     assert sessions.sessions[SESSION_ID].persona_id is None
     assert not any(req.method == "PATCH" for req in om.requests)
+
+
+@pytest.mark.parametrize("phase", ["before", "reread"])
+def test_mismatched_subject_never_commits_session(phase: str) -> None:
+    class WrongSubject(FakeOM):
+        def _logged_in_user(self, fields: str) -> dict[str, Any]:
+            user = super()._logged_in_user(fields)
+            if phase == "before" or self.me["defaultPersona"]:
+                user["identityProviderSubject"] = "another-login"
+            return user
+
+    om = WrongSubject()
+    first = om.add_persona("first")
+    om.assign(first)
+    client, sessions = make_shell(om)
+    if phase == "before":
+        assert client.get("/bff/v1/shell/session").status_code == 403
+    assert choose(client, first).status_code == 403
+    assert sessions.sessions[SESSION_ID].persona_id is None
+    assert sum(req.method == "PATCH" for req in om.requests) == int(phase == "reread")
+
+
+@pytest.mark.parametrize("fault", ["user", "id", "label", "default", "deleted"])
+def test_unverifiable_persona_references_block_selection(fault: str) -> None:
+    om = FakeOM()
+    target = om.add_persona("first")
+    om.assign(target)
+    if fault == "user":
+        om.me["id"] = "unknown"
+    elif fault == "default":
+        om.me["defaultPersona"] = om.ref(target, "team")
+    elif fault == "deleted":
+        om.me["personas"][0]["deleted"] = True
+    else:
+        om.me["inheritedPersonas"] = [
+            {
+                **om.ref(om.add_persona("second"), "persona"),
+                **({"id": "invalid"} if fault == "id" else {"displayName": 42}),
+            }
+        ]
+    client, sessions = make_shell(om)
+    assert client.get("/bff/v1/shell/session").status_code == 502
+    assert choose(client, target).status_code == 502
+    assert sessions.sessions[SESSION_ID].persona_id is None
+    assert all(r.method == "GET" for r in om.requests)

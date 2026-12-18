@@ -304,7 +304,10 @@ function Container({ children }: { children: ReactNode }) {
     )
       return "denied";
     if (key === "navigation")
-      return session.isAdmin ? (access?.navigation ?? "visible") : "denied";
+      return session.isAdmin
+        ? (access?.navigation ??
+            (session.loginInstance ? "unknown" : "visible"))
+        : "denied";
     if (access?.personal !== "visible") return access?.personal ?? "unknown";
     if (key === "members" && target.userId) return access.memberUsers;
     if (key === "members" && target.initialTeamId) return access.memberTeams;

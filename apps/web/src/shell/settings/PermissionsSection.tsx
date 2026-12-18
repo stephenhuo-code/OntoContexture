@@ -1,5 +1,10 @@
 import type { SectionContext } from "./registry";
 import { Projection, Unavailable, display } from "./Projection";
+const sources = new Map([
+  ["direct", "直接角色"],
+  ["teamRole", "团队继承角色"],
+  ["teamPolicy", "团队策略"],
+]);
 export function PermissionsSection(ctx: SectionContext) {
   return (
     <Projection section="permissions" ctx={ctx}>
@@ -38,7 +43,7 @@ export function PermissionsSection(ctx: SectionContext) {
                 <section key={i}>
                   <h4>
                     {[
-                      g.source,
+                      sources.get(g.source) ?? g.source,
                       ...g.teamPath.map(display),
                       g.role && display(g.role),
                     ]

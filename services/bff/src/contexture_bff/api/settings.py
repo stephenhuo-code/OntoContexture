@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr
 
 from contexture_bff.adapters.om_settings import permission_digest, read_self, refs
+from contexture_bff.adapters.om_shell import holdings
 from contexture_bff.api.deps import SettingsRoute, require_settings_context, settings_access
 from contexture_bff.api.shell import shell_service
 from contexture_bff.app.settings_access import Visibility
@@ -50,44 +51,26 @@ def _contact(user: dict[str, Any]) -> str | None:
 
 
 async def _default(request: Request, ctx: RequestContext, user: dict[str, Any]) -> dict[str, Any]:
-    held = {r["id"]: r for k in ("personas", "inheritedPersonas") for r in refs(user, k, "persona")}
-    default = user.get("defaultPersona")
+    shell = shell_service(request)
+    checked = shell.checked_personas(ctx, user)
     unset = {"status": "ready", "persona": None}
-    if default is None:
+    default = checked.get("defaultPersona")
+    if not default:
         return unset
-    if not isinstance(default, dict) or not isinstance(default.get("id"), str):
-        raise ValueError("defaultPersona")
-    target = held.get(default["id"])
-    if target is None:
+    held = holdings(checked)
+    target = next((p for p in held if p["id"] == default["id"]), None)
+    if not target or await shell.is_system_default(ctx, target["id"]):
         return unset
-    entity = await shell_service(request).om.request(
-        ctx, "GET", "/personas/" + target["id"], persona=False, domain_rule="none"
-    )
-    if (
-        not isinstance(entity, dict)
-        or entity.get("id") != target["id"]
-        or not isinstance(entity.get("default"), bool)
-    ):
-        raise ValueError("default")
-    if entity["default"]:
-        return unset
-    if not all(item.get("name") for item in held.values()):
-        raise ValueError("name")
-    label = target.get("displayName") or target["name"]
-    collisions = shell_service(request).collisions
-    repeated = (
-        target["id"] in collisions(list(held.values()))
-        if collisions
-        else sum((item.get("displayName") or item["name"]) == label for item in held.values()) > 1
-    )
+    if "disambiguate" not in target:
+        raise ValueError("无法确认同名 Persona")
     return {
         "status": "ready",
         "persona": {
             "id": target["id"],
             "type": "persona",
-            "name": label,
-            "fixedName": target["name"],
-            "disambiguate": repeated,
+            "name": target["name"],
+            "fixedName": target["fixedName"],
+            "disambiguate": target["disambiguate"],
         },
     }
 

@@ -83,17 +83,16 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
     },
     [client, userId, instance, update],
   );
-  const ui = useShellUi(update, refreshIfLost);
   if (query.data)
     return (
-      <ShellContext.Provider value={{ session: query.data, update, ...ui }}>
+      <ShellInstance
+        key={JSON.stringify([userId, instance])}
+        session={query.data}
+        update={update}
+        refreshIfLost={refreshIfLost}
+      >
         {children}
-        {ui.toast && (
-          <div className="shell-toast" role="status">
-            {ui.toast}
-          </div>
-        )}
-      </ShellContext.Provider>
+      </ShellInstance>
     );
   if (query.isError)
     return (
@@ -108,6 +107,29 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
       <span className="ctx-spinner" aria-hidden="true" />
       <p>{zh.shell.loading}</p>
     </div>
+  );
+}
+
+// 通知、选择等待和定时器都属于单次登录。旧请求完成后不能影响新实例。
+function ShellInstance({
+  session,
+  update,
+  refreshIfLost,
+  children,
+}: Pick<ShellContextValue, "session" | "update"> & {
+  refreshIfLost: (held: ShellSession["personas"]) => Promise<void>;
+  children: ReactNode;
+}) {
+  const ui = useShellUi(update, refreshIfLost);
+  return (
+    <ShellContext.Provider value={{ session, update, ...ui }}>
+      {children}
+      {ui.toast && (
+        <div className="shell-toast" role="status">
+          {ui.toast}
+        </div>
+      )}
+    </ShellContext.Provider>
   );
 }
 
