@@ -84,11 +84,11 @@
 
 ### 最小实现与重构
 
-- [ ] T040 [US3] 在 services/bff/src/contexture_bff/app/member_models.py 实现 TeamNode 必含 team、teamType（enum: BusinessUnit、Division、Department、Group）、path（T035 约束）、hasVisibleChildren: boolean。TeamDetail 必含 node、defaultRoles，仅 Group 必含 defaultPersona，其他类型禁止，确认未设为 ready + null，禁止原始人数和子级数
+- [X] T040 [US3] 在 services/bff/src/contexture_bff/app/member_models.py 实现 TeamNode 必含 team、teamType（enum: BusinessUnit、Division、Department、Group）、path（T035 约束）、hasVisibleChildren: boolean。TeamDetail 必含 node、defaultRoles，仅 Group 必含 defaultPersona，其他类型禁止，确认未设为 ready + null，禁止原始人数和子级数
 - [ ] T041 [US3] 在 services/bff/src/contexture_bff/adapters/om_members.py 经 045 公共目录策略由 parentTeam=Organization 起按已核实父名逐层读取直接子团队，用真实组名和 isBot=false 取成员，续读 after 到真实末尾，分取 defaultRoles 和组 defaultPersona
-- [ ] T042 [US3] 在 services/bff/src/contexture_bff/app/members.py 从首层逐段核验授权边，同父按 ID 去重、跨父保留，未传路径定位首条完整路径，指定路径失效返回不可用，不另选或提升节点。仅可见孩子触发展开，按路径检测环，请求内复用邻接页
-- [ ] T043 [US3] 在 services/bff/src/contexture_bff/app/members.py 对业务单元、分部、部门汇总可见下级组，按组 ID 只读一次，复核组员关系并按用户 ID 去重分页，组织标题不汇总。仅团队权或用户未知时禁止个人引用、数量和名单请求，部分可见仅投影获准引用
-- [ ] T044 [US3] 在 services/bff/src/contexture_bff/api/members.py 接通 GET /teams、/teams/{teamId}、/teams/{teamId}/users，落实 T035 逗号路径校验及单体复核，成员需双权，复跑 T005 对应三项
+- [X] T042 [US3] 在 services/bff/src/contexture_bff/app/members.py 从首层逐段核验授权边，同父按 ID 去重、跨父保留，未传路径定位首条完整路径，指定路径失效返回不可用，不另选或提升节点。仅可见孩子触发展开，按路径检测环，请求内复用邻接页
+- [X] T043 [US3] 在 services/bff/src/contexture_bff/app/members.py 对业务单元、分部、部门汇总可见下级组，按组 ID 只读一次，复核组员关系并按用户 ID 去重分页，组织标题不汇总。仅团队权或用户未知时禁止个人引用、数量和名单请求，部分可见仅投影获准引用
+- [X] T044 [US3] 在 services/bff/src/contexture_bff/api/members.py 接通 GET /teams、/teams/{teamId}、/teams/{teamId}/users，落实 T035 逗号路径校验及单体复核，成员需双权，复跑 T005 对应三项
 - [ ] T045 [US3] 在 apps/web/src/features/members/TeamDirectory.tsx 接入团队标签和 initialTeamId，按路径维护展开、分页、焦点和选中，展示类型、默认角色、仅组默认 Persona 和含下级提示，按权加载名单并调用 openMember，失败清理失效选择
 - [ ] T046 [US3] 复跑 T035–T037 及 V1 防漏断言，绿灯后在 apps/web/src/features/members/TeamDirectory.tsx 分离路径状态与实体详情，对照 specs/047-members/prototype/index.html 的 teamNode、showTeam、teamDirectory 验证 Q5、默认值和返回
 

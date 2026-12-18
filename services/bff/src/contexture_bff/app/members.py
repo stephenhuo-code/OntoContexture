@@ -16,6 +16,7 @@ from contexture_bff.adapters.om_members import (
 )
 from contexture_bff.app.member_access import Visibility
 from contexture_bff.app.member_paging import page
+from contexture_bff.app.member_tree import Tree
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -143,6 +144,46 @@ async def detail(directory: Directory, key: str, access: Access, labels: Labels 
     return result
 
 
+async def team_detail(tree: Tree, path: tuple[str, ...], labels: Labels | None) -> Row:
+    node = await tree.node(path)
+    result: Row = {"node": node}
+    directory = tree.directory
+    key = path[-1]
+    try:
+        team = await directory.entity("team", key, "defaultRoles")
+        result["defaultRoles"] = ready(await directory.refs(team.get("defaultRoles"), "role"))
+    except ContextureError as exc:
+        if exc.status_code == 404:
+            raise
+        result["defaultRoles"] = issue(exc)
+    if node["teamType"] == "Group":
+        try:
+            group = await directory.entity("team", key, "defaultPersona")
+            if "defaultPersona" not in group or group.get("teamType") != "Group":
+                raise invalid()
+            default = group["defaultPersona"]
+            if default is None:
+                result["defaultPersona"] = ready(None)
+            elif labels is None:
+                result["defaultPersona"] = {"state": "unavailable"}
+            else:
+                matched = select(rows([default]), await labels(directory.ctx))
+                result["defaultPersona"] = ready(matched[0]) if matched else {"state": "denied"}
+        except ContextureError as exc:
+            if exc.status_code == 404:
+                raise
+            result["defaultPersona"] = issue(exc)
+    return result
+
+
+async def team_users(tree: Tree, path: tuple[str, ...], access: Access) -> AsyncIterator[Row]:
+    async for group_path in tree.walk(path):
+        group = tree.nodes[group_path[-1]]
+        if group["teamType"] == "Group":
+            async for user in user_rows(tree.directory, access, "", group):
+                yield user
+
+
 class MemberReader:
     def __init__(self, get: DirectoryGet, *, labels: Labels | None = None):
         self.get = get
@@ -152,12 +193,29 @@ class MemberReader:
         self, ctx: RequestContext, operation: str, params: Row, access: Access
     ) -> Row:
         directory = Directory(ctx, self.get)
+        current = current_om_scope.get()
         if operation == "getMemberUser":
             return await detail(directory, str(params["userId"]), access, self.labels)
-        if operation != "listMemberUsers":
-            raise ContextureError("members.not_configured", "未配置团队读取", status_code=503)
         q = (params.get("q") or "").strip().casefold()
-        current = current_om_scope.get()
+        path = tuple(str(k) for k in params.get("path") or params.get("parentPath") or [])
+        if operation == "listMemberUsers":
+            source = user_rows(directory, access, q)
+        else:
+            tree = Tree(directory)
+            if operation == "listMemberTeams":
+                if path:
+                    await tree.locate(path[-1], path)
+                source = tree.level(path)
+            else:
+                path = await tree.locate(str(params["teamId"]), path)
+                if operation == "getMemberTeam":
+                    return await team_detail(tree, path, self.labels)
+                if operation == "listMemberTeamUsers":
+                    source = team_users(tree, path, access)
+                else:
+                    raise ContextureError(
+                        "members.not_configured", "未配置资产读取", status_code=503
+                    )
         scope = json.dumps(
             [
                 ctx.tenant_id,
@@ -166,14 +224,12 @@ class MemberReader:
                 access,
                 operation,
                 q,
+                path,
             ],
             sort_keys=True,
         )
+        field = "team" if operation == "listMemberTeams" else "user"
         items, cursor = await page(
-            user_rows(directory, access, q),
-            lambda r: r["user"]["id"],
-            scope,
-            params.get("limit", 20),
-            params.get("after"),
+            source, lambda r: r[field]["id"], scope, params.get("limit", 20), params.get("after")
         )
         return {"items": items, **({"next": cursor} if cursor else {})}
