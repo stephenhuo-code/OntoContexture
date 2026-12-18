@@ -7,7 +7,7 @@ import type {
 } from "@contexture/ts-api";
 import { bff } from "../../api";
 import { Failure, MemberButton, type RestoreFocus } from "./MemberDirectory";
-import { personaName } from "./MemberDetailDialog";
+import { personaLabel as personaName } from "../personas/label";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
 export type TreePosition = {

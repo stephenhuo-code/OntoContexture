@@ -165,10 +165,6 @@ async def session(request: Request) -> None:
         raise InvalidToken()
 
 
-async def admitted(request: Request, ctx: MemberContext) -> None:
-    request.state.member_ctx = ctx
-
-
 class MemberRoute(APIRoute):
     """在 Depends、参数校验失败时使用同一审计出口，不保存请求内容。"""
 
@@ -224,7 +220,7 @@ class MemberRoute(APIRoute):
 
 router = APIRouter(
     prefix="/bff/v1/members",
-    dependencies=[Depends(session), Depends(admitted)],
+    dependencies=[Depends(session), Depends(require_settings_context)],
     route_class=MemberRoute,
 )
 

@@ -8,7 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { directChanges, refreshMembers } from "../personas/directMembers";
+import { directChanges, refreshMembers } from "../personas";
 import {
   MembersAdapter,
   MemberDetailDialog,

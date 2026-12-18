@@ -1,14 +1,10 @@
+import { personaLabel as personaName } from "../personas/label";
 import { useEffect, useState, type ReactNode } from "react";
-import type { MemberDetail, ApiError, PersonaLabel } from "@contexture/ts-api";
+import type { MemberDetail, ApiError } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
 import { MemberLabel, Failure } from "./MemberDirectory";
 
 import { watchers } from "./detailInvalidation";
-export function personaName(p: PersonaLabel) {
-  return p.disambiguate && p.displayName && p.displayName !== p.name
-    ? p.displayName + "（" + p.name + "）"
-    : p.displayName || p.name;
-}
 function labels(refs: { name: string; displayName?: string }[]) {
   return refs.map((r) => r.displayName || r.name).join("、") || "无";
 }
