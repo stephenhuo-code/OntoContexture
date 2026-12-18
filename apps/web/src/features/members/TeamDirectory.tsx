@@ -1,3 +1,4 @@
+import { TeamAssets } from "./TeamAssets";
 import { useState, useCallback, useEffect } from "react";
 import type { MemberTeamNode, MemberTeamDetail } from "@contexture/ts-api";
 import { bff } from "../../api";
@@ -157,6 +158,7 @@ const types = {
   Group: "组",
 };
 function TeamInfo({
+  domainFqn,
   data,
   users,
   openMember,
@@ -200,6 +202,7 @@ function TeamInfo({
       {users && (
         <Users key={node.path.join(",")} node={node} openMember={openMember} />
       )}
+      <TeamAssets node={node} domainFqn={domainFqn} users={users} />
     </article>
   );
 }

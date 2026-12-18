@@ -15,6 +15,7 @@ from contexture_bff.adapters.om_members import (
     rows,
 )
 from contexture_bff.app.member_access import Visibility
+from contexture_bff.app.member_assets import Summary, read_assets
 from contexture_bff.app.member_paging import page
 from contexture_bff.app.member_tree import Tree
 from contexture_core.auth import RequestContext
@@ -185,9 +186,12 @@ async def team_users(tree: Tree, path: tuple[str, ...], access: Access) -> Async
 
 
 class MemberReader:
-    def __init__(self, get: DirectoryGet, *, labels: Labels | None = None):
+    def __init__(
+        self, get: DirectoryGet, *, labels: Labels | None = None, summary: Summary | None = None
+    ):
         self.get = get
         self.labels = labels
+        self.summary = summary
 
     async def __call__(
         self, ctx: RequestContext, operation: str, params: Row, access: Access
@@ -213,8 +217,16 @@ class MemberReader:
                 if operation == "listMemberTeamUsers":
                     source = team_users(tree, path, access)
                 else:
-                    raise ContextureError(
-                        "members.not_configured", "未配置资产读取", status_code=503
+                    if tree.nodes[path[-1]]["teamType"] != "Group":
+                        raise ContextureError(
+                            "members.invalid", "仅组提供团队资产", status_code=422
+                        )
+                    return await read_assets(
+                        directory,
+                        params,
+                        path[-1],
+                        access.get("memberUsers") == "visible",
+                        self.summary,
                     )
         scope = json.dumps(
             [

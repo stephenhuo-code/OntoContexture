@@ -107,12 +107,12 @@
 
 ### 最小实现与重构
 
-- [ ] T053 [US4] 在 services/bff/src/contexture_bff/app/member_models.py 定义 TeamAsset 必填 id（string, format: uuid）、fqn 和 name（string, minLength: 1）、entityType（enum: table、storedProcedure、databaseSchema、database、chart、dashboard、dashboardDataModel、pipeline、topic、container、directory、file、spreadsheet、worksheet、searchIndex、mlmodel、dataProduct、metric、glossaryTerm、tag、apiCollection、apiEndpoint、page），可选 displayName（string, minLength: 1）。TeamAssetSummary 必含 asset、domains、teams，可选 users。MemberAssetPage 仅 ready + items 允许可选 next，unverified 只含 state
+- [X] T053 [US4] 在 services/bff/src/contexture_bff/app/member_models.py 定义 TeamAsset 必填 id（string, format: uuid）、fqn 和 name（string, minLength: 1）、entityType（enum: table、storedProcedure、databaseSchema、database、chart、dashboard、dashboardDataModel、pipeline、topic、container、directory、file、spreadsheet、worksheet、searchIndex、mlmodel、dataProduct、metric、glossaryTerm、tag、apiCollection、apiEndpoint、page），可选 displayName（string, minLength: 1）。TeamAssetSummary 必含 asset、domains、teams，可选 users。MemberAssetPage 仅 ready + items 允许可选 next，unverified 只含 state
 - [ ] T054 [US4] 在 services/bff/src/contexture_bff/adapters/om_members.py 复用 006 读取能力，以本人调用混合 dataAsset 查询，按组 owner ID、有效记录及 T053 白名单限制。只调用 045 已验证的混合领域策略，全部领域只解除域限制，选域匹配本域、点分后代或无域 page，不套纯标签豁免，不重复叠加过滤
-- [ ] T055 [US4] 在 services/bff/src/contexture_bff/adapters/om_members.py 处理 from=0、track_total_hits=true、稳定排序和重复 search_after 参数。检查 timed_out=false、分片总数大于零且全部成功、精确总量、命中和排序一致。完整遍历原始命中对齐精确总数后，零命中或非零候选逐项合法排除且可见集合为空才报空，已知故障报错，缺证据、数据矛盾或降级返回 unverified，禁用缺失总数回退零
-- [ ] T056 [US4] 在 services/bff/src/contexture_bff/app/members.py 限定完整可见路径上的 Group，同一 owner 必须 type=team 且 ID 匹配，重核权限、删除、领域与类型，跨页按资产 UUID 去重。通过核实结果定位类型和 FQN，调用 006 AssetReader.summary 单体免域读取，重验 ID、归属和授权，用户权不足省略 users
-- [ ] T057 [US4] 在 services/bff/src/contexture_bff/api/members.py 接入 GET /teams/{teamId}/assets 和 /teams/{teamId}/assets/{assetId}，拒绝失效路径与越权直达，复跑 T005 对应两项及全部七个操作
-- [ ] T058 [US4] 在 apps/web/src/features/members/TeamAssets.tsx 实现名称、标识、类型和只读摘要，在 apps/web/src/features/members/TeamDirectory.tsx 仅为组挂载。切域成功清页和选择，失败保留原范围，局部重试保留有效区域，无法核实时提示“暂时无法核实团队资产”，禁止编辑或关注
+- [X] T055 [US4] 在 services/bff/src/contexture_bff/adapters/om_members.py 处理 from=0、track_total_hits=true、稳定排序和重复 search_after 参数。检查 timed_out=false、分片总数大于零且全部成功、精确总量、命中和排序一致。完整遍历原始命中对齐精确总数后，零命中或非零候选逐项合法排除且可见集合为空才报空，已知故障报错，缺证据、数据矛盾或降级返回 unverified，禁用缺失总数回退零
+- [X] T056 [US4] 在 services/bff/src/contexture_bff/app/members.py 限定完整可见路径上的 Group，同一 owner 必须 type=team 且 ID 匹配，重核权限、删除、领域与类型，跨页按资产 UUID 去重。通过核实结果定位类型和 FQN，调用 006 AssetReader.summary 单体免域读取，重验 ID、归属和授权，用户权不足省略 users
+- [X] T057 [US4] 在 services/bff/src/contexture_bff/api/members.py 接入 GET /teams/{teamId}/assets 和 /teams/{teamId}/assets/{assetId}，拒绝失效路径与越权直达，复跑 T005 对应两项及全部七个操作
+- [X] T058 [US4] 在 apps/web/src/features/members/TeamAssets.tsx 实现名称、标识、类型和只读摘要，在 apps/web/src/features/members/TeamDirectory.tsx 仅为组挂载。切域成功清页和选择，失败保留原范围，局部重试保留有效区域，无法核实时提示“暂时无法核实团队资产”，禁止编辑或关注
 - [ ] T059 [US4] 复跑 T047–T050 和 US1 受限引用断言，绿灯后在 apps/web/src/features/members/TeamAssets.tsx 分离列表与摘要状态，对照 specs/047-members/prototype/index.html 的 showTeam 检查 V5、V6 与 FR-018
 
 ## Phase 7: Polish & Cross-Cutting Concerns（放行前）
