@@ -49,6 +49,38 @@ def error(code: str, status: int) -> ContextureError:
     return ContextureError(code, "成员与团队读取失败", status_code=status)
 
 
+def validate_query(request: Request, params: dict[str, Any]) -> None:
+    query = request.query_params
+    allowed = set(params) - set(request.path_params)
+    if any(k not in allowed or len(query.getlist(k)) != 1 for k in query):
+        raise error("members.invalid", 422)
+    for k in ("path", "parentPath"):
+        if params.get(k) is None:
+            continue
+        try:
+            ids = [UUID(x) for x in params[k].split(",")]
+        except ValueError as exc:
+            raise error("members.invalid", 422) from exc
+        if len(ids) != len(set(ids)) or (k == "path" and ids[-1] != params["teamId"]):
+            raise error("members.invalid", 422)
+        params[k] = ids
+
+
+def redact(body: dict[str, Any], access: dict[str, Visibility], operation: str) -> None:
+    if access.get("memberUsers") != "visible":
+        body.pop("users", None)
+    if access.get("memberTeams") != "visible":
+        if operation == "listMemberUsers":
+            for item in body["items"]:
+                item.pop("teams", None)
+        if operation == "getMemberUser":
+            body["teams"] = {
+                "state": "denied" if access.get("memberTeams") == "denied" else "unavailable"
+            }
+            for inherited in body["personas"].get("value", {}).get("inherited", []):
+                inherited["sources"] = []
+
+
 async def execute(
     request: Request,
     response: Response,
@@ -81,38 +113,12 @@ async def execute(
                     raise error("auth.om_forbidden", 403)
                 if access.get(resource) != "visible":
                     raise error("members.access_unknown", 503)
-            query = request.query_params
-            allowed = set(params) - set(request.path_params)
-            if any(k not in allowed or len(query.getlist(k)) != 1 for k in query):
-                raise error("members.invalid", 422)
-            for k in ("path", "parentPath"):
-                if params.get(k) is None:
-                    continue
-                try:
-                    ids = [UUID(x) for x in params[k].split(",")]
-                except ValueError as exc:
-                    raise error("members.invalid", 422) from exc
-                if len(ids) != len(set(ids)) or (k == "path" and ids[-1] != params["teamId"]):
-                    raise error("members.invalid", 422)
-                params[k] = ids
+            validate_query(request, params)
             raw = await rt.read(ctx, operation, params, access)
             adapter: TypeAdapter[Any] = TypeAdapter(model)
             value = adapter.validate_python(raw)
             body = adapter.dump_python(value, mode="json", by_alias=True, exclude_unset=True)
-            if access.get("memberUsers") != "visible":
-                body.pop("users", None)
-            if access.get("memberTeams") != "visible":
-                if operation == "listMemberUsers":
-                    for item in body["items"]:
-                        item.pop("teams", None)
-                if operation == "getMemberUser":
-                    body["teams"] = {
-                        "state": "denied"
-                        if access.get("memberTeams") == "denied"
-                        else "unavailable"
-                    }
-                    for inherited in body["personas"].get("value", {}).get("inherited", []):
-                        inherited["sources"] = []
+            redact(body, access, operation)
             response.headers["Cache-Control"] = "no-store"
             count = (
                 len(body["items"]) if "items" in body else int(body.get("state") != "unverified")

@@ -1,6 +1,6 @@
 """047 出站白名单。禁止携带上游对象、原始计数与隐藏身份。"""
 
-from typing import Annotated, Literal, Self, TypeVar
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
@@ -8,7 +8,6 @@ from pydantic.alias_generators import to_camel
 
 Text = Annotated[str, Field(min_length=1)]
 Cursor = Annotated[str, Field(min_length=1, max_length=512, pattern=r"^[A-Za-z0-9_-]+$")]
-T = TypeVar("T")
 
 
 class Projection(BaseModel):

@@ -6,11 +6,8 @@ import hmac
 import math
 import re
 from collections.abc import AsyncIterable, Callable
-from typing import TypeVar
 
 from contexture_core.errors import ContextureError
-
-T = TypeVar("T")
 
 
 def deadline(start: float, budget: float | None, remaining: float | None) -> float:
