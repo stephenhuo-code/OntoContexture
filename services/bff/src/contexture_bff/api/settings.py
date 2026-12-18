@@ -78,9 +78,9 @@ async def _default(request: Request, ctx: RequestContext, user: dict[str, Any]) 
 @router.get("/profile", operation_id="getSettingsProfile")
 async def profile(request: Request, ctx: Actor) -> dict[str, Any]:
     svc = settings_access(request)
-    me = await svc.require_personal(ctx)
     request.state.audit_basis = "user.personal"
     request.state.audit_target = "user.self.profile"
+    me = await svc.require_personal(ctx)
     description = me.get("description")
     core: dict[str, Any] = {
         "status": "ready",
@@ -124,9 +124,10 @@ class BioEdit(BaseModel):
 async def update_bio(
     request: Request, response: Response, ctx: Actor, body: BioEdit
 ) -> dict[str, Any]:
+    request.state.audit_basis = "user.personal"
+    request.state.audit_target = "user.self.description"
     me = await settings_access(request).require_personal(ctx)
     request.state.audit_basis = "user.EditDescription"
-    request.state.audit_target = "user.self.description"
     result = await save_bio(
         shell_service(request).om,
         ctx,
@@ -145,9 +146,9 @@ async def update_bio(
 @router.get("/permissions", operation_id="getSettingsPermissions")
 async def permissions(request: Request, ctx: Actor) -> dict[str, Any]:
     svc = settings_access(request)
-    me = await svc.require_personal(ctx)
     request.state.audit_basis = "user.personal"
     request.state.audit_target = "user.self.permissions"
+    me = await svc.require_personal(ctx)
     try:
         user = await read_self(svc.om, ctx, "teams,roles,inheritedRoles")
         if user["id"] != me["id"]:
