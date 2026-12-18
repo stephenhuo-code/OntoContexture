@@ -108,7 +108,7 @@ def test_same_visible_group_and_personal_union() -> None:
         tuple(
             k
             for k, v in visible.items()
-            if md.owned_by_scope(v, scope) and md._in_domain(v, scope, None)
+            if md.owned_by_scope(v, scope) and md.in_domain(v, scope, None)
         )
         == EXPECTED_OWNED_IN_A
     )

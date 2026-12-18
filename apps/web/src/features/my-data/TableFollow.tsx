@@ -25,6 +25,22 @@ type Entry = {
 };
 const syncing = "关注变更已保存，列表同步中";
 const uncertain = "关注结果待核对";
+function afterReceipt(
+  old: Entry,
+  target: boolean,
+  { outcome, relation }: Receipt,
+): Entry {
+  if (outcome.status !== "completed") return { ...old, outcome, check: true };
+  if (relation.following !== target)
+    return { ...old, notice: uncertain, check: true };
+  const check = relation.indexStatus !== "synced";
+  return {
+    value: target,
+    check,
+    notice: check ? syncing : target ? "已关注" : "已取消关注",
+  };
+}
+
 export function useFollow(
   port: FollowPort | undefined,
   signal: AbortSignal,
@@ -64,21 +80,8 @@ export function useFollow(
         } else save(id, { value: relation.following });
         return;
       }
-      const { outcome, relation } = await port.changeOwned(id, target, signal);
-      if (outcome.status !== "completed") {
-        save(id, { ...old, outcome, check: true });
-        return;
-      }
-      if (relation.following !== target) {
-        save(id, { ...old, notice: uncertain, check: true });
-        return;
-      }
-      const check = relation.indexStatus !== "synced";
-      save(id, {
-        value: target,
-        check,
-        notice: check ? syncing : target ? "已关注" : "已取消关注",
-      });
+      const receipt = await port.changeOwned(id, target, signal);
+      save(id, afterReceipt(old, target, receipt));
     } catch (error) {
       if (!live.current || signal.aborted) return;
       if (

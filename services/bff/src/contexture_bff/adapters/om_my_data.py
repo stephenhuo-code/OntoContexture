@@ -341,7 +341,7 @@ def valid_uuid(value: Any) -> bool:
         return False
 
 
-def _in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
+def in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
     if not scope.domain or kind == "tag":
         return True
     domains = src.get("domains")
@@ -392,7 +392,7 @@ def _project(row: Any, scope: Scope, kind: str | None) -> dict[str, Any]:
     if not isinstance(src, dict) or src.get("deleted") is not False:
         raise unavailable()
     entity = src.get("entityType")
-    if entity not in ENTITY_TYPES or (kind and entity != kind) or not _in_domain(src, scope, kind):
+    if entity not in ENTITY_TYPES or (kind and entity != kind) or not in_domain(src, scope, kind):
         raise unavailable()
     name, fqn = src.get("name"), src.get("fullyQualifiedName")
     if not isinstance(name, str) or not name or not isinstance(fqn, str) or not fqn:
@@ -485,7 +485,7 @@ def verify_entity(
         or (expected_fqn is not None and entity.get("fullyQualifiedName") != expected_fqn)
     ):
         raise changed()
-    if not _in_domain(entity, scope, kind):
+    if not in_domain(entity, scope, kind):
         raise unavailable()
 
 
@@ -521,7 +521,8 @@ def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
         isinstance(x, dict)
         and x.get("type", "user") == "user"
         and x.get("deleted", False) is False
-        and valid_uuid(x.get("id")) for x in followers
+        and valid_uuid(x.get("id"))
+        for x in followers
     ):
         return None
     actual = any(x["id"] == scope.user for x in followers)

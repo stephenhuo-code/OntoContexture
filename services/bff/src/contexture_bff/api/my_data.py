@@ -12,7 +12,7 @@ from contexture_bff.api.deps import require_settings_context, services, session_
 from contexture_bff.app.my_data import MyData, Search, Selection, Stats, observe, unconfigured
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError, InvalidToken
+from contexture_core.errors import ContextureError
 
 WebContext = Annotated[RequestContext, Depends(require_settings_context)]
 
@@ -54,12 +54,10 @@ class MyDataRoute(APIRoute):
 
 
 async def require_session(request: Request, ctx: WebContext) -> None:
-    row = await session_row(request)
-    if row is None:
-        raise InvalidToken()
-    cfg = settings(request)
-    if ctx.tenant_id != cfg.tenant_id or not ctx.user_id or ctx.user_id != row[1].user_id:
+    # 045 已验证受信主体、租户和会话。048 的 POST 与变更还必须明确给出同源 Origin。
+    if not ctx.user_id:
         raise ContextureError("mydata.denied", "无权访问", status_code=403)
+    cfg = settings(request)
     origin = request.headers.get("origin")
     if (
         (origin is not None and origin != cfg.public_url.rstrip("/"))
