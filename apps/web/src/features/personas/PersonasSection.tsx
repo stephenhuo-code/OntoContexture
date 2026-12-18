@@ -77,7 +77,7 @@ function useRead<T>(
   signal: AbortSignal,
   load: (request: AbortSignal) => Promise<T>,
 ) {
-  const [result, setResult] = useState<{ data?: T; error?: number }>({});
+  const [result, setResult] = useState<{ data?: T; error?: ApiFailure }>({});
   useEffect(() => {
     const ctrl = new AbortController();
     function cancel() {
@@ -93,7 +93,9 @@ function useRead<T>(
       },
       (error: unknown) => {
         if (!ctrl.signal.aborted)
-          setResult({ error: error instanceof ApiFailure ? error.status : 0 });
+          setResult({
+            error: error instanceof ApiFailure ? error : new ApiFailure(0),
+          });
       },
     );
     return () => {
@@ -103,17 +105,27 @@ function useRead<T>(
   }, [signal, load]);
   return result;
 }
-function Failure({ status, retry }: { status: number; retry: () => void }) {
+function Failure({
+  status,
+  code,
+  retry,
+}: {
+  status: number;
+  code?: string;
+  retry: () => void;
+}) {
   const message =
-    status === 403
-      ? "无权查看 Persona"
-      : status === 401
-        ? "请重新登录"
-        : status === 404
-          ? "找不到该 Persona"
-          : status === 409
-            ? "列表已变化，请从首页重新加载"
-            : "未加载完整，请重试";
+    code === "settings.unconfigured"
+      ? "个人空间尚未配置，请联系管理员"
+      : status === 403
+        ? "无权查看 Persona"
+        : status === 401
+          ? "请重新登录"
+          : status === 404
+            ? "找不到该 Persona"
+            : status === 409
+              ? "列表已变化，请从首页重新加载"
+              : "未加载完整，请重试";
   return (
     <div role="alert">
       {message}{" "}
@@ -210,7 +222,7 @@ function Rows({
   previous,
   next,
 }: {
-  page: { data?: Page; error?: number };
+  page: { data?: Page; error?: ApiFailure };
   view: Position;
   retry: (status: number) => void;
   select: (id: string) => void;
@@ -229,7 +241,13 @@ function Rows({
         ?.focus({ preventScroll: true });
   }, [data, view]);
   if (error !== undefined)
-    return <Failure status={error} retry={() => retry(error)} />;
+    return (
+      <Failure
+        status={error.status}
+        code={error.error.code}
+        retry={() => retry(error.status)}
+      />
+    );
   if (!data) return <p role="status">正在加载…</p>;
   const cursor = data.next;
   return (
@@ -310,7 +328,10 @@ function DetailBody({
   const [changing, setChanging] = useState(false);
   const [mode, setMode] = useState<"edit" | "members">();
   const { data: p, error } = useRead<Detail>(host.signal, load);
-  if (error !== undefined) return <Failure status={error} retry={retry} />;
+  if (error !== undefined)
+    return (
+      <Failure status={error.status} code={error.error.code} retry={retry} />
+    );
   if (!p) return <p role="status">正在加载…</p>;
   if (p.id !== id) return <Failure status={502} retry={retry} />;
   const edit = !!host.actions && p.canEdit && !!p.baseline;
