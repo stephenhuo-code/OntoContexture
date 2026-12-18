@@ -65,7 +65,10 @@ function Controller({ children }: { children: ReactNode }) {
       user: normalizeUser(me.data),
       rechecking: me.isFetching,
     };
-  const userId = state.status === "authenticated" ? state.user.user_id : null;
+  const userId =
+    state.status === "authenticated"
+      ? JSON.stringify([state.user.tenant_id, state.user.user_id])
+      : null;
   useEffect(() => {
     if (previousUser.current && previousUser.current !== userId) {
       void client.cancelQueries({

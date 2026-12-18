@@ -30,7 +30,13 @@ function errorText(error: unknown) {
   return e ? `${e.message}（${e.code}）` : zh.httpFailure;
 }
 
-export function DomainPicker({ onClose }: { onClose: () => void }) {
+export function DomainPicker({
+  onClose,
+  onSelect,
+}: {
+  onClose: () => void;
+  onSelect?: (value: string | null) => void;
+}) {
   const { session } = useShellSession();
   const location = useLocation();
   const current = session.currentDomain?.fqn ?? null;
@@ -46,14 +52,19 @@ export function DomainPicker({ onClose }: { onClose: () => void }) {
     gcTime: 0,
   });
   useEffect(() => {
+    if (onSelect) return;
     const onKey = (e: KeyboardEvent) =>
       e.key === "Escape" && !saving && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, saving]);
+  }, [onClose, saving, onSelect]);
 
   const q = query.trim();
   const apply = async () => {
+    if (onSelect) {
+      onSelect(draft);
+      return;
+    }
     setSaving(true);
     setFailure(null);
     try {
@@ -114,8 +125,13 @@ export function DomainPicker({ onClose }: { onClose: () => void }) {
     );
   };
 
-  return createPortal(
-    <div className="shell-scrim">
+  const dialog = (
+    <div
+      className={onSelect ? "account-shade" : "shell-scrim"}
+      onClick={(e) => {
+        if (onSelect && e.currentTarget === e.target) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -136,6 +152,7 @@ export function DomainPicker({ onClose }: { onClose: () => void }) {
         <div className="shell-modal-body">
           <input
             type="search"
+            autoFocus={!!onSelect}
             className="ctx-input"
             aria-label={t.search}
             placeholder={t.search}
@@ -170,7 +187,7 @@ export function DomainPicker({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+  return onSelect ? dialog : createPortal(dialog, document.body);
 }

@@ -5,6 +5,8 @@ import contextlib
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from importlib import import_module
+from types import ModuleType
 
 from fastapi import FastAPI, Request, Response
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -21,15 +23,27 @@ from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
 from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
+from contexture_bff.api import settings as personal_settings
+from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_bff.settings import BffSettings
-from contexture_core.auth import Authenticator, TokenVerifier
+from contexture_core.auth import Authenticator, RequestContext, TokenVerifier
 from contexture_core.config import load_settings
-from contexture_core.errors import install_error_handlers
+from contexture_core.errors import ContextureError, install_error_handlers
 from contexture_core.mcp import McpClient, TokenExchanger
 from contexture_core.ontology import OntologyClient
 from contexture_core.telemetry import configure_logging, setup_telemetry
 
 logger = logging.getLogger(__name__)
+
+
+def _batch_module(name: str) -> ModuleType | None:
+    """只接入同一构建中的固定模块。模块内部依赖错误不能冒充未安装。"""
+    try:
+        return import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name != name:
+            raise
+        return None
 
 
 @dataclass
@@ -47,6 +61,27 @@ class Services:
     asset_reader: AssetReader | None = None
     # 042：AI 视图外壳（会话初始化、Persona 与领域、侧栏定制、待办数）
     shell: ShellService | None = None
+    member_visibility: MemberVisibility | None = None
+
+    def __post_init__(self) -> None:
+        if self.shell is None:
+            return
+        om = self.shell.om
+        personas = _batch_module("contexture_bff.adapters.om_personas")
+        if personas is not None:
+            self.shell.navigation_directory = personas.list_navigation_personas
+            self.shell.collisions = personas.collisions
+        members = _batch_module("contexture_bff.app.member_access")
+        if members is not None and self.member_visibility is None:
+
+            async def permission(ctx: RequestContext, path: str) -> object:
+                if path not in ("/permissions/user", "/permissions/team"):
+                    raise ContextureError("authz.denied", "不支持的成员权限目标", status_code=403)
+                return await om.request(ctx, "GET", path, persona=False)
+
+            self.member_visibility = members.member_visibility(
+                SettingsAccessService(om).require_personal, permission
+            )
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -160,6 +195,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(catalog.router)
     app.include_router(assets.router)
     app.include_router(shell.router)
+    app.include_router(personal_settings.router)
     return app
 
 

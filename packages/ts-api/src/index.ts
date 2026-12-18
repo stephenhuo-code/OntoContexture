@@ -51,6 +51,9 @@ export type TagDetail = components["schemas"]["TagDetail"];
 
 // 042 AI 视图外壳
 export type ShellSession = components["schemas"]["ShellSession"];
+export type SettingsAccess = components["schemas"]["SettingsAccess"];
+export type SettingsProfile = components["schemas"]["SettingsProfile"];
+export type SettingsPermissions = components["schemas"]["SettingsPermissions"];
 export type CurrentPersona = components["schemas"]["CurrentPersona"];
 export type PersonaRef = components["schemas"]["PersonaRef"];
 export type DomainRef = components["schemas"]["DomainRef"];

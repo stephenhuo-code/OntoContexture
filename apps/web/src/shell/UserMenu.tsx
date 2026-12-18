@@ -1,3 +1,6 @@
+import { launch, useMenuAccess } from "./settings/access";
+import { settingsRegistry, type Target } from "./settings/registry";
+import { personaLabel as label } from "./settings/PersonaLabel";
 // 用户菜单（FR-028、FR-029）：资料、当前领域、当前 Persona（子菜单）、设置（仅管理员）、退出
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useSession } from "../auth/SessionProvider";
@@ -11,17 +14,23 @@ export function UserMenu({
   submenu,
   setSubmenu,
   onDomain,
-  onSettings,
   onPicked,
 }: {
   submenu: boolean;
   setSubmenu: (open: boolean) => void;
   onDomain: () => void;
-  onSettings: () => void;
+
   /** 选择 Persona 后关闭菜单 */
   onPicked: () => void;
 }) {
   const { session, choose } = useShellSession();
+  const access = useMenuAccess();
+  const personal = access?.personal === "visible";
+  const go = (target: Target) => {
+    onPicked();
+    launch(target);
+  };
+  const Header = personal ? "button" : "div";
   const auth = useSession();
   const menu = useRef<HTMLDivElement>(null);
   const sub = useRef<HTMLDivElement>(null);
@@ -32,7 +41,7 @@ export function UserMenu({
   const current = session.currentPersona;
   const personaLabel =
     current.state === "selected" && current.persona
-      ? current.persona.name
+      ? label(current.persona)
       : current.state === "unselected"
         ? t.persona.unselected
         : t.persona.unset;
@@ -71,9 +80,10 @@ export function UserMenu({
         ref={menu}
         onKeyDown={(e) => move(e, "menuitem")}
       >
-        <div
-          role="group"
-          aria-label={t.menu.profile}
+        <Header
+          role={personal ? "menuitem" : "group"}
+          onClick={personal ? () => go({ section: "profile" }) : undefined}
+          aria-label={personal ? "个人资料" : t.menu.profile}
           className="user-menu-profile"
         >
           <strong>{name}</strong>
@@ -86,7 +96,7 @@ export function UserMenu({
           <p>
             {zh.tenant}：{user.tenant_id}
           </p>
-        </div>
+        </Header>
         <button
           type="button"
           role="menuitem"
@@ -117,12 +127,26 @@ export function UserMenu({
             <span className="ellipsis">{personaLabel}</span>
           </span>
         </button>
-        {session.isAdmin && (
+        {personal &&
+          access?.assets === "visible" &&
+          settingsRegistry.section("assets") && (
+            <button
+              role="menuitem"
+              className="menu-row"
+              onClick={() => go({ section: "assets" })}
+            >
+              <NavIcon name="inbox" />
+              我的数据与关注
+            </button>
+          )}
+        {(personal || (session.isAdmin && access?.navigation !== "denied")) && (
           <button
             type="button"
             role="menuitem"
             className="menu-row"
-            onClick={onSettings}
+            onClick={() =>
+              go({ section: personal ? "preferences" : "navigation" })
+            }
           >
             <NavIcon name="gear" strokeWidth={1.5} />
             <span>{t.menu.settings}</span>
@@ -167,7 +191,7 @@ export function UserMenu({
                   if (!on) void choose(p.id);
                 }}
               >
-                <span className="ellipsis">{p.name}</span>
+                <span className="ellipsis">{label(p)}</span>
                 {on && <NavIcon name="check" strokeWidth={1.5} />}
               </button>
             );

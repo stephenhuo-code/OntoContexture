@@ -636,10 +636,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/settings/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/settings/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/settings/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/settings/profile/bio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description 只接收原文与新文。本人版本校验、条件写及读回要求见 integration.md。 */
+        patch: operations["updateSettingsBio"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        Visibility: "visible" | "denied" | "unknown";
+        EntityReference: components["schemas"]["Ref"];
+        Unavailable: {
+            /** @enum {string} */
+            status: "denied" | "failed" | "unconfigured";
+        };
+        SettingsAccess: {
+            personal: components["schemas"]["Visibility"];
+            navigation: components["schemas"]["Visibility"];
+            personas: components["schemas"]["Visibility"];
+            members: components["schemas"]["Visibility"];
+            memberUsers: components["schemas"]["Visibility"];
+            memberTeams: components["schemas"]["Visibility"];
+            properties: components["schemas"]["Visibility"];
+            assets: components["schemas"]["Visibility"];
+        };
+        ProfileCoreResult: components["schemas"]["Unavailable"] | components["schemas"]["ProfileCore"];
+        ProfileAffiliationsResult: components["schemas"]["Unavailable"] | components["schemas"]["ProfileAffiliations"];
+        MembershipResult: components["schemas"]["Unavailable"] | components["schemas"]["Membership"];
+        PermissionDigestResult: components["schemas"]["Unavailable"] | components["schemas"]["PermissionDigest"];
+        SettingsProfile: {
+            core: components["schemas"]["ProfileCoreResult"];
+            affiliations: components["schemas"]["ProfileAffiliationsResult"];
+            /** @description 本人有效默认独立读取。ready 且 persona 为空表示核实后未设置，其他状态禁止回填。 */
+            personalDefault: components["schemas"]["Unavailable"] | components["schemas"]["SettingsPersonalDefault"];
+        };
+        SettingsPersonalDefault: {
+            /** @constant */
+            status: "ready";
+            persona: components["schemas"]["SettingsPersonaLabel"] | null;
+        };
+        SettingsPersonaLabel: {
+            /** @constant */
+            type: "persona";
+            /** Format: uuid */
+            id: string;
+            /** @description 展示名称，沿用 042 回退规则 */
+            name: string;
+            fixedName: string;
+            disambiguate: boolean;
+        };
+        ProfileCore: {
+            /** @constant */
+            status: "ready";
+            preferredName: string | null;
+            /** Format: email */
+            contactEmail: string | null;
+            description: string | null;
+            canEditDescription: boolean;
+        };
+        ProfileAffiliations: {
+            /** @constant */
+            status: "ready";
+            teams: components["schemas"]["EntityReference"][];
+            domains: components["schemas"]["EntityReference"][];
+        };
+        SettingsPermissions: {
+            membership: components["schemas"]["MembershipResult"];
+            digest: components["schemas"]["PermissionDigestResult"];
+        };
+        Membership: {
+            /** @constant */
+            status: "ready";
+            teams: components["schemas"]["EntityReference"][];
+            directRoles: components["schemas"]["EntityReference"][];
+            inheritedRoles: components["schemas"]["EntityReference"][];
+        };
+        PermissionDigest: {
+            /** @constant */
+            status: "ready";
+            totalRoles: number;
+            totalPolicies: number;
+            totalRules: number;
+            teamCount: number;
+            effectiveOperations: string[];
+            deniedOperations: string[];
+            grants: components["schemas"]["PermissionGrant"][];
+        };
+        PermissionGrant: {
+            source: string;
+            teamPath: components["schemas"]["EntityReference"][];
+            role: components["schemas"]["EntityReference"] | null;
+            policies: components["schemas"]["PolicySummary"][];
+        };
+        PolicySummary: {
+            policy: components["schemas"]["EntityReference"];
+            ruleCount: number;
+            /** @description 仅本授予路径的本策略中允许规则操作 */
+            allowedOperations: string[];
+            /** @description 仅本授予路径的本策略中拒绝规则操作，可与允许集合重叠 */
+            deniedOperations: string[];
+        };
+        BioEdit: {
+            originalDescription: string | null;
+            description: string;
+        };
+        BioConfirmed: {
+            description: string | null;
+            outcome: components["schemas"]["WriteOutcome"] & {
+                /** @enum {string} */
+                status?: "completed";
+            };
+        };
+        BioPending: {
+            outcome: components["schemas"]["WriteOutcome"] & {
+                /** @enum {string} */
+                status?: "pending_approval" | "in_progress";
+            };
+        };
         Me: {
             tenant_id: string;
             user_id: string;
@@ -1112,6 +1287,8 @@ export interface components {
             deprecated?: boolean;
         };
         PersonaRef: {
+            fixedName?: string;
+            disambiguate?: boolean;
             /** Format: uuid */
             id: string;
             fqn: string;
@@ -1133,6 +1310,8 @@ export interface components {
             needsChoice?: boolean;
         };
         ShellSession: {
+            /** @description 仅比较登录实例，不作为授权依据 */
+            loginInstance?: string;
             user: {
                 tenant_id: string;
                 user_id: string;
@@ -2219,6 +2398,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    expectedLoginInstance?: string;
                     domainFqn: string | null;
                 };
             };
@@ -2239,6 +2419,8 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description shell.domain_not_found */
             404: components["responses"]["Error"];
+            /** @description settings.session_changed */
+            409: components["responses"]["Error"];
             502: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
@@ -2355,6 +2537,118 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回本人获准投影，模块状态独立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsAccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回本人获准投影，模块状态独立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsProfile"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回本人获准投影，模块状态独立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPermissions"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateSettingsBio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BioEdit"];
+            };
+        };
+        responses: {
+            /** @description 已完成且重读一致 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BioConfirmed"];
+                };
+            };
+            /** @description 待审批或进行中，未确认更新 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BioPending"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };

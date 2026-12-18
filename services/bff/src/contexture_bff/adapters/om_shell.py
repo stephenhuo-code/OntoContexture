@@ -4,6 +4,7 @@
 不按领域过滤（om-client-rules 第 2 节、第 3 节第 1、5 行）。
 """
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -21,6 +22,11 @@ DEFAULT_MODULES = ("home", "explore", "connections", "govern", "context-center")
 def persona_ref(p: dict[str, Any]) -> dict[str, Any]:
     """OM EntityReference → 契约 PersonaRef。"""
     return {
+        **(
+            {"fixedName": p["name"], "disambiguate": p["_held_duplicate"]}
+            if "_held_duplicate" in p
+            else {}
+        ),
         "id": p["id"],
         "fqn": p.get("fullyQualifiedName") or p["name"],
         "name": p.get("displayName") or p["name"],
@@ -185,6 +191,10 @@ class SwitchResult:
 class ShellService:
     def __init__(self, om: OmClient) -> None:
         self.om = om
+        self.navigation_directory: (
+            Callable[[OmClient, RequestContext], Awaitable[list[dict[str, Any]]]] | None
+        ) = None
+        self.collisions: Callable[[list[dict[str, Any]]], set[str]] | None = None
 
     async def load_user(self, ctx: RequestContext) -> dict[str, Any]:
         user = await self.om.request(
@@ -195,13 +205,44 @@ class ShellService:
             persona=False,
             domain_rule="none",
         )
-        return user if isinstance(user, dict) else {}
+        if not isinstance(user, dict) or not user.get("id"):
+            raise ContextureError("upstream.rejected", "本人信息不完整", status_code=502)
+        for key in ("personas", "inheritedPersonas"):
+            refs = user.get(key)
+            if not isinstance(refs, list) or any(
+                not isinstance(ref, dict)
+                or ref.get("type") != "persona"
+                or not ref.get("id")
+                or not ref.get("name")
+                for ref in refs
+            ):
+                raise ContextureError(
+                    "upstream.rejected", "无法核实 Persona 持有关系", status_code=502
+                )
+        if self.collisions:
+            # 仅完整持有集合判重。直接和继承重复引用以直接分配为准。
+            held = {row["id"]: row for row in [*user["inheritedPersonas"], *user["personas"]]}
+            duplicates = self.collisions(list(held.values()))
+            user = {
+                **user,
+                **{
+                    key: [{**row, "_held_duplicate": row["id"] in duplicates} for row in user[key]]
+                    for key in ("personas", "inheritedPersonas")
+                },
+            }
+        return user
 
     async def is_system_default(self, ctx: RequestContext, persona_id: str) -> bool:
         persona = await self.om.request(
             ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
         )
-        return bool(isinstance(persona, dict) and persona.get("default"))
+        if (
+            not isinstance(persona, dict)
+            or persona.get("id") != persona_id
+            or not isinstance(persona.get("default"), bool)
+        ):
+            raise ContextureError("upstream.rejected", "无法核实系统默认 Persona", status_code=502)
+        return persona["default"] is True
 
     async def resolve(
         self,
@@ -287,9 +328,20 @@ class ShellService:
         }
         try:
             await self._patch_user(ctx, user, [op])
-            user = await self.load_user(ctx)
+            latest = await self.load_user(ctx)
         except ContextureError:
             return user, SwitchResult(resolution, False, "write_failed")
+        if latest["id"] != user["id"]:
+            raise ContextureError("authz.denied", "本人身份不一致", status_code=403)
+        user = latest
+        refreshed = holdings(user)
+        if not any(p["id"] == persona_id for p in refreshed):
+            raise ContextureError(
+                "shell.persona_not_held",
+                "你已不再持有所选 Persona",
+                status_code=409,
+                details={"personas": refreshed},
+            )
         # OM 读取时把“无本人默认值”回落为系统默认，读回无法区分是否真正保存；
         # 且系统默认 Persona 按 FR-036 视为无默认值，因此所选为系统默认时一律视为未保存。
         saved = (user.get("defaultPersona") or {}).get("id") == persona_id
@@ -396,13 +448,14 @@ class ShellService:
             }
             audit_write(ctx, method="POST", path="openmetadata:/docStore")
             _, outcome = await self.om.request_write(ctx, "POST", "/docStore", json_body=body)
-        if outcome.status == "completed":
-            navigation: dict[str, Any] = {
-                "source": "persona",
-                "items": apply_navigation(merged),
-            }
-        else:  # 待审批或异步：未生效，返回当前生效的导航
-            navigation = await self.read_navigation(ctx, persona_ref(entity))
+        # 只返回本人读到的实际配置。等待审批和异步结果保留当时生效值。
+        navigation = await self.read_navigation(ctx, persona_ref(entity))
+        if outcome.status == "completed" and (
+            navigation.get("source") != "persona" or navigation.get("raw") != merged
+        ):
+            raise ContextureError(
+                "shell.navigation_unconfirmed", "未确认导航已保存，请重新读取配置", status_code=502
+            )
         return outcome, navigation
 
     async def open_task_count(self, ctx: RequestContext) -> int:
@@ -420,6 +473,9 @@ class ShellService:
 
     async def list_personas(self, ctx: RequestContext) -> list[dict[str, Any]]:
         """编辑器的 Persona 列表：OM 全部 Persona（同 OM 设置 → Personas），分页取完。"""
+        if self.navigation_directory:
+            return await self.navigation_directory(self.om, ctx)
+        # 046 尚未装配时仅保留原 042 行为，不推断跨页重名。
         out: list[dict[str, Any]] = []
         offset = 0
         while True:

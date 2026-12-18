@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { DEFAULT_NAV, QE, SQE } from "./shell-fixtures";
+import { DEFAULT_NAV, QE, SQE, shellSession } from "./shell-fixtures";
 import { openShell, stubShellApi } from "./shell-test-utils";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -280,4 +280,64 @@ it("“更多”弹出层：展开与图标条都可打开，子模块为当前�
   expect(railMore).toHaveAttribute("aria-current", "page");
   await userEvent.click(railMore);
   expect(screen.getByRole("menu", { name: "更多" })).toBeVisible();
+});
+
+it("选择已生效但默认写失败时须明确提示", async () => {
+  stubShellApi(
+    { ...two, currentPersona: choose("selected", QE) },
+    {
+      "PUT /bff/v1/shell/persona": () => ({
+        body: {
+          currentPersona: choose("selected", SQE),
+          savedAsDefault: false,
+          notSavedReason: "write_failed",
+          navigation: DEFAULT_NAV,
+        },
+      }),
+    },
+  );
+  await openShell();
+  await openMenu();
+  await userEvent.click(screen.getByRole("menuitem", { name: /当前 Persona/ }));
+  await userEvent.click(
+    screen.getByRole("menuitemradio", { name: "供应商质量工程师" }),
+  );
+  expect(await screen.findByText(/默认 Persona 保存失败/)).toBeVisible();
+});
+
+it("原当前项和切换目标同时失效时重新计算当前项", async () => {
+  let expired = false;
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/shell/session": () => ({
+        body: shellSession(
+          expired ? {} : { ...two, currentPersona: choose("selected", QE) },
+        ),
+      }),
+      "PUT /bff/v1/shell/persona": () => {
+        expired = true;
+        return {
+          status: 409,
+          body: {
+            code: "shell.persona_not_held",
+            message: "已失效",
+            trace_id: "t",
+            details: { personas: [] },
+          },
+        };
+      },
+    },
+  );
+  await openShell();
+  await openMenu();
+  await userEvent.click(screen.getByRole("menuitem", { name: /当前 Persona/ }));
+  await userEvent.click(
+    screen.getByRole("menuitemradio", { name: "供应商质量工程师" }),
+  );
+  await screen.findByText(/所选 Persona 已不可用/);
+  await openMenu();
+  expect(
+    screen.getByRole("menuitem", { name: /当前 Persona/ }),
+  ).not.toHaveTextContent("质量工程师");
 });
