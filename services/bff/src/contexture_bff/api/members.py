@@ -75,6 +75,8 @@ def build_runtime(
     async def audit(ctx: RequestContext, event: Row) -> None:
         status = event["status"]
         outcome = "denied" if status in (401, 403) else "completed" if status == 200 else "failed"
+        if event.get("unverified"):
+            outcome = "unverified"
         audit_operation(
             ctx,
             caller="members",
@@ -302,7 +304,8 @@ async def execute(
     request.state.member_started = True
     basis = "personal"
     status = 500
-    count = 0
+    count: int | None = None
+    unverified = False
     try:
         async with read_window(request, rt.timeout):
             identity = await rt.personal(ctx)
@@ -327,9 +330,9 @@ async def execute(
             body = adapter.dump_python(value, mode="json", by_alias=True, exclude_unset=True)
             redact(body, access, operation)
             response.headers["Cache-Control"] = "no-store"
-            count = (
-                len(body["items"]) if "items" in body else int(body.get("state") != "unverified")
-            )
+            unverified = body.get("state") == "unverified"
+            if not unverified:
+                count = len(body["items"]) if "items" in body else 1
             status = 200
             return body
     except TimeoutError as exc:
@@ -349,8 +352,13 @@ async def execute(
             code = "members.access_unknown"
         raise error(code, status) from exc
     finally:
-        trace.get_current_span().set_attributes({"rows": count, "status": status})
-        await rt.audit(ctx, audit_scope(ctx, operation, params, basis, status, count))
+        span = trace.get_current_span()
+        span.set_attributes({"status": status, "unverified": unverified})
+        if count is not None:
+            span.set_attribute("rows", count)
+        event = audit_scope(ctx, operation, params, basis, status, count)
+        event["unverified"] = unverified
+        await rt.audit(ctx, event)
 
 
 Limit = Annotated[int, Query(ge=1, le=100)]

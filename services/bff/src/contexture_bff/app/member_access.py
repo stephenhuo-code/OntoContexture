@@ -63,7 +63,7 @@ def audit_scope(
     targets: Mapping[str, Any],
     basis: str,
     status: int,
-    count: int,
+    count: int | None,
 ) -> dict[str, Any]:
     """供公共审计适配器关联的最小字段，不携带原始查询与身份凭据。"""
     return dict(
