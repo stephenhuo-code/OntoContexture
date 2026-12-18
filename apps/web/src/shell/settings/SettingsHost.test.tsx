@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
@@ -90,4 +90,29 @@ it("失权直达不取资料", async () => {
   await openShell();
   expect(await screen.findByText(/无权访问/)).toBeVisible();
   expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
+});
+
+it("切换浏览器登录实例后清除旧偏好页面及前页", async () => {
+  history.replaceState(null, "", "#preferences");
+  const session = { loginInstance: "a".repeat(64) };
+  stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => ({ body: access }),
+  });
+  await openShell();
+  await screen.findByRole("switch");
+  session.loginInstance = "b".repeat(64);
+  fireEvent.focus(window);
+  await waitFor(() => expect(screen.queryByRole("switch")).toBeNull());
+  expect(location.hash).toBe("");
+});
+it("未验证的 members 能力不因 personal 可见而开放", async () => {
+  history.replaceState(null, "", "#members");
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+    },
+  );
+  await openShell();
+  expect(await screen.findByText(/无法核实权限/)).toBeVisible();
 });
