@@ -179,3 +179,34 @@ def test_team_sample_matches_group_subset_without_extending_membership() -> None
         with pytest.raises(ContextureError):
             page_result(response(fixture[name]), current)
     assert page_result(response(fixture["outsideTag"]), current, kind="tag")["items"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"error": "partial"},
+        {"_shards": {"failures": [{}]}},
+        {"_shards": {"skipped": 4}},
+        {"_shards": {"skipped": False}},
+    ],
+)
+def test_partial_execution_never_proves_empty(bad: dict[str, Any]) -> None:
+    from contexture_bff.adapters.om_my_data import Scope, exact_stats, page_result
+
+    raw = response()
+    raw["_shards"].update(bad.get("_shards", {}))
+    if "error" in bad:
+        raw["error"] = bad["error"]
+    result = page_result(raw, Scope(ME, (), None, None))
+    assert result["pageState"] == "interrupted"
+    assert exact_stats(raw, {"table": raw, "database": raw}) == dict.fromkeys(
+        ["total", "table", "database"]
+    )
+
+
+@pytest.mark.parametrize("value", [None, 0, "false"])
+def test_malformed_owner_status_never_proves_ownership(value: Any) -> None:
+    from contexture_bff.adapters.om_my_data import Scope, owned_by_scope
+
+    row = hit(1, owners=[{"id": ME, "type": "user", "deleted": value}])
+    assert not owned_by_scope(row["_source"], Scope(ME, (), None, None))
