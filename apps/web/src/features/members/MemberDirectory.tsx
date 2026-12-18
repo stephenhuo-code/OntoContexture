@@ -1,5 +1,12 @@
 import { MemberAccessLoss } from "./memberAccess";
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { ApiError, MemberRow } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
 
@@ -80,9 +87,11 @@ export function UserList({
   save,
   renderRow,
   disabled = false,
+  onReadyChange,
 }: {
   renderRow: (row: MemberRow) => ReactNode;
   disabled?: boolean;
+  onReadyChange?: (ready: boolean) => void;
 } & PositionProps) {
   const [input, setInput] = useState(initial?.input ?? "");
   const composing = useRef(false);
@@ -122,6 +131,11 @@ export function UserList({
     return () => controller.abort();
   }, [q, after, key]);
   const current = result?.key === key ? result : undefined;
+  const ready = !!current && !current.error;
+  useLayoutEffect(() => {
+    onReadyChange?.(ready);
+  }, [ready, onReadyChange]);
+  useLayoutEffect(() => () => onReadyChange?.(false), [onReadyChange]);
   return (
     <div className="space-y-3">
       <input

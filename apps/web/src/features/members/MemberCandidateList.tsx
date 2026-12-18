@@ -4,14 +4,17 @@ export function MemberCandidateList({
   selected,
   onChange,
   disabled,
+  onReadyChange,
 }: {
   selected: readonly UserRef[];
   onChange: (next: UserRef[]) => void;
   disabled?: boolean;
+  onReadyChange?: (ready: boolean) => void;
 }) {
   return (
     <UserList
       disabled={disabled}
+      onReadyChange={onReadyChange}
       renderRow={(row) => {
         const same = (item: UserRef) =>
           item.type === row.user.type && item.id === row.user.id;
