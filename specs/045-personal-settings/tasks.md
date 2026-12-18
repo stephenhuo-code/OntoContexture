@@ -19,7 +19,7 @@
 - [X] T004 为主协调准备 045 合入增量，由主协调将 `specs/045-personal-settings/contracts/settings.yaml` 的四个操作逐项合入 `contracts/openapi/bff.yaml`，解析相对引用，复用 Ref、Error、WriteOutcome。逐操作显式限定 session，禁止继承根级 Bearer。为 042 PersonaRef 添加可选 fixedName、disambiguate，保留 id、fqn、name，回归 042/006 原路径、状态码和旧客户端。评审并单独提交契约。包含 personalDefault、按策略路径的操作数组。兼容增加 ShellSession.loginInstance 和 PUT /shell/domain 的 expectedLoginInstance，明确 401、409。各区仅提供本区增量，主协调合入正式契约。
 - [ ] T005 [P] 在 `services/bff/tests/contract/test_settings_contract.py` 写红测，逐操作比对 OpenAPI 与 FastAPI 的路径、operationId、请求和响应、错误、纯 Bearer 401、冲突主体与跨站写拒绝，校验旧 PersonaRef 仍合法。覆盖个人默认三态、操作来源、会话标记可选兼容与 409。
 - [X] T006 [P] 在 `services/bff/tests/unit/test_settings_access.py` 写红测，覆盖登录主体与 OM 用户映射不符、本人 ViewAll、OM 管理员、织境管理员、未知或失权、047 分权注入及未注入时默认拒绝。
-- [ ] T007 [P] 在 `services/bff/tests/unit/test_om_client_conditional.py` 写红测，验证 request、request_write 和 WriteOutcome 兼容。不同投影下版本 1、1.25 分别生成 `W/"1.0"`、`W/"1.25"`。拒绝缺失、负值、非有限、布尔、字符串、越主体或越实体版本、任意头、星号及无条件重试。
+- [X] T007 [P] 在 `services/bff/tests/unit/test_om_client_conditional.py` 写红测，验证 request、request_write 和 WriteOutcome 兼容。不同投影下版本 1、1.25 分别生成 `W/"1.0"`、`W/"1.25"`。拒绝缺失、负值、非有限、布尔、字符串、越主体或越实体版本、任意头、星号及无条件重试。
 - [ ] T008 [P] 在 `apps/web/src/shell/settings/registry.test.tsx` 写红测，验证八类 Target、互斥 initialTeamId 和 userId、重复注册与撤回、未注册不加载、个人值插槽无主体参数、epoch 与 AbortSignal 失效。
 - [ ] T009 [P] 在 `services/bff/tests/integration/test_om_conditional.py` 编写 V7 真实依赖测试，区分预检 412 与条件入库零命中，覆盖版本变化、同时写入、失败回滚及审批延后。仅使用授权测试设施与公开接口，实跑待预约。
 - [X] T010 [P] 在 `services/bff/tests/unit/test_settings_audit.py` 先测每次读取、写入、拒绝、部分失败、异常和冲突的受信身份、调用方、令牌来源、授权依据、范围、结果及脱敏，含进入路由前的拒绝。

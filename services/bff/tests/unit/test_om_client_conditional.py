@@ -64,3 +64,31 @@ async def test_conflict_binding() -> None:
     with pytest.raises(ContextureError) as exc:
         await om.request_write_if_match(ctx, "PATCH", PATH, etag=tag, patch=PATCH)
     assert exc.value.code == "om.precondition_failed" and len(seen) == 2
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), -0.0])
+async def test_reject_nonfinite_or_negative_zero(invalid: float) -> None:
+    from contexture_bff.adapters.om_client import _version_number
+
+    assert _version_number(invalid) is None
+
+
+async def test_no_browser_header_passthrough_or_blind_write() -> None:
+    from inspect import signature
+
+    om, seen = make(1)
+    for method in (om.request, om.request_write, om.request_versioned, om.request_write_if_match):
+        assert "headers" not in signature(method).parameters
+    actor = user_context()
+    body, tag = await om.request_versioned(actor, PATH)
+    assert tag and tag.response_etag == '"projection"'
+    assert body["id"] == ID
+    with pytest.raises(ContextureError):
+        await om.request_write_if_match(
+            actor, "PATCH", "/users/00000000-0000-0000-0000-000000000000", etag=tag, patch=PATCH
+        )
+    assert len(seen) == 1
+    await om.request(actor, "GET", PATH)
+    _, result = await om.request_write(actor, "PATCH", PATH, patch=PATCH)
+    assert result.status == "completed"
+    assert all("if-match" not in r.headers for r in seen)
