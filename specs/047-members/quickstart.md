@@ -121,3 +121,19 @@ pnpm --filter @contexture/web build
 | D2 | 044 用户甲、其他来源同名乙、删除用户及 Bot，空中间页仍有 after | 可见集合为甲乙两个 ID，搜索大小写与首尾空白不改变集合 |
 | D3 | 父 A、B 同指组 G，G 与组 H 共享甲 | 两条路径独立，同父去重，汇总甲一次，撤 A 仅 B，撤 B 不提升 G |
 | D4 | P、Q 同显示名异固定名分处两页，P 直接且经 G 继承 | 两处 P 均标固定名，046 移除直接关系并重取后仅保留 G 来源。移除重名后显示简名 |
+
+## 本分支离线复跑
+
+在仓库根目录使用已安装的本地依赖。只跑 047 的内存 ASGI、单元和 jsdom 用例，禁止将以下结果当作真实 OM、浏览器端到端或跨分支放行证据。
+
+```bash
+python -m pytest -q services/bff/tests/contract/test_members_api.py services/bff/tests/unit/test_members*.py --cov=contexture_bff.app --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing
+pnpm --filter @contexture/web exec vitest run src/features/members --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text
+pnpm --filter @contexture/ts-api check
+flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit
+```
+
+- V1、V6 在 test_members_api.py 逐路径核对 session_only、projection 和 operation_failures。断连与提前到期通过测试夹具模拟。MembersSection.test.tsx 验证受限标签、关闭详情释放层和中止。
+- V2、V3 联看 test_members_users.py、MemberDirectory.test.tsx，检查输入法、过期响应、Persona 同名、限定 epoch 的失效重取及撤权后重新分页。
+- V4 联看 test_members_tree.py、TeamDirectory.test.tsx，检查多父独立展开、按 ID 定位、后页成员返回焦点及团队单权不读用户。
+- V5、V6 联看 test_members_asset_pages.py、TeamAssets.test.tsx，检查 10,001 条合成候选、零结果证据、组归属、域变更、个人引用撤权、后页失败和摘要清除。真实样本需另行预约。

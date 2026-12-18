@@ -1,6 +1,6 @@
 # 047 对接约定 · 045、046、048
 
-2026-12-18 方案已联审，整改稿待复核。047 拥有目录、团队树、只读成员详情和候选查询。浏览器只走 BFF，会话提供身份，所有路由独立核对 045 外层资格及对象权限。以下均为 GET，未来并入 `contracts/openapi/bff.yaml` 并生成客户端。详细字段见 [OpenAPI](members.yaml) 和 [数据模型](../data-model.md)。
+2026-12-18 方案整改已核准，本分支离线开发中。047 拥有目录、团队树、只读成员详情和候选查询。浏览器只走 BFF，会话提供身份，所有路由独立核对 045 外层资格及对象权限。以下均为 GET，本树已增量并入 `contracts/openapi/bff.yaml` 并生成客户端。详细字段见 [OpenAPI](members.yaml) 和 [数据模型](../data-model.md)。
 
 ## 浏览器接口
 
@@ -35,7 +35,7 @@
 
 ## 045 接入核对
 
-对照 `specs/045-personal-settings/contracts/integration.md` 的“身份与入口”“Web 容器与分区协议”。045 独占 `GET /bff/v1/settings/access`。在 BFF 同进程注入 047 的 `resolve_member_access(ctx)`，返回 `memberUsers`、`memberTeams` 两个独立的资源判断，值为 visible、denied、unknown。045 负责与 personal 求交并汇总 members。047 的每个操作先复用 045 `app/settings_access.py` 的 `require_personal(ctx)` 再做相同资源判断及单体复核。明确拒绝 403，无法判定 503，不调用浏览器入口回查。
+对照 `specs/045-personal-settings/contracts/integration.md` 的“身份与入口”“Web 容器与分区协议”。045 独占 `GET /bff/v1/settings/access`。在 BFF 同进程注入 047 的 `member_visibility(read_self, get_permission)`，内部使用 `resolve_member_access(ctx, get, om_admin=...)`，返回 `memberUsers`、`memberTeams` 两个独立的资源判断，值为 visible、denied、unknown。045 负责与 personal 求交并汇总 members。047 的每个操作先复用 045 `app/settings_access.py` 的 `require_personal(ctx)` 再做相同资源判断及单体复核。明确拒绝 403，无法判定 503，不调用浏览器入口回查。
 
 - 仅 045 在 App.tsx 组合点负责 `registerSettingsSection("members", MembersAdapter)` 与注销，047 只导出接收 SectionContext 的适配器，不修改 main.tsx、App.tsx 或外壳。适配器从 target 取互斥的 initialTeamId 或 userId。无目标进入 #members，有 userId 则调用统一详情流程。047 的 MemberDetailDialog 由宿主 openMember 复用，先核 memberUsers，按 pushLayer 登记和清理内层退出行为。不得把用户 UUID 当操作者传递。
 - epoch 和 signal 经宿主适配器供组件使用，禁止跨身份共享查询。返回时 remember/restored 只恢复仍有效的标签、搜索、路径、滚动和焦点，不把个人资料写入 URL 或本地存储。直接打开详情无来源时关闭容器，切身份或撤权清栈。045 的导航独立资格不允许绕过 personal。
@@ -56,3 +56,14 @@
 ## 046 写后与 047 详情
 
 047 在 apps/web/src/features/members/index.ts 导出 `invalidateMemberDetails(epoch, userIds)`，由 046 在直接成员写入已确认成功后、恢复入口前调用并等待。userIds 是实际新增与移除的 OM 用户 UUID 并集，范围无法核实时使该 epoch 全部成员详情失效。046 同步刷新自己的直接成员集合。047 按当前会话 epoch、实体类型 user 和 UUID 定位全部详情变体，先递增读取版本并取消旧请求、移除旧值，再对可见实例重取，未打开项下次必重读。已离开的 epoch 不得触发新身份读取。失效后重读失败保留失败提示，不恢复旧关系或重放写入。Persona 判重、完整游标及 042 导航业务由 046 负责，047 消费其获准判重结果，045 负责公共装配。
+
+## 2026-12-18 本地实现交接
+
+本分支已增量落入正式 OpenAPI 和生成类型。集成以 045 → 047 → 046 → 048 → 049 为序，公共文件合并后重生成。以下是本树导出及装配条件，尚未通过跨分支验收。
+
+- 045 的 Services.member_visibility 使用 app.member_access.member_visibility(read_self, get_permission)。read_self 绑定 SettingsAccessService(om).require_personal，get_permission(ctx, path) 只读本人 user / team 资源权限。返回两项 bool 或 None，顺序为用户、团队，None 代表未知。045 持有设置入口汇总与注册。
+- 主协调在同一 Services 实例中绑定 api.members.bind_runtime(om, personal=SettingsAccessService(om).require_personal, audit_operation=audit_operation, timeout=approved_budget, directory=om_personas.directory, collisions=om_personas.collisions)。后两项来自 046，须确认目录为当前本人可见全集，否则不传，依赖的关系块显示不可用。未装配时 Services.members 为 None，返回 members.not_configured。无本区写路由。
+- 预算单位为秒。受信入口可在 request.state.member_deadline 放同一单调时钟的绝对截止点，不接受浏览器传值。二者均缺失时禁止开始聚合。不得用 OM 客户端单次超时填充。单元测试仅使用夹具预算。
+- 047 使用公共客户端默认 GET 规则。请 045 联验目录、权限和单体无浏览域，委托不变。混合检索以 006 的 dataAsset 别名发起，原过滤和 must_not 保留，只添加一次本域、后代和无域 page 例外，不得将标签豁免应用到混合检索。通过联验前保持 mixed_verified=False。摘要经 006 AssetReader.summary 复核当前组、实体、领域与可见引用。首个完整性验证点为真实检索的精确总量、分片状态与排序证据，离线样本不能证明这些字段可得。
+- 045 的 registerBatch 只需加载 apps/web/src/features/members/index.ts 中的 MembersAdapter，传入 SectionContext、access、domainFqn。047 不写 App.tsx。046 复用 MemberCandidateList、MemberDetailDialog 或宿主 openMember。成功变更后等待 invalidateMemberDetails(epoch, userIds)，再恢复入口。
+- 047 的审计回调使用 045 的 caller、token_source、basis、target、action、outcome 形参。公共审计事件的实际 Schema、返回行数、时长与调用数关联仍需联测。拒绝和失败不得写入搜索词、个人资料与令牌正文。
