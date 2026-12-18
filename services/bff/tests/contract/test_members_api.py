@@ -627,3 +627,37 @@ async def test_joint_runtime(
         assert event["user_id"] == user_context().user_id and event["policy_refs"]
         assert event["result_summary"]["token_source"] == "session"
         assert event["action"] in ("read", "authz_deny")
+
+
+async def test_no_runtime_still_audits_refusals(
+    local: LocalClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    import logging
+
+    from contexture_bff.audit import AUDIT_LOGGER
+
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    local.app.state.services.members = None
+    assert (await local.get(url("/users") + "?q=hidden-input")).status_code == 401
+    records = [json.loads(r.getMessage()) for r in caplog.records if r.name == AUDIT_LOGGER]
+    assert len(records) == 1
+    assert records[0]["action"] == "authz_deny"
+    assert records[0]["user_id"] is None
+    assert "hidden-input" not in str(records)
+
+
+async def test_member_telemetry(session: tuple[LocalClient, Any], spans: Any) -> None:
+    client, rt = session
+    rt.read.return_value = CASES["/users"]
+    r = await client.get(url("/users") + "?q=hidden-input")
+    assert r.status_code == 200
+    finished = spans.get_finished_spans()
+    assert finished
+    assert all("hidden-input" not in str(s.attributes) for s in finished)
+    read = [s for s in finished if s.name == "members.read"]
+    assert len(read) == 1
+    assert read[0].attributes["operation"] == "listMemberUsers"
+    assert read[0].attributes["rows"] == 1
+    assert read[0].attributes["status"] == 200
+    assert "甲" not in str(read[0].attributes)
