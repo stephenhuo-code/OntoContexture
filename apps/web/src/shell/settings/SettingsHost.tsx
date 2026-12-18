@@ -90,6 +90,25 @@ function Container({ children }: { children: ReactNode }) {
     if (anchor()) replace(background.current);
     restoreFocus.current = true;
   }
+  async function sameLogin(signal: AbortSignal, current = () => true) {
+    const latest = await loadShellSession(signal);
+    if (signal.aborted || !current()) return false;
+    if (
+      session.loginInstance
+        ? matches(session, latest)
+        : scope(session) === scope(latest)
+    )
+      return true;
+    layers.current = [];
+    close();
+    recheck();
+    if (
+      latest.user.user_id === session.user.user_id &&
+      latest.user.tenant_id === session.user.tenant_id
+    )
+      update(latest);
+    return false;
+  }
   function show(frame: Frame, resume?: AssetResume) {
     clear();
     const controller = new AbortController();
@@ -102,28 +121,17 @@ function Container({ children }: { children: ReactNode }) {
     void (async () => {
       let access: SettingsAccess | undefined;
       try {
-        if (session.loginInstance) {
-          const latest = await loadShellSession(signal);
-          if (signal.aborted) return;
-          if (!matches(session, latest)) {
-            close();
-            recheck();
-            if (
-              latest.user.user_id === session.user.user_id &&
-              latest.user.tenant_id === session.user.tenant_id
-            )
-              update(latest);
-            return;
-          }
-        }
-        access = await readAccess(signal);
+        if (session.loginInstance && !(await sameLogin(signal))) return;
+        const result = await readAccess(signal);
+        if (signal.aborted) return;
+        // 权限请求期间 Cookie 可能被另一标签替换，确认连续性后才挂载分区。
+        if (session.loginInstance && !(await sameLogin(signal))) return;
         if (
           resume &&
-          (access?.assets !== "visible" ||
-            access.personal !== "visible" ||
-            !matches(session, await loadShellSession(signal)))
+          (result?.assets !== "visible" || result.personal !== "visible")
         )
           throw Error();
+        access = result;
       } catch {
         if (resume) {
           if (!signal.aborted) close();
@@ -263,21 +271,14 @@ function Container({ children }: { children: ReactNode }) {
       const request = ++latest;
       // 重新聚焦时保留仍有权编辑的草稿。身份不一致或资格未知时销毁编辑层。
       void (async () => {
-        const identity = await loadShellSession(current.signal);
-        if (current.signal.aborted || request !== latest) return;
-        if (scope(identity) !== scope(session)) {
-          layers.current = [];
-          close();
-          recheck();
-          if (
-            identity.user.user_id === session.user.user_id &&
-            identity.user.tenant_id === session.user.tenant_id
-          )
-            update(identity);
-          return;
-        }
+        const valid = () => request === latest && !current.signal.aborted;
+        if (!(await sameLogin(current.signal, valid))) return;
         const next = await readAccess(current.signal);
-        if (current.signal.aborted || request !== latest) return;
+        if (
+          !valid() ||
+          (session.loginInstance && !(await sameLogin(current.signal, valid)))
+        )
+          return;
         if (!next || JSON.stringify(next) !== JSON.stringify(current.access))
           show({ target: current.target });
       })().catch(() => {
