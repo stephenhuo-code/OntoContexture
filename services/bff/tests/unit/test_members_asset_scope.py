@@ -77,3 +77,35 @@ def test_group_domain_not_pure_tag() -> None:
 def test_invalid_owner_evidence_not_proof_of_absence(bad: dict[str, str]) -> None:
     with pytest.raises(Incomplete):
         owned([bad], G)
+
+
+@pytest.mark.parametrize(
+    ("kind", "domain", "expected"),
+    [
+        ("table", "D", True),
+        ("table", "D.sub", True),
+        ("table", "D2", False),
+        ("table", None, False),
+        ("page", None, True),
+        ("page", "other", False),
+    ],
+)
+def test_same_scope_as_my_data(kind: str, domain: str | None, expected: bool) -> None:
+    from contexture_bff.adapters.om_my_data import in_domain
+
+    scope = Scope(user=U, teams=(G,), followed_tables=frozenset({H}), domain="D")
+    item = {
+        "entityType": kind,
+        "domains": [{"fullyQualifiedName": domain}] if domain else [],
+        "owners": [{"type": "team", "id": G}],
+    }
+    assert in_scope(item, "D") is expected
+    assert in_domain(item, scope, kind) is expected
+    assert owned(item["owners"], G) and owned_by_scope(item, scope)
+    assert not owned([{"type": "team", "id": H}], G)
+
+
+@pytest.mark.parametrize("fqn", ["", "  ", "D."])
+def test_invalid_domain_cannot_confirm_empty_or_match(fqn: str) -> None:
+    with pytest.raises(Incomplete):
+        in_scope({"entityType": "page", "domains": [{"fullyQualifiedName": fqn}]}, "D")
