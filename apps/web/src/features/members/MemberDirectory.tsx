@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -72,7 +73,7 @@ export function MemberLabel({ row }: { row: MemberRow }) {
   );
 }
 type Result = {
-  key: string;
+  key: object;
   rows: MemberRow[];
   next?: string;
   error?: ApiError;
@@ -101,7 +102,7 @@ export function UserList({
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<Result>();
   const after = pages.at(-1);
-  const key = JSON.stringify([q, after, attempt]);
+  const key = useMemo(() => ({ q, after, attempt }), [q, after, attempt]);
   function search(value: string) {
     setQuery(value.trim());
     setPages([]);
