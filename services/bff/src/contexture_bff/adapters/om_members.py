@@ -92,6 +92,18 @@ class Directory:
     async def refs(self, value: Any, kind: str) -> list[Row]:
         result: dict[str, Row] = {}
         for item in rows(value):
-            if not item.get("deleted") and await self.visible(kind, entity_id(item)):
-                result[entity_id(item)] = ref(item, kind)
+            if item.get("deleted"):
+                continue
+            key = entity_id(item)
+            if key in result or not await self.visible(kind, key):
+                continue
+            if kind == "user":
+                # 摘要的负责人引用可能滞后。仅使用当前身份可读的有效非机器人账号。
+                try:
+                    item = await self.entity(kind, key)
+                except ContextureError as exc:
+                    if exc.status_code in (403, 404):
+                        continue
+                    raise
+            result[key] = ref(item, kind)
         return list(result.values())
