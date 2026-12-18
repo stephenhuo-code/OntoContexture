@@ -430,3 +430,45 @@ def test_parameter_schemas() -> None:
         item = params[key]
         assert item["in"] == "path" and item["required"] is True
         assert item["schema"] == {"type": "string", "format": "uuid"}
+
+
+async def test_deadline_spans_all_user_pages(session: tuple[LocalClient, Any]) -> None:
+    import asyncio
+
+    from contexture_bff.api.members import build_runtime
+
+    client, _ = session
+    attempts: list[str | None] = []
+
+    async def get(ctx: RequestContext, path: str, params: dict[str, Any]) -> Any:
+        attempts.append(params.get("after"))
+        if len(attempts) == 1:
+            return {"data": [], "paging": {"after": "second"}}
+        await asyncio.Event().wait()
+
+    client.app.state.services.members = build_runtime(
+        personal=AsyncMock(return_value={"isAdmin": True}),
+        get=get,
+        audit_operation=Mock(),
+        timeout=0.1,
+    )
+    r = await asyncio.wait_for(client.get(url("/users")), timeout=4)
+    assert r.status_code == 504 and attempts == [None, "second"]
+
+
+async def test_wire_query_and_detail_projection(session: tuple[LocalClient, Any]) -> None:
+    client, rt = session
+    rt.read.return_value = {"items": [{"user": USER}], "next": "Ab_1"}
+    response = await client.get(url("/users"), params={"limit": 1, "q": " 甲 "})
+    assert response.json() == rt.read.return_value
+    assert rt.read.await_args.args[2] == {"limit": 1, "q": " 甲 ", "after": None}
+    assert (await client.get(PREFIX + "/users/bad-id")).status_code == 422
+    rt.read.return_value = {**CASES["/users/{userId}"], "user": dict(USER, email="private")}
+    invalid = await client.get(url("/users/{userId}"))
+    assert invalid.status_code == 502 and "private" not in invalid.text
+    for path in (
+        "/teams/{teamId}/users",
+        "/teams/{teamId}/assets",
+        "/teams/{teamId}/assets/{assetId}",
+    ):
+        assert (await client.get(url(path).split("?")[0])).status_code == 422
