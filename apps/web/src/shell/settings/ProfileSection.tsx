@@ -14,6 +14,7 @@ export function ProfileSection(ctx: SectionContext) {
     useCapabilities()?.memberTeams === "visible" &&
     settingsRegistry.section("members");
   const Extension = settingsRegistry.extension();
+  const [revision, refreshValues] = useState(0);
   const [editing, set] = useState(false);
   const edit = useRef<HTMLButtonElement>(null);
   const name = user.display_name || user.user_id;
@@ -136,6 +137,10 @@ export function ProfileSection(ctx: SectionContext) {
             </div>
             {Extension && (
               <Extension
+                key={JSON.stringify([
+                  session.currentPersona.persona?.id,
+                  revision,
+                ])}
                 signal={ctx.signal}
                 epoch={ctx.epoch}
                 pushLayer={ctx.pushLayer}
@@ -150,6 +155,7 @@ export function ProfileSection(ctx: SectionContext) {
               cancel={cancel}
               reload={() => {
                 cancel();
+                refreshValues((v) => v + 1);
                 reload();
               }}
             />
