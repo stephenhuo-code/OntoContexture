@@ -4,6 +4,7 @@
 不按领域过滤（om-client-rules 第 2 节、第 3 节第 1、5 行）。
 """
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -21,6 +22,11 @@ DEFAULT_MODULES = ("home", "explore", "connections", "govern", "context-center")
 def persona_ref(p: dict[str, Any]) -> dict[str, Any]:
     """OM EntityReference → 契约 PersonaRef。"""
     return {
+        **(
+            {"fixedName": p["name"], "disambiguate": p["_held_duplicate"]}
+            if "_held_duplicate" in p
+            else {}
+        ),
         "id": p["id"],
         "fqn": p.get("fullyQualifiedName") or p["name"],
         "name": p.get("displayName") or p["name"],
@@ -185,6 +191,10 @@ class SwitchResult:
 class ShellService:
     def __init__(self, om: OmClient) -> None:
         self.om = om
+        self.navigation_directory: (
+            Callable[[OmClient, RequestContext], Awaitable[list[dict[str, Any]]]] | None
+        ) = None
+        self.collisions: Callable[[list[dict[str, Any]]], set[str]] | None = None
 
     async def load_user(self, ctx: RequestContext) -> dict[str, Any]:
         user = await self.om.request(
@@ -209,6 +219,17 @@ class ShellService:
                 raise ContextureError(
                     "upstream.rejected", "无法核实 Persona 持有关系", status_code=502
                 )
+        if self.collisions:
+            # 仅完整持有集合判重。直接和继承重复引用以直接分配为准。
+            held = {row["id"]: row for row in [*user["inheritedPersonas"], *user["personas"]]}
+            duplicates = self.collisions(list(held.values()))
+            user = {
+                **user,
+                **{
+                    key: [{**row, "_held_duplicate": row["id"] in duplicates} for row in user[key]]
+                    for key in ("personas", "inheritedPersonas")
+                },
+            }
         return user
 
     async def is_system_default(self, ctx: RequestContext, persona_id: str) -> bool:
@@ -451,6 +472,9 @@ class ShellService:
 
     async def list_personas(self, ctx: RequestContext) -> list[dict[str, Any]]:
         """编辑器的 Persona 列表：OM 全部 Persona（同 OM 设置 → Personas），分页取完。"""
+        if self.navigation_directory:
+            return await self.navigation_directory(self.om, ctx)
+        # 046 尚未装配时仅保留原 042 行为，不推断跨页重名。
         out: list[dict[str, Any]] = []
         offset = 0
         while True:

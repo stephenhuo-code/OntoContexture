@@ -74,7 +74,12 @@ async def _default(request: Request, ctx: RequestContext, user: dict[str, Any]) 
     if not all(item.get("name") for item in held.values()):
         raise ValueError("name")
     label = target.get("displayName") or target["name"]
-    repeated = sum((item.get("displayName") or item["name"]) == label for item in held.values()) > 1
+    collisions = shell_service(request).collisions
+    repeated = (
+        target["id"] in collisions(list(held.values()))
+        if collisions
+        else sum((item.get("displayName") or item["name"]) == label for item in held.values()) > 1
+    )
     return {
         "status": "ready",
         "persona": {

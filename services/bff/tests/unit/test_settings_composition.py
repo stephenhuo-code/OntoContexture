@@ -10,9 +10,11 @@ from shell_helpers import make_shell
 
 
 def test_bind_member_visibility(monkeypatch: pytest.MonkeyPatch) -> None:
-    om = FakeOM()
-    original = om._logged_in_user
-    monkeypatch.setattr(om, "_logged_in_user", lambda fields: {**original(fields), "isAdmin": True})
+    class AdminOM(FakeOM):
+        def _logged_in_user(self, fields: str) -> dict[str, Any]:
+            return {**super()._logged_in_user(fields), "isAdmin": True}
+
+    om = AdminOM()
 
     def factory(read_self: Any, get: Any) -> Any:
         async def lookup(ctx: Any) -> tuple[bool, None]:
