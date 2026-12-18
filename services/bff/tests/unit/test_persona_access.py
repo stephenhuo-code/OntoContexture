@@ -71,3 +71,36 @@ def test_default_unknown_and_collision() -> None:
 @pytest.fixture(autouse=True)
 def audit_sink(monkeypatch: pytest.MonkeyPatch) -> None:
     provide_test_audit(monkeypatch)
+
+
+def test_public_personal_gate(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from contexture_bff.api import deps
+
+    om = PersonaOM(1)
+    client, _ = make_shell(om)
+    gate = AsyncMock(return_value={"id": om.me["id"], "isAdmin": False})
+    monkeypatch.setattr(
+        deps,
+        "settings_access",
+        Mock(return_value=SimpleNamespace(require_personal=gate)),
+        raising=False,
+    )
+    assert client.get(BASE).status_code == 403
+    gate.assert_awaited_once()
+    assert not om.calls
+
+
+def test_session_mismatch_and_cross_site_rejected() -> None:
+    om = PersonaOM(1)
+    client, _ = make_shell(om)
+    assert client.get(BASE, headers={"Authorization": "Bearer ignored"}).status_code == 403
+    assert (
+        client.post(
+            BASE, headers={"Origin": "https://other.invalid"}, json={"name": "x"}
+        ).status_code
+        == 403
+    )
+    assert not om.calls

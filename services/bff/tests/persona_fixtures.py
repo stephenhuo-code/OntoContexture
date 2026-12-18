@@ -4,7 +4,9 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from om_fake import FakeOM
+from shell_helpers import make_shell
 
 
 class PersonaOM(FakeOM):
@@ -54,3 +56,9 @@ def provide_test_audit(monkeypatch: pytest.MonkeyPatch) -> None:
         pass
 
     monkeypatch.setattr(audit, "audit_operation", sink, raising=False)
+
+
+@pytest.fixture
+def persona_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    provide_test_audit(monkeypatch)
+    return make_shell(PersonaOM(1))[0]
