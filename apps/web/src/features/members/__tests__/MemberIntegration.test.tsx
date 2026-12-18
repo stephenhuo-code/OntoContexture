@@ -237,3 +237,85 @@ it("keeps the directory on a domain change and distinguishes search misses, clea
   fireEvent.click(screen.getByText("重试"));
   expect(await screen.findByText(user.name)).toBeVisible();
 });
+
+it("enters from the settings menu and restores the same team after closing the shared detail", async () => {
+  const node = {
+    team: group,
+    path: [group.id],
+    teamType: "Group",
+    hasVisibleChildren: false,
+  };
+  const calls = stubShellApi(
+    { loginInstance: "c".repeat(64) },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/members/users": () => ({ body: { items: [{ user }] } }),
+      "GET /bff/v1/members/teams": () => ({ body: { items: [node] } }),
+      ["GET /bff/v1/members/teams/" + group.id]: () => ({
+        body: { node, defaultRoles: ready([]), defaultPersona: ready(persona) },
+      }),
+      ["GET /bff/v1/members/teams/" + group.id + "/users"]: () => ({
+        body: { items: [{ user }] },
+      }),
+      ["GET /bff/v1/members/teams/" + group.id + "/assets"]: () => ({
+        body: { state: "unverified" },
+      }),
+      ["GET /bff/v1/members/users/" + user.id]: () => ({ body: detail(true) }),
+    },
+  );
+  await openShell();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "设置" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "成员与团队" }),
+  );
+  await userEvent.click(await screen.findByRole("tab", { name: "团队" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: group.name }),
+  );
+  await userEvent.click(await screen.findByText(user.name));
+  expect(await screen.findAllByText("同名（base）")).toHaveLength(2);
+  await userEvent.click(screen.getByLabelText("关闭成员详情"));
+  expect(
+    await screen.findByRole("button", { name: group.name }),
+  ).toHaveAttribute("aria-current", "true");
+  await waitFor(() =>
+    expect(screen.getByText(user.name).closest("button")).toHaveFocus(),
+  );
+  expect(
+    calls
+      .filter((c) => c.path.includes("/members/"))
+      .every((c) => c.method === "GET"),
+  ).toBe(true);
+});
+it("prevents an old identity's reply and invalidation from updating the new epoch", async () => {
+  let release!: (r: Response) => void;
+  const fetch = vi
+    .fn()
+    .mockReturnValueOnce(new Promise<Response>((r) => (release = r)))
+    .mockResolvedValueOnce(Response.json(detail(false)));
+  vi.stubGlobal("fetch", fetch);
+  const props = {
+    ...host,
+    remember: vi.fn(),
+    target: { section: "members", userId: user.id },
+  };
+  const old = new AbortController();
+  const view = render(
+    <MembersAdapter {...props} epoch={10} signal={old.signal} />,
+  );
+  act(() => old.abort());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  view.rerender(
+    <MembersAdapter
+      {...props}
+      epoch={11}
+      signal={new AbortController().signal}
+    />,
+  );
+  expect(await screen.findAllByText("同名（base）")).toHaveLength(1);
+  await act(async () => release(Response.json(detail(true))));
+  await act(() => invalidateMemberDetails(10, [user.id]));
+  expect(screen.getAllByText("同名（base）")).toHaveLength(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
