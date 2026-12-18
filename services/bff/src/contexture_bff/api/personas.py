@@ -1,12 +1,14 @@
 """046 session-only management. Configuration writes stay closed at G1–G3."""
 
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from typing import Annotated, Any, Literal, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 from contexture_bff import audit
 from contexture_bff.adapters.om_client import OmClient
@@ -57,14 +59,12 @@ async def authorized(
     finally:
         target = request.scope["route"].path
         if "personaId" in request.path_params:
-            try:
+            with suppress(ValueError):
                 target = target.replace("{personaId}", str(UUID(request.path_params["personaId"])))
-            except ValueError:
-                pass
         emit(
             ctx,
             caller="personas",
-            token_source="session",
+            token_source="session",  # noqa: S106 - enum classification only
             basis="web_session+om_admin",
             target=target,
             action="read" if request.method == "GET" else "write",
@@ -97,12 +97,14 @@ async def system_default(om: Admin, ctx: WebContext) -> dict[str, Any]:
 
 
 @router.get("/{personaId}", operation_id="getManagedPersona")
-async def managed_detail(personaId: UUID, om: Admin, ctx: WebContext) -> dict[str, Any]:
-    return await detail(om, ctx, str(personaId))
+async def managed_detail(
+    persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, ctx: WebContext
+) -> dict[str, Any]:
+    return await detail(om, ctx, str(persona_id))
 
 
 class Payload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", alias_generator=to_camel)
 
 
 class UserKey(Payload):
@@ -112,9 +114,9 @@ class UserKey(Payload):
 
 class Create(Payload):
     name: str = Field(min_length=1, max_length=128)
-    displayName: str = Field(default="", max_length=128)
+    display_name: str = Field(default="", max_length=128)
     description: str = ""
-    directMembers: list[UserKey] = Field(default_factory=list)
+    direct_members: list[UserKey] = Field(default_factory=list)
 
 
 class Based(Payload):
@@ -122,7 +124,7 @@ class Based(Payload):
 
 
 class Edit(Based):
-    displayName: str | None = Field(default=None, max_length=128)
+    display_name: str | None = Field(default=None, max_length=128)
     description: str | None = None
 
 
@@ -132,8 +134,8 @@ class Members(Based):
 
 
 class ChangeDefault(Based):
-    expectedId: UUID | None
-    targetId: UUID | None
+    expected_id: UUID | None
+    target_id: UUID | None
 
 
 def unavailable() -> NoReturn:
@@ -153,10 +155,12 @@ async def change_default(om: Admin, body: ChangeDefault) -> None:
 
 
 @router.patch("/{personaId}", operation_id="editManagedPersona")
-async def edit(personaId: UUID, om: Admin, body: Edit) -> None:
+async def edit(persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, body: Edit) -> None:
     unavailable()
 
 
 @router.patch("/{personaId}/direct-members", operation_id="changePersonaDirectMembers")
-async def members(personaId: UUID, om: Admin, body: Members) -> None:
+async def members(
+    persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, body: Members
+) -> None:
     unavailable()

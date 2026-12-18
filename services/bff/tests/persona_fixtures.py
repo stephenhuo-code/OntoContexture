@@ -50,4 +50,7 @@ def provide_test_audit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Placeholder for the 045 sink in isolated route tests only."""
     from contexture_bff import audit
 
-    monkeypatch.setattr(audit, "audit_operation", lambda *_args, **_kwargs: None, raising=False)
+    def sink(*_args: Any, **_kwargs: Any) -> None:
+        pass
+
+    monkeypatch.setattr(audit, "audit_operation", sink, raising=False)

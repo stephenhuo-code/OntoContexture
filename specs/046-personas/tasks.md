@@ -30,18 +30,18 @@ FR-001、FR-002、FR-003、FR-004、FR-014 → SC-001、SC-002、SC-004。独验
 
 ### 失败测试
 
-- [ ] T013 [P] [US1] 在 services/bff/tests/contract/test_persona_reads.py 覆盖 listManagedPersonas、getManagedPersona 和 042 原名单响应，断言 limit 默认 20、范围 1–100、after 非空、失效 409、无 next 即结束、权限与成员投影隔离。覆盖空页和过滤页必填 canCreate、canCreateWithMembers，仅允许 false/false、true/false、true/true。
+- [X] T013 [P] [US1] 在 services/bff/tests/contract/test_persona_reads.py 覆盖 listManagedPersonas、getManagedPersona 和 042 原名单响应，断言 limit 默认 20、范围 1–100、after 非空、失效 409、无 next 即结束、权限与成员投影隔离。覆盖空页和过滤页必填 canCreate、canCreateWithMembers，仅允许 false/false、true/false、true/true。
 - [ ] T014 [P] [US1] 在 services/bff/tests/om_fake.py 对普通 Persona 列表只认 after、忽略 offset，在 services/bff/tests/unit/test_shell_personas.py 先复现重复首批，再测 100/101/200/201、重复 ID、游标循环、总数矛盾、空中间页与中断重试。
-- [ ] T015 [P] [US1] 在 apps/web/src/features/personas/PersonasSection.test.tsx 覆盖入口与直达、Q3 首页末页重名、固定名回退、跨页筛选、描述命中、清除搜索、空状态、返回焦点、身份变化及迟到响应。
+- [X] T015 [P] [US1] 在 apps/web/src/features/personas/PersonasSection.test.tsx 覆盖入口与直达、Q3 首页末页重名、固定名回退、跨页筛选、描述命中、清除搜索、空状态、返回焦点、身份变化及迟到响应。
 - [ ] T016 [P] [US1] 在 tests/e2e/persona-directory.spec.ts 编写 V1、V2 双入口与五身份场景，比较切域前后集合及首次选择、头像、个人和团队默认、成员引用、确认框的名称。跨区断言随对应分区可用后联验。
 
 ### 实现与复验
 
-- [ ] T017 [US1] 在 services/bff/src/contexture_bff/adapters/om_personas.py 实现本人 GET /personas 每批 100，复用 045 目录无领域策略与本人委托，混合搜索保留无域页面，不覆盖授权，沿 paging.after 至无后续。不靠短页或 total 停止，缺页或重复则标不完整。仅管理按需读 fields=users。
+- [X] T017 [US1] 在 services/bff/src/contexture_bff/adapters/om_personas.py 实现本人 GET /personas 每批 100，复用 045 目录无领域策略与本人委托，混合搜索保留无域页面，不覆盖授权，沿 paging.after 至无后续。不靠短页或 total 停止，缺页或重复则标不完整。仅管理按需读 fields=users。
 - [ ] T018 [US1] 在 services/bff/src/contexture_bff/adapters/om_personas.py 导出独立授权的完整选择投影与判重函数，不取成员。交 045 接入 om_shell.py，保留 PersonaRef.name 展示语义并附兼容字段。用 services/bff/tests/unit/test_shell_personas.py 验证集成。
-- [ ] T019 [US1] 在 services/bff/src/contexture_bff/app/personas.py 按 type=persona 与 UUID 建模，name 固定，displayName、description 可空，systemDefault 来自 default。完整 users 按 user UUID 去重得 directCount，完整空集为 0，不确定为 null，禁用 userCount。先按可见全集计算 nameCollision，再按去首尾空白、英文不分大小写包含匹配三字段，固定名与 UUID 排序，重算查询和范围摘要验证页界。
+- [X] T019 [US1] 在 services/bff/src/contexture_bff/app/personas.py 按 type=persona 与 UUID 建模，name 固定，displayName、description 可空，systemDefault 来自 default。完整 users 按 user UUID 去重得 directCount，完整空集为 0，不确定为 null，禁用 userCount。先按可见全集计算 nameCollision，再按去首尾空白、英文不分大小写包含匹配三字段，固定名与 UUID 排序，重算查询和范围摘要验证页界。
 - [ ] T020 [US1] 在 services/bff/src/contexture_bff/api/personas.py 接入两个管理 GET，返回管理页与详情。directMembers 未核实时为 null，已核实返回 047 UserRef，每页含空页按 G1/G2、本人权限和 047 候选资格返回两个创建信号，未知为假。详情分别计算 canEdit、canManageMembers 和可用基线，禁用未获权操作。
-- [ ] T021 [US1] 在 apps/web/src/features/personas/label.ts 导出 Q3 统一名称规则，映射 nameCollision 与 disambiguate，重名并列固定名，二者相同只列一次，禁止反推固定名。045 接入首次选择、头像与默认，047 接入成员引用。
+- [X] T021 [US1] 在 apps/web/src/features/personas/label.ts 导出 Q3 统一名称规则，映射 nameCollision 与 disambiguate，重名并列固定名，二者相同只列一次，禁止反推固定名。045 接入首次选择、头像与默认，047 接入成员引用。
 - [ ] T022 [US1] 在 apps/web/src/features/personas/PersonasSection.tsx 实现列表与详情，在 apps/web/src/features/personas/index.ts 导出 PersonasAdapter 与展示逻辑。由 045 注册、注销。保留固定名、筛选、滚动和焦点，区分未配置、空、无匹配、局部失败和无权，使用 signal、epoch、pushLayer 清理。
 - [ ] T023 [US1] 复跑 T013–T016 已接入场景，在 services/bff/src/contexture_bff/adapters/om_personas.py 重构遍历与投影边界，按 specs/046-personas/quickstart.md V1、V2 预约真实集合核对及 042 回归，记录请求数、耗时、内存与尚待联验的引用。
 
