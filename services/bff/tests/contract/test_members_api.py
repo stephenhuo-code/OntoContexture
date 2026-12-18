@@ -661,3 +661,35 @@ async def test_member_telemetry(session: tuple[LocalClient, Any], spans: Any) ->
     assert read[0].attributes["rows"] == 1
     assert read[0].attributes["status"] == 200
     assert "甲" not in str(read[0].attributes)
+
+
+async def test_asset_unknown_cannot_coexist_with_results(session: tuple[LocalClient, Any]) -> None:
+    client, rt = session
+    rt.read.return_value = {"state": "unverified", "items": []}
+    r = await client.get(url("/teams/{teamId}/assets"))
+    assert r.status_code == 502
+    assert "items" not in r.json()
+    rt.access.return_value = {"memberUsers": "visible", "memberTeams": "denied"}
+    rt.read.reset_mock()
+    for path in ["/teams/{teamId}/assets", "/teams/{teamId}/assets/{assetId}"]:
+        assert (await client.get(url(path))).status_code == 403
+    rt.read.assert_not_awaited()
+
+
+def test_merged_contract_keeps_members_read_only() -> None:
+    from pathlib import Path
+
+    import yaml
+
+    source = Path(__file__).resolve().parents[4]
+    draft = yaml.safe_load((source / "specs/047-members/contracts/members.yaml").read_text())
+    merged = {p: v for p, v in SPEC["paths"].items() if p.startswith(PREFIX + "/")}
+    assert len(merged) == 7 and set(merged) == set(draft["paths"])
+    for path, operations in merged.items():
+        assert set(operations) == {"get"}
+        op = operations["get"]
+        expected = draft["paths"][path]["get"]
+        assert op["operationId"] == expected["operationId"]
+        assert op["parameters"] == expected["parameters"]
+        assert op["security"] == [{"session": []}]
+        assert set(op["responses"]) == set(expected["responses"])

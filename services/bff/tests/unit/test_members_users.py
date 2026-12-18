@@ -182,3 +182,69 @@ async def test_binding_keeps_unverified_mixed_search_closed() -> None:
         await rt.read(user_context(), "listMemberTeamAssets", {"teamId": G, "path": [G]}, ACCESS)
     assert e.value.code == "members.not_configured"
     assert om.request.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "direct,groups", [(False, 0), (True, 0), (False, 1), (True, 1), (False, 2)]
+)
+async def test_assignment_matrix_and_invisible_sources(direct: bool, groups: int) -> None:
+    from contexture_bff.app.members import MemberReader
+
+    all_groups = [dict(GROUP, id=str(UUID(int=100 + i)), name=f"team-{i}") for i in range(groups)]
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/"):
+            return grant(path.split("/")[2])
+        if path.startswith("/teams/"):
+            entry = next(t for t in all_groups if path.endswith(t["id"]))
+            return {**entry, "teamType": "Group", "defaultPersona": PERSONA}
+        assert path == "/users/" + U
+        return dict(
+            ALICE,
+            teams=all_groups,
+            roles=[],
+            inheritedRoles=[],
+            personas=[PERSONA] if direct else [],
+            inheritedPersonas=[PERSONA] if groups else [],
+            defaultPersona=PERSONA,
+        )
+
+    label = AsyncMock(return_value={P: dict(PERSONA, nameCollision=False)})
+    read = MemberReader(get, labels=label)
+    for allowed in (True, False):
+        data = await read(
+            user_context(),
+            "getMemberUser",
+            {"userId": U},
+            {"memberUsers": "visible", "memberTeams": "visible" if allowed else "denied"},
+        )
+        value = data["personas"]["value"]
+        assert len(value["direct"]) == int(direct)
+        assert len(value["inherited"]) == int(bool(groups))
+        if groups:
+            assert value["inherited"][0]["sources"] == (all_groups if allowed else [])
+        if not allowed:
+            assert "team-" not in str(data)
+    if not groups and not direct:
+        label.assert_not_awaited()
+
+
+async def test_unicode_and_literal_candidates_from_multiple_origins() -> None:
+    from contexture_bff.app.members import MemberReader
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/"):
+            return grant("user")
+        return {
+            "data": [
+                dict(ALICE, name="Straße*", provider="external"),
+                dict(BOB, name="strasse?", provider="044"),
+            ],
+            "paging": {},
+        }
+
+    read = MemberReader(get)
+    for q, ids in [("STRASSE", [U, V]), (" * ", [U]), ("?", [V])]:
+        result = await read(user_context(), "listMemberUsers", {"q": q}, ACCESS)
+        assert [row["user"]["id"] for row in result["items"]] == ids
+        assert "provider" not in str(result)
