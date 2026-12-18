@@ -211,3 +211,23 @@ def test_malformed_owner_status_never_proves_ownership(value: Any) -> None:
 
     row = hit(1, owners=[{"id": ME, "type": "user", "deleted": value}])
     assert not owned_by_scope(row["_source"], Scope(ME, (), None, None))
+
+
+def test_independent_manifest() -> None:
+    from my_data_samples import TABLE, type_manifest
+
+    from contexture_bff.adapters.om_my_data import Scope, page_result
+
+    rows, owned, following, organization = type_manifest()
+    assert len(rows) == len(owned) == 24 and len(following) == 20
+    assert len({row["_source"]["entityType"] for row in rows}) == 24
+    scope = Scope(ME, (), frozenset({TABLE}), None)
+    page = page_result(response(*rows), scope)
+    assert [(x["asset"]["entityType"], x["asset"]["id"]) for x in page["items"]] == owned
+    assert [x["asset"]["id"] for x in page["items"] if x["follow"] == "following"] == following
+    direct = [r for r in rows if r["_source"]["id"] in following]
+    assert [
+        x["asset"]["id"] for x in page_result(response(*direct), scope, tab="following")["items"]
+    ] == following
+    with pytest.raises(ContextureError):
+        page_result(response(organization), scope)
