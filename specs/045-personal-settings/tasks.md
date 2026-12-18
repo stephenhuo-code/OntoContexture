@@ -30,7 +30,7 @@
 - [X] T015 在 `services/bff/src/contexture_bff/adapters/om_client.py` 实现 request_versioned 和 request_write_if_match，EntityTag 仅绑定当次本人 GET 的类型、UUID、版本、response_etag、if_match。仅从受信数值按 OM 格式生成 `W/"<version>"`，强标签只作元数据。限定获准单体 PATCH，保持委托及写结果语义，412 转 om.precondition_failed，缺保护返回 503 om.conditional_write_unavailable。
 - [X] T016 在 `services/bff/src/contexture_bff/adapters/om_client.py` 按获批规则精确登记 047 目录、GET /permissions/type 及 GET /metadata/types?category=field 的 auto 行为，拒绝调用方绕过领域和授权。搜索对原查询整体取交集，仅知识页可保留无域结果，不完整时报告不可核实。复跑 T011 和 006/042 回归。
 - [X] T017 在 `services/bff/src/contexture_bff/app/settings_access.py` 和 `services/bff/src/contexture_bff/adapters/om_settings.py` 实现 require_personal(ctx)、resolve_access(ctx) 与本人解析。沿用 `services/bff/src/contexture_bff/api/deps.py` 的会话和准入，每次核实本人委托，无个人权仍单算导航。047 规则经注入使用。身份请求不附加领域和 Persona，不建授权库。由 045 预留注入点，规则未到位返回 unknown。
-- [ ] T018 在 `apps/web/src/shell/settings/index.ts`、`apps/web/src/shell/settings/registry.ts` 导出 Section、Target、SectionContext、registerSettingsSection 和 registerProfileExtension，限定实体 type 与 OM UUID，列按 006 例外。实现撤回和按需加载，复测基础模块并发布接入约定。路由红测随对应故事转绿，全部通过前不得宣称接口已交付。使用新增生成客户端的测试按故事单独复验。T005 的接口断言逐故事转绿，T012 在 T027 转绿。基础阶段必须先验 T006–T008、T010–T011 通过。
+- [X] T018 在 `apps/web/src/shell/settings/index.ts`、`apps/web/src/shell/settings/registry.ts` 导出 Section、Target、SectionContext、registerSettingsSection 和 registerProfileExtension，限定实体 type 与 OM UUID，列按 006 例外。实现撤回和按需加载，复测基础模块并发布接入约定。路由红测随对应故事转绿，全部通过前不得宣称接口已交付。使用新增生成客户端的测试按故事单独复验。T005 的接口断言逐故事转绿，T012 在 T027 转绿。基础阶段必须先验 T006–T008、T010–T011 通过。
 
 ## Phase 3 · US1 从当前工作进入设置并安全返回（P1，MVP）
 

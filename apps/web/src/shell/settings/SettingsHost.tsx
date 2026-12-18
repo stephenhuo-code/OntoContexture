@@ -22,6 +22,7 @@ import { applyDomain, loadShellSession } from "../api";
 import { reloadWithoutPaging } from "../browser";
 import {
   settingsRegistry as registry,
+  checkedTarget,
   type Target,
   type Section,
   type AssetResume,
@@ -131,12 +132,16 @@ function Container({ children }: { children: ReactNode }) {
       });
     })();
   }
-  function enter(target: Target) {
+  function enter(input: unknown) {
+    const target = checkedTarget(input);
+    if (!target) return;
     if (!anchor()) background.current = location.hash;
     historyStack.current = [];
     show({ target });
   }
-  function open(target: Target) {
+  function open(input: Target) {
+    const target = checkedTarget(input);
+    if (!target) return;
     if (!view || view.signal.aborted || layers.current.length) return;
     historyStack.current.push({
       target: view.target,

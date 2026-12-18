@@ -89,3 +89,46 @@ export const settingsRegistry = {
   },
   getSnapshot: () => version,
 };
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// 注册点与事件边界都可能接收未经 TypeScript 校验的值。重建白名单对象，不保留外部引用。
+export function checkedTarget(input: unknown): Target | undefined {
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !Object.hasOwn(input, "section") ||
+    !("section" in input)
+  )
+    return;
+  const { section } = input;
+  const extra = Object.keys(input).filter((key) => key !== "section");
+  if (extra.length > 1) return;
+  const key = extra[0];
+  const value = key ? Reflect.get(input, key) : undefined;
+  switch (section) {
+    case "profile":
+    case "permissions":
+    case "preferences":
+    case "properties":
+      if (!extra.length) return { section };
+      break;
+    case "personas":
+    case "navigation":
+      if (!extra.length) return { section };
+      if (key === "personaId" && typeof value === "string" && uuid.test(value))
+        return { section, personaId: value };
+      break;
+    case "members":
+      if (!extra.length) return { section };
+      if (typeof value === "string" && uuid.test(value)) {
+        if (key === "userId") return { section, userId: value };
+        if (key === "initialTeamId") return { section, initialTeamId: value };
+      }
+      break;
+    case "assets":
+      if (!extra.length) return { section };
+      if (key === "tab" && (value === "owned" || value === "following"))
+        return { section, tab: value };
+  }
+}
