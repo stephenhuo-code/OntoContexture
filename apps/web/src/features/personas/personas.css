@@ -1,0 +1,120 @@
+.ctx-personas {
+  color: var(--ctx-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  & header,
+  & footer,
+  & .cp-search,
+  & .cp-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  & header,
+  & .cp-row {
+    justify-content: space-between;
+  }
+  & header {
+    margin: 18px 0 12px;
+  }
+  & h1 {
+    font-size: 21px;
+    font-weight: 600;
+    margin: 0;
+  }
+  & h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 18px 0 10px;
+  }
+  & header h2 {
+    margin: 0;
+  }
+  & p,
+  & small {
+    color: var(--ctx-muted);
+    white-space: pre-wrap;
+  }
+  & p {
+    margin: 10px 0;
+  }
+  & button {
+    color: var(--ctx-primary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    padding: 5px;
+    flex-shrink: 0;
+  }
+  & button:disabled {
+    color: var(--ctx-muted);
+    cursor: not-allowed;
+  }
+  & button:focus-visible,
+  & input:focus-visible {
+    outline: 2px solid var(--ctx-primary);
+    outline-offset: -2px;
+  }
+  & .cp-search {
+    margin-bottom: 14px;
+  }
+  & input {
+    border: 1px solid var(--ctx-border);
+    border-radius: var(--ctx-radius);
+    background: var(--ctx-surface);
+    padding: 8px 12px;
+    width: 100%;
+    min-width: 0;
+  }
+  & .cp-scroll {
+    max-height: 60vh;
+    overflow: auto;
+  }
+  & .cp-list {
+    border: 1px solid var(--ctx-border);
+    border-radius: var(--ctx-radius);
+    background: var(--ctx-surface);
+    overflow: hidden;
+  }
+  & .cp-list p {
+    padding: 8px 14px;
+  }
+  & .cp-row {
+    width: 100%;
+    padding: 12px 14px;
+    text-align: left;
+    color: inherit;
+    flex-wrap: wrap;
+  }
+  & button.cp-row:hover {
+    background: var(--ctx-background);
+  }
+  & .cp-row + .cp-row {
+    border-top: 1px solid var(--ctx-border);
+  }
+  & .cp-summary {
+    display: grid;
+    gap: 3px;
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  & .cp-tag,
+  & .cp-icon {
+    background: color-mix(in srgb, var(--ctx-primary) 9%, transparent);
+    border-radius: 8px;
+    padding: 3px 8px;
+    color: var(--ctx-primary);
+  }
+  & .cp-tag {
+    font-size: 12px;
+  }
+  & .cp-icon {
+    font-size: 20px;
+  }
+  & footer {
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+}
