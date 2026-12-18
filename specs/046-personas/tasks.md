@@ -1,25 +1,25 @@
 # Tasks: 046 Persona 管理
 
-输入为 [规格及澄清](spec.md)、[方案](plan.md)、[数据模型](data-model.md)、[研究](research.md)、[OpenAPI](contracts/personas.yaml)、[接入约定](contracts/integration.md)、[验证指南](quickstart.md) 和主仓 `specs/Phase2-第一批技术方案联审.md`。以下均待实施授权，路径相对仓库根。新文件为拟建位置。
+输入为 [规格及澄清](spec.md)、[方案](plan.md)、[数据模型](data-model.md)、[研究](research.md)、[OpenAPI](contracts/personas.yaml)、[接入约定](contracts/integration.md)、[验证指南](quickstart.md) 和主仓 `specs/Phase2-第一批技术方案联审.md`。已授权本地开发和离线测试，真实环境仍需另行授权，路径相对仓库根。新文件为拟建位置。
 
 **执行规则** 每项生产变更先评审契约并提交失败测试，记录预期失败，再单独提交最小通过实现，最后在绿测下重构并复跑。缺陷先提交复现测试。每组 [P] 仅表示同组不同文件可并行，按编号串行合入共享文件。真实依赖、写能力证明和浏览器联验全部待预约，须获准后串行使用隔离环境。门禁未通过保持拒绝，挂起相应正向任务，继续独立工作，不得用禁写通过代替功能验收。
 
 ## Phase 1 · Setup
 
-- [ ] T001 在 specs/046-personas/test-evidence.md 建立仅用于测试的证据索引，核对分支指针、规格 ed6862a、方案 f3c1faf、联合稿 741ff97 与 specs/046-personas/prototype/index.html，按 V1–V7 登记夹具、预期、实测、阻塞、证据和红绿提交号。原型仅对照交互和状态。
+- [X] T001 在 specs/046-personas/test-evidence.md 建立仅用于测试的证据索引，核对分支指针、规格 ed6862a、方案 f3c1faf、联合稿 741ff97 与 specs/046-personas/prototype/index.html，按 V1–V7 登记夹具、预期、实测、阻塞、证据和红绿提交号。原型仅对照交互和状态。
 - [ ] T002 [P] 在 specs/046-personas/test-evidence.md 记录架构负责人依 docs/adr/0003-前端架构与管理端策略.md §5 对创建、编辑、成员及默认的逐项 G1 结论。越界先修订架构决定，未确认不实施相应写路径。
 - [ ] T003 [P] 在 services/bff/tests/persona_fixtures.py 准备授权身份矩阵、独立目录与关系夹具，按 045、047 的 contracts/integration.md 核对入口和用户引用形状，包含跨页同名、权限撤回和默认变化，禁止取原型示例值。
 
 ## Phase 2 · Foundational
 
-- [ ] T004 评审 specs/046-personas/contracts/personas.yaml 四路径七操作的增量，逐操作限定 session，复用 PersonaFailure、WriteOutcome 与统一错误，检查路径及命名冲突。045 负责 042 可选 fixedName、disambiguate，本区不直接修改公共文件。
-- [ ] T005 [P] 在 services/bff/tests/contract/test_personas_contract.py 先提交针对正式契约缺失增量的失败测试，覆盖七操作结构、operationId、UUID、必填、额外字段、session、错误及响应形状。运行时行为断言留到各故事先红后绿。
+- [X] T004 评审 specs/046-personas/contracts/personas.yaml 四路径七操作的增量，逐操作限定 session，复用 PersonaFailure、WriteOutcome 与统一错误，检查路径及命名冲突。045 负责 042 可选 fixedName、disambiguate，本区不直接修改公共文件。
+- [X] T005 [P] 在 services/bff/tests/contract/test_personas_contract.py 先提交针对正式契约缺失增量的失败测试，覆盖七操作结构、operationId、UUID、必填、额外字段、session、错误及响应形状。运行时行为断言留到各故事先红后绿。
 - [ ] T006 [P] 在 services/bff/tests/unit/test_persona_access.py 提交 WebContext、本人委托、管理员交叉、权限未知、操作越权、审计脱敏、条件不可用和伪造请求头的失败测试。
 - [ ] T007 [P] 在 apps/web/src/features/personas/api.test.ts 先提交客户端失败测试，覆盖换人、迟到响应、失效、审批、异步、读回不确定、拒绝及仅核实后提示成功。
 - [ ] T008 [P] 在 services/bff/tests/unit/test_persona_audit.py 先提交读、写、拒绝、校验失败及未知结果的 045 审计接入红测，断言主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id 完整且无凭据。
-- [ ] T009 主协调按集成窗口将本区增量汇入 contracts/openapi/bff.yaml，在结构红测提交后按合并稿运行 pnpm --filter @contexture/ts-api generate 和 check，核对 packages/ts-api/src/bff.d.ts、兼容字段和结构测试转绿。分区可依草案隔离并行开发。
+- [ ] T009 本分支只将本区增量汇入 contracts/openapi/bff.yaml，在结构红测提交后按合并稿运行 pnpm --filter @contexture/ts-api generate 和 check，核对 packages/ts-api/src/bff.d.ts、兼容字段和结构测试转绿。分区可依草案隔离并行开发。
 - [ ] T010 045 公共审计就绪后在 services/bff/src/contexture_bff/app/personas.py 实现本区授权、审计和结果处理。复用 require_personal(ctx)，每次核实 OM 管理员及目标动作，未知拒绝。读、写、前置拒绝均记录受信主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id，禁记凭据、标签、正文及名单。结果仅 completed、pending_approval、in_progress，核实状态仅 verified、unverified、deferred。
-- [ ] T011 在 services/bff/src/contexture_bff/api/personas.py 导出会话路由与严格校验依赖，保留静态 system-default 优先顺序，接入前置拒绝审计。主协调在 services/bff/src/contexture_bff/main.py 串行追加分区依赖与路由，047 可见性由 045 注入。未经核实的写能力返回 503 om.conditional_write_unavailable，禁止代理任意头或补丁。
+- [ ] T011 在 services/bff/src/contexture_bff/api/personas.py 导出会话路由与严格校验依赖，保留静态 system-default 优先顺序，接入前置拒绝审计。本分支在 services/bff/src/contexture_bff/main.py 仅追加本区依赖与路由，主协调后续串行集成，047 可见性由 045 注入。未经核实的写能力返回 503 om.conditional_write_unavailable，禁止代理任意头或补丁。
 - [ ] T012 在 apps/web/src/features/personas/api.ts 实现已提交红测对应的客户端封装、身份与代次隔离、失效及 042 WriteOutcomeNotice，只有 completed 且 verified 才显示生效。复跑基础组转绿，再重构错误映射。
 
 **检查点** 基础组只验契约结构、客户端、授权及公共审计接入。真实验证前读写与拒绝审计必须先红后绿，包含前置失败和脱敏。各故事先在自己的契约测试中逐操作核 FastAPI 与 OpenAPI、纯 Bearer 401、403、404、409、422、502/503/504 及成功响应，按适用行为提交失败测试，再实现并复跑本组及已有回归。未接入场景记录依赖，不能伪造响应、跳过失败或宣称全套通过。
@@ -140,7 +140,7 @@ FR-014、FR-015 → SC-007，回归 SC-001 至 SC-006。最终门禁不豁免任
 
 - T001 → T002、T003 → T004 → T005–T008 → T009–T012 → US1。T002 可记录待定结论，未获批准只阻塞相应管理写。主协调按 045→047→046→048→049 串行集成公共 OpenAPI、生成客户端和 main.py，合并后重生成，各分区并行开发，045 独占 SettingsHost、入口、身份与 OmClient，046 不另建授权、目录、服务、持久库或底座接口。
 - US1 → US2、US3、US4、US5。四个增量均可用独立预置对象验证，不以前一故事写成功造数据。US2 带成员与 US3 候选及详情需 047 接入，US1 目录分页可先验。US2、US3 复用同一 045 条件适配，US4 默认变更额外受 G3 限制。US5 只依赖 042、045 与 US1 选择契约，不等待默认写放行。
-- 各故事先红测，再按模型、服务、路由、页面、重构和复验推进。能力探针仅验证公开契约，不能证明时挂起受限操作，保留失败或阻塞记录。共同文件按故事顺序排队。所有已接入故事 → T064、T065 → T066–T069。跨分支最多三个特性同时编码测试，真实验证逐项预约，不并发占用环境。
+- 各故事先红测，再按模型、服务、路由、页面、重构和复验推进。能力探针仅验证公开契约，不能证明时挂起受限操作，保留失败或阻塞记录。共同文件按故事顺序排队。所有已接入故事 → T064、T065 → T066–T069。第一批五路并行，公共基础优先，重型检查使用 flock /tmp/onto-phase2-b1-heavy.lock 串行，真实验证逐项预约，不并发占用环境。
 
 ## 并行示例
 
