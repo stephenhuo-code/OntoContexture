@@ -75,3 +75,25 @@ it("加载失败重试并拒绝类别误配", async () => {
   expect(await screen.findByText("Office")).toBeVisible();
   expect(request.mock.calls[0][0].url).toMatch(/definitions\/glossaryTerm$/);
 });
+
+it("配置缺失不冒充空目录，能同时保留已读取定义", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ ...catalog, items: [], unavailable: ["configuration"] }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        ...catalog,
+        category: "table",
+        unavailable: ["fieldTypes"],
+      }),
+    );
+  vi.stubGlobal("fetch", request);
+  render(<CustomPropertiesSection {...props()} />);
+  expect(await screen.findByText(/尚未配置/)).toBeVisible();
+  expect(screen.queryByText("暂无自定义属性")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "表" }));
+  expect(await screen.findByText("Office")).toBeVisible();
+  expect(screen.getByText(/无法读取可用类型/)).toBeVisible();
+});

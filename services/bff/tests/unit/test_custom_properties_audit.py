@@ -91,3 +91,13 @@ async def test_audit_denied_and_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     response = await property_client().get(ROOT + "/creation/glossary")
     assert response.status_code == 403 and "secret" not in response.text
     assert [c.kwargs["outcome"] for c in record.call_args_list] == ["denied", "denied"]
+
+
+async def test_no_injection_can_skip_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    from custom_properties_helpers import configured
+
+    client, read, _ = configured([item()])
+    monkeypatch.setattr(audit, "audit_operation", None, raising=False)
+    response = await client.get(ROOT + "/creation/glossary")
+    assert response.status_code == 503
+    read.assert_not_awaited()

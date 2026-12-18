@@ -48,3 +48,12 @@ it.each([403, 503, 200])(
     expect(screen.queryByText(/秘密|未填写/)).toBeNull();
   },
 );
+
+it("待配置值区与未填写分开", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ items: [], unavailable: "configuration" }),
+  );
+  render(<MyCustomPropertyValuesSection {...props()} />);
+  expect(await screen.findByText(/尚未配置/)).toBeVisible();
+  expect(screen.queryByText("暂无自定义属性")).toBeNull();
+});
