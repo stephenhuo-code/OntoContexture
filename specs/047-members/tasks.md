@@ -61,12 +61,12 @@
 
 ### 最小实现与重构
 
-- [ ] T027 [US2] 在 services/bff/src/contexture_bff/app/member_models.py 定义 MemberRow 必含 user、可选 teams，MemberDetail 必含 user、teams、roles、personas，可选 description。RoleSet 与 PersonaSet 必含 direct、inherited 数组，继承 Persona 必含 persona 与 sources 数组，缺失关系不可补空
+- [X] T027 [US2] 在 services/bff/src/contexture_bff/app/member_models.py 定义 MemberRow 必含 user、可选 teams，MemberDetail 必含 user、teams、roles、personas，可选 description。RoleSet 与 PersonaSet 必含 direct、inherited 数组，继承 Persona 必含 persona 与 sources 数组，缺失关系不可补空
 - [ ] T028 [US2] 在 services/bff/src/contexture_bff/adapters/om_members.py 复用本人 OM 客户端沿 after 读 /v1/users?isBot=false 及 UUID 详情，仅用 045 已登记的公共目录策略，目录不附领域，排除已删除及不可见记录，分块读取关系，禁用 044 服务身份和建档入口
-- [ ] T029 [US2] 在 services/bff/src/contexture_bff/app/members.py 实现去首尾空白、空串等同全部、姓名或用户名不区分大小写的字面子串筛选，授权后按 UUID 去重续页。分列直接和继承，来源只连可见所属 Group 的匹配默认值，消费 046 完整授权集合判重结果，将 nameCollision 映射为 disambiguate，无法判重标 unavailable
-- [ ] T030 [US2] 在 services/bff/src/contexture_bff/api/members.py 接入 GET /users 与 /users/{userId}，校验 T022 的入参，处理部分失败、对象失效和受限投影，复跑 T005 对应两项
+- [X] T029 [US2] 在 services/bff/src/contexture_bff/app/members.py 实现去首尾空白、空串等同全部、姓名或用户名不区分大小写的字面子串筛选，授权后按 UUID 去重续页。分列直接和继承，来源只连可见所属 Group 的匹配默认值，消费 046 完整授权集合判重结果，将 nameCollision 映射为 disambiguate，无法判重标 unavailable
+- [X] T030 [US2] 在 services/bff/src/contexture_bff/api/members.py 接入 GET /users 与 /users/{userId}，校验 T022 的入参，处理部分失败、对象失效和受限投影，复跑 T005 对应两项
 - [ ] T031 [US2] 在 apps/web/src/features/members/MemberDirectory.tsx 接入生成客户端与用户标签，显示名称、用户名和可见团队，处理组合结束检索、翻页、清除、无匹配、重试及有效范围内返回
-- [ ] T032 [US2] 在 apps/web/src/features/members/MemberDetailDialog.tsx 实现 userId、onClose 只读详情，安全显示姓名标识、简介、团队、角色与 Persona 分列。重名同时展示显示名和固定名，二者相同仅一次，无显示名回退固定名，失败分区可重试
+- [X] T032 [US2] 在 apps/web/src/features/members/MemberDetailDialog.tsx 实现 userId、onClose 只读详情，安全显示姓名标识、简介、团队、角色与 Persona 分列。重名同时展示显示名和固定名，二者相同仅一次，无显示名回退固定名，失败分区可重试
 - [ ] T033 [US2] 在 apps/web/src/features/members/MemberCandidateList.tsx 实现 selected、onChange、disabled 受控候选，按 type + OM UUID 保持跨页选择。在 apps/web/src/features/members/index.ts 导出候选和详情并接入 045 openMember(userId)，导出 invalidateMemberDetails(epoch, userIds) 按接入协议取消、失效并重读，046 持有名单完整性且成功改成员后负责调用。未交付时阻断跨区验收
 - [ ] T034 [US2] 复跑 T022–T024 及已接通行为，绿灯后在 apps/web/src/features/members/MemberDirectory.tsx 提取共用查询逻辑供候选复用，对照 specs/047-members/prototype/index.html 的 memberInfo、memberChoices 及 Q3 复核 V2、V3
 

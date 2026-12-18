@@ -35,7 +35,7 @@ async def test_unknown_does_not_grant() -> None:
 async def test_settings_callback_preserves_unknown() -> None:
     from contexture_bff.app import member_access
 
-    factory = getattr(member_access, "member_visibility", None)
+    factory = member_access.member_visibility
     assert callable(factory), "045 requires a tuple callback"
     ctx = user_context()
     read_self = AsyncMock(return_value={"isAdmin": False})

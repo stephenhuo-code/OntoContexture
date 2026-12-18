@@ -63,6 +63,19 @@ async def user_rows(
         yield result
 
 
+def select(items: list[Row], visible: dict[str, Row]) -> list[Row]:
+    selected: dict[str, Row] = {}
+    for record in items:
+        pid = entity_id(record)
+        if record.get("deleted") or pid not in visible:
+            continue
+        label = visible[pid]
+        if entity_id(label) != pid or not isinstance(label.get("nameCollision"), bool):
+            raise invalid()
+        selected[pid] = {**ref(label, "persona"), "disambiguate": label["nameCollision"]}
+    return list(selected.values())
+
+
 async def personas(directory: Directory, key: str, teams: list[Row], labels: Labels | None) -> Row:
     if not await directory.visible("user", key, full=True):
         return {"state": "denied"}
@@ -74,18 +87,6 @@ async def personas(directory: Directory, key: str, teams: list[Row], labels: Lab
     if labels is None:
         return {"state": "unavailable"}
     visible = await labels(directory.ctx)
-
-    def select(items: list[Row]) -> list[Row]:
-        selected: dict[str, Row] = {}
-        for record in items:
-            pid = entity_id(record)
-            if record.get("deleted") or pid not in visible:
-                continue
-            label = visible[pid]
-            if entity_id(label) != pid or not isinstance(label.get("nameCollision"), bool):
-                raise invalid()
-            selected[pid] = {**ref(label, "persona"), "disambiguate": label["nameCollision"]}
-        return list(selected.values())
 
     sources: dict[str, list[Row]] = {}
     for team in teams if inherited else []:
@@ -99,9 +100,10 @@ async def personas(directory: Directory, key: str, teams: list[Row], labels: Lab
                 raise
     return ready(
         {
-            "direct": select(direct),
+            "direct": select(direct, visible),
             "inherited": [
-                {"persona": p, "sources": sources.get(p["id"], [])} for p in select(inherited)
+                {"persona": p, "sources": sources.get(p["id"], [])}
+                for p in select(inherited, visible)
             ],
         }
     )

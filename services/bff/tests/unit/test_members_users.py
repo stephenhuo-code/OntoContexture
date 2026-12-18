@@ -5,13 +5,14 @@ from uuid import UUID
 import pytest
 from bff_fakes import user_context
 
+from contexture_bff.app.members import Access
 from contexture_core.errors import ContextureError
 
 U = str(UUID(int=1))
 V = str(UUID(int=2))
 G = str(UUID(int=3))
 P = str(UUID(int=4))
-ACCESS = {"memberUsers": "visible", "memberTeams": "visible"}
+ACCESS: Access = {"memberUsers": "visible", "memberTeams": "visible"}
 ALICE = {
     "id": U,
     "name": "ALICE",

@@ -3,19 +3,7 @@ import type { MemberDetail, ApiError, PersonaLabel } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
 import { MemberLabel, Failure } from "./MemberDirectory";
 
-type Watcher = { epoch: number; userId: string; reload: () => Promise<void> };
-const watchers = new Set<Watcher>();
-export async function invalidateMemberDetails(
-  epoch: number,
-  userIds?: readonly string[],
-) {
-  const ids = userIds && new Set(userIds);
-  await Promise.all(
-    [...watchers]
-      .filter((w) => w.epoch === epoch && (!ids || ids.has(w.userId)))
-      .map((w) => w.reload()),
-  );
-}
+import { watchers } from "./detailInvalidation";
 export function personaName(p: PersonaLabel) {
   return p.disambiguate && p.displayName && p.displayName !== p.name
     ? p.displayName + "（" + p.name + "）"
