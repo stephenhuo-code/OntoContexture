@@ -572,7 +572,11 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
 
 def public_references(entity: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     refs = governance(
-        {k: entity[k] for k in ("owners", "domains") if isinstance(entity.get(k), list)}
+        {
+            k: [r for r in entity[k] if isinstance(r, dict) and r.get("deleted", False) is False]
+            for k in ("owners", "domains")
+            if isinstance(entity.get(k), list)
+        }
     )
     missing: list[str] = []
     for field, allowed in (("owners", {"user", "team"}), ("domains", {"domain"})):

@@ -6,7 +6,7 @@ from time import perf_counter
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Request, Response
 from fastapi.routing import APIRoute
 from pydantic import model_validator
 
@@ -187,7 +187,11 @@ async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[st
     response_model_exclude_unset=True,
 )
 async def follow_state(
-    request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
+    request: Request,
+    ctx: WebContext,
+    table_id: Annotated[UUID, Path(alias="tableId")],
+    # 未具备签发和校验能力。此头不作授权依据，只按当前关系核实。
+    _recheck: Annotated[str | None, Header(alias="X-My-Data-Recheck", min_length=1)] = None,
 ) -> dict[str, Any]:
     reader = await authorized(request, ctx)
     request.state.audit_target = f"table.{table_id}.following.indexStatus"

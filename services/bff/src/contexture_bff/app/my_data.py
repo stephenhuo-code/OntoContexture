@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from contexture_bff.adapters import om_my_data as om
-from contexture_bff.adapters.om_assets import COLLECTIONS, SUMMARY_FIELDS
+from contexture_bff.adapters.om_assets import COLLECTIONS
 from contexture_bff.adapters.om_search import ENTITY_TYPES, MAX_KEYWORD, plain
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -212,7 +212,7 @@ class MyData:
             path = f"/tables/{parent_id}"
         else:
             path = COLLECTIONS[entity_type] + "/name/" + quote(asset.fqn, safe="")
-        fields = SUMMARY_FIELDS.get("table" if parent_id else entity_type, SUMMARY_FIELDS["*"])
+        fields = "owners,domains,columns" if parent_id else "owners,domains"
         data = await self._read(path, {"fields": fields})
         expected_type = "table" if parent_id else entity_type
         if data.get("entityType", expected_type) != expected_type:
