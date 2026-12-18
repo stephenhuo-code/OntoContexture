@@ -780,3 +780,52 @@ async def test_elapsed_budget_stops_synchronous_replay(
     assert span.attributes["status"] == 504
     assert span.attributes["budget.source"] == "runtime"
     assert span.attributes["upstream.calls"] == 1
+
+
+@pytest.mark.parametrize("status", [200, 403, 503])
+async def test_safe_read_metrics(
+    session: tuple[LocalClient, Any],
+    status: int,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import logging
+
+    from opentelemetry import metrics
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+
+    client, rt = session
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(metric_readers=[reader], shutdown_on_exit=False)
+    monkeypatch.setattr(metrics, "get_meter", provider.get_meter)
+    caplog.set_level(logging.INFO, logger="contexture_bff.api.members")
+    rt.read.return_value = CASES["/users"]
+    if status != 200:
+        rt.access.return_value = {"memberUsers": "denied" if status == 403 else "unknown"}
+    try:
+        response = await client.get(url("/users") + "?q=private-text")
+        assert response.status_code == status
+        data = reader.get_metrics_data()
+        assert data
+        values: dict[str, list[Any]] = {
+            m.name: list(m.data.data_points)
+            for resource in data.resource_metrics
+            for scope in resource.scope_metrics
+            for m in scope.metrics
+            if m.name.startswith("members.")
+        }
+        expected = {"operation": "listMemberUsers", "status": status, "unverified": False}
+        for name in ("members.duration", "members.upstream.calls"):
+            assert len(values[name]) == 1 and values[name][0].attributes == expected
+        assert values["members.duration"][0].sum >= 0
+        logs = [r for r in caplog.records if r.name == "contexture_bff.api.members"]
+        assert len(logs) == 1 and vars(logs[0])["status"] == status
+        assert vars(logs[0])["rows"] == (1 if status == 200 else None)
+        assert vars(logs[0])["trace_id"] == rt.audit.await_args.args[1]["trace_id"]
+        assert all(
+            word not in str([vars(logs[0]), values])
+            for word in ("private-text", "甲", user_context().token)
+        )
+    finally:
+        provider.shutdown()
