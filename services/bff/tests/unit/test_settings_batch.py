@@ -6,7 +6,7 @@ from typing import Any, cast
 import httpx
 from fastapi import FastAPI
 from om_fake import FakeOM
-from shell_helpers import make_shell
+from shell_helpers import SESSION_ID, make_shell, session_record
 
 from contexture_bff.adapters.om_my_data import OmReads
 from contexture_bff.main import Services
@@ -103,3 +103,48 @@ def test_member_detail_uses_verified_directory_and_current_permission() -> None:
     assert client.get(url).status_code == 403
     assert ("GET", "/personas") not in om.calls
     assert ("GET", "/users/" + om.me["id"]) not in om.calls
+
+
+def test_private_reads_are_request_scoped_without_domain_injection() -> None:
+    class PrivateOM(AdminOM):
+        allowed = True
+
+        def _shell(
+            self, req: httpx.Request, path: str, q: dict[str, str], body: Any
+        ) -> httpx.Response | None:
+            if path == "/permissions/user/" + self.me["id"]:
+                grant = {"operation": "ViewAll", "access": "allow" if self.allowed else "deny"}
+                return self._ok({"resource": "user", "permissions": [grant]})
+            if path == "/metadata/types/name/user":
+                return self._ok(
+                    {
+                        "id": "31060cab-5a2c-474e-bab1-0b35831570c4",
+                        "name": "user",
+                        "customProperties": [],
+                    }
+                )
+            if path == "/users/" + self.me["id"]:
+                return self._ok({"id": self.me["id"], "extension": {}})
+            return super()._shell(req, path, q, body)
+
+    om = PrivateOM()
+    client, store = make_shell(om)
+    store.sessions[SESSION_ID] = session_record(domain_fqn="sample")
+    services: Services = cast(FastAPI, client.app).state.services
+    services.bind_settings_reads()
+    path = "/bff/v1/custom-properties/me/values"
+    first = client.get(path)
+    assert first.status_code == 200, first.text
+    assert first.json()["items"] == []
+    assert services.custom_properties is None
+    om.allowed = False
+    om.calls.clear()
+    assert client.get(path).status_code == 403
+    assert ("GET", "/users/" + om.me["id"]) not in om.calls
+    assert ("GET", "/metadata/types/name/user") not in om.calls
+
+    stats = client.get("/bff/v1/my-data/stats")
+    assert stats.status_code == 200, stats.text
+    assert stats.json() == {"total": None, "database": None, "table": None}
+    assert not om.search_requests
+    assert all("domain" not in r.url.params and r.method == "GET" for r in om.requests)
