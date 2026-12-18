@@ -14,7 +14,17 @@ import {
 } from "./api";
 import { requestSlot } from "./scope";
 
+function identity(asset: Summary["item"]["asset"]) {
+  return JSON.stringify([
+    asset.entityType,
+    asset.id,
+    asset.parentTableId,
+    asset.fqn,
+  ]);
+}
+
 type Props = {
+  preferred: { current: string | undefined };
   filters: Omit<Search, "page" | "priorPrefix">;
   signal: AbortSignal;
   clear: () => void;
@@ -30,6 +40,7 @@ const stopLabels = {
 };
 export function AssetBrowser({
   filters,
+  preferred,
   signal,
   clear,
   revoke,
@@ -76,7 +87,11 @@ export function AssetBrowser({
         }
         setLoaded({ result, query });
         setDetail(undefined);
-        setSelected(0);
+        const match = result.items.findIndex(
+          (row) => identity(row.asset) === preferred.current,
+        );
+        setSelected(Math.max(0, match));
+        if (!result.items.length) preferred.current = undefined;
       })
       .catch((err) => {
         if (current.aborted) return;
@@ -87,26 +102,31 @@ export function AssetBrowser({
         if (!current.aborted) setBusy(false);
       });
     return () => slots.list.cancel();
-  }, [filters, history, slots, retry, revoke]);
+  }, [filters, history, slots, retry, revoke, preferred]);
   useEffect(() => {
     if (!loaded || !item) return;
+    preferred.current = identity(item.asset);
     const current = slots.detail.next();
     setDetail(undefined);
     setDetailError("");
     summary(loaded.query, item, current)
       .then((value) => {
-        if (!current.aborted) setDetail(value);
+        if (current.aborted) return;
+        if (identity(value.item.asset) !== identity(item.asset))
+          throw new ApiFailure(409);
+        setDetail(value);
       })
       .catch((err) => {
         if (current.aborted) return;
         if (denied(err)) revoke();
         else if (err instanceof ApiFailure && [404, 409].includes(err.status)) {
+          preferred.current = undefined;
           setLoaded(undefined);
           setProblem("资产已变更");
         } else setDetailError(failure(err));
       });
     return () => slots.detail.cancel();
-  }, [item, loaded, slots, detailRetry, revoke]);
+  }, [item, loaded, slots, detailRetry, revoke, preferred]);
 
   const filtered = !!(filters.keyword || filters.type);
   const activePage = loaded?.query.page ?? 1;
@@ -134,7 +154,12 @@ export function AssetBrowser({
       {result?.overflow && (
         <p role="status">仅可浏览前 10,000 条结果，请缩小检索范围。</p>
       )}
-      {!!result?.issues.length && (
+      {result?.issues.some((issue) => issue.reason === "unsupported") && (
+        <p role="status">
+          {filters.type ? "当前类型" : "部分类型"}不支持读取关注关系
+        </p>
+      )}
+      {result?.issues.some((issue) => issue.reason !== "unsupported") && (
         <p role="status">部分类型暂时无法核实关注关系</p>
       )}
       {result && !items.length && !result.issues.length && (
@@ -179,7 +204,7 @@ export function AssetBrowser({
           <div aria-label="资产列表">
             {items.map(({ row, i }) => (
               <button
-                key={row.asset.entityType + row.asset.id}
+                key={identity(row.asset)}
                 aria-pressed={i === chosen?.i}
                 onClick={() => {
                   if (i !== selected) {
@@ -209,7 +234,7 @@ export function AssetBrowser({
                 重试摘要
               </Button>
             </div>
-          ) : detail && detail.item.asset.id === item.asset.id ? (
+          ) : detail && identity(detail.item.asset) === identity(item.asset) ? (
             <>
               <AssetSummary data={detail} />
               {follow && <TableFollow summary={detail} state={follow} />}

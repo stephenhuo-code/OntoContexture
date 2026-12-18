@@ -30,7 +30,13 @@ function afterReceipt(
   target: boolean,
   { outcome, relation }: Receipt,
 ): Entry {
-  if (outcome.status !== "completed") return { ...old, outcome, check: true };
+  if (outcome.status === "pending_approval" || outcome.status === "in_progress")
+    return { ...old, outcome, check: true };
+  if (
+    outcome.status !== "completed" ||
+    !["unknown", "lagging", "synced"].includes(relation.indexStatus)
+  )
+    return { ...old, notice: uncertain, check: true };
   if (relation.following !== target)
     return { ...old, notice: uncertain, check: true };
   const check = relation.indexStatus !== "synced";
@@ -75,7 +81,10 @@ export function useFollow(
     try {
       if (target === undefined) {
         const relation = await port.read(id, signal);
-        if (relation.following === null || relation.indexStatus !== "synced") {
+        if (
+          typeof relation.following !== "boolean" ||
+          relation.indexStatus !== "synced"
+        ) {
           save(id, { ...old, check: true });
         } else save(id, { value: relation.following });
         return;
