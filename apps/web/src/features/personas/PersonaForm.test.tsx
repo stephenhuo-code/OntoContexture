@@ -260,3 +260,48 @@ it("rejects duplicate member IDs as an incomplete baseline", async () => {
   await screen.findAllByText("alice");
   expect(screen.getByText("管理成员")).toBeDisabled();
 });
+
+it("preserves direct selection on failed search and permits retry without replacing it", async () => {
+  const { Adapter, host, write } = setup("p");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(detail))
+    .mockResolvedValueOnce(Response.json({ items: [{ user: a }] }))
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "members.access_unknown", message: "private" },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json({ items: [{ user: a }] }));
+  vi.stubGlobal("fetch", fetch);
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "alice" },
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent("权限");
+  fireEvent.click(screen.getByText("重试"));
+  expect(await screen.findByRole("checkbox")).not.toBeChecked();
+  expect(write).not.toHaveBeenCalled();
+});
+it("handles rejected edits and post-write refresh failures without a retry write", async () => {
+  const { Adapter, host, write, refresh } = setup("p");
+  respond(detail, detail);
+  write.mockRejectedValueOnce(new ApiFailure(403));
+  refresh.mockRejectedValueOnce(new Error("unavailable"));
+  render(<Adapter {...host} />);
+  for (const issue of [/无权保存/, /刷新失败/]) {
+    fireEvent.click(await screen.findByText("编辑"));
+    fireEvent.change(screen.getByLabelText("显示名称"), {
+      target: { value: "changed" },
+    });
+    fireEvent.click(screen.getByText("保存"));
+    await screen.findByText(issue);
+    expect(screen.getByText("保存")).toBeDisabled();
+    if (write.mock.calls.length === 1)
+      fireEvent.click(screen.getByText("重新加载"));
+  }
+  expect(write).toHaveBeenCalledTimes(2);
+});
