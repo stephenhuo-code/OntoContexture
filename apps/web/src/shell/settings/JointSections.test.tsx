@@ -122,3 +122,150 @@ it("同账号重新登录后丢弃 047 子层及 046 返回记录", async () => 
     session.loginInstance = "a".repeat(64);
   }
 });
+
+it("048 独立面板隐藏设置导航，切标签不预取个人资料", async () => {
+  history.replaceState(null, "", "#assets");
+  const calls = stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => ({
+      body: { personal: "visible", assets: "visible" },
+    }),
+    "GET /bff/v1/my-data/stats": () => ({
+      body: { total: 0, database: 0, table: 0 },
+    }),
+    "POST /bff/v1/my-data/search": () => ({
+      body: {
+        items: [],
+        issues: [],
+        overflow: false,
+        more: false,
+        pageState: "end",
+      },
+    }),
+  });
+  await openShell();
+  await screen.findByText("暂无记录", {}, { timeout: 8000 });
+  expect(screen.queryByRole("navigation", { name: "设置分区" })).toBeNull();
+  await userEvent.click(screen.getByRole("tab", { name: "关注" }));
+  await waitFor(() =>
+    expect(
+      calls.filter((c) => c.path.endsWith("/my-data/search")),
+    ).toHaveLength(2),
+  );
+  expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
+});
+
+async function chooseWithProfile() {
+  history.replaceState(null, "", "#profile");
+  const identity = {
+    ...session,
+    personas: [QE, SQE],
+    currentPersona: { state: "selected" as const, persona: QE },
+  };
+  let attempt = 0;
+  const calls = stubShellApi(identity, {
+    "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+    "GET /bff/v1/settings/profile": () => ({
+      body: {
+        core: {
+          status: "ready",
+          preferredName: "首选测试名",
+          description: "资料正文",
+          contactEmail: null,
+          canEditDescription: false,
+        },
+        affiliations: {
+          status: "ready",
+          teams: [{ id: user.id, name: "测试组" }],
+          domains: [{ id: user.id, name: "测试域" }],
+        },
+        personalDefault: { status: "ready", persona: QE },
+      },
+    }),
+    "GET /bff/v1/custom-properties/me/values": () =>
+      ++attempt === 1
+        ? {
+            status: 503,
+            body: { code: "upstream.unavailable", message: "暂不可用" },
+          }
+        : { body: { items: [] } },
+    "PUT /bff/v1/shell/persona": () => ({
+      body: {
+        currentPersona: { state: "selected", persona: SQE },
+        navigation: DEFAULT_NAV,
+        savedAsDefault: false,
+        notSavedReason: "write_failed",
+      },
+    }),
+  });
+  await openShell();
+  await waitFor(() => expect(attempt).toBe(1), { timeout: 8000 });
+  for (const text of [
+    "资料正文",
+    "首选测试名",
+    "未提供联系邮箱",
+    "测试组",
+    "测试域",
+  ])
+    expect(screen.getByText(text)).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: SQE.name }));
+  await screen.findByText(/默认 Persona 保存失败/);
+  expect(
+    calls.filter((c) => c.path.endsWith("/settings/profile")),
+  ).toHaveLength(2);
+  expect(screen.getByText("本人默认")).toHaveTextContent(QE.name);
+  return identity;
+}
+it("049 个人插槽在切换 Persona 后与资料共同重读", async () => {
+  await chooseWithProfile();
+  await screen.findByText("暂无自定义属性");
+});
+it("同账号新登录不继承旧 Persona 通知", async () => {
+  const identity = await chooseWithProfile();
+  identity.loginInstance = "b".repeat(64);
+  fireEvent.focus(window);
+  await waitFor(() => expect(location.hash).toBe(""));
+  expect(screen.queryByText(/默认 Persona 保存失败/)).toBeNull();
+});
+
+it("简介读回确认后 049 插槽重读，未改简介不能提交", async () => {
+  history.replaceState(null, "", "#profile");
+  let description = "原简介";
+  let count = 0;
+  stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+    "GET /bff/v1/settings/profile": () => ({
+      body: {
+        core: {
+          status: "ready",
+          description,
+          preferredName: null,
+          contactEmail: null,
+          canEditDescription: true,
+        },
+        affiliations: { status: "ready", teams: [], domains: [] },
+        personalDefault: { status: "failed" },
+      },
+    }),
+    "GET /bff/v1/custom-properties/me/values": () => ({
+      body:
+        ++count === 1
+          ? { items: [] }
+          : { items: [], unavailable: "configuration" },
+    }),
+    "PATCH /bff/v1/settings/profile/bio": () => {
+      description = "已改";
+      return { body: { description, outcome: { status: "completed" } } };
+    },
+  });
+  await openShell();
+  await screen.findByText("暂无自定义属性", {}, { timeout: 8000 });
+  expect(screen.getByText(/本人默认读取失败/)).toBeVisible();
+  await userEvent.click(screen.getByText("编辑简介"));
+  const save = screen.getByRole("button", { name: "保存" });
+  expect(save).toBeDisabled();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "已改" } });
+  await userEvent.click(save);
+  await screen.findByText("已改");
+  await screen.findByText("自定义属性尚未配置");
+});
