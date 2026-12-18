@@ -3,18 +3,25 @@ import { rememberDomain } from "./domainResume";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { App } from "../../App";
-import { render } from "@testing-library/react";
 import type { SettingsAccess } from "@contexture/ts-api";
-import { act, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
 import { browser } from "../browser";
 import { settingsRegistry } from "./registry";
-import { registerBatch, type AssetProps } from "./batch";
-let dispose: (() => void) | undefined;
+import * as batch from "./batch";
+import type { AssetProps, Batch } from "./batch";
+
+// 只替换指定模块的加载器，注册与撤回始终由 ProtectedShell 的同一次挂载管理。
+function stubLoaders(loaders: Batch) {
+  const register = batch.registerBatch;
+  vi.spyOn(batch, "registerBatch").mockImplementation((entries) =>
+    register({ ...entries, ...loaders }),
+  );
+}
+
 afterEach(() => {
-  dispose?.();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   history.replaceState(null, "", "/");
@@ -66,7 +73,7 @@ it("未授权不加载，撤回不留入口，有权成员传分项资格、领�
       );
     },
   }));
-  dispose = registerBatch({ members });
+  stubLoaders({ members });
   history.replaceState(null, "", "#members");
   let visible = false;
   stubShellApi(
@@ -77,7 +84,7 @@ it("未授权不加载，撤回不留入口，有权成员传分项资格、领�
       }),
     },
   );
-  await openShell();
+  const shell = await openShell();
   await screen.findByText(/无权访问/);
   expect(members).not.toHaveBeenCalled();
   visible = true;
@@ -90,7 +97,7 @@ it("未授权不加载，撤回不留入口，有权成员传分项资格、领�
   await screen.findByText("visible / denied / domain");
   await userEvent.keyboard("{Escape}");
   expect(previous?.aborted).toBe(true);
-  act(() => dispose?.());
+  shell.unmount();
   expect(settingsRegistry.section("members")).toBeUndefined();
 });
 it("资产以现有选择器切域，取消不写，成功只保存标签与筛选并携带登录实例", async () => {
@@ -108,7 +115,7 @@ it("资产以现有选择器切域，取消不写，成功只保存标签与筛�
       </button>
     );
   }
-  dispose = registerBatch({
+  stubLoaders({
     assets: async () => ({
       assetsSection: { section: "assets", component: Panel },
     }),
@@ -157,7 +164,7 @@ it("同一实例切域后严格模式只恢复一次筛选，不丢失也不重�
   const renderPanel = vi.fn(({ restored }: AssetProps) => (
     <p>{restored?.keyword ?? "无筛选"}</p>
   ));
-  dispose = registerBatch({
+  stubLoaders({
     assets: async () => ({
       assetsSection: { section: "assets", component: renderPanel },
     }),
