@@ -1,6 +1,6 @@
 # Tasks · 045 个人中心与设置
 
-**输入** [规格](spec.md)、[方案](plan.md)、[数据模型](data-model.md)、[调研](research.md)、[接入协议](contracts/integration.md)、[接口草案](contracts/settings.yaml)、[验证指南](quickstart.md)。按主仓 `specs/Phase2-第一批技术方案联审.md` 调度。全部五个故事均为 P1。当前仅安排任务，实施和真实验证尚未授权。
+**输入** [规格](spec.md)、[方案](plan.md)、[数据模型](data-model.md)、[调研](research.md)、[接入协议](contracts/integration.md)、[接口草案](contracts/settings.yaml)、[验证指南](quickstart.md)。按主仓 `specs/Phase2-第一批技术方案联审.md` 调度。全部五个故事均为 P1。已授权五路并行实施，仅限本地离线测试，真实验证仍待预约。
 
 ## 格式与路径
 
@@ -8,15 +8,15 @@
 
 ## Phase 1 · Setup
 
-- [ ] T001 核对 `.specify/feature.json`、实际工作树和分支、`.specify/memory/constitution.md`、方案提交 525d5cc 及 `specs/045-personal-settings/quickstart.md` 的工具与依赖版本，确认仅在实施授权后初始化锁定依赖。
-- [ ] T002 对照 `specs/phase2-prototypes/batch-1/review.html`、`specs/phase2-prototypes/batch-1/review.md`、`specs/045-personal-settings/prototype/index.html` 和 `specs/045-personal-settings/om-parity.md` 核实 741ff97 联合基线，按五个故事列出视觉、文案、权限、焦点与错误状态检查点，排除评审工具和示例值。
-- [ ] T003 对照 `specs/045-personal-settings/contracts/integration.md` 和 047 工作树的 `specs/047-members/contracts/integration.md` 核定注册、用户及团队分权和详情接口。确认 042 会话、044 本人映射、046 游标和消歧分工，预约共享文件编辑窗口与后续真实验证时段。
+- [X] T001 核对 `.specify/feature.json`、实际工作树和分支、`.specify/memory/constitution.md`、方案提交 525d5cc 及 `specs/045-personal-settings/quickstart.md` 的工具与依赖版本，在本工作树离线初始化锁定依赖。
+- [X] T002 对照 `specs/phase2-prototypes/batch-1/review.html`、`specs/phase2-prototypes/batch-1/review.md`、`specs/045-personal-settings/prototype/index.html` 和 `specs/045-personal-settings/om-parity.md` 核实 741ff97 联合基线，按五个故事列出视觉、文案、权限、焦点与错误状态检查点，排除评审工具和示例值。
+- [X] T003 对照 `specs/045-personal-settings/contracts/integration.md` 和 047 工作树的 `specs/047-members/contracts/integration.md` 核定注册、用户及团队分权和详情接口。确认 042 会话、044 本人映射、046 游标和消歧分工，预约共享文件编辑窗口与后续真实验证时段。
 
 ## Phase 2 · Foundational
 
 **前置门禁** 正式契约先行。T004 评审后编写基础测试，先提交失败证据，再生成校验。公共审计先转绿，之后才接入共享能力。
 
-- [ ] T004 为主协调准备 045 合入增量，由主协调将 `specs/045-personal-settings/contracts/settings.yaml` 的四个操作逐项合入 `contracts/openapi/bff.yaml`，解析相对引用，复用 Ref、Error、WriteOutcome。逐操作显式限定 session，禁止继承根级 Bearer。为 042 PersonaRef 添加可选 fixedName、disambiguate，保留 id、fqn、name，回归 042/006 原路径、状态码和旧客户端。评审并单独提交契约。包含 personalDefault、按策略路径的操作数组。兼容增加 ShellSession.loginInstance 和 PUT /shell/domain 的 expectedLoginInstance，明确 401、409。各区仅提供本区增量，主协调合入正式契约。
+- [X] T004 为主协调准备 045 合入增量，由主协调将 `specs/045-personal-settings/contracts/settings.yaml` 的四个操作逐项合入 `contracts/openapi/bff.yaml`，解析相对引用，复用 Ref、Error、WriteOutcome。逐操作显式限定 session，禁止继承根级 Bearer。为 042 PersonaRef 添加可选 fixedName、disambiguate，保留 id、fqn、name，回归 042/006 原路径、状态码和旧客户端。评审并单独提交契约。包含 personalDefault、按策略路径的操作数组。兼容增加 ShellSession.loginInstance 和 PUT /shell/domain 的 expectedLoginInstance，明确 401、409。各区仅提供本区增量，主协调合入正式契约。
 - [ ] T005 [P] 在 `services/bff/tests/contract/test_settings_contract.py` 写红测，逐操作比对 OpenAPI 与 FastAPI 的路径、operationId、请求和响应、错误、纯 Bearer 401、冲突主体与跨站写拒绝，校验旧 PersonaRef 仍合法。覆盖个人默认三态、操作来源、会话标记可选兼容与 409。
 - [ ] T006 [P] 在 `services/bff/tests/unit/test_settings_access.py` 写红测，覆盖登录主体与 OM 用户映射不符、本人 ViewAll、OM 管理员、织境管理员、未知或失权、047 分权注入及未注入时默认拒绝。
 - [ ] T007 [P] 在 `services/bff/tests/unit/test_om_client_conditional.py` 写红测，验证 request、request_write 和 WriteOutcome 兼容。不同投影下版本 1、1.25 分别生成 `W/"1.0"`、`W/"1.25"`。拒绝缺失、负值、非有限、布尔、字符串、越主体或越实体版本、任意头、星号及无条件重试。
@@ -148,7 +148,7 @@
 - T001–T003 → T004 → T005–T012 → T013–T018 → US1。T005–T012 的依赖点是测试编写、可执行红测与提交，真实实跑另行预约。集成测试须使用真实依赖，夹具仅用于单元、契约和宿主隔离检查。
 - US1 → US2、US3、US4、US5 各自独立测试。US2 的默认投影和 US4 均依赖 046 的判重接口，先以隔离夹具验证契约，未交付时不可推测名称或提前验收。US3 可直达，资料链接联验等 US2。US4 使用 042 独立测试，T059 在 T040 后接入资料，完整判重等待 046。US1 的资产恢复协议可先测，完整 SC-010 等 047、048。US5 不依赖业务分区。US1 接入点就绪后 T067–T068 可按分区提前分批执行。五故事与接入批次汇合 → T069–T076。
 - 对同一文件串行落地，尤其 `services/bff/src/contexture_bff/api/settings.py` 的 T023 → T039 → T049，`services/bff/src/contexture_bff/adapters/om_settings.py` 的 T017 → T037 → T048。早期只注册已有分区，账户各页在自己的实现任务完成时接入。公共 OpenAPI、生成客户端、main.py 仅由主协调依 045 → 047 → 046 → 048 → 049 串行集成，每次合并后重生成并校验。T067–T068 按接入窗口分批先红后绿，047 注入在 047 窗口完成。各区仅追加本区路由。046–049 不得在 main.tsx 或 App.tsx 注册。仅 045 修改外壳、组合与 042 两个后端接入文件。
-- 045 提供基础门禁和宿主后，047、048、049 依约并行接入，046 分页可独立推进，候选与详情等 047。每次最多三个特性同时编码与测试，真实环境串行预约。046、049 管理写入另需 ADR-0003 第 5 节 边界核定。当前不许可进入实施、真实环境或部署。
+- 045 提供基础门禁和宿主后，047、048、049 依约并行接入，046 分页可独立推进，候选与详情等 047。本批五路并行，公共基础优先，重型全量检查以 flock /tmp/onto-phase2-b1-heavy.lock 串行，真实环境串行预约。046、049 管理写入另需 ADR-0003 第 5 节 边界核定。禁止访问真实环境或部署。
 
 ## 各故事并行示例
 
