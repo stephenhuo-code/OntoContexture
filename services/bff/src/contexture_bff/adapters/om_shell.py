@@ -195,13 +195,33 @@ class ShellService:
             persona=False,
             domain_rule="none",
         )
-        return user if isinstance(user, dict) else {}
+        if not isinstance(user, dict) or not user.get("id"):
+            raise ContextureError("upstream.rejected", "本人信息不完整", status_code=502)
+        for key in ("personas", "inheritedPersonas"):
+            refs = user.get(key)
+            if not isinstance(refs, list) or any(
+                not isinstance(ref, dict)
+                or ref.get("type") != "persona"
+                or not ref.get("id")
+                or not ref.get("name")
+                for ref in refs
+            ):
+                raise ContextureError(
+                    "upstream.rejected", "无法核实 Persona 持有关系", status_code=502
+                )
+        return user
 
     async def is_system_default(self, ctx: RequestContext, persona_id: str) -> bool:
         persona = await self.om.request(
             ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
         )
-        return bool(isinstance(persona, dict) and persona.get("default"))
+        if (
+            not isinstance(persona, dict)
+            or persona.get("id") != persona_id
+            or not isinstance(persona.get("default"), bool)
+        ):
+            raise ContextureError("upstream.rejected", "无法核实系统默认 Persona", status_code=502)
+        return persona["default"] is True
 
     async def resolve(
         self,
@@ -287,9 +307,20 @@ class ShellService:
         }
         try:
             await self._patch_user(ctx, user, [op])
-            user = await self.load_user(ctx)
+            latest = await self.load_user(ctx)
         except ContextureError:
             return user, SwitchResult(resolution, False, "write_failed")
+        if latest["id"] != user["id"]:
+            raise ContextureError("authz.denied", "本人身份不一致", status_code=403)
+        user = latest
+        refreshed = holdings(user)
+        if not any(p["id"] == persona_id for p in refreshed):
+            raise ContextureError(
+                "shell.persona_not_held",
+                "你已不再持有所选 Persona",
+                status_code=409,
+                details={"personas": refreshed},
+            )
         # OM 读取时把“无本人默认值”回落为系统默认，读回无法区分是否真正保存；
         # 且系统默认 Persona 按 FR-036 视为无默认值，因此所选为系统默认时一律视为未保存。
         saved = (user.get("defaultPersona") or {}).get("id") == persona_id

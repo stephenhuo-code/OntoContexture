@@ -1,3 +1,4 @@
+import { personaLabel } from "./settings/PersonaLabel";
 // 042 外壳会话（FR-013、FR-055、SC-002）：进入工作空间时读取一次 /bff/v1/shell/session，
 // 模块与二级项切换、身份重新核验均不重新读取；初始化完成前不显示外壳导航。
 import type { ShellSession } from "@contexture/ts-api";
@@ -120,7 +121,14 @@ function useShellUi(update: (change: Partial<ShellSession>) => void) {
         });
         const persona = result.currentPersona.persona;
         if (personaId && persona)
-          notify(t.persona.switched(persona.name, result.savedAsDefault));
+          notify(
+            result.notSavedReason === "write_failed"
+              ? "已切换到 " + personaLabel(persona) + "，默认 Persona 保存失败"
+              : t.persona.switched(
+                  personaLabel(persona),
+                  result.savedAsDefault,
+                ),
+          );
         else notify(t.persona.deferred);
       } catch (error) {
         const failure = error instanceof ApiFailure ? error : null;

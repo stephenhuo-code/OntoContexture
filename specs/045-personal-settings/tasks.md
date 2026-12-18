@@ -101,7 +101,7 @@
 
 ### 先提交失败测试
 
-- [ ] T052 [P] [US4] 在 `services/bff/tests/contract/test_shell_contract.py` 补 042 PersonaRef 新旧形状与本人切换响应测试，name 保持展示含义，可选 fixedName、disambiguate 不丢失，原路径兼容。
+- [X] T052 [P] [US4] 在 `services/bff/tests/contract/test_shell_contract.py` 补 042 PersonaRef 新旧形状与本人切换响应测试，name 保持展示含义，可选 fixedName、disambiguate 不丢失，原路径兼容。
 - [ ] T053 [P] [US4] 在 `services/bff/tests/unit/test_settings_persona.py` 测直接与团队 UUID 并集、本人默认失效、系统值未知、由 A 切系统 B、系统变 A 后重登、离组、无法核实及保存失败不撤回有效当前项。测试缺持有字段不可当成已核实空集合。
 - [ ] T054 [P] [US4] 在 `apps/web/src/shell/settings/persona.test.tsx` 验证零项、唯一项、多项、首次稍后、等待、三类反馈和两重名选项。检查菜单、资料、导航及确认框同一 UUID 标签一致，不因过滤翻页改变。验证切换成功、失败、刷新和系统值变更都重取本人默认。
 - [ ] T055 [P] [US4] 在 `tests/e2e/settings-persona.spec.ts` 写重登、切域保留有效当前项、目标失效拒绝、默认变化及两项同名分别选择测试，含 042 独立入口无个人权反例，实跑待预约。
