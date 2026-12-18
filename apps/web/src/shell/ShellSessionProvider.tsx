@@ -71,7 +71,19 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
       ),
     [client, userId, instance],
   );
-  const ui = useShellUi(update);
+  const refreshIfLost = useCallback(
+    async (held: ShellSession["personas"]) => {
+      const key = shellSessionKey(userId);
+      const old = client.getQueryData<ShellSession>(key);
+      if (!old || old.loginInstance !== instance) return;
+      const current = old.currentPersona.persona;
+      if (!current || !held.some((p) => p.id === current.id)) {
+        await client.resetQueries({ queryKey: key, exact: true });
+      } else update({ personas: held });
+    },
+    [client, userId, instance, update],
+  );
+  const ui = useShellUi(update, refreshIfLost);
   if (query.data)
     return (
       <ShellContext.Provider value={{ session: query.data, update, ...ui }}>
@@ -101,7 +113,10 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
 
 const t = zh.shell;
 
-function useShellUi(update: (change: Partial<ShellSession>) => void) {
+function useShellUi(
+  update: (change: Partial<ShellSession>) => void,
+  refreshIfLost: (held: ShellSession["personas"]) => Promise<void>,
+) {
   const [navLoading, setNavLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -136,15 +151,18 @@ function useShellUi(update: (change: Partial<ShellSession>) => void) {
       } catch (error) {
         const failure = error instanceof ApiFailure ? error : null;
         const latest = failure?.error.details?.personas;
-        if (failure?.error.code === "shell.persona_not_held" && latest) {
-          update({ personas: latest as ShellSession["personas"] });
+        if (
+          failure?.error.code === "shell.persona_not_held" &&
+          Array.isArray(latest)
+        ) {
+          await refreshIfLost(latest as ShellSession["personas"]);
           notify(t.persona.notHeld);
         } else notify(failure?.error.message ?? t.persona.failed);
       } finally {
         setNavLoading(false);
       }
     },
-    [notify, update],
+    [notify, update, refreshIfLost],
   );
   return { navLoading, choose, notify, toast };
 }

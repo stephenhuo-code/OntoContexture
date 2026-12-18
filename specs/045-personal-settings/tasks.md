@@ -17,7 +17,7 @@
 **前置门禁** 正式契约先行。T004 评审后编写基础测试，先提交失败证据，再生成校验。公共审计先转绿，之后才接入共享能力。
 
 - [X] T004 为主协调准备 045 合入增量，由主协调将 `specs/045-personal-settings/contracts/settings.yaml` 的四个操作逐项合入 `contracts/openapi/bff.yaml`，解析相对引用，复用 Ref、Error、WriteOutcome。逐操作显式限定 session，禁止继承根级 Bearer。为 042 PersonaRef 添加可选 fixedName、disambiguate，保留 id、fqn、name，回归 042/006 原路径、状态码和旧客户端。评审并单独提交契约。包含 personalDefault、按策略路径的操作数组。兼容增加 ShellSession.loginInstance 和 PUT /shell/domain 的 expectedLoginInstance，明确 401、409。各区仅提供本区增量，主协调合入正式契约。
-- [ ] T005 [P] 在 `services/bff/tests/contract/test_settings_contract.py` 写红测，逐操作比对 OpenAPI 与 FastAPI 的路径、operationId、请求和响应、错误、纯 Bearer 401、冲突主体与跨站写拒绝，校验旧 PersonaRef 仍合法。覆盖个人默认三态、操作来源、会话标记可选兼容与 409。
+- [X] T005 [P] 在 `services/bff/tests/contract/test_settings_contract.py` 写红测，逐操作比对 OpenAPI 与 FastAPI 的路径、operationId、请求和响应、错误、纯 Bearer 401、冲突主体与跨站写拒绝，校验旧 PersonaRef 仍合法。覆盖个人默认三态、操作来源、会话标记可选兼容与 409。
 - [X] T006 [P] 在 `services/bff/tests/unit/test_settings_access.py` 写红测，覆盖登录主体与 OM 用户映射不符、本人 ViewAll、OM 管理员、织境管理员、未知或失权、047 分权注入及未注入时默认拒绝。
 - [X] T007 [P] 在 `services/bff/tests/unit/test_om_client_conditional.py` 写红测，验证 request、request_write 和 WriteOutcome 兼容。不同投影下版本 1、1.25 分别生成 `W/"1.0"`、`W/"1.25"`。拒绝缺失、负值、非有限、布尔、字符串、越主体或越实体版本、任意头、星号及无条件重试。
 - [ ] T008 [P] 在 `apps/web/src/shell/settings/registry.test.tsx` 写红测，验证八类 Target、互斥 initialTeamId 和 userId、重复注册与撤回、未注册不加载、个人值插槽无主体参数、epoch 与 AbortSignal 失效。
@@ -61,7 +61,7 @@
 
 ### 先提交失败测试
 
-- [ ] T032 [P] [US2] 在 `services/bff/tests/contract/test_settings_profile_contract.py` 覆盖 GET /bff/v1/settings/profile（getSettingsProfile）及 PATCH /bff/v1/settings/profile/bio（updateSettingsBio），必填 originalDescription 可为 null 或字符串，description 仅字符串，额外键、目标和补丁拒绝。断言 200、202、401、403、409、422、502、503。核对 personalDefault 必填，ready 加 persona 引用或 null，其他状态只含 status。
+- [X] T032 [P] [US2] 在 `services/bff/tests/contract/test_settings_profile_contract.py` 覆盖 GET /bff/v1/settings/profile（getSettingsProfile）及 PATCH /bff/v1/settings/profile/bio（updateSettingsBio），必填 originalDescription 可为 null 或字符串，description 仅字符串，额外键、目标和补丁拒绝。断言 200、202、401、403、409、422、502、503。核对 personalDefault 必填，ready 加 persona 引用或 null，其他状态只含 status。
 - [ ] T033 [P] [US2] 在 `services/bff/tests/unit/test_settings_profile.py` 覆盖身份错配、验证状态不明、已验证技术邮箱、未知简介、字段白名单、清空、过期基线、净化和读回失败，确保不泄露邮箱、不误报成功。补 H、D、S 不完整与系统回退、持有失效、重名和写失败后仍为原默认的投影。
 - [ ] T034 [P] [US2] 在 `apps/web/src/shell/settings/ProfileSection.test.tsx` 验证只读头、所属团队和领域、Persona、权限入口、插槽独立失败、纯文本多行、未改禁保存、四种取消、失败留稿与冲突重读。核对默认失败不显示未设置、持有失败不显示零项。
 - [ ] T035 [P] [US2] 在 `services/bff/tests/integration/test_settings_bio.py` 写真实本人委托的新增、修改、清空、同版本双写、旧稿覆盖、旧稿清空、扩展并发和失败回滚断言。校验无关字段和他人不变，实跑待预约。
@@ -102,7 +102,7 @@
 ### 先提交失败测试
 
 - [X] T052 [P] [US4] 在 `services/bff/tests/contract/test_shell_contract.py` 补 042 PersonaRef 新旧形状与本人切换响应测试，name 保持展示含义，可选 fixedName、disambiguate 不丢失，原路径兼容。
-- [ ] T053 [P] [US4] 在 `services/bff/tests/unit/test_settings_persona.py` 测直接与团队 UUID 并集、本人默认失效、系统值未知、由 A 切系统 B、系统变 A 后重登、离组、无法核实及保存失败不撤回有效当前项。测试缺持有字段不可当成已核实空集合。
+- [X] T053 [P] [US4] 在 `services/bff/tests/unit/test_settings_persona.py` 测直接与团队 UUID 并集、本人默认失效、系统值未知、由 A 切系统 B、系统变 A 后重登、离组、无法核实及保存失败不撤回有效当前项。测试缺持有字段不可当成已核实空集合。
 - [ ] T054 [P] [US4] 在 `apps/web/src/shell/settings/persona.test.tsx` 验证零项、唯一项、多项、首次稍后、等待、三类反馈和两重名选项。检查菜单、资料、导航及确认框同一 UUID 标签一致，不因过滤翻页改变。验证切换成功、失败、刷新和系统值变更都重取本人默认。
 - [ ] T055 [P] [US4] 在 `tests/e2e/settings-persona.spec.ts` 写重登、切域保留有效当前项、目标失效拒绝、默认变化及两项同名分别选择测试，含 042 独立入口无个人权反例，实跑待预约。
 
@@ -111,7 +111,7 @@
 - [ ] T056 [US4] 在 `services/bff/src/contexture_bff/adapters/om_shell.py` 按 042 FR-031、FR-033、FR-036 复核持有、本人详情默认及最新系统值，初始化与切换失败不提交。默认等于系统或已失效均无有效本人默认，自动采用不写。与 046 串行合入其游标和判重结果，不另写分页。仅 045 修改该文件，接入 046 导出的游标和判重逻辑及其专项测试。
 - [ ] T057 [US4] 在 `services/bff/src/contexture_bff/api/shell.py` 保留有效会话选择和稍后规则，选择前再核权，仅读回目标仍持有且不同于已核实系统值才报保存。输出可选固定名与消歧标记，无完整授权集合不猜测。缺失集合不得归为空持有。
 - [ ] T058 [US4] 在 `apps/web/src/shell/ShellSessionProvider.tsx`、`apps/web/src/shell/PersonaPicker.tsx` 实现首次未选禁确认、稍后限本会话、切换不跳页不改权、导航等待和“已切换并保存为默认 Persona”“已切换”“已切换，默认 Persona 保存失败”三种反馈。选择结果落地、重登和已知系统值变化时失效重取 profile 的 personalDefault。
-- [ ] T059 [US4] 在 `apps/web/src/shell/settings/PersonaLabel.tsx`、`apps/web/src/shell/UserMenu.tsx`、`apps/web/src/shell/settings/ProfileSection.tsx` 与 `apps/web/src/shell/PersonaNavEditor.tsx` 消费 046 重名规则。重复显示名并列固定名，相同只列一次，唯一时简洁，按 UUID 选取。仅织境管理员不借用管理目录。
+- [X] T059 [US4] 在 `apps/web/src/shell/settings/PersonaLabel.tsx`、`apps/web/src/shell/UserMenu.tsx`、`apps/web/src/shell/settings/ProfileSection.tsx` 与 `apps/web/src/shell/PersonaNavEditor.tsx` 消费 046 重名规则。重复显示名并列固定名，相同只列一次，唯一时简洁，按 UUID 选取。仅织境管理员不借用管理目录。
 - [ ] T060 [US4] 运行 `apps/web/src/shell/settings/persona.test.tsx` 及 T052–T053，转绿后重构选择逻辑，复验已设 A 改选系统 B 仅“已切换”，重登重算。系统改 A 后仅仍持有且读回 B 才默认 B。T055 与 046/047 重名联验待预约。
 
 ## Phase 7 · US5 设置紧凑侧栏（P1）

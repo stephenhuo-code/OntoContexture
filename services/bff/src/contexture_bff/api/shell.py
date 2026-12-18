@@ -175,6 +175,13 @@ async def put_persona(
     try:
         _, result = await svc.switch_persona(ctx, choice.personaId)
     except ContextureError as exc:
+        if exc.code == "shell.persona_not_held" and row and row[1].persona_id:
+            latest = (exc.details or {}).get("personas", [])
+            if not any(p["id"] == row[1].persona_id for p in latest):
+                # 先清会话，后续初始化失败也不能携带已失效的作用域。
+                await _save_shell(
+                    request, row, persona_id=None, persona_state=None, domain_fqn=domain_fqn
+                )
         _log(
             ctx,
             "shell.persona.select",
