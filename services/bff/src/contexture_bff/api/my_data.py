@@ -1,14 +1,53 @@
 """048 浏览器边界。仅接受本人的 Web 会话与固定结构的检索条件。"""
 
+from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi.routing import APIRoute
 
-from contexture_bff.api.deps import services, session_row, settings
-from contexture_bff.api.sources import WebContext
+from contexture_bff.api.deps import require_settings_context, services, session_row, settings
 from contexture_bff.app.my_data import MyData, Search, Selection, Stats, unconfigured
+from contexture_bff.audit import audit_operation
+from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
+
+WebContext = Annotated[RequestContext, Depends(require_settings_context)]
+
+
+class MyDataRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handle = super().get_route_handler()
+
+        async def audited(request: Request) -> Response:
+            state = request.state
+            outcome = "failed"
+            try:
+                result = await handle(request)
+                outcome = getattr(state, "audit_outcome", "completed")
+                return result
+            except ContextureError as exc:
+                if (
+                    exc.status_code in (401, 403, 404)
+                    or getattr(state, "audit_basis", None) == "mydata.G4"
+                ):
+                    outcome = "denied"
+                elif exc.status_code == 409:
+                    outcome = "conflict"
+                raise
+            finally:
+                audit_operation(
+                    getattr(state, "settings_actor", None),
+                    caller=self.operation_id or self.name,
+                    token_source="session" if getattr(state, "session", None) else "unknown",
+                    basis=getattr(state, "audit_basis", "web.session"),
+                    target=getattr(state, "audit_target", self.path),
+                    action="write" if request.method in ("PUT", "DELETE") else "read",
+                    outcome=outcome,
+                )
+
+        return audited
 
 
 async def require_session(request: Request, ctx: WebContext) -> None:
@@ -44,28 +83,49 @@ async def authorized(request: Request, ctx: WebContext) -> MyData:
     row = await session_row(request)
     if row is None or scope.domain != row[1].domain_fqn:
         raise unconfigured()
+    request.state.audit_basis = "user.personal"
     return MyData(access, ctx, scope)
 
 
-router = APIRouter(prefix="/bff/v1/my-data", dependencies=[Depends(require_session)])
+router = APIRouter(
+    route_class=MyDataRoute, prefix="/bff/v1/my-data", dependencies=[Depends(require_session)]
+)
 
 
 @router.post("/search", operation_id="searchMyData")
 async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, Any]:
     reader = await authorized(request, ctx)
-    return await reader.search(body)
+    request.state.audit_target = (
+        f"{body.tab}.{body.type or 'all'}.page.{body.page}.asset.name.follow"
+    )
+    data = await reader.search(body)
+    if data["pageState"] == "interrupted" or data["issues"]:
+        request.state.audit_outcome = "partial"
+    return data
 
 
 @router.get("/stats", operation_id="getMyDataStats", response_model=Stats)
 async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
     reader = await authorized(request, ctx)
-    return await reader.stats()
+    request.state.audit_target = "owned.stats.total.table.database"
+    counts = await reader.stats()
+    if None in counts.values():
+        request.state.audit_outcome = "partial"
+    return counts
 
 
 @router.post("/summary", operation_id="getMyDataSummary")
 async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[str, Any]:
     reader = await authorized(request, ctx)
-    return await reader.summary(body)
+    ref = body.asset
+    target = ref.parent_table_id or ref.id
+    request.state.audit_target = (
+        f"{body.search.tab}.{ref.entity_type}.{target}.owners.domains.description.follow"
+    )
+    data = await reader.summary(body)
+    if data["unavailable"]:
+        request.state.audit_outcome = "partial"
+    return data
 
 
 @router.get("/tables/{tableId}/follow", operation_id="getMyDataFollow")
@@ -73,11 +133,20 @@ async def follow_state(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:
     reader = await authorized(request, ctx)
-    return await reader.relation(str(table_id))
+    request.state.audit_target = f"table.{table_id}.following.indexStatus"
+    relation = await reader.relation(str(table_id))
+    if relation["indexStatus"] == "unknown":
+        request.state.audit_outcome = "partial"
+    return relation
 
 
 @router.put("/tables/{tableId}/follow", operation_id="followMyDataTable")
 @router.delete("/tables/{tableId}/follow", operation_id="unfollowMyDataTable")
-async def change_follow(table_id: Annotated[UUID, Path(alias="tableId")]) -> dict[str, Any]:
+async def change_follow(
+    request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
+) -> dict[str, Any]:
+    await authorized(request, ctx)
+    request.state.audit_target = f"table.{table_id}.follow"
+    request.state.audit_basis = "mydata.G4"
     # G4 尚未证实。不调用 OM 写接口。
     raise unconfigured()

@@ -345,6 +345,8 @@ def _in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
     if not scope.domain or kind == "tag":
         return True
     domains = src.get("domains")
+    if domains is None and src.get("entityType") == "page":
+        return True
     if not isinstance(domains, list):
         return False
     if not domains:
@@ -362,6 +364,7 @@ def owned_by_scope(src: dict[str, Any], scope: Scope) -> bool:
         return False
     return any(
         isinstance(o, dict)
+        and not o.get("deleted")
         and (
             (o.get("type") == "user" and o.get("id") == scope.user)
             or (o.get("type") == "team" and o.get("id") in scope.teams)
@@ -655,3 +658,18 @@ class OmReads:
         if not isinstance(raw, dict):
             raise unavailable()
         return raw
+
+
+def build_my_data(om: OmClient) -> OmReads:
+    """共享 045 的本人资格检查。未获证实的索引和直接关系保持关闭。"""
+    from contexture_bff.app.settings_access import SettingsAccessService
+
+    personal = SettingsAccessService(om)
+
+    async def require_user(ctx: RequestContext) -> str:
+        user = await personal.require_personal(ctx)
+        if not valid_uuid(user.get("id")) or user.get("deleted"):
+            raise unavailable()
+        return str(user["id"])
+
+    return OmReads(om, require_user)
