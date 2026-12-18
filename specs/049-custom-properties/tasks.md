@@ -15,7 +15,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 - [X] T004 本分支在 contracts/openapi/bff.yaml 增量合入 /bff/v1/custom-properties 六操作，逐操作仅允许会话，重定位引用并核对路径、operationId、封闭字段与错误码，保留 042/006 和其他分区，先提交契约。
 - [ ] T005 [P] 在 services/bff/tests/contract/test_custom_properties_definitions.py 分别为 listCustomPropertyDefinitions、createCustomPropertyDefinition、editCustomPropertyDefinition 写 GET/POST/PATCH /definitions/{category} 正反契约测试，覆盖三类别、只读能力、缺字段、额外配置、重复、过期、禁写及 WriteOutcome。
 - [ ] T006 [P] 在 services/bff/tests/contract/test_custom_properties_values.py 分别为 getMyCustomPropertyValues、updateMyCustomPropertyValue 写 GET/PATCH /me/values 正反契约测试，拒绝 userId、数值 JSON、整对象和伪造权限，核对三态、清空、冲突及结果未确认。
-- [ ] T007 [P] 在 services/bff/tests/contract/test_custom_properties_creation.py 为 listCreationCustomProperties 写 GET /creation/{target} 正反契约测试，断言目标枚举、空数组、拒绝、畸形响应和无管理字段。
+- [X] T007 [P] 在 services/bff/tests/contract/test_custom_properties_creation.py 为 listCreationCustomProperties 写 GET /creation/{target} 正反契约测试，断言目标枚举、空数组、拒绝、畸形响应和无管理字段。
 - [X] T008 在 services/bff/tests/contract/test_custom_properties.py 对六操作比较 FastAPI 与正式契约，测试无会话、纯 Bearer、跨站、任意头与补丁注入、响应脱敏和错误形状，逐项确认因路由缺失失败，连同 T005–T007 先提交红测。
 - [X] T009 本分支用 pnpm --filter @contexture/ts-api generate 生成 packages/ts-api/src/bff.d.ts，执行 pnpm --filter @contexture/ts-api check，合并冲突从合并后契约重新生成，单独提交生成结果。
 - [ ] T010 [P] 在 services/bff/tests/unit/test_custom_properties_common.py 先写失败测试，覆盖 045 公共规则下 Type 目录和权限路径不注入领域、保留受信 Persona、定义键、身份绑定、同 UUID 条件写、版本 1 与 1.25、强标签缺失或投影不同、错实体、布尔/字符串/负数/非有限版本、通配符、审批、空 202、超时及日志泄露。
@@ -65,7 +65,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 ### 先提交红测
 
-- [ ] T035 [P] [US2] 在 services/bff/tests/unit/test_custom_properties_values.py 写 Q7、Unicode 空白、前导零、-0、空与 null 测试。九组中 -9007199254740991、9007199254740991、0 精确通过，±9007199254740992、9007199254740993、1.00000000000000001、1e3、+1 六组拒绝且不写。
+- [X] T035 [P] [US2] 在 services/bff/tests/unit/test_custom_properties_values.py 写 Q7、Unicode 空白、前导零、-0、空与 null 测试。九组中 -9007199254740991、9007199254740991、0 精确通过，±9007199254740992、9007199254740993、1.00000000000000001、1e3、+1 六组拒绝且不写。
 - [ ] T036 [P] [US2] 在 apps/web/src/__tests__/custom-properties-values.test.tsx 断言每次加载只发一次本人值请求且行数增长无逐行请求，测三组权限、隐藏 Type 入口仍能按权填写、零与未填、超限和复杂只读、连续空格、清空说明、可恢复失败逐字符保留输入、切身份销毁草稿及失权先清敏感内容。
 - [ ] T037 [P] [US2] 在 services/bff/tests/integration/test_custom_properties_values.py 断言加载时本人 extension 完整读取一次且不会逐键请求，按 quickstart.md §3 编写独立 upstream_gate 用例，覆盖真实本人权限、缺字段与明确拒绝、已删除、遮罩 password、额外授权 rolesCode、含点和转义键、最后项清空、并行修改、回滚与超限邻项不变断言。
 - [ ] T038 [P] [US2] 在 tests/e2e/custom-properties.spec.ts 写 US2 文本、零、清单项、清最后项、重填、失败后再试、取消、同值覆盖与清空、不同值、简介与值双窗测试，核对另一人及 047 详情无写入。待 T035–T038 汇合后确认预期失败并提交红测。
