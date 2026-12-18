@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from "react";
+import type { components } from "@contexture/ts-api/src/bff";
+import { Button } from "@contexture/ui";
+import { ApiFailure } from "../../api";
+import { WriteOutcomeNotice } from "../../shell/feedback/WriteOutcomeNotice";
+import { denied, type Summary, type Item } from "./api";
+
+type Receipt = components["schemas"]["MyDataReceipt"];
+type Relation = Receipt["relation"];
+// G4 关闭期间，宿主没有写适配器。此端口只适用于可持续核实本人所有权的表。
+export interface FollowPort {
+  changeOwned: (
+    id: string,
+    target: boolean,
+    signal: AbortSignal,
+  ) => Promise<Receipt>;
+  read: (id: string, signal: AbortSignal) => Promise<Relation>;
+}
+type Entry = {
+  value?: boolean;
+  busy?: boolean;
+  outcome?: Receipt["outcome"];
+  notice?: string;
+  check?: boolean;
+};
+const syncing = "关注变更已保存，列表同步中";
+const uncertain = "关注结果待核对";
+function afterReceipt(
+  old: Entry,
+  target: boolean,
+  { outcome, relation }: Receipt,
+): Entry {
+  if (outcome.status !== "completed") return { ...old, outcome, check: true };
+  if (relation.following !== target)
+    return { ...old, notice: uncertain, check: true };
+  const check = relation.indexStatus !== "synced";
+  return {
+    value: target,
+    check,
+    notice: check ? syncing : target ? "已关注" : "已取消关注",
+  };
+}
+
+export function useFollow(
+  port: FollowPort | undefined,
+  signal: AbortSignal,
+  revoke: () => void,
+) {
+  const entries = useRef(new Map<string, Entry>());
+  const [, update] = useState(0);
+  const [active, select] = useState("");
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  function save(id: string, value: Entry) {
+    if (!live.current || signal.aborted) return;
+    entries.current.set(id, value);
+    select(id);
+    update((n) => n + 1);
+  }
+  async function run(id: string, target?: boolean) {
+    const old = entries.current.get(id) ?? {};
+    if (
+      !port ||
+      signal.aborted ||
+      old.busy ||
+      (target !== undefined && (old.check || old.outcome))
+    )
+      return;
+    save(id, { ...old, busy: true });
+    try {
+      if (target === undefined) {
+        const relation = await port.read(id, signal);
+        if (relation.following === null || relation.indexStatus !== "synced") {
+          save(id, { ...old, check: true });
+        } else save(id, { value: relation.following });
+        return;
+      }
+      const receipt = await port.changeOwned(id, target, signal);
+      save(id, afterReceipt(old, target, receipt));
+    } catch (error) {
+      if (!live.current || signal.aborted) return;
+      if (
+        denied(error) ||
+        (error instanceof ApiFailure && error.status === 404)
+      )
+        return revoke();
+      if (target === undefined) return save(id, old);
+      if (error instanceof ApiFailure && [409, 422].includes(error.status))
+        return save(id, { ...old, notice: "关注变更失败，请重新读取资产" });
+      save(id, { ...old, notice: uncertain, check: true });
+    }
+  }
+  function current(item: Item) {
+    return item.asset.entityType === "table"
+      ? entries.current.get(item.asset.id)
+      : undefined;
+  }
+  return {
+    port,
+    run,
+    current,
+    active: entries.current.get(active),
+    id: active,
+  };
+}
+export type FollowState = ReturnType<typeof useFollow>;
+
+export function FollowNotice({ state }: { state: FollowState }) {
+  const entry = state.active;
+  if (!entry) return null;
+  return (
+    <>
+      {entry.outcome && <WriteOutcomeNotice outcome={entry.outcome} />}
+      {entry.notice && <p role="status">{entry.notice}</p>}
+      {entry.check && (
+        <Button busy={entry.busy} onClick={() => void state.run(state.id)}>
+          重新核对
+        </Button>
+      )}
+    </>
+  );
+}
+export function TableFollow({
+  summary,
+  state,
+}: {
+  summary: Summary;
+  state: FollowState;
+}) {
+  const { item } = summary;
+  if (
+    !state.port ||
+    !summary.canChangeFollow ||
+    summary.recheckProof ||
+    item.asset.entityType !== "table" ||
+    summary.unavailable.includes("follow") ||
+    !["following", "absent"].includes(item.follow)
+  )
+    return null;
+  const entry = state.current(item);
+  const following = entry?.value ?? item.follow === "following";
+  if (entry?.check)
+    return state.id === item.asset.id ? null : (
+      <Button busy={entry.busy} onClick={() => void state.run(item.asset.id)}>
+        重新核对
+      </Button>
+    );
+  return (
+    <Button
+      busy={entry?.busy}
+      onClick={() => void state.run(item.asset.id, !following)}
+    >
+      {following ? "取消关注" : "关注"}
+    </Button>
+  );
+}

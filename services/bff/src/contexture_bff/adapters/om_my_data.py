@@ -341,10 +341,12 @@ def valid_uuid(value: Any) -> bool:
         return False
 
 
-def _in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
+def in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
     if not scope.domain or kind == "tag":
         return True
     domains = src.get("domains")
+    if domains is None and src.get("entityType") == "page":
+        return True
     if not isinstance(domains, list):
         return False
     if not domains:
@@ -362,6 +364,7 @@ def owned_by_scope(src: dict[str, Any], scope: Scope) -> bool:
         return False
     return any(
         isinstance(o, dict)
+        and not o.get("deleted")
         and (
             (o.get("type") == "user" and o.get("id") == scope.user)
             or (o.get("type") == "team" and o.get("id") in scope.teams)
@@ -389,7 +392,7 @@ def _project(row: Any, scope: Scope, kind: str | None) -> dict[str, Any]:
     if not isinstance(src, dict) or src.get("deleted") is not False:
         raise unavailable()
     entity = src.get("entityType")
-    if entity not in ENTITY_TYPES or (kind and entity != kind) or not _in_domain(src, scope, kind):
+    if entity not in ENTITY_TYPES or (kind and entity != kind) or not in_domain(src, scope, kind):
         raise unavailable()
     name, fqn = src.get("name"), src.get("fullyQualifiedName")
     if not isinstance(name, str) or not name or not isinstance(fqn, str) or not fqn:
@@ -482,7 +485,7 @@ def verify_entity(
         or (expected_fqn is not None and entity.get("fullyQualifiedName") != expected_fqn)
     ):
         raise changed()
-    if not _in_domain(entity, scope, kind):
+    if not in_domain(entity, scope, kind):
         raise unavailable()
 
 
@@ -515,7 +518,11 @@ def column_by_fqn(entity: dict[str, Any], fqn: str) -> dict[str, Any]:
 def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
     followers = entity.get("followers")
     if not isinstance(followers, list) or not all(
-        isinstance(x, dict) and valid_uuid(x.get("id")) for x in followers
+        isinstance(x, dict)
+        and x.get("type", "user") == "user"
+        and x.get("deleted", False) is False
+        and valid_uuid(x.get("id"))
+        for x in followers
     ):
         return None
     actual = any(x["id"] == scope.user for x in followers)
@@ -655,3 +662,18 @@ class OmReads:
         if not isinstance(raw, dict):
             raise unavailable()
         return raw
+
+
+def build_my_data(om: OmClient) -> OmReads:
+    """共享 045 的本人资格检查。未获证实的索引和直接关系保持关闭。"""
+    from contexture_bff.app.settings_access import SettingsAccessService
+
+    personal = SettingsAccessService(om)
+
+    async def require_user(ctx: RequestContext) -> str:
+        user = await personal.require_personal(ctx)
+        if not valid_uuid(user.get("id")) or user.get("deleted"):
+            raise unavailable()
+        return str(user["id"])
+
+    return OmReads(om, require_user)

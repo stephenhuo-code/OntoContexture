@@ -66,3 +66,34 @@ d07f8ff 后提取 OM GET 路径白名单。使用 flock /tmp/onto-phase2-b1-heav
 - pnpm --filter @contexture/web test:coverage src/features/my-data --maxWorkers=1 --coverage.include='src/features/my-data/**/*.{ts,tsx}' --coverage.reportsDirectory=coverage/my-data 得 9 passed，行覆盖率 92.85%。T030 用例拆分在 AssetBrowser 和 MyDataPanel 测试中。T033 的引用约束位于 app/my_data.py，投影校验位于 adapters/om_my_data.py。T003 仅完成 E2E 辅助文件类型检查、格式和 lint，未执行真实 E2E。
 - Web tsc、ESLint、Prettier、Ruff 和生成客户端 check 通过。契约仅按 Prettier 规范化本区新增段，解析前后完全相同。Pyright 局部检查零错误、108 个警告。没有运行全仓检查或计算变更行门禁。
 - 仍需 045 的公共准入和审计、域规则及 SettingsHost 注册与恢复，047 同组对账，主协调串行合入，真实身份、索引完整性、字段授权和 G4 可信只读证明。Services.my_data 默认 None，无法接入时返回 503。未开放任何关注写入。未编写最终 acceptance.md，未验收任务保持待办。
+
+## B1-R2-048 联合基线 fead068
+
+沿用规格、方案、公共评审基线 741ff97、OM 69b4f421 和本树联审。上文「本轮交接」为首轮历史状态。本轮以本节为准。只运行内存和离线测试，未使用实际服务。原型 index.html 的资产列表、关注反馈、重新核对和筛选流程按文字验收，未复用原型代码。
+
+|门禁|离线证据|待交接或验证|
+|---|---|---|
+|G1|233307c 四项失败，28c5c88 转绿。经 045 require_settings_context、SettingsAccessService.require_personal、audit_operation。POST 查询按读取审计。混用 Bearer 与会话被拒，凭证、关键词和核对证明不入审计。|045 在 Services 装配点将同一 shell.om 传给 contexture_bff.adapters.om_my_data.build_my_data(om: OmClient) -> OmReads，赋给 Services.my_data。当前默认 None。还需真实委托、字段和索引权限等价、审计接收验证。|
+|G2|同一 team_fixture 交给 047 member_assets 与 048 所有权和领域谓词，核对去重、删除、完整域路径、同名异 ID 和无域页。实际 045 apply_domain_rule 验证纯标签、混合与统计约束。|24 类实际检索、关系、语言索引、列和撤权未经现场核实。只读工厂 verified 为空，complete_follows 为 False。|
+|G3|b04c638 缺模块失败，5c7f737 离线对账器 11 项通过。跨索引唯一性或授权未证实时拒绝检索，统计不能核实时为 null。|仍需全局唯一、稳定补键、分片、完整关系与精确统计证据。|
+|G4|e32322b 红测 3 失败、4 通过，140c5a9 转绿。f8fafbc 的无效 follower 引用 3 失败，7c5a775 后摘要及关注 38 通过。3d0f7f5 提取回执处理和公共谓词。|生产无 FollowPort，未发起任何写入。PUT、DELETE 始终拒绝。只读核对仅限当前可证范围，非自有表取消和例外核对没有安全证明。未用 loginInstance、会话或令牌代签。|
+|G5|f237e68 指标缺失失败，2e0ff19 转绿。OTel 仅按操作及结果区分授权、分页、计数、摘要和关系核对。3ad8862 提供预约后入口、双标签只读场景。|观测收集链路、全量 CI、变更行门禁、真实集成、E2E、双用户写闭环和手验均未完成。|
+
+### 可复跑检查
+
+- 使用主仓已有 Python 解释器，本树 PYTHONPATH 包含 services/bff/src、packages/py-core/src 和 services/bff/tests。重型检查以 flock /tmp/onto-phase2-b1-heavy.lock 串行。以下联验得到 140 passed，三个 048 模块语句覆盖率 91.90%。之后增补同一 Web 管理员的 OM 本人 ViewAll 允许、撤销和未知场景，单独复跑 test_my_data_runtime.py 得 10 passed，逐次重新核权。未重跑全仓。
+
+```bash
+python -m pytest -q services/bff/tests/{unit,contract}/test_my_data*.py \
+  services/bff/tests/unit/test_members_asset_pages.py services/bff/tests/unit/test_settings_audit.py \
+  services/bff/tests/contract/test_assets_search_contract.py \
+  --cov=contexture_bff.api.my_data --cov=contexture_bff.app.my_data --cov=contexture_bff.adapters.om_my_data
+pnpm --filter @contexture/web test:coverage src/features/my-data --maxWorkers=1 --coverage.include='src/features/my-data/**/*.{ts,tsx}' --coverage.reportsDirectory=coverage/my-data
+python services/bff/tests/my_data_reconcile.py < "$REDACTED_EVIDENCE"
+```
+
+- Web 共 22 passed，分区行覆盖率 92%。host.test.tsx 经实际 App、045 batch.tsx、SettingsHost 和选择器验证两标签各自的切域成功、失败、重载失权，使用内存接口并模拟重载。TableFollow.test.tsx 仅模拟已核实自有表的内存端口，涵盖互斥、审批、待核对、滞后、移除最后一项、换人和重新读回。没有以此认定 G4 通过。
+- T001 为接入点检查，T022 为应用层组合，T025、T026 的注册、焦点和恢复意图由 045 承担。T044 仅为离线交互测试。T055 的断言集中在 test_my_data_runtime.py，使用实际路由与审计。T017、T032 仅编写部分只读路径，未预约执行。完整选择保留、真实写和读后收敛、现场权限及其他未完成项仍留空。
+- 对账器输入结构见 unit/test_my_data_reconcile.py。预期清单须独立获取，按相同脱敏映射提供两个主体、全部域、父域、子域及两标签的有序标识、逐页结果、窗口标志和前后计数。列标识须含完整路径。类型矩阵 verified 表示独立核实，unsupported 须另附缺能力依据。脚本仅检查记录间一致性，无法验证来源、实际身份与支持声明，不能单独用作门禁证据。
+- Ruff、Web tsc、ESLint 和 Prettier 通过。Pyright 局部检查 0 errors、113 warnings。两个新增 E2E 文件格式及 ESLint 通过，单独 tsc 因本树及离线缓存缺少 @types/node 而报 TS2580，影响现有 login.ts、settings.ts 和新增预约标记。未修改依赖。E2E 仅供专用夹具获准后使用，要求两个可见主体、可核实统计及多列样本。
+- 006 仅在内存用 FakeOM 对照。GET 建议接口对空格、制表符和全角空格返回 422 search.invalid_criteria，带首尾空格的 x 返回 200。contracts/openapi/bff.yaml:727 只有长度限制，api/assets.py:185 同样只限长度，adapters/om_search.py:215、731–733 去空白后拒绝空串。建议主协调仅在该参数现有 schema 加单引号正则 pattern: '\S'，保留 test_contract.py:91 之后的正向检查，另补确定性样例并重新生成。未修改 006，未把已知全仓差异计作通过。

@@ -8,7 +8,7 @@
 
 ## Phase 1 · Setup 准备
 
-- [ ] T001 在 `specs/048-my-data/test-evidence.md` 建立 G1–G5 证据表，记录方案、规格、公共基线 741ff97、锁定 OM 69b4f421 及角色分工，对照 `specs/045-personal-settings/contracts/integration.md` 和 `specs/047-members/contracts/integration.md` 确认 045 基础接入点就绪及 047 共用夹具口径。缺接入点先阻断装配。 确认 045 公共审计、会话比较及混合域规则可用。按 R9 登记全局唯一、关系完整性与受信证明三项未证实能力，默认关闭受影响路径。
+- [X] T001 在 `specs/048-my-data/test-evidence.md` 建立 G1–G5 证据表，记录方案、规格、公共基线 741ff97、锁定 OM 69b4f421 及角色分工，对照 `specs/045-personal-settings/contracts/integration.md` 和 `specs/047-members/contracts/integration.md` 确认 045 基础接入点就绪及 047 共用夹具口径。缺接入点先阻断装配。 确认 045 公共审计、会话比较及混合域规则可用。按 R9 登记全局唯一、关系完整性与受信证明三项未证实能力，默认关闭受影响路径。
 - [ ] T002 [P] 在 `services/bff/tests/my_data_samples.py` 准备独立期望清单生成器，按 R1–R4、R7 覆盖 24 类、本人和团队同名异 ID、共同拥有、无组占位、撤权、删除、列继承、纯标签、无域页及 9,999/10,000/10,001 边界。与 047 共用同一 Group 的输入，不调用被测算法计算期望。
 - [X] T003 [P] 在 `tests/e2e/helpers/my-data.ts` 定义用例引用、桌面与窄屏检查点及隔离数据清理约定，按 `specs/048-my-data/prototype/index.html` 和 `specs/phase2-prototypes/batch-1/review.html` 的 #assets 对照入口、两标签、统计、摘要、写反馈和切域。凭证和原型示例不得入库。
 
@@ -46,11 +46,11 @@
 - [X] T019 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 从 loggedInUser 获取实际团队，识别 Organization 占位。区分无团队和未知。复用 006 转义与类型白名单，query_filter 合取未删除、可见性及本人或当前团队 type+UUID，禁止扩展祖先。按 R3 组合精确域与点前缀，纯 tag 豁免，混合仅 page 允许无域。
 - [ ] T020 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 contracts/integration.md 连续分页约定先核全局唯一、授权、稳定补键，单次取至多 10,000 项前缀，验证分片、精确总数、键唯一和前缀摘要再切页。禁止裸 offset、重复跳行及估算 overflow。无证据时关闭受影响能力，返回 interrupted 和原因或按权限拒绝。
 - [ ] T021 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 以 entityTypeCounts 查询全混合 23 个非列目标，排除局部筛选，检查超时、分片、权限一致与跨索引唯一性。缺桶按 R4 独立精确回查，无法证明的项返回 null，不用窗口或近似值。
-- [ ] T022 [US1] 在 `services/bff/src/contexture_bff/app/my_data.py` 组合授权、拥有检索与独立统计，处理关系未知、部分失败和不可证范围。仅向当前身份返回安全投影，未接入的关系不得伪造为空。
+- [X] T022 [US1] 在 `services/bff/src/contexture_bff/app/my_data.py` 组合授权、拥有检索与独立统计，处理关系未知、部分失败和不可证范围。仅向当前身份返回安全投影，未接入的关系不得伪造为空。
 - [X] T023 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 接通 searchMyData 和 getMyDataStats，仅提供 `services/bff/src/contexture_bff/main.py` 所需的 048 增量装配供主协调串行集成，复用现有会话和 OM 客户端。
 - [X] T024 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 用生成客户端展示默认拥有列表、首选项、翻页及三卡。统计键排除搜索、类型、页和关注。区分“暂时无法核实”、零、部分失败与失权，保留后页失败前的有效行，超限按 FR-012 原文提示。 仅 next 传 prefix 为下一页 priorPrefix，end 显示正常终点。interrupted 解释重复、漂移、证据不足或同步中，禁止续页，重查从首页开始。
-- [ ] T025 [US1] 在 `apps/web/src/features/my-data/section.ts` 只导出 assets 分区适配器和 MyDataPanel，使用 045 的 SectionContext、remember/back/close、pushLayer 和焦点约定，未获准不预取。唯一由 045 在 App.tsx 注册注销，048 不改外壳、main.tsx 或 App.tsx。
-- [ ] T026 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入 045 applyDomain，仅传 tab、keyword、type。重载后核验会话、租户、身份、预期域及权限，消费一次意图、从首页重选。失败保留原状态，普通菜单和重放不得恢复。
+- [X] T025 [US1] 在 `apps/web/src/features/my-data/section.ts` 只导出 assets 分区适配器和 MyDataPanel，使用 045 的 SectionContext、remember/back/close、pushLayer 和焦点约定，未获准不预取。唯一由 045 在 App.tsx 注册注销，048 不改外壳、main.tsx 或 App.tsx。
+- [X] T026 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入 045 applyDomain，仅传 tab、keyword、type。重载后核验会话、租户、身份、预期域及权限，消费一次意图、从首页重选。失败保留原状态，普通菜单和重放不得恢复。
 - [ ] T027 [US1] 对照 `specs/048-my-data/prototype/index.html` 的默认列表、统计、切域与异常，复跑 T005 owned、T006–T007 及 T012–T015 的拥有分组。先提交绿灯，再在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 提取领域与计数共用谓词，回归后独立提交重构，在 `specs/048-my-data/test-evidence.md` 留证。
 
 ## Phase 4 · User Story 2 筛选资产并核对摘要（P1）
@@ -87,7 +87,7 @@
 - [ ] T041 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_put.py` 写 PUT /bff/v1/my-data/tables/{tableId}/follow（followMyDataTable）失败测试，拒绝正文和代办，覆盖仅本人、ViewBasic、重复目标、审批和超时。
 - [ ] T042 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_delete.py` 写 DELETE /bff/v1/my-data/tables/{tableId}/follow（unfollowMyDataTable）失败测试，覆盖本人无所有权但已关注、删错主体、重复取消、失权与未知回执。 未证实受信证明能力时必须拒绝非拥有表取消，禁止仅凭 ViewBasic 放行。
 - [ ] T043 [P] [US3] 在 `services/bff/tests/unit/test_my_data_follow.py` 写写前核权、直接关系裁剪、超时已写/未写、变更后旧索引、过滤和分页前差异合并、权限收回及审计失败测试。 增加 F 缺失、裁剪、超限、取消后换副本和刷新丢失证明的正反用例。
-- [ ] T044 [P] [US3] 在 `apps/web/src/features/my-data/TableFollow.test.tsx` 写双击互斥、非表禁写、审批提示、待核对、同步中、最后一项移除、重新进入与切人清理失败测试。 禁用时无非拥有表取消入口，刷新只按真实本人关系重取。
+- [X] T044 [P] [US3] 在 `apps/web/src/features/my-data/TableFollow.test.tsx` 写双击互斥、非表禁写、审批提示、待核对、同步中、最后一项移除、重新进入与切人清理失败测试。 禁用时无非拥有表取消入口，刷新只按真实本人关系重取。
 - [ ] T045 [P] [US3] 在 `services/bff/tests/integration/test_my_data_follow.py` 编写真实 OM 两主体委托、本人直接关系与索引双向收敛、拒绝审计及夹具恢复测试，执行待预约。
 - [ ] T046 [P] [US3] 在 `tests/e2e/my-data-follow.spec.ts` 编写两用户独立闭环、非表 23 类和 047 只读、切标签后核对与统计不变路径，执行待预约。
 
@@ -106,7 +106,7 @@
 
 ## Phase 6 · Polish 与跨故事验证
 
-- [ ] T055 在 `services/bff/tests/unit/test_my_data_access.py` 先补日志、指标和 trace 关联失败断言并提交，再于 `services/bff/src/contexture_bff/app/my_data.py` 补齐 OTel 分页、计数、授权、同步耗时与错误指标，验证结构化日志无原始关键词、凭证或高基数主体标签，绿灯后重构。
+- [X] T055 在 `services/bff/tests/unit/test_my_data_access.py` 先补日志、指标和 trace 关联失败断言并提交，再于 `services/bff/src/contexture_bff/app/my_data.py` 补齐 OTel 分页、计数、授权、同步耗时与错误指标，验证结构化日志无原始关键词、凭证或高基数主体标签，绿灯后重构。
 - [ ] T056 在 `specs/048-my-data/test-evidence.md` 按 `specs/048-my-data/quickstart.md` 记录离线单元、六操作契约、FastAPI 一致性、组件、生成校验、lint 与变更行覆盖率。核对 042/006 旧客户端、045 入口和 047 只读回归。覆盖率以实施前基线计算，新增修改行至少 80%。合并后重新生成客户端并 check，重跑 T005 全部组和 T006、T043、T055，确认六操作成功、拒绝与未知结果审计齐全且无敏感字段后才能开始真实验证。
 - [ ] T057 待预约串行执行 `services/bff/tests/integration/test_my_data_owned.py`、`services/bff/tests/integration/test_my_data_types.py`，在 `specs/048-my-data/test-evidence.md` 逐项登记 G1–G3。两人三域两标签共 12 组，逐类验证 24 行并标无权限、缺能力、无样本和真实空。对账 9,999、10,000、10,001 的有序前缀、跨索引去重和完整统计，单项及全部不可核均不得误报。
 - [ ] T058 待预约串行执行 `services/bff/tests/integration/test_my_data_follow.py` 和 `tests/e2e/my-data-owned.spec.ts`、`tests/e2e/my-data-filter.spec.ts`、`tests/e2e/my-data-follow.spec.ts`。在 `specs/048-my-data/test-evidence.md` 登记 G4 的两个闭环、两向索引延迟、两标签各三种切域结果、普通菜单、身份切换、审计链路与清理结果。

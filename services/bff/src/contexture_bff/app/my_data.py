@@ -2,10 +2,12 @@
 
 import asyncio
 from html.parser import HTMLParser
+from time import perf_counter
 from typing import Any, Literal, Protocol, Self
 from urllib.parse import quote
 from uuid import UUID
 
+from opentelemetry import metrics, trace
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
@@ -14,6 +16,19 @@ from contexture_bff.adapters.om_assets import COLLECTIONS, SUMMARY_FIELDS
 from contexture_bff.adapters.om_search import ENTITY_TYPES, MAX_KEYWORD, plain
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
+
+meter = metrics.get_meter(__name__)
+duration = meter.create_histogram("my_data.operation.duration", unit="s")
+failures = meter.create_counter("my_data.operation.errors")
+
+
+def observe(operation: str, outcome: str, start: float) -> None:
+    """仅使用操作常量和枚举结果作为指标维度，关联信息由同一请求的审计和 span 承载。"""
+    labels = {"operation": operation, "outcome": outcome}
+    duration.record(perf_counter() - start, labels)
+    if outcome in {"failed", "denied", "conflict"}:
+        failures.add(1, labels)
+    trace.get_current_span().add_event("my_data.operation", attributes=labels)
 
 
 class ClosedModel(BaseModel):
