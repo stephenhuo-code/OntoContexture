@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiFailure, bff, toApiError } from "../../api";
 
 export type Scope = { signal: AbortSignal; epoch: number };
@@ -118,6 +118,6 @@ export function useRead<T>(
   return {
     data: current?.data,
     failure: current?.failure,
-    retry: () => setAttempt((n) => n + 1),
+    retry: useCallback(() => setAttempt((n) => n + 1), []),
   };
 }

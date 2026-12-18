@@ -1,6 +1,6 @@
 import type { WriteOutcome } from "@contexture/ts-api";
 import type { components } from "@contexture/ts-api/src/bff";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiFailure } from "../../api";
 import type { ProfileExtensionProps } from "../../shell/settings";
 import type { Category } from "./read";
@@ -37,7 +37,12 @@ export function usePropertyEditor({
   const [error, fail] = useState("");
   const [pending, setPending] = useState<WriteOutcome>();
   const [busy, setBusy] = useState(false);
-  const [locked, lock] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const stale = useRef(false);
+  function lock() {
+    stale.current = true;
+    setLocked(true);
+  }
   const submitting = useRef(false);
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -57,16 +62,12 @@ export function usePropertyEditor({
       if (!signal.aborted && opener instanceof HTMLElement) opener.focus();
     };
   }, [signal]);
-  useEffect(
-    () =>
-      pushLayer?.(() => {
-        if (!submitting.current) close();
-      }),
-    [pushLayer, close],
-  );
-  function cancel() {
-    if (!submitting.current) close();
-  }
+  const cancel = useCallback(() => {
+    if (submitting.current) return;
+    close();
+    if (stale.current) reload();
+  }, [close, reload]);
+  useEffect(() => pushLayer?.(cancel), [pushLayer, cancel]);
   function reread() {
     close();
     reload();
@@ -78,7 +79,7 @@ export function usePropertyEditor({
       active.aborted ||
       !write ||
       submitting.current ||
-      locked ||
+      stale.current ||
       signal.aborted
     )
       return;
@@ -88,12 +89,25 @@ export function usePropertyEditor({
     try {
       const outcome = await write(submission, active);
       if (active.aborted) return;
-      if (outcome.status === "completed" && !outcome.pendingChangeCount) {
+      const count = outcome.pendingChangeCount ?? 0;
+      if (
+        !Number.isSafeInteger(count) ||
+        count < 0 ||
+        (outcome.status === "pending_approval" &&
+          !outcome.changeRequestId?.trim()) ||
+        (outcome.status === "completed" &&
+          (outcome.jobId != null || outcome.changeRequestId != null))
+      ) {
+        lock();
+        fail("保存结果未确认，请重新读取。");
+        return;
+      }
+      if (outcome.status === "completed" && count === 0) {
         reread();
         invalidateSelf?.();
         return;
       }
-      lock(true);
+      lock();
       if (
         outcome.status === "pending_approval" ||
         outcome.status === "in_progress"
@@ -126,17 +140,17 @@ export function usePropertyEditor({
           reason.status === 409 &&
           reason.error.code === "properties.conflict"
         ) {
-          lock(true);
+          lock();
           fail("其他窗口已修改，存在冲突。请重新读取后编辑。");
           return;
         }
         if (reason.status === 404) {
-          lock(true);
+          lock();
           fail("属性已不存在。");
           return;
         }
       }
-      lock(true);
+      lock();
       fail("保存结果未确认，请重新读取。");
     } finally {
       submitting.current = false;
