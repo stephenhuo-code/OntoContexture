@@ -119,7 +119,7 @@ def service(request: Request) -> CustomProperties:
     if svc.shell is None:
         raise ContextureError("upstream.unavailable", "自定义属性尚未配置", status_code=503)
 
-    async def personal(ctx: RequestContext, *, management: bool) -> str:
+    async def personal(ctx: RequestContext, *, management: bool) -> str | None:
         if access_factory is None:
             raise ContextureError("upstream.unavailable", "个人空间尚未配置", status_code=503)
         access = access_factory(request)
@@ -131,7 +131,7 @@ def service(request: Request) -> CustomProperties:
                 raise ContextureError(
                     "settings.access_unknown", "无法确认访问权限", status_code=503
                 )
-            return ""
+            return None
         user = await access.require_personal(ctx)
         request.state.audit_target = f"user/{user['id']}/extension"
         return user["id"]

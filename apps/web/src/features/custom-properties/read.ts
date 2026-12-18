@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApiFailure, bff, toApiError } from "../../api";
 
 export type Scope = { signal: AbortSignal; epoch: number };
@@ -77,11 +77,13 @@ export function useRead<T>(
   load: (signal: AbortSignal) => Promise<T>,
 ) {
   const [attempt, setAttempt] = useState(0);
+  // 任何一次新读取（包括切回同一类别）都必须先清除旧投影。
+  const key = useMemo(
+    () => ({ signal, epoch, load, attempt }),
+    [signal, epoch, load, attempt],
+  );
   const [result, setResult] = useState<{
-    signal: AbortSignal;
-    epoch: number;
-    load: typeof load;
-    attempt: number;
+    key: typeof key;
     data?: T;
     failure?: ApiFailure;
   }>();
@@ -93,15 +95,14 @@ export function useRead<T>(
       setResult(undefined);
     };
     signal.addEventListener("abort", reset);
-    const key = { signal, epoch, load, attempt };
     void load(controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setResult({ ...key, data });
+        if (!controller.signal.aborted) setResult({ key, data });
       },
       (error) => {
         if (!controller.signal.aborted)
           setResult({
-            ...key,
+            key,
             failure: error instanceof ApiFailure ? error : new ApiFailure(0),
           });
       },
@@ -110,15 +111,8 @@ export function useRead<T>(
       signal.removeEventListener("abort", reset);
       controller.abort();
     };
-  }, [signal, epoch, load, attempt]);
-  const current =
-    result?.signal === signal &&
-    result.epoch === epoch &&
-    result.load === load &&
-    result.attempt === attempt &&
-    !signal.aborted
-      ? result
-      : undefined;
+  }, [signal, load, key]);
+  const current = result?.key === key && !signal.aborted ? result : undefined;
   return {
     data: current?.data,
     failure: current?.failure,

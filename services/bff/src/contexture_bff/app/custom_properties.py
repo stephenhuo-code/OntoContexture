@@ -186,10 +186,30 @@ def value_row(prop: dict[str, Any], extension: dict[str, Any]) -> dict[str, Any]
     return row
 
 
-class PersonalAccess(Protocol):
-    """045 适配边界。核验本人和可选的管理入口，返回受信的 OM 用户 UUID。"""
+async def read_type(
+    reader: PropertyReader, category: Category
+) -> tuple[UUID, list[dict[str, Any]]]:
+    raw = await reader.definitions(category)
+    uid = entity_id(raw)
+    if raw.get("name") != category:
+        malformed()
+    return uid, definitions(raw.get("customProperties"))
 
-    async def __call__(self, ctx: RequestContext, *, management: bool) -> str: ...
+
+def editable_definition(items: list[dict[str, Any]], name: str) -> dict[str, Any]:
+    """精确匹配原键，不能用重复显示名或列表序号定位。"""
+    prop = next((item for item in items if item["name"] == name), None)
+    if prop is None:
+        raise ContextureError("upstream.not_found", "属性已不存在", status_code=404)
+    if not prop["supported"]:
+        forbidden()
+    return prop
+
+
+class PersonalAccess(Protocol):
+    """045 管理入口仅核权。本人资料另需返回已核实的 OM 用户 UUID。"""
+
+    async def __call__(self, ctx: RequestContext, *, management: bool) -> str | None: ...
 
 
 class CustomProperties:
@@ -209,22 +229,14 @@ class CustomProperties:
     ) -> dict[str, Any]:
         await self.access(ctx, management=True)
         reader = PropertyReader(self.om, ctx)
-        raw = await reader.definitions(category)
-        uid = entity_id(raw)
-        if raw.get("name") != category:
-            malformed()
-        items = definitions(raw.get("customProperties"))
+        uid, items = await read_type(reader, category)
         permissions = grants(await reader.permissions("type", uid), "type")
         if draft is not None:
             create = isinstance(draft, PropertyCreate)
             if not permissions.get("Create" if create else "EditAll"):
                 forbidden()
             if not create:
-                original = next((p for p in items if p["name"] == draft.name), None)
-                if original is None:
-                    raise ContextureError("upstream.not_found", "属性已不存在", status_code=404)
-                if not original["supported"]:
-                    forbidden()
+                editable_definition(items, draft.name)
             if create and any(x["name"].rstrip(" ").lower() == draft.name.lower() for x in items):
                 raise ContextureError("properties.name_conflict", "属性名已存在", status_code=409)
             blocked()
@@ -248,21 +260,12 @@ class CustomProperties:
             forbidden()
         if draft and not perms.get("EditCustomFields", perms.get("EditAll", False)):
             forbidden()
-        raw = await reader.definitions("user")
-        entity_id(raw)
-        if raw.get("name") != "user":
-            malformed()
-        items = definitions(raw.get("customProperties"))
+        _, items = await read_type(reader, "user")
         user = await reader.user(uid)
         if entity_id(user) != uid or not isinstance(user.get("extension"), dict):
             malformed()
-        rows = [value_row(item, user["extension"]) for item in items]
         if draft:
-            prop = next((item for item in items if item["name"] == draft.name), None)
-            if not prop:
-                raise ContextureError("upstream.not_found", "属性已不存在", status_code=404)
-            if not prop["supported"]:
-                forbidden()
+            prop = editable_definition(items, draft.name)
             current = user["extension"].get(draft.name)
             if (
                 draft.name == "password"
@@ -277,4 +280,7 @@ class CustomProperties:
                 forbidden()
             parse_value(draft.value, prop["fieldType"])
             blocked()
-        return {"items": rows, "unavailable": "editProtection"}
+        return {
+            "items": [value_row(item, user["extension"]) for item in items],
+            "unavailable": "editProtection",
+        }
