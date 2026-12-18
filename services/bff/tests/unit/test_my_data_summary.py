@@ -134,3 +134,66 @@ def test_declared_types(kind: str) -> None:
     row = cases()["column"] if kind == "tableColumn" else hit(1, kind, followers=[ME])
     page = page_result(response(row), scope, kind=kind)
     assert page["items"][0]["follow"] == ("unsupported" if kind in NO_FOLLOW else "following")
+
+
+async def test_summary_rejects_changed_kind_and_projects_only_unique_public_refs() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.app.my_data import MyData, Selection
+
+    gate = TrustedRead()
+    gate.entity["owners"] += [
+        {"type": "user", "id": ME, "name": "duplicate"},
+        {"type": "role", "id": TABLE, "name": "unrelated"},
+    ]
+    gate.entity["domains"] = [{"id": ME, "type": "domain", "name": "sales", "email": "private"}]
+    selection = Selection.model_validate(
+        {
+            "asset": {"id": TABLE, "entityType": "table", "fqn": "svc.db.schema.item1"},
+            "search": {"tab": "owned", "page": 1},
+        }
+    )
+    reader = MyData(gate, user_context(), gate.scope)
+    result = await reader.summary(selection)
+    assert [r["type"] for r in result["owners"]] == ["user", "team"]
+    assert "owners" in result["unavailable"]
+    assert "private" not in str(result)
+    gate.entity["entityType"] = "dashboard"
+    with pytest.raises(ContextureError, match="资产已变更"):
+        await reader.summary(selection)
+
+
+async def test_stats_rechecks_only_eligible_buckets_on_timeout() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.app.my_data import MyData
+
+    class Partial(TrustedRead):
+        async def read(
+            self, ctx: RequestContext, path: str, params: dict[str, Any]
+        ) -> dict[str, Any]:
+            if path.endswith("entityTypeCounts") or params["index"] == "database_search_index":
+                raise TimeoutError
+            return response(total=10001)
+
+    gate = Partial()
+    assert await MyData(gate, user_context(), gate.scope).stats() == {
+        "total": None,
+        "table": 10001,
+        "database": None,
+    }
+
+
+async def test_unverified_types_not_silently_omitted() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.app.my_data import MyData, Search
+
+    gate = TrustedRead()
+    gate.verified = frozenset({"table"})
+    reader = MyData(gate, user_context(), gate.scope)
+    with pytest.raises(ContextureError):
+        await reader.search(Search(tab="owned", page=1))
+    blocked = await reader.search(Search(tab="following", page=1, type="tag"))
+    assert blocked["issues"] == [{"type": "tag", "reason": "unsupported"}]
+    assert not gate.params

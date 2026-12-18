@@ -38,3 +38,25 @@ def test_valid_but_unconfigured() -> None:
             },
         )
         assert r.status_code == 503
+
+
+def test_page_contract_requires_credible_end_and_valid_prefix() -> None:
+    import jsonschema
+    from contract_helpers import check
+
+    end = {"items": [], "issues": [], "more": False, "pageState": "end", "overflow": False}
+    check(end, "MyDataPage")
+    check(end | {"overflow": True}, "MyDataPage")
+    check(
+        end | {"pageState": "interrupted", "overflow": None, "stopReason": "incomplete"},
+        "MyDataPage",
+    )
+    for bad in (
+        end | {"more": True},
+        end | {"overflow": None},
+        end | {"pageState": "interrupted"},
+        end | {"prefix": "0" * 64},
+        end | {"items": [{}] * 26},
+    ):
+        with pytest.raises(jsonschema.ValidationError):
+            check(bad, "MyDataPage")

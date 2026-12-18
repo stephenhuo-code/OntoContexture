@@ -39,3 +39,7 @@ python -m pytest -q services/bff/tests/unit/test_my_data_identity.py 结果 10 f
 ## 身份与统计局部绿灯
 
 6d9239e 先提交红测。随后 identity 和 owned 两组 18 项通过，Ruff 通过。read_scope 只接受受信端确认的本人 UUID、同次团队类型和完整关系证明，缺失时相关结果为未知。按类型识别 Organization，不按名字排除组。真实委托与 045 准入仍待验证，未将测试组合接入生产。
+
+## 输出约束红灯
+
+7e2699c 分离回查与分桶证据后 18 项通过。新增输出校验 2 failed、3 passed。缺少严格非负统计模型，摘要保留重复 user 以及无关 role 引用。独立统计超时、缺映射和异常分页形状断言已通过。
