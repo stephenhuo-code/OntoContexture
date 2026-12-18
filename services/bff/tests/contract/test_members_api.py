@@ -203,3 +203,11 @@ async def test_unknown_code_and_no_teams(session: tuple[LocalClient, Any]) -> No
     rt.access.return_value = {"memberUsers": "visible", "memberTeams": "denied"}
     rt.read.return_value = {"items": [{"user": USER, "teams": [NODE["team"]]}]}
     assert (await client.get(url("/users"))).json() == CASES["/users"]
+
+
+@pytest.mark.parametrize("path", [ID + "," + ID, "invalid", "", ID[:-1] + "2"])
+async def test_bad_path(session: tuple[LocalClient, Any], path: str) -> None:
+    client, rt = session
+    r = await client.get(PREFIX + "/teams/" + ID + "/users", params={"path": path})
+    assert r.status_code == 422
+    rt.read.assert_not_awaited()
