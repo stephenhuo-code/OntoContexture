@@ -84,3 +84,7 @@ export function createBffClient(baseUrl = "") {
 }
 
 export type BffClient = ReturnType<typeof createBffClient>;
+export type MemberTeamNode = components["schemas"]["TeamNode"];
+export type MemberTeamDetail = components["schemas"]["TeamDetail"];
+export type MemberTeamAsset = components["schemas"]["TeamAsset"];
+export type MemberTeamAssetSummary = components["schemas"]["TeamAssetSummary"];
