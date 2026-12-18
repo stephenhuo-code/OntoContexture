@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr
 
-from contexture_bff.adapters.om_settings import permission_digest, read_self, refs
+from contexture_bff.adapters.om_settings import SettingsReader, permission_digest, read_self, refs
 from contexture_bff.adapters.om_shell import holdings
 from contexture_bff.api.deps import SettingsRoute, require_settings_context, settings_access
 from contexture_bff.api.shell import shell_service
@@ -75,6 +75,16 @@ async def _default(request: Request, ctx: RequestContext, user: dict[str, Any]) 
     }
 
 
+async def _read_projection(
+    om: SettingsReader, ctx: RequestContext, admitted_id: str, fields: str
+) -> dict[str, Any]:
+    """每块独立读取，主体不一致按该块读取失败处理。"""
+    user = await read_self(om, ctx, fields)
+    if user["id"] != admitted_id:
+        raise ValueError("user")
+    return user
+
+
 @router.get("/profile", operation_id="getSettingsProfile")
 async def profile(request: Request, ctx: Actor) -> dict[str, Any]:
     svc = settings_access(request)
@@ -92,9 +102,7 @@ async def profile(request: Request, ctx: Actor) -> dict[str, Any]:
     if not isinstance(description, str | None) or not isinstance(core["preferredName"], str | None):
         core = {"status": "failed"}
     try:
-        user = await read_self(svc.om, ctx, "teams,domains")
-        if user["id"] != me["id"]:
-            raise ValueError("user")
+        user = await _read_projection(svc.om, ctx, me["id"], "teams,domains")
         affiliations: dict[str, Any] = {
             "status": "ready",
             "teams": refs(user, "teams", "team"),
@@ -103,9 +111,9 @@ async def profile(request: Request, ctx: Actor) -> dict[str, Any]:
     except (ContextureError, ValueError) as exc:
         affiliations = _failure(exc)
     try:
-        user = await read_self(svc.om, ctx, "personas,inheritedPersonas,defaultPersona")
-        if user["id"] != me["id"]:
-            raise ValueError("user")
+        user = await _read_projection(
+            svc.om, ctx, me["id"], "personas,inheritedPersonas,defaultPersona"
+        )
         default = await _default(request, ctx, user)
     except (ContextureError, ValueError) as exc:
         default = _failure(exc)
@@ -150,9 +158,7 @@ async def permissions(request: Request, ctx: Actor) -> dict[str, Any]:
     request.state.audit_target = "user.self.permissions"
     me = await svc.require_personal(ctx)
     try:
-        user = await read_self(svc.om, ctx, "teams,roles,inheritedRoles")
-        if user["id"] != me["id"]:
-            raise ValueError("user")
+        user = await _read_projection(svc.om, ctx, me["id"], "teams,roles,inheritedRoles")
         membership: dict[str, Any] = {
             "status": "ready",
             "teams": refs(user, "teams", "team"),
