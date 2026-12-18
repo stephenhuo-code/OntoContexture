@@ -142,3 +142,27 @@ async def test_summary_rechecks_owner() -> None:
     summary.return_value["governance"]["owners"] = []
     with pytest.raises(ContextureError):
         await read(user_context(), "getMemberTeamAsset", params, ACCESS)
+
+
+async def test_uncertain_permissions_are_not_confirmed_empty() -> None:
+    search = Search(response(ASSET))
+    old = search.get
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/table/"):
+            return {"resource": "table", "permissions": []}
+        return await old(ctx, path, params)
+
+    reader = MemberReader(get)
+    result = await reader(
+        user_context(), "listMemberTeamAssets", {"teamId": G, "path": [G]}, ACCESS
+    )
+    assert result == {"state": "unverified"}
+
+
+async def test_invalid_shard_evidence() -> None:
+    for shards in (
+        {"total": 1, "successful": True, "failed": False},
+        {"total": 2, "successful": 2, "failed": 0, "skipped": 3},
+    ):
+        assert await Search(dict(response(), _shards=shards)).run() == {"state": "unverified"}

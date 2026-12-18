@@ -241,3 +241,68 @@ async def test_public_audit_and_scope_binding(session: tuple[LocalClient, Any]) 
     assert (await client.get(url("/users"))).status_code == 403
     assert record.call_args.kwargs["outcome"] == "denied"
     get.assert_awaited_once()
+
+
+async def test_public_denial_before_handler(local: LocalClient) -> None:
+    from contexture_bff.api.members import build_runtime
+
+    record = Mock()
+    runtime = build_runtime(
+        personal=AsyncMock(), get=AsyncMock(), audit_operation=record, timeout=3
+    )
+    local.app.state.services.members = runtime
+    assert (await local.get(url("/users"), headers={"X-User": "admin"})).status_code == 401
+    record.assert_called_once()
+    assert record.call_args.args[0] is None
+    assert record.call_args.kwargs["outcome"] == "denied"
+    assert record.call_args.kwargs["token_source"] == "unknown"
+
+
+async def test_invalid_session_target_is_audited(session: tuple[LocalClient, Any]) -> None:
+    from contexture_bff.api.members import build_runtime
+
+    client, _ = session
+    record = Mock()
+    client.app.state.services.members = build_runtime(
+        personal=AsyncMock(), get=AsyncMock(), audit_operation=record, timeout=3
+    )
+    assert (await client.get(PREFIX + "/users/private-name")).status_code == 422
+    record.assert_called_once()
+    assert record.call_args.kwargs["outcome"] == "failed"
+    assert "private-name" not in str(record.call_args.kwargs)
+
+
+async def test_missing_budget_no_calls(session: tuple[LocalClient, Any]) -> None:
+    client, rt = session
+    rt.timeout = None
+    r = await client.get(url("/teams"))
+    assert r.status_code == 503 and r.json()["code"] == "members.not_configured"
+    rt.personal.assert_not_awaited()
+    rt.read.assert_not_awaited()
+    rt.audit.assert_awaited_once()
+
+
+async def test_budget_cancels_slow_read(session: tuple[LocalClient, Any]) -> None:
+    import asyncio
+
+    client, rt = session
+    stopped = asyncio.Event()
+
+    async def slow(*args: Any) -> None:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+
+    rt.read.side_effect = slow
+    rt.timeout = 0.1
+    r = await client.get(url("/users"))
+    assert stopped.is_set() and r.status_code == 504
+    rt.audit.assert_awaited_once()
+
+
+async def test_no_invalid_projection(session: tuple[LocalClient, Any]) -> None:
+    client, rt = session
+    rt.read.return_value = {"items": [{"user": dict(USER, displayName=None)}]}
+    response = await client.get(url("/users"))
+    assert response.status_code == 502 or "displayName" not in response.json()["items"][0]["user"]

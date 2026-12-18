@@ -110,3 +110,26 @@ async def test_detail_blocks(full: bool) -> None:
     else:
         assert data["personas"] == {"state": "denied"}
         labels.assert_not_awaited()
+
+
+async def test_reject_unverified_bot_flag() -> None:
+    from contexture_bff.app.members import MemberReader
+
+    get = AsyncMock(return_value={"data": [{"id": U, "name": "unverified"}], "paging": {}})
+    with pytest.raises(ContextureError):
+        await MemberReader(get)(user_context(), "listMemberUsers", {}, ACCESS)
+
+
+async def test_no_old_record_after_deleted_relationship() -> None:
+    from contexture_bff.app.members import MemberReader
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/user/"):
+            return grant("user")
+        if params.get("fields"):
+            raise ContextureError("upstream.not_found", "deleted", status_code=404)
+        return ALICE
+
+    with pytest.raises(ContextureError) as exc:
+        await MemberReader(get)(user_context(), "getMemberUser", {"userId": UUID(U)}, ACCESS)
+    assert exc.value.status_code == 404
