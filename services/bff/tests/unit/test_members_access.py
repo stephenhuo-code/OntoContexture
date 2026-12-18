@@ -30,3 +30,23 @@ async def test_unknown_does_not_grant() -> None:
 
     get = AsyncMock(side_effect=[UpstreamUnavailable(), {"resource": "user", "permissions": []}])
     assert set((await resolve_member_access(user_context(), get)).values()) == {"unknown"}
+
+
+async def test_settings_callback_preserves_unknown() -> None:
+    from contexture_bff.app import member_access
+
+    factory = getattr(member_access, "member_visibility", None)
+    assert callable(factory), "045 requires a tuple callback"
+    ctx = user_context()
+    read_self = AsyncMock(return_value={"isAdmin": False})
+    get = AsyncMock(
+        side_effect=[
+            {"resource": "user", "permissions": [{"operation": "ViewAll", "access": "allow"}]},
+            UpstreamUnavailable(),
+        ]
+    )
+    callback = factory(read_self, get)
+    assert await callback(ctx) == (True, None)
+    read_self.return_value = {"isAdmin": True}
+    assert await callback(ctx) == (True, True)
+    assert get.await_count == 2

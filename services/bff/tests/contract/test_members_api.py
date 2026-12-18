@@ -192,3 +192,14 @@ async def test_missing_runtime(session: tuple[LocalClient, Any]) -> None:
     client.app.state.services.members = None
     r = await client.get(url("/users"))
     assert r.status_code == 503 and r.json()["code"] == "members.not_configured"
+
+
+async def test_unknown_code_and_no_teams(session: tuple[LocalClient, Any]) -> None:
+    client, rt = session
+    rt.read.side_effect = ContextureError("settings.access_unknown", "private", status_code=503)
+    response = await client.get(url("/users"))
+    assert response.json()["code"] == "members.access_unknown"
+    rt.read.side_effect = None
+    rt.access.return_value = {"memberUsers": "visible", "memberTeams": "denied"}
+    rt.read.return_value = {"items": [{"user": USER, "teams": [NODE["team"]]}]}
+    assert (await client.get(url("/users"))).json() == CASES["/users"]
