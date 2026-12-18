@@ -1,0 +1,207 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ApiFailure } from "../../api";
+import { createPersonasAdapter, PersonasAdapter } from "./PersonasSection";
+import { MemberDetailDialog } from "../members";
+
+const access = vi.hoisted(() => ({ memberUsers: "visible" }));
+vi.mock("../../shell/settings/SettingsHost", () => ({
+  useCapabilities: () => access,
+}));
+vi.mock("../../shell/ShellSessionProvider", () => ({
+  useShellSession: () => ({ session: { isAdmin: false } }),
+}));
+const a = { id: "a", name: "alice", type: "user" };
+const b = { id: "b", name: "bob", type: "user" };
+const detail = {
+  id: "p",
+  name: "Fixed",
+  displayName: "职能",
+  description: "<img>",
+  canEdit: true,
+  baseline: "v",
+  canManageMembers: true,
+  directMembers: [a],
+  directCount: 1,
+};
+const ok = {
+  outcome: { status: "completed" },
+  verification: "verified",
+  id: "p",
+};
+function setup(personaId?: string) {
+  const write = vi.fn().mockResolvedValue(ok);
+  const refresh = vi.fn().mockResolvedValue(undefined);
+  const Adapter = createPersonasAdapter({ write, refresh });
+  const ctrl = new AbortController();
+  const host = {
+    target: { section: "personas", personaId },
+    epoch: 5,
+    signal: ctrl.signal,
+    open: vi.fn(),
+    back: vi.fn(),
+    openMember: vi.fn(),
+    remember: vi.fn(),
+    pushLayer: vi.fn(() => vi.fn()),
+  };
+  return { Adapter, host, ctrl, write, refresh };
+}
+function respond(...values: unknown[]) {
+  const fetch = vi.fn(async () => Response.json(values.shift()));
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+const page = { items: [], canCreate: true, canCreateWithMembers: false };
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  access.memberUsers = "visible";
+});
+it("keeps the production entry closed even if capability flags are forged", async () => {
+  respond(page);
+  const { host } = setup();
+  render(<PersonasAdapter {...host} />);
+  await screen.findByText("暂无 Persona");
+  expect(screen.getByText("新建 Persona")).toBeDisabled();
+});
+it("validates names, keeps conflicts editable and opens only the verified ID", async () => {
+  const { Adapter, host, write } = setup();
+  write.mockRejectedValueOnce(new ApiFailure(409));
+  respond(page);
+  render(<Adapter {...host} />);
+  await screen.findByText("暂无 Persona");
+  fireEvent.click(screen.getByText("新建 Persona"));
+  expect(screen.queryByText("直接成员（可选）")).toBeNull();
+  const name = screen.getByLabelText("名称（必填）");
+  for (const value of [" ", "a::b", 'a"', "a>", "a\tb", "x".repeat(129)]) {
+    fireEvent.change(name, { target: { value } });
+    fireEvent.click(screen.getByText("创建"));
+    expect(screen.getByRole("alert")).toBeVisible();
+  }
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.change(name, { target: { value: " new " } });
+  fireEvent.click(screen.getByText("创建"));
+  await screen.findByText(/名称已被占用/);
+  expect(name).toHaveValue(" new ");
+  expect(host.open).not.toHaveBeenCalled();
+  fireEvent.change(name, { target: { value: " next " } });
+  fireEvent.click(screen.getByText("创建"));
+  await waitFor(() =>
+    expect(host.open).toHaveBeenCalledWith({
+      section: "personas",
+      personaId: "p",
+    }),
+  );
+  expect(write.mock.calls[1][0]).toEqual({
+    kind: "create",
+    body: { name: "next" },
+  });
+});
+it("keeps the fixed name, clears fields explicitly and locks unverified results", async () => {
+  const { Adapter, host, write } = setup("p");
+  respond(detail);
+  write.mockResolvedValue({ ...ok, verification: "unverified" });
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("编辑"));
+  expect(screen.getByLabelText("名称")).toHaveAttribute("readonly");
+  expect(screen.getByLabelText("描述")).toHaveValue("<img>");
+  for (const label of ["显示名称", "描述"])
+    fireEvent.change(screen.getByLabelText(label), { target: { value: "" } });
+  fireEvent.click(screen.getByText("保存"));
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText(/结果未核实/);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0][0]).toEqual({
+    kind: "edit",
+    id: "p",
+    body: { baseline: "v", description: null, displayName: null },
+  });
+  expect(screen.getByText("保存")).toBeDisabled();
+});
+it("uses the real candidate list, preserves cross-page edits and blocks stale replay", async () => {
+  const { Adapter, host, write } = setup("p");
+  write.mockRejectedValueOnce(new ApiFailure(409));
+  respond(
+    detail,
+    { items: [{ user: a }], next: "opaque" },
+    { items: [{ user: b }] },
+    { ...detail, directMembers: [b] },
+  );
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  expect(screen.getByText(/团队继承仍然有效/)).toBeVisible();
+  fireEvent.click(await screen.findByRole("checkbox", { name: /alice/ }));
+  fireEvent.click(screen.getByText("下一页"));
+  fireEvent.click(await screen.findByRole("checkbox", { name: /bob/ }));
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText(/名单已变/);
+  expect(write.mock.calls[0][0]).toEqual({
+    kind: "members",
+    id: "p",
+    body: {
+      baseline: "v",
+      add: [{ id: "b", type: "user" }],
+      remove: [{ id: "a", type: "user" }],
+    },
+  });
+  expect(screen.getByText("保存")).toBeDisabled();
+  fireEvent.click(screen.getByText("重新加载"));
+  await screen.findByText("bob");
+  expect(write).toHaveBeenCalledTimes(1);
+});
+it("invalidates an active 047 detail and reloads the 046 projection after verified removal", async () => {
+  const { Adapter, host, write, refresh } = setup("p");
+  const ready = (value: unknown) => ({ state: "ready", value });
+  const member = (name: string) => ({
+    user: a,
+    teams: ready([]),
+    roles: ready({ direct: [], inherited: [] }),
+    personas: ready({ direct: [{ id: "p", name }], inherited: [] }),
+  });
+  respond(
+    detail,
+    { items: [{ user: a }] },
+    member("旧分配"),
+    member("新分配"),
+    { ...detail, directCount: 0, directMembers: [] },
+  );
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  fireEvent.click(await screen.findByRole("checkbox"));
+  render(<MemberDetailDialog epoch={5} userId="a" onClose={vi.fn()} />);
+  await screen.findByText("旧分配");
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText("新分配");
+  await screen.findByText("暂无直接成员");
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(write).toHaveBeenCalledOnce();
+});
+it("does not expose member names or choices after losing visibility", async () => {
+  access.memberUsers = "unknown";
+  const { Adapter, host } = setup("p");
+  respond(detail);
+  render(<Adapter {...host} />);
+  await screen.findByText("管理成员");
+  expect(screen.getByText("管理成员")).toBeDisabled();
+  expect(screen.queryByText("alice")).toBeNull();
+});
+it("cancels the active layer without a mutation", async () => {
+  const { Adapter, host, write } = setup("p");
+  respond(detail);
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("编辑"));
+  await screen.findByLabelText("描述");
+  act(() => {
+    const dismiss = host.pushLayer.mock.calls.at(-1) as unknown as [() => void];
+    dismiss[0]();
+  });
+  expect(screen.queryByLabelText("描述")).toBeNull();
+  expect(write).not.toHaveBeenCalled();
+});
