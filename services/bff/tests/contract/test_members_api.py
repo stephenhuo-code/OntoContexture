@@ -220,7 +220,7 @@ async def test_public_audit_and_scope_binding(session: tuple[LocalClient, Any]) 
 
     from contexture_bff.api import members
 
-    factory = getattr(members, "build_runtime", None)
+    factory = members.build_runtime
     assert callable(factory), "047 must bind public audit before serving any data"
     client, _ = session
     service = client.app.state.services

@@ -120,13 +120,11 @@ it.each(["close", "escape"])(
   },
 );
 it("restores search under fresh permissions without persisting results", async () => {
-  const fetch = vi
-    .fn()
-    .mockImplementation(async () =>
-      Response.json({
-        items: [{ user: { id: "u", type: "user", name: "alice" } }],
-      }),
-    );
+  const fetch = vi.fn().mockImplementation(async () =>
+    Response.json({
+      items: [{ user: { id: "u", type: "user", name: "alice" } }],
+    }),
+  );
   vi.stubGlobal("fetch", fetch);
   let state: unknown;
   const view = render(

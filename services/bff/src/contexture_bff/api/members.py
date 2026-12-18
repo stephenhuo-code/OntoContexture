@@ -9,9 +9,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from pydantic import TypeAdapter, ValidationError
 
+from contexture_bff.adapters.om_members import DirectoryGet, Row
 from contexture_bff.api.deps import services, session_row
 from contexture_bff.api.sources import WebContext
-from contexture_bff.app.member_access import Visibility, audit_scope
+from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
+from contexture_bff.app.member_assets import Summary
 from contexture_bff.app.member_models import (
     Assets,
     MemberDetail,
@@ -23,17 +25,61 @@ from contexture_bff.app.member_models import (
     Unverified,
 )
 from contexture_bff.app.member_paging import deadline
+from contexture_bff.app.members import Labels, MemberReader
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
 
 
 @dataclass(frozen=True)
 class MemberRuntime:
-    personal: Callable[[RequestContext], Awaitable[object]]
-    access: Callable[[RequestContext], Awaitable[dict[str, Visibility]]]
+    personal: Callable[[RequestContext], Awaitable[Row]]
+    access: Callable[[RequestContext, Row], Awaitable[dict[str, Visibility]]]
     read: Callable[[RequestContext, str, dict[str, Any], dict[str, Visibility]], Awaitable[object]]
-    audit: Callable[[dict[str, Any]], Awaitable[None]]
+    audit: Callable[[RequestContext, dict[str, Any]], Awaitable[None]]
     timeout: float | None
+
+
+def build_runtime(
+    *,
+    personal: Callable[[RequestContext], Awaitable[Row]],
+    get: DirectoryGet,
+    audit_operation: Callable[..., None],
+    timeout: float | None,
+    labels: Labels | None = None,
+    summary: Summary | None = None,
+    mixed_verified: bool = False,
+) -> MemberRuntime:
+    """由组合层显式绑定 045 本人资格、公共 GET、审计与已核准预算。"""
+
+    async def read(ctx: RequestContext, path: str, params: Row) -> Any:
+        if path == "/search/query" and not mixed_verified:
+            raise error("members.not_configured", 503)
+        return await get(ctx, path, params)
+
+    async def access(ctx: RequestContext, identity: Row) -> dict[str, Visibility]:
+        async def permissions(actor: RequestContext, path: str) -> object:
+            return await get(actor, path, {})
+
+        return await resolve_member_access(
+            ctx, permissions, om_admin=identity.get("isAdmin") is True
+        )
+
+    async def audit(ctx: RequestContext, event: Row) -> None:
+        status = event["status"]
+        outcome = "denied" if status in (401, 403) else "completed" if status == 200 else "failed"
+        audit_operation(
+            ctx,
+            caller="members",
+            token_source=event["token_source"],
+            basis=event["basis"].replace("+", "."),
+            target="/".join([event["operation"], *event["targets"].values()]),
+            action="read",
+            outcome=outcome,
+        )
+
+    return MemberRuntime(
+        personal, access, MemberReader(read, labels=labels, summary=summary), audit, timeout
+    )
 
 
 async def session(request: Request) -> None:
@@ -98,8 +144,8 @@ async def execute(
     try:
         end = deadline(request.state.member_start, rt.timeout, None)
         async with asyncio.timeout_at(end):
-            await rt.personal(ctx)
-            access = await rt.access(ctx)
+            identity = await rt.personal(ctx)
+            access = await rt.access(ctx, identity)
             need = (
                 ["memberUsers"]
                 if operation in ("listMemberUsers", "getMemberUser")
@@ -142,7 +188,7 @@ async def execute(
             code = "members.access_unknown"
         raise error(code, status) from exc
     finally:
-        await rt.audit(audit_scope(ctx, operation, params, basis, status, count))
+        await rt.audit(ctx, audit_scope(ctx, operation, params, basis, status, count))
 
 
 Limit = Annotated[int, Query(ge=1, le=100)]

@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
-import { MemberDirectory } from "./MemberDirectory";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { MemberDirectory, type SearchPosition } from "./MemberDirectory";
 import { MemberDetailDialog } from "./MemberDetailDialog";
-import { TeamDirectory } from "./TeamDirectory";
+import { TeamDirectory, type TreePosition } from "./TeamDirectory";
 
 type Access = "visible" | "denied" | "unknown";
 type Props = {
@@ -16,6 +16,48 @@ type Props = {
   restored?: unknown;
   domainFqn?: string | null;
 };
+type Position =
+  { tab: "用户"; value: SearchPosition } | { tab: "团队"; value: TreePosition };
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === "string");
+}
+function restore(data: unknown): Position | undefined {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("tab" in data) ||
+    !("value" in data)
+  )
+    return;
+  const value = data.value;
+  if (!value || typeof value !== "object") return;
+  if (
+    data.tab === "用户" &&
+    "input" in value &&
+    typeof value.input === "string" &&
+    "pages" in value &&
+    strings(value.pages)
+  )
+    return { tab: "用户", value: { input: value.input, pages: value.pages } };
+  if (data.tab === "团队" && "expanded" in value && strings(value.expanded)) {
+    const selection = "selection" in value ? value.selection : undefined;
+    if (
+      selection &&
+      typeof selection === "object" &&
+      "teamId" in selection &&
+      typeof selection.teamId === "string" &&
+      "path" in selection &&
+      strings(selection.path)
+    )
+      return {
+        tab: "团队",
+        value: {
+          expanded: value.expanded,
+          selection: { teamId: selection.teamId, path: selection.path },
+        },
+      };
+  }
+}
 export function MembersAdapter(props: Props) {
   const [expired, setExpired] = useState<AbortSignal>();
   const { signal, epoch, access, target } = props;
@@ -34,13 +76,30 @@ export function MembersSection(props: Props) {
   const { access, target, epoch, signal, openMember, back, pushLayer } = props;
   const users = access?.memberUsers === "visible";
   const teams = access?.memberTeams === "visible";
+  const [position, setPosition] = useState(() => restore(props.restored));
   const [tab, select] = useState(
-    target.initialTeamId || !users ? "团队" : "用户",
+    (teams && (target.initialTeamId || position?.tab === "团队")) || !users
+      ? "团队"
+      : "用户",
   );
   const id = target.userId;
+  const unregister = useRef<(() => void) | undefined>(undefined);
+  const close = useCallback(() => {
+    unregister.current?.();
+    unregister.current = undefined;
+    if (!signal.aborted) back();
+  }, [signal, back]);
   useEffect(() => {
-    if (id && users) return pushLayer(back);
-  }, [id, users, pushLayer, back]);
+    if (!id || !users) return;
+    const remove = pushLayer(close);
+    unregister.current = remove;
+    return () => {
+      if (unregister.current === remove) {
+        remove();
+        unregister.current = undefined;
+      }
+    };
+  }, [id, users, pushLayer, close]);
   if (
     (!users && !teams) ||
     (id && !users) ||
@@ -62,7 +121,7 @@ export function MembersSection(props: Props) {
         userId={id}
         epoch={epoch}
         signal={signal}
-        onClose={back}
+        onClose={close}
       />
     );
   return (
@@ -78,7 +137,13 @@ export function MembersSection(props: Props) {
                 role="tab"
                 aria-selected={tab === t}
                 className="border-b-2 border-transparent pb-2 aria-selected:border-current aria-selected:text-brand"
-                onClick={() => select(t)}
+                onClick={() => {
+                  if (t !== tab) {
+                    select(t);
+                    setPosition(undefined);
+                    props.remember(undefined);
+                  }
+                }}
               >
                 {t}
               </button>
@@ -86,9 +151,15 @@ export function MembersSection(props: Props) {
         )}
       </div>
       {tab === "用户" ? (
-        <MemberDirectory openMember={openMember} />
+        <MemberDirectory
+          openMember={openMember}
+          initial={position?.tab === "用户" ? position.value : undefined}
+          save={(value) => props.remember({ tab: "用户", value })}
+        />
       ) : (
         <TeamDirectory
+          initial={position?.tab === "团队" ? position.value : undefined}
+          save={(value) => props.remember({ tab: "团队", value })}
           initialTeamId={target.initialTeamId}
           users={users}
           openMember={openMember}

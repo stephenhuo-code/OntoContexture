@@ -6,7 +6,10 @@ import { Failure, MemberLabel } from "./MemberDirectory";
 import { personaName } from "./MemberDetailDialog";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
+export type TreePosition = { selection?: Selection; expanded: string[] };
 type Props = {
+  initial?: TreePosition;
+  save?: (position: TreePosition) => void;
   initialTeamId?: string;
   users: boolean;
   openMember: (id: string) => void;
@@ -235,9 +238,15 @@ function SelectionPanel({
 }
 export function TeamDirectory(props: Props) {
   const [selection, setSelection] = useState<Selection | undefined>(
-    props.initialTeamId ? { teamId: props.initialTeamId } : undefined,
+    props.initial?.selection ??
+      (props.initialTeamId ? { teamId: props.initialTeamId } : undefined),
   );
-  const [expanded, expand] = useState(new Set<string>());
+  const [expanded, expand] = useState(new Set<string>(props.initial?.expanded));
+  const { save } = props;
+  useEffect(
+    () => save?.({ selection, expanded: [...expanded] }),
+    [selection, expanded, save],
+  );
   const locate = useCallback((path: string[]) => {
     expand(
       new Set(path.slice(0, -1).map((_, i) => path.slice(0, i + 1).join(","))),

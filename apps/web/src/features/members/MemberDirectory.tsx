@@ -56,17 +56,25 @@ type Result = {
   next?: string;
   error?: ApiError;
 };
+export type SearchPosition = { input: string; pages: string[] };
+type PositionProps = {
+  initial?: SearchPosition;
+  save?: (position: SearchPosition) => void;
+};
 export function UserList({
+  initial,
+  save,
   renderRow,
   disabled = false,
 }: {
   renderRow: (row: MemberRow) => ReactNode;
   disabled?: boolean;
-}) {
-  const [input, setInput] = useState("");
+} & PositionProps) {
+  const [input, setInput] = useState(initial?.input ?? "");
   const composing = useRef(false);
-  const [q, setQuery] = useState("");
-  const [pages, setPages] = useState<string[]>([]);
+  const [q, setQuery] = useState(initial?.input.trim() ?? "");
+  const [pages, setPages] = useState<string[]>(initial?.pages ?? []);
+  useEffect(() => save?.({ input, pages }), [input, pages, save]);
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<Result>();
   const after = pages.at(-1);
@@ -174,11 +182,13 @@ export function UserList({
 }
 export function MemberDirectory({
   openMember,
+  ...position
 }: {
   openMember: (id: string) => void;
-}) {
+} & PositionProps) {
   return (
     <UserList
+      {...position}
       renderRow={(row) => (
         <button
           type="button"
