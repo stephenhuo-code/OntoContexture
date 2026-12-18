@@ -48,3 +48,12 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 - `createPersonasAdapter(actions?: PersonaActions)` 供内存组件验证。类型由 `apps/web/src/features/personas/index.ts` 导出。仅内存测试注入 `write(command, signal): Promise<PersonaMutation>`，command 分为 create、edit、members，后两者含 id，body 取对应生成契约。独立可选 `changeDefault(body, signal): Promise<PersonaMutation>` 用于验证过期确认。没有提供浏览器写传输，不能仅凭前端许可接入生产。
 - `refresh(signal): Promise<void>` 由未来获准的组合层按当前会话重取持有及活动投影。046 在成员关系已完成且核实后先等待 047 的 `invalidateMemberDetails(epoch, userIds)`，再等待 refresh，随后重读本区详情。未打开的页面下次进入重取。读回失败不重放。
 - 045 的 `useCapabilities().memberUsers` 必须为 visible 才显示成员引用。通过 `openMember(userId)` 由 045 进入 047 的详情，返回按 UUID 恢复焦点。047 在当前基线提供 `MemberCandidateList` 和活动详情失效，尚无候选状态回调和活动名单、候选失效协议。候选失败保留选择和原组件重试。开放关系写之前需协调 047 补充候选状态、刷新接口及提交前服务端资格复核，045 提供同会话持有重取。不以页面勾选代替授权。
+
+## B1-R3-046 联验补充
+
+以下更新第二轮的状态说明。公共基线仍为 214d645，未将其他分支合入本树。
+
+- 047 的 f446a30 新增可选 `MemberCandidateList.onReadyChange(ready: boolean)`，ba47283 补同条件重搜。046 通过 DirectMembers 传入稳定回调。成员调整、带成员创建在未核实期间禁交，包括表单提交事件。允许继续搜索和重试，未选成员的创建独立判断。214d645 仅能从当前页勾选获知已加载，不能独立报告后续搜索失败，集成须包含 047 回调。生产不提供写动作。
+- BFF `member_target(ctx, get, before, add, remove, *, member_users)` 接受完整直接 UUID 集合和两个差集，逐个复用 047 Directory.entity 核验变化用户。它不读取隐含的继承关系，不授予写权，不保证原子性。接入还需本人实时权限、与提交基线匹配的完整快照、受保护更新及独立读回。
+- 仅 completed 且 verified 后，直接关系变化按增删 UUID 通知同一 epoch 的 047 活动详情。新建和修改显示名可能改变其他 Persona 的重名展示，通知同代全部活动详情。退出旧候选视图后等待 045 refresh，再重取管理详情。系统默认也需 refresh。失败不得重放，离开原会话后不得更新新会话。047 活动名单与其他已打开候选仍需提供刷新约定，当前不能宣称全部投影已重取。
+- 046 导航目录对任何页缺失、空或纯空白 FQN 返回 502。045 需同步消除 om_shell.py 的 persona_ref 和 save_navigation 对单体 name 的回退，缺真实 FQN 时禁止按推测地址读写。保留原 042 入口和权限规则。
