@@ -5,3 +5,5 @@ export {
   switchFeedback,
   refreshConfirmation,
 } from "./defaults";
+export { navigationTarget } from "./navigation";
+export { directChanges, refreshMembers } from "./directMembers";
