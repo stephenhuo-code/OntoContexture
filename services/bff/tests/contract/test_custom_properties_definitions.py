@@ -36,8 +36,9 @@ async def test_create_and_edit_schema() -> None:
 
 
 @pytest.mark.parametrize("category", ["user", "table", "glossaryTerm"])
-async def test_read_definitions(category: str) -> None:
+async def test_read_definitions(monkeypatch: pytest.MonkeyPatch, category: str) -> None:
     client, req, access = configured(
+        monkeypatch,
         {"name": category, "id": TYPE, "customProperties": [item(), item("a", "enum")]},
         permissions("type", Create="allow", EditAll="allow"),
     )
@@ -53,14 +54,19 @@ async def test_read_definitions(category: str) -> None:
     assert access.await_args and access.await_args.kwargs == {"management": True}
 
 
-async def test_denied_before_fetch_and_no_upsert() -> None:
-    client, req, access = configured()
+async def test_denied_before_fetch_and_no_upsert(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, req, access = configured(
+        monkeypatch,
+    )
     access.side_effect = ContextureError("auth.om_forbidden", "sensitive", status_code=403)
     resp = await client.get(ROOT + "user")
     assert resp.status_code == 403 and "sensitive" not in resp.text
     req.assert_not_awaited()
     for permission, expected in (("deny", 403), ("allow", 503)):
         client, req, _ = configured(
+            monkeypatch,
             {"id": TYPE, "name": "user", "customProperties": []},
             permissions("type", Create=permission),
         )
@@ -81,8 +87,11 @@ async def test_denied_before_fetch_and_no_upsert() -> None:
         ("patch", {"name": "a.b", "fieldType": "integer", "description": "d"}, 422),
     ],
 )
-async def test_definitions_protected(method: str, body: dict[str, str], expected: int) -> None:
+async def test_definitions_protected(
+    monkeypatch: pytest.MonkeyPatch, method: str, body: dict[str, str], expected: int
+) -> None:
     client, req, _ = configured(
+        monkeypatch,
         {"id": TYPE, "name": "user", "customProperties": [item("a.b", "enum")]},
         permissions("type", Create="allow", EditAll="allow"),
     )

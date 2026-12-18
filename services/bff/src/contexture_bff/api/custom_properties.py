@@ -111,10 +111,12 @@ Subject = Annotated[RequestContext, Depends(guard)]
 
 def service(request: Request) -> CustomProperties:
     svc = services(request)
+    if not callable(getattr(audit, "audit_operation", None)):
+        raise ContextureError("upstream.unavailable", "自定义属性尚未配置", status_code=503)
     if svc.custom_properties is not None:
         return svc.custom_properties
     access_factory = getattr(deps, "settings_access", None)
-    if svc.shell is None or not callable(getattr(audit, "audit_operation", None)):
+    if svc.shell is None:
         raise ContextureError("upstream.unavailable", "自定义属性尚未配置", status_code=503)
 
     async def personal(ctx: RequestContext, *, management: bool) -> str:

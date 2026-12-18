@@ -38,7 +38,9 @@ def test_values_distinguish_zero_and_unknown() -> None:
             check(row if state == "present" else shown, "MyPropertyRow")
 
 
-async def test_my_values() -> None:
+async def test_my_values(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     properties = [
         item(k, t)
         for k, t in [
@@ -52,6 +54,7 @@ async def test_my_values() -> None:
         ]
     ]
     client, req, access = configured(
+        monkeypatch,
         permissions("user", ViewAll="allow", EditAll="allow"),
         {"name": "user", "id": TYPE, "customProperties": properties},
         {
@@ -91,8 +94,10 @@ async def test_my_values() -> None:
 
 
 @pytest.mark.parametrize("denial", ["deny", "notAllow", "conditionalAllow", "conditionalDeny"])
-async def test_field_denial_precedes_view_all(denial: str) -> None:
-    client, req, _ = configured(permissions("user", ViewAll="allow", ViewCustomFields=denial))
+async def test_field_denial_precedes_view_all(monkeypatch: pytest.MonkeyPatch, denial: str) -> None:
+    client, req, _ = configured(
+        monkeypatch, permissions("user", ViewAll="allow", ViewCustomFields=denial)
+    )
     assert (await client.get(URL)).status_code == 403
     req.assert_awaited_once()
 
@@ -101,8 +106,11 @@ async def test_field_denial_precedes_view_all(denial: str) -> None:
     "user",
     [{"id": USER}, {"id": TYPE, "extension": {}}, {"id": USER, "deleted": True, "extension": {}}],
 )
-async def test_incomplete_user_is_not_empty(user: dict[str, object]) -> None:
+async def test_incomplete_user_is_not_empty(
+    monkeypatch: pytest.MonkeyPatch, user: dict[str, object]
+) -> None:
     client, _, _ = configured(
+        monkeypatch,
         permissions("user", ViewCustomFields="allow"),
         {"id": TYPE, "name": "user", "customProperties": [item()]},
         user,
@@ -121,9 +129,12 @@ async def test_incomplete_user_is_not_empty(user: dict[str, object]) -> None:
         ("missing", "s", 404),
     ],
 )
-async def test_never_write(name: str, value: str | None, expected: int) -> None:
+async def test_never_write(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str | None, expected: int
+) -> None:
     props = [item("n", "integer"), item("huge", "integer"), item("password"), item("other", "enum")]
     client, req, _ = configured(
+        monkeypatch,
         permissions("user", ViewAll="allow", EditAll="allow"),
         {"id": TYPE, "name": "user", "customProperties": props},
         {"id": USER, "extension": {"n": 0, "huge": 9007199254740993, "password": "*********"}},

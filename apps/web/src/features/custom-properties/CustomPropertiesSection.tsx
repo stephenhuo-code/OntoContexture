@@ -83,12 +83,20 @@ function Catalog({ signal, epoch, remember, restored }: SectionProps) {
         value={query}
         onChange={(e) => change({ ...view, query: e.target.value, scroll: 0 })}
       />
+      {data && data.unavailable?.includes("configuration") && (
+        <p role="status">自定义属性尚未配置</p>
+      )}
+      {data?.unavailable?.includes("fieldTypes") && (
+        <p role="status">无法读取可用类型，暂时不能新增属性。</p>
+      )}
       {failure ? (
         <ErrorNotice error={failure} onRetry={retry} />
       ) : !data ? (
         <p role="status">正在加载属性定义…</p>
       ) : !data.items.length ? (
-        <p>暂无自定义属性</p>
+        data.unavailable?.includes("configuration") ? null : (
+          <p>暂无自定义属性</p>
+        )
       ) : !filtered?.length ? (
         <p>
           没有匹配的属性{" "}

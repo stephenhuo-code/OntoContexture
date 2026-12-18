@@ -36,8 +36,10 @@ async def test_creation_contract() -> None:
         ([item(), item()], 502),
     ],
 )
-async def test_creation_read(target: str, result: object, status: int) -> None:
-    client, request, access = configured(result)
+async def test_creation_read(
+    monkeypatch: pytest.MonkeyPatch, target: str, result: object, status: int
+) -> None:
+    client, request, access = configured(monkeypatch, result)
     resp = await client.get(ROOT + target)
     assert resp.status_code == status
     assert "sensitive" not in resp.text

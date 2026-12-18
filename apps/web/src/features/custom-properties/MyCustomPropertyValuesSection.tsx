@@ -8,12 +8,18 @@ export function MyCustomPropertyValuesSection(props: Scope) {
   return (
     <section className="cp-section" aria-label="自定义属性">
       <h2>自定义属性</h2>
+      {data && data.unavailable === "configuration" && (
+        <p role="status">自定义属性尚未配置</p>
+      )}
+
       {failure ? (
         <ErrorNotice error={failure} onRetry={retry} />
       ) : !data ? (
         <p role="status">正在加载属性值…</p>
       ) : !data.items.length ? (
-        <p>暂无自定义属性</p>
+        data.unavailable === "configuration" ? null : (
+          <p>暂无自定义属性</p>
+        )
       ) : (
         <ul className="cp-list">
           {data.items.map(({ definition, state, displayValue }) => (
