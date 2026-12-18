@@ -15,7 +15,7 @@
 ## Phase 2 · Foundational 共用门禁
 
 - [X] T004 在 `contracts/openapi/bff.yaml` 按草案增量合入六个操作及 MyData*，重定位公共引用，逐操作指定 security 为 session 单选，拒绝根级 Bearer 备选。核对 operationId、权限错误、Error 与 WriteOutcome，保持 042/006 兼容，单独提交契约。各故事按下列顺序接通路由。
-- [ ] T005 [P] 在 `services/bff/tests/contract/test_my_data_schema.py` 分开编写六操作静态契约校验和 FastAPI 路由行为失败断言。静态组核对引用、session 单选、枚举与前缀/中断互斥。行为组分为 owned、summary、follow，分别对应 T023、T036、T051。
+- [X] T005 [P] 在 `services/bff/tests/contract/test_my_data_schema.py` 分开编写六操作静态契约校验和 FastAPI 路由行为失败断言。静态组核对引用、session 单选、枚举与前缀/中断互斥。行为组分为 owned、summary、follow，分别对应 T023、T036、T051。
 - [ ] T006 [P] 在 `services/bff/tests/unit/test_my_data_access.py` 写 WebContext、仅 Bearer、伪造身份、跨租户、错把织境管理员当 OM 管理员、资格未知、字段失权与审计脱敏失败测试。 先断言 045 公共审计对读取、写入、拒绝和未知均记录受信主体、tenant_id、调用方、令牌来源、授权依据、实际目标范围和结果，凭据及证明不落日志。
 - [ ] T007 [P] 在 `apps/web/src/features/my-data/scope.test.ts` 写访问范围键、请求取消、身份切换清理缓存、在途响应、提示与返回历史的失败测试。
 - [ ] T008 先按 T004 验证 T005 静态组通过，记录其行为组及 T006–T007 预期失败，先提交失败测试。在 `packages/ts-api/src/bff.d.ts` 通过 `pnpm --filter @contexture/ts-api generate` 重新生成，执行 `pnpm --filter @contexture/ts-api check`，冲突时从合并后的正式契约重生成。后续故事如契约变更须重走此顺序。

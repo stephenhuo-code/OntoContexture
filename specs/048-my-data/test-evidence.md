@@ -9,3 +9,7 @@
 |G3|未证实跨索引唯一性、稳定顺序与准确全量，禁止将样本结果当运行保证。|
 |G4|未证实完整关系、写后读回及非拥有表证明，写入关闭。|
 |G5|真实集成、E2E、全量 CI、覆盖率、评审及手验未完成。|
+
+## 首轮红灯
+
+正式契约增量 22236d2。使用当前树 PYTHONPATH 及已有解释器执行 python -m pytest -q services/bff/tests/{contract,unit}/test_my_data*.py。静态契约通过，32 项失败。六个 FastAPI operationId 尚未注册，请求命中 404，查询、前缀及计数模块不存在。沙箱内 TestClient 跨线程挂起，获准的本地内存 ASGI 复跑取得上述结果。Web Vitest src/features/my-data --maxWorkers=1 缺 scope.ts，套件失败。pnpm 11.20.0 使用本树离线缓存副本，下载 0。
