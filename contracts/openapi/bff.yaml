@@ -1049,8 +1049,119 @@ paths:
         "502": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
+  /bff/v1/personas:
+    get:
+      security: [{ session: [] }]
+      operationId: listManagedPersonas
+      summary: 在完整管理范围匹配固定名称、显示名和描述
+      parameters:
+        - { in: query, name: q, schema: { type: string } }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+        - {
+            in: query,
+            name: after,
+            schema: { type: string, minLength: 1 },
+            description: 回送上页 next，不是 OM 游标,
+          }
+      responses:
+        "200":
+          description: 完整扫描后的一个展示页。缺 next 表示结束
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedPersonaPage" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+    post:
+      security: [{ session: [] }]
+      operationId: createManagedPersona
+      summary: 创建职能，可一次提交初始直接成员
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaCreate" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/personas/{personaId}:
+    parameters:
+      - { $ref: "#/components/parameters/PersonaId" }
+    get:
+      security: [{ session: [] }]
+      operationId: getManagedPersona
+      summary: 读取管理详情、直接关系和可用操作
+      responses:
+        "200":
+          description: 仅返回授权字段
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedPersonaDetail" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+    patch:
+      security: [{ session: [] }]
+      operationId: editManagedPersona
+      summary: 只改显示名或描述。省略保留，null 清空
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/personas/{personaId}/direct-members:
+    parameters:
+      - { $ref: "#/components/parameters/PersonaId" }
+    patch:
+      security: [{ session: [] }]
+      operationId: changePersonaDirectMembers
+      summary: 按打开时的完整名单基线提交直接关系增删
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaMemberChange" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/personas/system-default:
+    get:
+      security: [{ session: [] }]
+      operationId: getPersonaSystemDefault
+      summary: 获取最新默认项与确认基线
+      responses:
+        "200":
+          description: 完整确认后无默认才返回 null
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonaDefaultState" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+    put:
+      security: [{ session: [] }]
+      operationId: changePersonaSystemDefault
+      summary: 明确目标，禁止按提交时状态反转。跨记录保护未证实时拒绝
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaDefaultChange" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
 components:
   parameters:
+    PersonaId:
+      in: path
+      name: personaId
+      required: true
+      schema: { type: string, format: uuid }
     SourceName:
       name: name
       in: path
@@ -1070,6 +1181,16 @@ components:
     session: { type: apiKey, in: cookie, name: ctx_session }
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
+    PersonaFailure:
+      description: 统一错误。401 未认证，403 无权，404 不存在，409 冲突，422 输入错误，502/503/504 依赖失败、能力不可用或超时
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.json" }
+    Mutation:
+      description: 受理结果。只有 verified 且 completed 时显示成功
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PersonaMutation" }
     LoginFailure:
       description: 浏览器登录未完成，跳转同源公共恢复页；原因只影响展示，不授予身份或权限。
       headers:
@@ -1106,6 +1227,146 @@ components:
         application/json:
           schema: { $ref: "../schemas/error.json" }
   schemas:
+    PersonaBaseline:
+      type: string
+      minLength: 1
+      description: 本次读取的条件凭据，绑定目标、操作者、作用和原状态，不得透传为请求头
+    PersonaActorRef:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type: { type: string, enum: [user] }
+        id: { type: string, format: uuid }
+    PersonaUserRefs:
+      type: array
+      uniqueItems: true
+      items: { $ref: "#/components/schemas/PersonaActorRef" }
+    ManagedPersonaRef:
+      type: object
+      required: [type, id, name, displayName, nameCollision]
+      properties:
+        type: { type: string, enum: [persona] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        displayName: { type: [string, "null"] }
+        nameCollision: { type: boolean }
+    ManagedPersona:
+      allOf:
+        - { $ref: "#/components/schemas/ManagedPersonaRef" }
+        - type: object
+          required: [description, systemDefault, directCount]
+          properties:
+            description: { type: [string, "null"] }
+            systemDefault: { type: boolean }
+            directCount: { type: [integer, "null"], minimum: 0 }
+    ManagedPersonaPage:
+      type: object
+      required: [items, canCreate, canCreateWithMembers]
+      if:
+        properties:
+          canCreateWithMembers: { const: true }
+      then:
+        properties:
+          canCreate: { const: true }
+      properties:
+        canCreate:
+          { type: boolean, description: 本人基础创建权限及能力均已核实 }
+        canCreateWithMembers:
+          {
+            type: boolean,
+            description: 基础创建且初始成员授权及事务保障均已核实,
+          }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ManagedPersona" }
+        next: { type: string, minLength: 1 }
+    ManagedPersonaDetail:
+      allOf:
+        - { $ref: "#/components/schemas/ManagedPersona" }
+        - type: object
+          required: [canEdit, canManageMembers, directMembers]
+          properties:
+            canEdit: { type: boolean }
+            canManageMembers: { type: boolean }
+            baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+            directMembers:
+              type: [array, "null"]
+              description: null 表示无法核实完整关系。数组项与 047 UserRef 同形
+              items:
+                type: object
+                additionalProperties: false
+                required: [type, id, name]
+                properties:
+                  type: { type: string, enum: [user] }
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  displayName: { type: string }
+                  fullyQualifiedName: { type: string }
+    PersonaCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^(?=[\s\S]*\S)(?![\s\S]*::)[^>"\u0000-\u001F]+(?![\s\S])'
+        displayName: { type: string, maxLength: 128 }
+        description: { type: string }
+        directMembers: { $ref: "#/components/schemas/PersonaUserRefs" }
+    PersonaEdit:
+      type: object
+      additionalProperties: false
+      required: [baseline]
+      minProperties: 2
+      properties:
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+        displayName: { type: [string, "null"], maxLength: 128 }
+        description: { type: [string, "null"] }
+    PersonaMemberChange:
+      type: object
+      additionalProperties: false
+      required: [baseline, add, remove]
+      anyOf:
+        - properties: { add: { minItems: 1 } }
+        - properties: { remove: { minItems: 1 } }
+      properties:
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+        add: { $ref: "#/components/schemas/PersonaUserRefs" }
+        remove: { $ref: "#/components/schemas/PersonaUserRefs" }
+    PersonaDefaultState:
+      type: object
+      required: [current, canChange]
+      properties:
+        current:
+          oneOf:
+            - { $ref: "#/components/schemas/ManagedPersonaRef" }
+            - { type: "null" }
+        canChange: { type: boolean }
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+    PersonaDefaultChange:
+      type: object
+      required: [baseline, expectedId, targetId]
+      additionalProperties: false
+      description: expectedId 为确认时默认 UUID 或 null，targetId 为要设置的 UUID，null 仅表示取消原默认，两值须不同
+      properties:
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+        expectedId: { type: [string, "null"], format: uuid }
+        targetId: { type: [string, "null"], format: uuid }
+    PersonaMutation:
+      type: object
+      required: [outcome, verification]
+      properties:
+        id:
+          {
+            type: string,
+            format: uuid,
+            description: 已知时返回本次直接修改的 Persona ID,
+          }
+        outcome: { $ref: "#/components/schemas/WriteOutcome" }
+        verification: { type: string, enum: [verified, unverified, deferred] }
     Me:
       type: object
       required: [tenant_id, user_id]

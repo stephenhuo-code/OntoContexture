@@ -636,10 +636,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在完整管理范围匹配固定名称、显示名和描述 */
+        get: operations["listManagedPersonas"];
+        put?: never;
+        /** 创建职能，可一次提交初始直接成员 */
+        post: operations["createManagedPersona"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/personas/{personaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        /** 读取管理详情、直接关系和可用操作 */
+        get: operations["getManagedPersona"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 只改显示名或描述。省略保留，null 清空 */
+        patch: operations["editManagedPersona"];
+        trace?: never;
+    };
+    "/bff/v1/personas/{personaId}/direct-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 按打开时的完整名单基线提交直接关系增删 */
+        patch: operations["changePersonaDirectMembers"];
+        trace?: never;
+    };
+    "/bff/v1/personas/system-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取最新默认项与确认基线 */
+        get: operations["getPersonaSystemDefault"];
+        /** 明确目标，禁止按提交时状态反转。跨记录保护未证实时拒绝 */
+        put: operations["changePersonaSystemDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 本次读取的条件凭据，绑定目标、操作者、作用和原状态，不得透传为请求头 */
+        PersonaBaseline: string;
+        PersonaActorRef: {
+            /** @enum {string} */
+            type: "user";
+            /** Format: uuid */
+            id: string;
+        };
+        PersonaUserRefs: components["schemas"]["PersonaActorRef"][];
+        ManagedPersonaRef: {
+            /** @enum {string} */
+            type: "persona";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            displayName: string | null;
+            nameCollision: boolean;
+        };
+        ManagedPersona: components["schemas"]["ManagedPersonaRef"] & {
+            description: string | null;
+            systemDefault: boolean;
+            directCount: number | null;
+        };
+        ManagedPersonaPage: {
+            /** @description 本人基础创建权限及能力均已核实 */
+            canCreate: boolean;
+            /** @description 基础创建且初始成员授权及事务保障均已核实 */
+            canCreateWithMembers: boolean;
+            items: components["schemas"]["ManagedPersona"][];
+            next?: string;
+        };
+        ManagedPersonaDetail: components["schemas"]["ManagedPersona"] & {
+            canEdit: boolean;
+            canManageMembers: boolean;
+            baseline?: components["schemas"]["PersonaBaseline"];
+            /** @description null 表示无法核实完整关系。数组项与 047 UserRef 同形 */
+            directMembers: {
+                /** @enum {string} */
+                type: "user";
+                /** Format: uuid */
+                id: string;
+                name: string;
+                displayName?: string;
+                fullyQualifiedName?: string;
+            }[] | null;
+        };
+        PersonaCreate: {
+            name: string;
+            displayName?: string;
+            description?: string;
+            directMembers?: components["schemas"]["PersonaUserRefs"];
+        };
+        PersonaEdit: {
+            baseline: components["schemas"]["PersonaBaseline"];
+            displayName?: string | null;
+            description?: string | null;
+        };
+        PersonaMemberChange: {
+            baseline: components["schemas"]["PersonaBaseline"];
+            add: components["schemas"]["PersonaUserRefs"];
+            remove: components["schemas"]["PersonaUserRefs"];
+        } | {
+            add?: unknown;
+        } | {
+            remove?: unknown;
+        };
+        PersonaDefaultState: {
+            current: components["schemas"]["ManagedPersonaRef"] | null;
+            canChange: boolean;
+            baseline?: components["schemas"]["PersonaBaseline"];
+        };
+        /** @description expectedId 为确认时默认 UUID 或 null，targetId 为要设置的 UUID，null 仅表示取消原默认，两值须不同 */
+        PersonaDefaultChange: {
+            baseline: components["schemas"]["PersonaBaseline"];
+            /** Format: uuid */
+            expectedId: string | null;
+            /** Format: uuid */
+            targetId: string | null;
+        };
+        PersonaMutation: {
+            /**
+             * Format: uuid
+             * @description 已知时返回本次直接修改的 Persona ID
+             */
+            id?: string;
+            outcome: components["schemas"]["WriteOutcome"];
+            /** @enum {string} */
+            verification: "verified" | "unverified" | "deferred";
+        };
         Me: {
             tenant_id: string;
             user_id: string;
@@ -1237,6 +1401,24 @@ export interface components {
         };
     };
     responses: {
+        /** @description 统一错误。401 未认证，403 无权，404 不存在，409 冲突，422 输入错误，502/503/504 依赖失败、能力不可用或超时 */
+        PersonaFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 受理结果。只有 verified 且 completed 时显示成功 */
+        Mutation: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PersonaMutation"];
+            };
+        };
         /** @description 浏览器登录未完成，跳转同源公共恢复页；原因只影响展示，不授予身份或权限。 */
         LoginFailure: {
             headers: {
@@ -1286,6 +1468,7 @@ export interface components {
         };
     };
     parameters: {
+        PersonaId: string;
         SourceName: string;
         PipelineKind: "metadata" | "lineage";
     };
@@ -2356,6 +2539,152 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
+        };
+    };
+    listManagedPersonas: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                /** @description 回送上页 next，不是 OM 游标 */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 完整扫描后的一个展示页。缺 next 表示结束 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPersonaPage"];
+                };
+            };
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    createManagedPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    getManagedPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回授权字段 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPersonaDetail"];
+                };
+            };
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    editManagedPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    changePersonaDirectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaMemberChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    getPersonaSystemDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 完整确认后无默认才返回 null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaDefaultState"];
+                };
+            };
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    changePersonaSystemDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaDefaultChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
         };
     };
 }
