@@ -17,9 +17,10 @@
 """
 
 import json
+import math
 import re
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 import httpx
@@ -73,6 +74,52 @@ _SEARCH_FILTER_PARAM = {
 }
 
 
+_DIRECTORY = frozenset(
+    {
+        "/users",
+        "/teams",
+        "/permissions",
+        "/permissions/debug/me",
+        "/permissions/user",
+        "/permissions/team",
+        "/permissions/type",
+    }
+)
+_VERSIONED_PATH = re.compile(rf"/(users|personas|metadata/types)/({_UUID})")
+_ENTITY_TYPES = {"users": "user", "personas": "persona", "metadata/types": "type"}
+
+
+@dataclass(frozen=True, slots=True)
+class EntityTag:
+    """OM 2.1.1 的单次本人读取版本。仅供 BFF 内部传递。"""
+
+    entity_type: str
+    entity_id: str
+    version: float
+    response_etag: str | None = field(repr=False)
+    _context: RequestContext = field(repr=False)
+    _issuer: object = field(repr=False)
+
+    @property
+    def if_match(self) -> str:
+        return f'W/"{self.version}"'
+
+
+def _conditional_unavailable() -> ContextureError:
+    return ContextureError(
+        "om.conditional_write_unavailable", "当前目标无法安全执行条件写入", status_code=503
+    )
+
+
+def _version_number(raw: object) -> float | None:
+    # 仅接受 Java Double.toString 与 Python 采用相同十进制表示的范围。
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        return None
+    if not (raw == 0 or 0.001 <= raw < 1e7) or math.copysign(1.0, raw) < 0:
+        return None
+    return float(raw)
+
+
 def _indexes(raw: Any) -> list[str]:
     items = raw if isinstance(raw, list | tuple) else [raw] if raw is not None else []
     return [i.strip() for item in items for i in str(item).split(",") if i.strip()]
@@ -83,9 +130,11 @@ def _parse_filter(raw: Any) -> dict[str, Any]:
         return raw
     try:
         parsed = json.loads(raw) if raw else {}
-    except (TypeError, ValueError):
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError) as exc:
+        raise ContextureError("search.invalid_filter", "检索过滤条件无效", status_code=422) from exc
+    if not isinstance(parsed, dict):
+        raise ContextureError("search.invalid_filter", "检索过滤条件无效", status_code=422)
+    return parsed
 
 
 def scope_search_filter(raw: Any, domain: str, indexes: list[str]) -> str:
@@ -100,17 +149,29 @@ def scope_search_filter(raw: Any, domain: str, indexes: list[str]) -> str:
         {"prefix": {field: f"{domain}."}},
     ]
     if "knowledge_page_search_index" in indexes:
-        should.append({"bool": {"must_not": {"exists": {"field": field}}}})
+        should.append(
+            {
+                "bool": {
+                    "must": [{"term": {"entityType": "page"}}],
+                    "must_not": {"exists": {"field": field}},
+                }
+            }
+        )
     clause = {"bool": {"should": should}}
 
     original = _parse_filter(raw)
     query = original.get("query")
-    if not isinstance(query, dict) or not query:
+    if "query" in original and not isinstance(query, dict):
+        raise ContextureError("search.invalid_filter", "检索过滤条件无效", status_code=422)
+    if not query:
         bool_query: dict[str, Any] = {}
     elif set(query) == {"bool"} and isinstance(query["bool"], dict):
         bool_query = dict(query["bool"])
     else:
         bool_query = {"must": [query]}
+    # 添加 must 会改变仅含 should 的默认匹配数，显式保留旧语义。
+    if bool_query.get("should") and not bool_query.get("must") and not bool_query.get("filter"):
+        bool_query.setdefault("minimum_should_match", 1)
     must = bool_query.get("must", [])
     must = list(must) if isinstance(must, list) else [must]
     bool_query["must"] = [*must, clause]
@@ -126,8 +187,6 @@ def apply_domain_rule(
     rule: DomainRule,
 ) -> tuple[dict[str, Any] | None, Any]:
     """按规则表返回（查询参数，正文）。无当前领域时原样返回。"""
-    if domain is None:
-        return params, json_body
     p = dict(params or {})
 
     def without_domain() -> tuple[dict[str, Any] | None, Any]:
@@ -135,6 +194,14 @@ def apply_domain_rule(
         return (p if params is not None else None), json_body
 
     m = method.upper()
+    if m == "GET" and (
+        path in _DIRECTORY or (path == "/metadata/types" and p.get("category") == "field")
+    ):
+        if path.startswith("/permissions") and "user" in p:
+            raise ContextureError("authz.denied", "仅可查询本人权限", status_code=403)
+        return without_domain()
+    if domain is None:
+        return params, json_body
     if rule == "none":  # 第 1 行
         return without_domain()
     search_param = _SEARCH_FILTER_PARAM.get(path)
@@ -253,6 +320,82 @@ class OmClient:
         )
         return self._body(resp, allow_404=allow_404)
 
+    async def request_versioned(
+        self,
+        ctx: RequestContext,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        persona: bool = True,
+        domain_rule: DomainRule = "auto",
+    ) -> tuple[Any, EntityTag | None]:
+        match = _VERSIONED_PATH.fullmatch(path)
+        if not match:
+            raise _conditional_unavailable()
+        resp = await self._send(
+            ctx,
+            "GET",
+            path,
+            params=params,
+            json_body=None,
+            patch=None,
+            persona=persona,
+            domain_rule=domain_rule,
+        )
+        body = self._body(resp, allow_404=False)
+        if not isinstance(body, dict) or body.get("id") != match[2]:
+            raise _conditional_unavailable()
+        version = _version_number(body.get("version"))
+        if version is None:
+            return body, None
+        return body, EntityTag(
+            _ENTITY_TYPES[match[1]], match[2], version, resp.headers.get("etag"), ctx, self
+        )
+
+    async def request_write_if_match(
+        self,
+        ctx: RequestContext,
+        method: str,
+        path: str,
+        *,
+        etag: EntityTag | None,
+        patch: list[dict[str, Any]],
+        params: dict[str, Any] | None = None,
+        persona: bool = True,
+        domain_rule: DomainRule = "auto",
+    ) -> tuple[Any, WriteOutcome]:
+        """调用方须先核实操作资格、字段基线及该实体的写入准入证据。"""
+        match = _VERSIONED_PATH.fullmatch(path)
+        if (
+            method != "PATCH"
+            or not patch
+            or match is None
+            or not isinstance(etag, EntityTag)
+            or etag._issuer is not self
+            or etag._context is not ctx
+            or etag.entity_type != _ENTITY_TYPES[match[1]]
+            or etag.entity_id != match[2]
+            or _version_number(etag.version) is None
+        ):
+            raise _conditional_unavailable()
+        resp = await self._send(
+            ctx,
+            method,
+            path,
+            params=params,
+            json_body=None,
+            patch=patch,
+            persona=persona,
+            domain_rule=domain_rule,
+            if_match=etag.if_match,
+        )
+        if resp.status_code == 412:
+            raise ContextureError(
+                "om.precondition_failed", "实体已经更新，请重新读取", status_code=409
+            )
+        body = self._body(resp, allow_404=False)
+        return body, write_outcome(resp, body)
+
     async def request_write(
         self,
         ctx: RequestContext,
@@ -279,10 +422,13 @@ class OmClient:
         patch: list[dict[str, Any]] | None,
         persona: bool = True,
         domain_rule: DomainRule = "auto",
+        if_match: str | None = None,
     ) -> httpx.Response:
         scope = current_om_scope.get() or OmScope()
         token = await self.exchanger.exchange(ctx.token, self.audience)
         headers = {"Authorization": f"Bearer {token}"}
+        if if_match is not None:
+            headers["If-Match"] = if_match
         if persona and scope.persona_id:
             headers[PERSONA_HEADER] = scope.persona_id
         params, json_body = apply_domain_rule(
