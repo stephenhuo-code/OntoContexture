@@ -1270,17 +1270,19 @@ components:
         displayName: { type: string }
         description: { type: string, pattern: '\S' }
     PropertyEdit:
-      type: object
-      additionalProperties: false
-      required: [revision, name]
       anyOf:
-        - required: [displayName]
-        - required: [description]
-      properties:
-        revision: { $ref: "#/components/schemas/PropertyRevision" }
-        name: { type: string, minLength: 1, description: 现有属性原键 }
-        displayName: { type: [string, "null"] }
-        description: { type: string, pattern: '\S' }
+        - type: object
+          additionalProperties: false
+          required: [revision, name, displayName]
+          properties: &customPropertyEditFields
+            revision: { $ref: "#/components/schemas/PropertyRevision" }
+            name: { type: string, minLength: 1, description: 现有属性原键 }
+            displayName: { type: [string, "null"] }
+            description: { type: string, pattern: '\S' }
+        - type: object
+          additionalProperties: false
+          required: [revision, name, description]
+          properties: *customPropertyEditFields
     MyPropertyValues:
       type: object
       additionalProperties: false

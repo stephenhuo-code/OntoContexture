@@ -729,9 +729,15 @@ export interface components {
             revision: components["schemas"]["PropertyRevision"];
             /** @description 现有属性原键 */
             name: string;
-            displayName?: string | null;
+            displayName: string | null;
             description?: string;
-        } | unknown | unknown;
+        } | {
+            revision: components["schemas"]["PropertyRevision"];
+            /** @description 现有属性原键 */
+            name: string;
+            displayName?: string | null;
+            description: string;
+        };
         MyPropertyValues: {
             revision?: components["schemas"]["PropertyRevision"];
             /** @enum {string} */
