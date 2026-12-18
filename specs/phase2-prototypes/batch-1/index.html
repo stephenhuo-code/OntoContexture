@@ -1176,7 +1176,7 @@
         detail = -1,
         tab = 0,
         query = "",
-        type = "",
+        assetType = "",
         choice = -1,
         domain = ["全部领域", "全部领域"],
         selected = [0, 0],
@@ -1270,7 +1270,7 @@
             detail,
             tab,
             query,
-            type,
+            assetType,
             choice,
             scroll: $("body")?.scrollTop || 0,
           });
@@ -1280,7 +1280,7 @@
         choice = -1;
         tab = 0;
         query = "";
-        type = "";
+        assetType = "";
         dismiss();
         history.replaceState(
           null,
@@ -1292,7 +1292,7 @@
       function closePage() {
         const prev = previous.pop();
         if (!prev) return go("");
-        ({ page, detail, tab, query, type, choice } = prev);
+        ({ page, detail, tab, query, assetType, choice } = prev);
         history.replaceState(null, "", "#" + page);
         render();
         if ($("body")) $("body").scrollTop = prev.scroll;
@@ -1377,6 +1377,17 @@
       function area(label, v) {
         return `<label>${label}<textarea name="desc" rows="3" maxlength="180">${esc(v)}</textarea></label>`;
       }
+      // 不让内联事件从 DOM 元素读取 role、type 等同名属性。
+      function resumeDemo() { switchUser(role); }
+      function choosePersona(index) {
+        if (!held().includes(index)) return;
+        selected[role] = index;
+        saved("已切换并保存为默认 Persona");
+      }
+      function setAssetDomain(value) {
+        domain[role] = value;
+        saved("已切换领域");
+      }
       function pick(k) {
         const d = k === "domain",
           list = d ? ["全部领域", "生产", "质量"] : held();
@@ -1388,8 +1399,8 @@
                 `<span class="grow">${esc(d ? i : personas[i].name)}</span>` +
                   ((d ? domain[role] : selected[role]) === i ? I("ok") : ""),
                 d
-                  ? `domain[role]='${i}';saved('已切换领域')`
-                  : `selected[role]=${i};saved('已切换并保存为默认 Persona')`,
+                  ? `setAssetDomain('${i}')`
+                  : `choosePersona(${i})`,
                 d ? "domain" : "persona",
                 "nav",
               ),
@@ -1404,7 +1415,7 @@
           () => {
             dismiss();
             go("");
-            pop("已退出演示", B("重新进入", "switchUser(role)", "", "primary"));
+            pop("已退出演示", B("重新进入", "resumeDemo()", "", "primary"));
           },
           "确认退出",
         );
@@ -1588,14 +1599,14 @@
         values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
       const list = (items) =>
         items.join("") ||
-        `<div class="blank">${tile("search")}<h3>${query || type ? "没有匹配的结果" : "暂无记录"}</h3>${query || type ? B("清除筛选", "query=type='';render()", "", "link") : ""}</div>`;
+        `<div class="blank">${tile("search")}<h3>${query || assetType ? "没有匹配的结果" : "暂无记录"}</h3>${query || assetType ? B("清除筛选", "query=assetType='';render()", "", "link") : ""}</div>`;
       const tabs = (names) =>
         '<div class="tabs">' +
         names
           .map((x, i) =>
             B(
               x,
-              `tab=${i};query=type='';detail=choice=-1;render()`,
+              `tab=${i};query=assetType='';detail=choice=-1;render()`,
               "",
               tab === i ? "active" : "",
             ),
@@ -1867,7 +1878,7 @@
           });
         let rows = ids.filter(
             (i) =>
-              (!type || type === assets[i][3]) &&
+              (!assetType || assetType === assets[i][3]) &&
               match(...assets[i].slice(0, 2)),
           ),
           active = rows.includes(choice) ? choice : rows[0];
@@ -1885,7 +1896,7 @@
                 ],
               )
             : "") +
-          `<div class="bar tools">${search("搜索资产")}<select aria-label="资产类型" onchange="type=this.value;choice=-1;render()"><option value="">全部类型</option>${["表", "数据库"].map((t) => `<option ${type === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="split"><div class="box">${list(rows.map((i) => item(assets[i][3] === "表" ? "table" : "data", assets[i][0], assets[i][1], `choice=${i};render()`, stars[role].includes(i) ? '<span class="star">' + I("star") + "</span>" : "", i === active ? "" : "neutral", i === active)))}</div><div>${active === undefined ? "" : scenario === 2 ? empty(3) : assetSummary(active)}</div></div>`
+          `<div class="bar tools">${search("搜索资产")}<select aria-label="资产类型" onchange="assetType=this.value;choice=-1;render()"><option value="">全部类型</option>${["表", "数据库"].map((t) => `<option ${assetType === t ? "selected" : ""}>${t}</option>`).join("")}</select></div><div class="split"><div class="box">${list(rows.map((i) => item(assets[i][3] === "表" ? "table" : "data", assets[i][0], assets[i][1], `choice=${i};render()`, stars[role].includes(i) ? '<span class="star">' + I("star") + "</span>" : "", i === active ? "" : "neutral", i === active)))}</div><div>${active === undefined ? "" : scenario === 2 ? empty(3) : assetSummary(active)}</div></div>`
         );
       }
       $("stage").onclick = (e) => {
