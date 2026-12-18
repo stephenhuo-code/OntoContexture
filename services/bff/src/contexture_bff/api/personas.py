@@ -74,15 +74,23 @@ async def authorized(
     if not callable(emit) or not callable(access):
         raise ContextureError("persona.audit_unavailable", "审计能力尚未就绪", status_code=503)
     response.headers["Cache-Control"] = "no-store"
+    target = request.scope["route"].path_format
+    if "personaId" in request.path_params:
+        with suppress(ValueError):
+            target = target.replace("{personaId}", str(UUID(request.path_params["personaId"])))
+    request.state.audit_target = target
     outcome = "failed"
     try:
         om = shell_service(request).om
-        request.state.audit_basis = "web.session+user.isAdmin"
+        request.state.audit_basis = "user.isAdmin"
         user = await cast(PersonalAccess, access(request)).require_personal(ctx)
         if not isinstance(user.get("isAdmin"), bool):
             raise ContextureError("persona.access_unknown", "无法核实管理权限", status_code=503)
         if user["isAdmin"] is not True:
             raise ContextureError("auth.om_forbidden", "需要 OM 管理员权限", status_code=403)
+        # SettingsRoute reads this before dependency teardown, only on normal return.
+        # Exceptions are classified by the shared wrapper.
+        request.state.audit_outcome = "success"
         yield om
         outcome = "success"
     except RequestValidationError:
@@ -98,11 +106,6 @@ async def authorized(
         }.get(exc.status_code, "failed")
         raise
     finally:
-        target = request.scope["route"].path_format
-        if "personaId" in request.path_params:
-            with suppress(ValueError):
-                target = target.replace("{personaId}", str(UUID(request.path_params["personaId"])))
-        request.state.audit_target = target
         request.state.audit_outcome = outcome
         if route_type is APIRoute:
             emit(
