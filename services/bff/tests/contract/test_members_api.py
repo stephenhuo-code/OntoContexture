@@ -693,3 +693,24 @@ def test_merged_contract_keeps_members_read_only() -> None:
         assert op["parameters"] == expected["parameters"]
         assert op["security"] == [{"session": []}]
         assert set(op["responses"]) == set(expected["responses"])
+
+
+@pytest.mark.parametrize("verified", [False, True])
+async def test_only_confirmed_empty_is_audited_as_zero(
+    session: tuple[LocalClient, Any], spans: Any, verified: bool
+) -> None:
+    from dataclasses import replace
+
+    from contexture_bff.api.members import build_runtime
+
+    client, rt = session
+    audit = Mock()
+    actual = build_runtime(personal=rt.personal, get=AsyncMock(), audit_operation=audit, timeout=3)
+    client.app.state.services.members = replace(actual, access=rt.access, read=rt.read)
+    rt.read.return_value = {"state": "ready", "items": []} if verified else {"state": "unverified"}
+    r = await client.get(url("/teams/{teamId}/assets"))
+    assert r.status_code == 200
+    assert audit.call_args.kwargs["outcome"] == ("completed" if verified else "unverified")
+    span = next(s for s in spans.get_finished_spans() if s.name == "members.read")
+    assert span.attributes.get("rows") == (0 if verified else None)
+    assert span.attributes["unverified"] is (not verified)
