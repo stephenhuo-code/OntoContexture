@@ -17,8 +17,7 @@ from contexture_bff.adapters.keycloak import KeycloakOidc, Oidc
 from contexture_bff.adapters.om import ObjectTypes, OmObjectTypes
 from contexture_bff.adapters.om_assets import AssetReader
 from contexture_bff.adapters.om_client import OmClient
-from contexture_bff.adapters.om_my_data import OmReads
-from contexture_bff.adapters.om_personas import collisions, directory
+from contexture_bff.adapters.om_my_data import build_my_data
 from contexture_bff.adapters.om_search import SearchService
 from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
@@ -42,7 +41,6 @@ from contexture_bff.api import settings as personal_settings
 from contexture_bff.app.custom_properties import CustomProperties
 from contexture_bff.app.my_data import TrustedReads
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
-from contexture_bff.audit import audit_operation
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, RequestContext, TokenVerifier
 from contexture_core.config import load_settings
@@ -110,25 +108,11 @@ class Services:
         if self.shell is None:
             return
         om = self.shell.om
-        personal = SettingsAccessService(om).require_personal
         if self.members is None:
-            # 仅接受受信截止点，不以单次请求超时替代聚合预算。
-            self.members = member_api.bind_runtime(
-                om,
-                personal=personal,
-                audit_operation=audit_operation,
-                timeout=None,
-                directory=directory,
-                collisions=collisions,
-                mixed_verified=False,
-            )
+            # 由成员工厂在判重前逐项核权，仅接受受信截止点。
+            self.members = member_api.create_runtime(om, timeout=None, mixed_verified=False)
         if self.my_data is None:
-
-            async def current_user(ctx: RequestContext) -> str:
-                user = await personal(ctx)
-                return user["id"]
-
-            self.my_data = OmReads(om, require_personal=current_user)
+            self.my_data = build_my_data(om)
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
