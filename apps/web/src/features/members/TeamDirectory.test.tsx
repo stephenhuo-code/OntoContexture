@@ -182,3 +182,40 @@ it("protects an open owner summary when membership access is withdrawn during pa
   expect(screen.getByText("相同（key）")).toBeVisible();
   expect(calls.filter((p) => p.endsWith("/users"))).toHaveLength(2);
 });
+it("locates a team behind the first page without reading unrelated siblings", async () => {
+  const calls: URL[] = [];
+  vi.stubGlobal("fetch", async (req: Request) => {
+    const url = new URL(req.url);
+    calls.push(url);
+    const p = url.searchParams;
+    if (url.pathname.endsWith("/c"))
+      return Response.json({
+        node: node("b", "c"),
+        defaultRoles: { state: "ready", value: [] },
+      });
+    if (p.has("parentPath"))
+      return Response.json({ items: [node("b", "c")], next: "extra-child" });
+    return Response.json(
+      p.has("after")
+        ? { items: [node("b")], next: "extra-root" }
+        : { items: [node("a")], next: "second" },
+    );
+  });
+  render(
+    <TeamDirectory initialTeamId="c" users={false} openMember={vi.fn()} />,
+  );
+  expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(
+    calls
+      .filter((u) => u.searchParams.has("after"))
+      .map((u) => u.searchParams.get("after")),
+  ).toEqual(["second"]);
+  expect(
+    calls
+      .filter((u) => u.searchParams.has("parentPath"))
+      .map((u) => u.searchParams.get("parentPath")),
+  ).toEqual(["b"]);
+});
