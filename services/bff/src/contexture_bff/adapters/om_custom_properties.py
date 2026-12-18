@@ -24,6 +24,13 @@ class ReadStats:
 stats: ContextVar[ReadStats | None] = ContextVar("property_stats", default=None)
 
 
+def record_read(start: float, *, page: bool = False) -> None:
+    if current := stats.get():
+        current.calls += 1
+        current.pages += int(page)
+        current.upstream_ms += (perf_counter() - start) * 1000
+
+
 def identify(target: str) -> None:
     if current := stats.get():
         current.target = target
@@ -72,12 +79,8 @@ class PropertyReader:
             raise ContextureError(
                 "upstream.unavailable", "自定义属性读取失败", status_code=503
             ) from None
-
         finally:
-            if current := stats.get():
-                current.calls += 1
-                current.pages += int(path == "/metadata/types")
-                current.upstream_ms += (perf_counter() - start) * 1000
+            record_read(start, page=path == "/metadata/types")
 
     async def versioned(
         self, resource: Literal["user", "type"], uid: UUID
@@ -103,9 +106,7 @@ class PropertyReader:
                 )
             return body, tag
         finally:
-            if current := stats.get():
-                current.calls += 1
-                current.upstream_ms += (perf_counter() - start) * 1000
+            record_read(start)
 
     async def definitions(self, category: str) -> Any:
         return await self._read(f"/metadata/types/name/{category}", "customProperties")

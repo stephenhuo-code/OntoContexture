@@ -26,6 +26,18 @@ export type EditorProps = Editing & {
   close: () => void;
   reload: () => void;
 };
+function inconsistent(outcome: WriteOutcome) {
+  const count = outcome.pendingChangeCount ?? 0;
+  return (
+    !Number.isSafeInteger(count) ||
+    count < 0 ||
+    (outcome.status === "pending_approval" &&
+      !outcome.changeRequestId?.trim()) ||
+    (outcome.status === "completed" &&
+      (outcome.jobId != null || outcome.changeRequestId != null))
+  );
+}
+
 export function usePropertyEditor({
   signal,
   write,
@@ -89,20 +101,12 @@ export function usePropertyEditor({
     try {
       const outcome = await write(submission, active);
       if (active.aborted) return;
-      const count = outcome.pendingChangeCount ?? 0;
-      if (
-        !Number.isSafeInteger(count) ||
-        count < 0 ||
-        (outcome.status === "pending_approval" &&
-          !outcome.changeRequestId?.trim()) ||
-        (outcome.status === "completed" &&
-          (outcome.jobId != null || outcome.changeRequestId != null))
-      ) {
+      if (inconsistent(outcome)) {
         lock();
         fail("保存结果未确认，请重新读取。");
         return;
       }
-      if (outcome.status === "completed" && count === 0) {
+      if (outcome.status === "completed" && !outcome.pendingChangeCount) {
         reread();
         invalidateSelf?.();
         return;
