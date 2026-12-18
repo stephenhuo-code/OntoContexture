@@ -32,7 +32,14 @@ def evidence() -> dict[str, Any]:
     return {
         "rows": rows,
         "types": {
-            t: dict.fromkeys(["search", "summary", "ownership", "following"], "verified")
+            t: {
+                "search": "verified",
+                "summary": "verified",
+                "ownership": "verified",
+                "following": "unsupported"
+                if t in ("tableColumn", "tag", "glossaryTerm", "apiCollection")
+                else "verified",
+            }
             for t in TYPES
         },
     }
@@ -93,5 +100,31 @@ def test_never_certify_unproven_evidence(failure: str) -> None:
         first["following"]["expected"][0][0] = "tableColumn"
     if failure == "empty":
         pages.clear()
+    with pytest.raises(ValueError):
+        verify(data)
+
+
+@pytest.mark.parametrize(
+    "cause",
+    ["ownership", "following", "search", "unsupported", "column", "omitted", "partial", "key"],
+)
+def test_matrix_must_agree_with_observed_pages(cause: str) -> None:
+    from my_data_reconcile import verify
+
+    data = evidence()
+    first = data["rows"][0]
+    window = first["following"]
+    if cause in ("ownership", "following", "search"):
+        data["types"]["table"][cause] = "unsupported"
+    elif cause == "unsupported":
+        window["expected"][0][0] = "tag"
+    elif cause == "column":
+        data["types"]["tableColumn"]["following"] = "verified"
+    elif cause == "omitted":
+        data["types"].pop("apiEndpoint")
+    elif cause == "partial":
+        window["pages"][0]["pageState"] = "interrupted"
+    elif cause == "key":
+        window["expected"][0][1] = " "
     with pytest.raises(ValueError):
         verify(data)
