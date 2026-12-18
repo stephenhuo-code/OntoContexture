@@ -347,3 +347,25 @@ async def test_type_versioned_baseline() -> None:
         )
         == 3
     )
+
+
+async def test_foreign_issuer_and_wrong_readback_target() -> None:
+    from uuid import UUID
+
+    from contexture_bff.adapters.om_client import WriteOutcome
+    from contexture_bff.app.custom_properties import confirm_result, edit_revision
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": USER, "version": 1.25, "extension": {}})
+
+    ctx = user_context()
+    reader = PropertyReader(transport(respond), ctx)
+    body, tag = await reader.versioned("user", UUID(USER))
+    with pytest.raises(ContextureError):
+        edit_revision(PropertyReader(transport(respond), ctx), tag, "user", body)
+    verify = AsyncMock(return_value=True)
+    with pytest.raises(ContextureError):
+        await confirm_result(
+            {"id": TYPE}, WriteOutcome(status="completed"), verify, expected_id=UUID(USER)
+        )
+    verify.assert_not_awaited()
