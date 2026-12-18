@@ -20,7 +20,7 @@ from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
-from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
+from contexture_bff.api import assets, auth, catalog, deps, me, my_data, objects, shell, sources
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, TokenVerifier
 from contexture_core.config import load_settings
@@ -139,6 +139,8 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     ) -> Response:
         """同一路径按方法拆成多个路由时，405 的 Allow 合并该路径全部方法（RFC 9110 §15.5.6）。"""
         response = await call_next(request)
+        if request.url.path.startswith("/bff/v1/my-data/"):
+            response.headers["Cache-Control"] = "private, no-store"
         if response.status_code == 405:
             methods = [
                 m
@@ -159,6 +161,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(sources.router)
     app.include_router(catalog.router)
     app.include_router(assets.router)
+    app.include_router(my_data.router)
     app.include_router(shell.router)
     return app
 

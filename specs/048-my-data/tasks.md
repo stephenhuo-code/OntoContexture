@@ -18,7 +18,7 @@
 - [X] T005 [P] 在 `services/bff/tests/contract/test_my_data_schema.py` 分开编写六操作静态契约校验和 FastAPI 路由行为失败断言。静态组核对引用、session 单选、枚举与前缀/中断互斥。行为组分为 owned、summary、follow，分别对应 T023、T036、T051。
 - [ ] T006 [P] 在 `services/bff/tests/unit/test_my_data_access.py` 写 WebContext、仅 Bearer、伪造身份、跨租户、错把织境管理员当 OM 管理员、资格未知、字段失权与审计脱敏失败测试。 先断言 045 公共审计对读取、写入、拒绝和未知均记录受信主体、tenant_id、调用方、令牌来源、授权依据、实际目标范围和结果，凭据及证明不落日志。
 - [ ] T007 [P] 在 `apps/web/src/features/my-data/scope.test.ts` 写访问范围键、请求取消、身份切换清理缓存、在途响应、提示与返回历史的失败测试。
-- [ ] T008 先按 T004 验证 T005 静态组通过，记录其行为组及 T006–T007 预期失败，先提交失败测试。在 `packages/ts-api/src/bff.d.ts` 通过 `pnpm --filter @contexture/ts-api generate` 重新生成，执行 `pnpm --filter @contexture/ts-api check`，冲突时从合并后的正式契约重生成。后续故事如契约变更须重走此顺序。
+- [X] T008 先按 T004 验证 T005 静态组通过，记录其行为组及 T006–T007 预期失败，先提交失败测试。在 `packages/ts-api/src/bff.d.ts` 通过 `pnpm --filter @contexture/ts-api generate` 重新生成，执行 `pnpm --filter @contexture/ts-api check`，冲突时从合并后的正式契约重生成。后续故事如契约变更须重走此顺序。
 - [ ] T009 在 `services/bff/src/contexture_bff/app/my_data.py` 定义“tenant_id、会话代次、主体、OM user UUID、0..n 个实际 team UUID、shell_scope、授权代次”，复用 WebContext、045 require_personal 和 042 本人委托，限定签名租户、有效会话、Web 角色及 OM 管理员或本人 ViewAll，拒绝不确定资格。
 - [ ] T010 在 `services/bff/src/contexture_bff/api/my_data.py` 实现统一请求准入、无正文操作校验、同源防跨站、private/no-store 及 401/403/404/409/422/502/503/504 映射。先接入 045 公共审计，逐次记录受信主体、tenant_id、调用方及 Agent 身份（适用时）、令牌来源类别、授权依据、目标 ID 或查询范围与实际字段范围、动作、结果、时间和 trace_id。拒绝和未知同样记录，未认证主体标未知，禁记凭据、查询原文和证明。
 - [ ] T011 在 `apps/web/src/features/my-data/scope.ts` 以会话、租户、主体、授权、领域和归属代次隔离查询，绑定 045 signal/epoch，退出、换人、失权时终止读取并销毁旧状态。通过 T006–T007 后提交最小实现，提取公共守卫并回归。

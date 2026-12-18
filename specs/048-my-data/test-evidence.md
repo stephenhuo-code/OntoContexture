@@ -13,3 +13,7 @@
 ## 首轮红灯
 
 正式契约增量 22236d2。使用当前树 PYTHONPATH 及已有解释器执行 python -m pytest -q services/bff/tests/{contract,unit}/test_my_data*.py。静态契约通过，32 项失败。六个 FastAPI operationId 尚未注册，请求命中 404，查询、前缀及计数模块不存在。沙箱内 TestClient 跨线程挂起，获准的本地内存 ASGI 复跑取得上述结果。Web Vitest src/features/my-data --maxWorkers=1 缺 scope.ts，套件失败。pnpm 11.20.0 使用本树离线缓存副本，下载 0。
+
+## 基础绿灯
+
+红测 e03b2c2 后生成并 check 客户端。首组离线 BFF 33 passed，Web scope 1 passed。实际覆盖请求结构、会话边界、缺公共依赖时拒绝、检索和统计的独立算法。未证明 045 资格、公共审计、OM 身份与分片等价，也未启用写入。测试中的有效前缀由独立夹具提供，不证明环境支持。

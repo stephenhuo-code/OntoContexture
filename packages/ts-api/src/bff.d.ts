@@ -636,10 +636,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/my-data/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["searchMyData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyDataStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getMyDataSummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/tables/{tableId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getMyDataFollow"];
+        put: operations["followMyDataTable"];
+        post?: never;
+        delete: operations["unfollowMyDataTable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MyDataSearch: {
+            /** @enum {unknown} */
+            tab: "owned" | "following";
+            page: number;
+            priorPrefix?: string;
+            /** @description 前后端先去除首尾空白再校验 */
+            keyword?: string;
+            type?: components["schemas"]["EntityType"];
+        };
+        MyDataRef: components["schemas"]["AssetRef"] & {
+            entityType?: unknown;
+            id?: unknown;
+            fqn?: unknown;
+            /** Format: uuid */
+            parentTableId?: string;
+        };
+        MyDataSelection: {
+            search: components["schemas"]["MyDataSearch"];
+            asset: components["schemas"]["MyDataRef"];
+        };
+        MyDataItem: {
+            asset: components["schemas"]["MyDataRef"];
+            name: string;
+            displayName?: string;
+            /** @enum {unknown} */
+            follow: "following" | "absent" | "unknown" | "unsupported";
+        };
+        MyDataPage: {
+            items: components["schemas"]["MyDataItem"][];
+            /** @enum {string} */
+            pageState: "next" | "end" | "interrupted";
+            prefix?: string;
+            /** @enum {string} */
+            stopReason?: "duplicate" | "drift" | "incomplete" | "syncing";
+            /** @description 已证实窗口内有下一页 */
+            more: boolean;
+            /** @description null 表示不能证实是否超限 */
+            overflow: boolean | null;
+            issues: {
+                type: components["schemas"]["EntityType"];
+                /** @enum {unknown} */
+                reason: "unsupported" | "unavailable" | "syncing";
+            }[];
+        } & ({
+            /** @constant */
+            pageState?: "next";
+            /** @constant */
+            more?: true;
+            items?: unknown;
+        } | {
+            /** @constant */
+            pageState?: "end";
+            /** @constant */
+            more?: false;
+            overflow?: boolean;
+        } | {
+            /** @constant */
+            pageState?: "interrupted";
+            /** @constant */
+            more?: false;
+            items?: unknown;
+        });
+        MyDataCount: number | null;
+        MyDataStats: {
+            total: components["schemas"]["MyDataCount"];
+            table: components["schemas"]["MyDataCount"];
+            database: components["schemas"]["MyDataCount"];
+        };
+        MyDataSummary: {
+            item: components["schemas"]["MyDataItem"];
+            description?: string;
+            owners: components["schemas"]["Ref"][];
+            domains: components["schemas"]["Ref"][];
+            canChangeFollow: boolean;
+            /** @description 仅在已核实可取消的非拥有表摘要中提供，禁止进入日志、URL 或持久缓存 */
+            recheckProof?: string;
+            unavailable: ("owners" | "domains" | "description" | "follow")[];
+        };
+        MyDataRelation: {
+            /** @description 本人直接关系，null 为未核实 */
+            following: boolean | null;
+            /** @enum {unknown} */
+            indexStatus: "synced" | "lagging" | "unknown";
+        };
+        MyDataReceipt: {
+            outcome: components["schemas"]["WriteOutcome"];
+            relation: components["schemas"]["MyDataRelation"];
+        };
         Me: {
             tenant_id: string;
             user_id: string;
@@ -2355,6 +2509,149 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    searchMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDataSearch"];
+            };
+        };
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyDataStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataStats"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyDataSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDataSelection"];
+            };
+        };
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyDataFollow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 仅供非拥有者取消后只读核对，不替代权限 */
+                "X-My-Data-Recheck"?: string;
+            };
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataRelation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    followMyDataTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 写入回执，按 outcome 与直接关系判断是否生效 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataReceipt"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unfollowMyDataTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 写入回执，按 outcome 与直接关系判断是否生效 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataReceipt"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };
