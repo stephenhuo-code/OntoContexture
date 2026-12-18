@@ -328,7 +328,7 @@ async def test_disconnect_cancels_read(
         return {"type": "http.disconnect"}
 
     async def install(request: Request) -> Any:
-        request._receive = receive
+        monkeypatch.setattr(request, "_receive", receive)
         return await original(request)
 
     async def slow(*args: Any) -> Any:

@@ -1,7 +1,8 @@
 """047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
 from uuid import UUID
@@ -173,6 +174,33 @@ def redact(body: dict[str, Any], access: dict[str, Visibility], operation: str) 
                 inherited["sources"] = []
 
 
+@asynccontextmanager
+async def read_window(request: Request, budget: float | None) -> AsyncIterator[None]:
+    """受信入口只可通过 ASGI state 传单调绝对期限，不采用浏览器请求头。"""
+    start = request.state.member_start
+    upstream = getattr(request.state, "member_deadline", None)
+    end = deadline(start, budget, upstream - start if upstream is not None else None)
+    loop = asyncio.get_running_loop()
+    if loop.time() >= end:
+        raise TimeoutError
+
+    async def disconnect(window: asyncio.Timeout) -> None:
+        while True:
+            message = await request.receive()
+            if message["type"] == "http.disconnect":
+                if not window.expired():
+                    window.reschedule(loop.time())
+                return
+
+    async with asyncio.timeout_at(end) as window:
+        watcher = asyncio.create_task(disconnect(window))
+        try:
+            yield
+        finally:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
+
+
 async def execute(
     request: Request,
     response: Response,
@@ -189,8 +217,7 @@ async def execute(
     status = 500
     count = 0
     try:
-        end = deadline(request.state.member_start, rt.timeout, None)
-        async with asyncio.timeout_at(end):
+        async with read_window(request, rt.timeout):
             identity = await rt.personal(ctx)
             access = await rt.access(ctx, identity)
             need = (
