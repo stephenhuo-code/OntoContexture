@@ -1,3 +1,4 @@
+import type { ChangeDefault } from "./SystemDefault";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { components } from "@contexture/ts-api/src/bff";
 import { ApiFailure } from "../../api";
@@ -14,6 +15,7 @@ type Command =
   | { kind: "members"; id: string; body: Schema["PersonaMemberChange"] };
 type Result = Schema["PersonaMutation"];
 export type PersonaActions = {
+  changeDefault?: ChangeDefault;
   write: (command: Command, signal: AbortSignal) => Promise<Result>;
   refresh: (signal: AbortSignal) => Promise<void>;
 };

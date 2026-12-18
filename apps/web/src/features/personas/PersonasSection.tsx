@@ -1,3 +1,4 @@
+import { SystemDefault } from "./SystemDefault";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiFailure } from "../../api";
 import { useShellSession } from "../../shell/ShellSessionProvider";
@@ -306,6 +307,7 @@ function DetailBody({
     (signal: AbortSignal) => loadPersona(id, signal),
     [id],
   );
+  const [changing, setChanging] = useState(false);
   const [mode, setMode] = useState<"edit" | "members">();
   const { data: p, error } = useRead<Detail>(host.signal, load);
   if (error !== undefined) return <Failure status={error} retry={retry} />;
@@ -318,7 +320,20 @@ function DetailBody({
     p.canManageMembers &&
     !!p.baseline &&
     p.directMembers !== null &&
-    p.directCount === p.directMembers.length;
+    p.directCount === p.directMembers.length &&
+    new Set(p.directMembers.map((u) => u.id)).size === p.directCount;
+  if (changing && host.actions?.changeDefault) {
+    return (
+      <SystemDefault
+        persona={p}
+        removing={p.systemDefault}
+        signal={host.signal}
+        pushLayer={host.pushLayer}
+        change={host.actions.changeDefault}
+        close={retry}
+      />
+    );
+  }
   if (mode && host.actions && (mode === "edit" ? edit : manage)) {
     return (
       <PersonaForm
@@ -350,7 +365,12 @@ function DetailBody({
         <div className="cp-row">
           <strong>系统默认</strong>
           <span>{p.systemDefault ? "是" : "否"}</span>
-          <button disabled>{p.systemDefault ? "取消默认" : "设为默认"}</button>
+          <button
+            disabled={!host.actions?.changeDefault}
+            onClick={() => setChanging(true)}
+          >
+            {p.systemDefault ? "取消默认" : "设为默认"}
+          </button>
         </div>
         {admin && (
           <div className="cp-row">
@@ -381,7 +401,9 @@ function DetailBody({
         ) : p.directMembers.length === 0 ? (
           <p>暂无直接成员</p>
         ) : (
-          p.directMembers.map((user) => (
+          Array.from(
+            new Map(p.directMembers.map((user) => [user.id, user])).values(),
+          ).map((user) => (
             <button
               className="cp-row"
               key={user.id}
