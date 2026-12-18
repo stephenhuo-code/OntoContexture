@@ -268,3 +268,17 @@ it("简介编辑时外层导航、关闭按钮和遮罩不可穿透，Esc 归还
   await waitFor(() => expect(trigger).toHaveFocus());
   expect(nav).not.toHaveAttribute("inert");
 });
+it("读取分区权限期间同账号重新登录，关闭旧视图并阻止资料请求", async () => {
+  history.replaceState(null, "", "#profile");
+  const session = { loginInstance: "a".repeat(64) };
+  const calls = stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => {
+      session.loginInstance = "b".repeat(64);
+      return { body: access };
+    },
+  });
+  await openShell();
+  await waitFor(() => expect(location.hash).toBe(""));
+  expect(session.loginInstance).toBe("b".repeat(64));
+  expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
+});

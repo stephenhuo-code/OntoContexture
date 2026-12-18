@@ -32,9 +32,14 @@ async function edit(status: number) {
         return {
           status,
           body:
-            status === 202
-              ? { outcome: { status: "pending_approval" } }
-              : { code: "settings.failed" },
+            status === 200
+              ? {
+                  description: "不同的读回结果",
+                  outcome: { status: "completed" },
+                }
+              : status === 202
+                ? { outcome: { status: "pending_approval" } }
+                : { code: "settings.failed" },
         };
       },
     },
@@ -84,3 +89,10 @@ it.each(["关闭", "取消", "子遮罩", "Esc"])(
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   },
 );
+it("成功状态与读回不一致时明确未确认并保留多行原稿", async () => {
+  const { dialog, text } = await edit(200);
+  await userEvent.click(dialog.getByRole("button", { name: "保存" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("尚未确认更新");
+  expect(text).toHaveValue("  <b>\n草稿  ");
+  expect(screen.queryByText("简介已更新")).not.toBeInTheDocument();
+});
