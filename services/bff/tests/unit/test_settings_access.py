@@ -21,7 +21,10 @@ class Stub:
                 "isAdmin": self.admin,
             }
         return {
-            "operations": [{"operation": "ViewAll", "access": "Allow" if self.allowed else "Deny"}]
+            "resource": path.split("/")[2],
+            "permissions": [
+                {"operation": "ViewAll", "access": "allow" if self.allowed else "deny"}
+            ],
         }
 
 
