@@ -20,7 +20,7 @@
 
 ## R3 领域组合与列
 
-**决定** 按 042 FR-058，混合目标显式选取经验证的物理索引名集合（通过 OM 公共 API，不直连索引）。仅分类标签传 `tag_search_index` 触发豁免。含页面时显式列入 `knowledge_page_search_index`，并在有领域的混合请求额外要求“有领域字段或类型为 page”，避免无域普通对象穿透。该保护与 042 追加条件取交集。统计不接受局部类型和关键词。父表派生列在拥有检索保留，关注和拥有统计均从查询源排除列。
+**决定** 按 042 FR-058，混合目标显式选取经验证的物理索引名集合（通过 OM 公共 API，不直连索引）。仅分类标签传 `tag_search_index` 触发豁免。含页面时显式列入 `knowledge_page_search_index`，并在有领域的混合请求额外要求“有领域字段或类型为 page”，避免无域普通对象穿透。该保护由 045 统筹，与 042 追加条件取交集，048 只供用例。统计不接受局部类型和关键词。父表派生列在拥有检索保留，关注和拥有统计均从查询源排除列。
 
 **依据** B/adapters/om_client.py:64–73,91–166 以索引串决定豁免、追加精确或点前缀，并对含知识页的索引追加字段不存在条件，未限定文档类型。S/search/SearchIndexUtils.java:209–244 展开计数索引。S/search/indexes/ColumnSearchIndex.java:67–108,123–130 生成列 ID 并继承父表的 owners、domains、followers。B/adapters/om_assets.py:54–57,133–160 用 FQN 作为列引用，按末段查列有同名嵌套列风险。必须验证路径、引号及父表 ID，不能误返回另一列。
 
@@ -36,7 +36,7 @@
 
 ## R5 本人关注的确认和写入
 
-**决定** 以本人直接关系作为写入核对依据，以搜索结果作为可检索投影。关注列表要求本人 followers UUID 命中，排除列。写前和重读以表 UUID 获取有权限的表及 followers，必要时用本人 loggedInUser.fields=follows 对照。明确可读且未裁剪才可将缺席认定为未关注。对索引延迟、失权与结果未知分别建模，见[数据模型](data-model.md)。
+**决定** 以本人直接关系作为写入核对依据，以搜索结果作为可检索投影。关注列表排除列，非表要求本人 followers UUID 命中。表按每次重读的本人直接关注 ID 集合过滤，原始 followers 命中只用于核对同步。写前和重读以表 UUID 获取有权限的表及 followers，必要时用本人 loggedInUser.fields=follows 对照。明确可读且未裁剪才可将缺席认定为未关注。对索引延迟、失权与结果未知分别建模，见[数据模型](data-model.md)。
 
 **依据** S/jdbi3/EntityRepository.java:789–792,851,3862–3865,8445–8452 依据允许字段决定是否取 FOLLOWS。S/resources/EntityResource.java:213–229,241–256 的两种写操作都要求 ViewBasic。S/resources/databases/TableResource.java:879–904,1690–1715 与 S/jdbi3/EntityRepository.java:5616–5652,6350–6383 处理当前主体及 ChangeEvent。B/adapters/om_client.py:178–193,256–269,283–340 将请求交给本人委托令牌，传 JSON 字符串时要用 UUID 的字符串值，不能包对象或二次编码。响应按 042 WriteOutcome 分类。超时或连接中断不证明未写入。
 
@@ -89,3 +89,15 @@ OM `conf/openmetadata.yaml:650` 默认 en，S/search/SearchRepository.java:1399�
 ## R8 跨特性约定
 
 按同批工作树 `specs/045-personal-settings/contracts/integration.md` 和 `specs/047-members/contracts/integration.md`，选择 045 统一准入和切域、047 与 048 共用归属谓词样本。原因是逐层返回、本人范围和组路径各有独立授权条件。弃用各面板重复认证、用目录树推断团队或从 048 调 047 浏览器接口。接口边界见 [integration.md](contracts/integration.md)。静态证据不能保证真实委托、搜索授权、全量计数与索引收敛，分别设为 Plan 的集成门禁。
+
+## R9 联审后补核
+
+- **连续性** S/resources/search/SearchResource.java:178–202,249–259 只证明 size、search_after 和 track_total_hits 入参。R4 的排序补键不能证明跨请求快照。放弃独立 offset 拼接，选择每次校验有界前缀及上次摘要，规则见 [对接约定](contracts/integration.md)。同值顺序、全局唯一、精确总数、大前缀容量均待验证。证据不足禁用依赖它的能力，不能以清点几个样本替代不变量。
+- **关注** R1、R5 支持研究本人 follows 与表 followers 的交叉核对，尚未证明前者全量、不裁剪且及时。采用每次重建表 ID 正向集合，拒绝依赖 BFF 内存待核列表、浏览器自报差异或旧索引。关系不完整或 ID 条件超限时阻断相关路径。取消非拥有表后不再有当前关系，普通 ViewBasic 不证明原范围。短期核对证明仅为受限设计条件，当前无已核实实现，保留禁用与验收阻塞。
+- **审计** 依据宪法 IV 和联审分工复用 045 公共审计。先验证受信上下文和授权依据，再开展真实联验。不得用前端身份、普通日志或缺失字段的操作计数代替。
+
+## R10 关联核对记录（049 目录，仅供 045 和 049 协调）
+
+048 工作树的 `specs/042-ai-shell/contracts/om-client-rules.md:25–33` 只登记外壳领域、身份、按名或 UUID 单实体等例外。B/adapters/om_client.py:64–73,129–140,150–167 显示有当前域时，GET `/permissions/type` 及 field 目录集合 GET `/metadata/types?category=field` 均未命中身份、单实体或搜索规则，默认落入第 9 行追加 domain。按名的 `/metadata/types/name/{fqn}` 属第 3 行，不能作为集合豁免依据。
+
+**结论** 已有通用不注入机制，但这两个目录用途在本基线没有显式豁免登记。按联审由 045 在公共规则中分别登记精确路径、方法及目录参数边界，049 补有域、无域、非目录对照与授权不变的测试。登记和核实前不自行套用 none，不推断 OM 忽略额外参数。此处仅核对 BFF 现行规则，不宣称 049 或 OM 已验收，不在 048 增加生产职责。

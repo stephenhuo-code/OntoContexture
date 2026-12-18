@@ -4,6 +4,7 @@ security: [{session: []}]
 paths:
   /bff/v1/my-data/search:
     post:
+      security: [{session: []}]
       operationId: searchMyData
       requestBody:
         required: true
@@ -20,6 +21,7 @@ paths:
           $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
   /bff/v1/my-data/stats:
     get:
+      security: [{session: []}]
       operationId: getMyDataStats
       responses:
         '200':
@@ -31,6 +33,7 @@ paths:
           $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
   /bff/v1/my-data/summary:
     post:
+      security: [{session: []}]
       operationId: getMyDataSummary
       requestBody:
         required: true
@@ -52,7 +55,14 @@ paths:
         required: true
         schema: {type: string, format: uuid}
     get:
+      security: [{session: []}]
       operationId: getMyDataFollow
+      parameters:
+        - name: X-My-Data-Recheck
+          in: header
+          required: false
+          description: 仅供非拥有者取消后只读核对，不替代权限
+          schema: {type: string, minLength: 1}
       responses:
         '200':
           description: 当前授权范围的读取结果
@@ -62,6 +72,7 @@ paths:
         default:
           $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
     put:
+      security: [{session: []}]
       operationId: followMyDataTable
       responses:
         '200':
@@ -72,6 +83,7 @@ paths:
         default:
           $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
     delete:
+      security: [{session: []}]
       operationId: unfollowMyDataTable
       responses:
         '200':
@@ -92,8 +104,16 @@ components:
       properties:
         tab: {enum: [owned, following]}
         page: {type: integer, minimum: 1, maximum: 400}
+        priorPrefix: {type: string, pattern: '^[a-f0-9]{64}$'}
         keyword: {type: string, maxLength: 200, description: 前后端先去除首尾空白再校验}
         type: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/EntityType'}
+      if:
+        properties:
+          page: {minimum: 2}
+      then:
+        required: [priorPrefix]
+      else:
+        not: {required: [priorPrefix]}
     MyDataRef:
       allOf:
         - $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/AssetRef'
@@ -132,13 +152,35 @@ components:
     MyDataPage:
       type: object
       additionalProperties: false
-      required: [items, more, overflow, issues]
+      required: [items, more, overflow, issues, pageState]
+      oneOf:
+        - properties:
+            pageState: {const: next}
+            more: {const: true}
+            items: {minItems: 25}
+          required: [prefix]
+          not: {required: [stopReason]}
+        - properties:
+            pageState: {const: end}
+            more: {const: false}
+            overflow: {type: boolean}
+          not:
+            anyOf: [{required: [prefix]}, {required: [stopReason]}]
+        - properties:
+            pageState: {const: interrupted}
+            more: {const: false}
+            items: {maxItems: 0}
+          required: [stopReason]
+          not: {required: [prefix]}
       properties:
         items:
           type: array
           maxItems: 25
           uniqueItems: true
           items: {$ref: '#/components/schemas/MyDataItem'}
+        pageState: {type: string, enum: [next, end, interrupted]}
+        prefix: {type: string, pattern: '^[a-f0-9]{64}$'}
+        stopReason: {type: string, enum: [duplicate, drift, incomplete, syncing]}
         more: {type: boolean, description: 已证实窗口内有下一页}
         overflow: {type: [boolean, 'null'], description: null 表示不能证实是否超限}
         issues:
@@ -175,6 +217,10 @@ components:
           type: array
           items: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/Ref'}
         canChangeFollow: {type: boolean}
+        recheckProof:
+          type: string
+          minLength: 1
+          description: 仅在已核实可取消的非拥有表摘要中提供，禁止进入日志、URL 或持久缓存
         unavailable:
           type: array
           items: {enum: [owners, domains, description, follow]}

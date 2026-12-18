@@ -12,7 +12,7 @@
 
 - **语言与平台** 既有 Linux 容器 BFF，Python 3.12、FastAPI 0.143.3、Pydantic 2.14.1、httpx 0.28.1。Web 采用 TypeScript 5.9.3、React 18.3.1、React Query 5.101.2、Router 7.18.2、Vite 8.3.7。沿用 Web 桌面及窄屏支持范围。
 - **存储与边界** 浏览器只访问 BFF v1，OM 为元数据及关系权威来源。既有会话与 042 默认领域沿用原存储。无业务取数、业务库、Agent 工具、后台作业、新服务或新增持久化。
-- **规模与性能** 24 类，23 个非列统计目标。按 25 项一页、最多 400 页有界读取。统计独立请求，筛选不重算。只拉取当前选择摘要，取消过期查询，禁止逐页抓全库和逐项串行获取摘要。记录分页、计数、授权耗时和写后收敛分布，与 006 同夹具比较，不虚设时延承诺。
+- **规模与性能** 24 类，23 个非列统计目标。Web 每页 25 项、最多 400 页，BFF 每次验证最多 10,000 个有序键的前缀，测量末页开销。统计独立请求，筛选不重算。只拉取当前选择摘要，取消过期查询，禁止逐页抓全库和逐项串行获取摘要。记录分页、计数、授权耗时和写后收敛分布，与 006 同夹具比较，不虚设时延承诺。
 - **测试** pytest 9.1.1、JSON Schema、Vitest 5.0.5、Playwright 1.64.1。隔离环境使用真实身份和 OM 依赖，原型数值不作断言。见 [验证指南](quickstart.md)。
 
 ### 复用组件与替换边界
@@ -48,7 +48,7 @@
 
 ### Documentation (this feature)
 
-`specs/048-my-data/` 下保留规格、对照、原型与清单。Phase 0 [research.md](research.md) 含 R1–R8。Phase 1 产出本计划、[data-model.md](data-model.md)、[contracts/my-data.yaml](contracts/my-data.yaml)、[contracts/integration.md](contracts/integration.md) 和 [quickstart.md](quickstart.md)。
+`specs/048-my-data/` 下保留规格、对照、原型与清单。Phase 0 [research.md](research.md) 含 R1–R10。Phase 1 产出本计划、[data-model.md](data-model.md)、[contracts/my-data.yaml](contracts/my-data.yaml)、[contracts/integration.md](contracts/integration.md) 和 [quickstart.md](quickstart.md)。
 
 ### Source Code (repository root)
 
@@ -56,8 +56,12 @@
 
 - `contracts/openapi/bff.yaml` → `packages/ts-api/`。先评审六个操作和错误契约，再生成浏览器客户端。
 - `services/bff/src/contexture_bff/` 下 api/my_data.py、app/my_data.py、adapters/om_my_data.py 分担入口、规则和 OM 映射。复用 045 settings_access、042 om_client、006 om_search 和 om_assets。公共适配改动须与 045、047 统一评审。
-- `apps/web/src/features/my-data/` 负责面板和状态，经 045 shell/settings 注册，沿用现有 UI、领域选择器及 WriteOutcomeNotice。无独立路由外壳。
+- `apps/web/src/features/my-data/` 负责面板和状态，仅导出 assets 适配器，由 045 在 App.tsx 统一注册与注销，沿用现有 UI、领域选择器及 WriteOutcomeNotice。无独立路由外壳。
 - `services/bff/tests/{unit,contract,integration}/`，Web 同目录组件测试及 `tests/e2e/` 覆盖以下场景。
+
+### 联审分工与验证顺序
+
+045 先交付公共审计、外壳及混合领域策略，独占 Web 组合、047 可见性注入和公共 OM 条件写。048 与 047 提供领域用例，048 不修改外壳和 042 接口。开发可并行，主协调按 045→047→046→048→049 串行集成正式 OpenAPI、生成客户端和 main.py，各区只提供自身增量。合并后重生成并校验。失败测试提交先于实现，故事分组通过与全套通过分别留证。真实验证之前先证明审计覆盖。全部自动化完成后单独编写手动验收文档，再交负责人验收。
 
 ## 需求、原型与验收映射
 
@@ -77,9 +81,9 @@
 
 - **G1 授权与协作** 045、047 对接和合同评审先行。验证 OM 搜索、计数和实体查看对同一用户的可见性一致，禁止泄露名称、数量或超限信号。核实默认 Organization 与实际团队边界。任一越权阻断相关路径。
 - **G2 类型与领域** V2、V3 须逐行记录 R7 证据。验证实际语言映射、索引开启、授权裁剪、父表定位、混合查询与计数的无域例外。无样本不能签通过。
-- **G3 精确性** V4 证明排序稳定、ID 唯一、完整统计和窗口独立。若公开契约无法证明完整性，按项标不可核实并阻断相应验收。
-- **G4 写后核对与恢复** V5、V6 实证真实委托、延迟、超时、只读核对和六组重载，禁止重复提交及跨身份恢复。
-- **G5 交付** 所有 CI 检查、真实集成及关键 E2E 通过，新增及修改代码行覆盖率 ≥80%，独立评审核对红绿提交顺序。实施期 acceptance.md 逐项记录证据、阻塞和偏差，负责人手工验收后方可完成。
+- **G3 精确性** V4 按对接约定验证全局唯一性、稳定补键、前缀重核与中断、完整统计和窗口独立。若公开契约无法证明完整性，按项标不可核实并阻断相应验收。
+- **G4 写后核对与恢复** V5、V6 实证真实委托、延迟、超时、只读核对和六组重载，禁止重复提交及跨身份恢复。每次重读本人直接关注集合。非拥有表取消后的受信核对证明尚无可靠依据，该写入及范围外核对默认禁用，G4 未通过。
+- **G5 交付** 所有 CI 检查、真实集成及关键 E2E 通过，新增及修改代码行覆盖率 ≥80%，独立评审核对红绿提交顺序。实施期先记 test-evidence.md，全部自动化后在 acceptance.md 逐项记录证据、阻塞和偏差，负责人手工验收后方可完成。
 
 本轮设计完成，G1–G5 的实现和运行证明尚未取得。发现能力差异须报主协调及负责人，确认后同步规格与原型。禁止直接增设服务、底座接口、数据库、扩大权限或模拟成功。
 
