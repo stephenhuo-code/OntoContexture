@@ -17,7 +17,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 - [ ] T006 [P] 在 services/bff/tests/contract/test_custom_properties_values.py 分别为 getMyCustomPropertyValues、updateMyCustomPropertyValue 写 GET/PATCH /me/values 正反契约测试，拒绝 userId、数值 JSON、整对象和伪造权限，核对三态、清空、冲突及结果未确认。
 - [ ] T007 [P] 在 services/bff/tests/contract/test_custom_properties_creation.py 为 listCreationCustomProperties 写 GET /creation/{target} 正反契约测试，断言目标枚举、空数组、拒绝、畸形响应和无管理字段。
 - [X] T008 在 services/bff/tests/contract/test_custom_properties.py 对六操作比较 FastAPI 与正式契约，测试无会话、纯 Bearer、跨站、任意头与补丁注入、响应脱敏和错误形状，逐项确认因路由缺失失败，连同 T005–T007 先提交红测。
-- [ ] T009 本分支用 pnpm --filter @contexture/ts-api generate 生成 packages/ts-api/src/bff.d.ts，执行 pnpm --filter @contexture/ts-api check，合并冲突从合并后契约重新生成，单独提交生成结果。
+- [X] T009 本分支用 pnpm --filter @contexture/ts-api generate 生成 packages/ts-api/src/bff.d.ts，执行 pnpm --filter @contexture/ts-api check，合并冲突从合并后契约重新生成，单独提交生成结果。
 - [ ] T010 [P] 在 services/bff/tests/unit/test_custom_properties_common.py 先写失败测试，覆盖 045 公共规则下 Type 目录和权限路径不注入领域、保留受信 Persona、定义键、身份绑定、同 UUID 条件写、版本 1 与 1.25、强标签缺失或投影不同、错实体、布尔/字符串/负数/非有限版本、通配符、审批、空 202、超时及日志泄露。
 - [ ] T011 [P] 在 apps/web/src/__tests__/custom-properties-lifecycle.test.tsx 先写失败测试，覆盖未注册不预取、未授权分区正文请求零次、撤销注册、退出重登、撤权、迟到响应、取消恢复焦点、重复提交、冲突不重放和未确认不报成功，待 T010、T011 都完成后统一提交红测再实现。
 - [ ] T012 在 services/bff/src/contexture_bff/app/custom_properties.py 建立共享定义和编辑基线投影。name、fieldType 非空，supported 必填。「类型名严格为 string 或 integer 时才支持维护。」「显示名回退 name，原键区分大小写且点号不拆分。」保留可选 displayName、description，按 type 与 OM UUID 识别主体对象，仅可写时给非空 revision，绑定主体、租户、用途、类别、UUID、版本、编辑投影摘要及目标定义，不含正文、不授权。

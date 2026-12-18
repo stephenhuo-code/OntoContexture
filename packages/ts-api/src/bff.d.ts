@@ -636,10 +636,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/custom-properties/definitions/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        /** 取得所选类别的完整属性定义及可用操作 */
+        get: operations["listCustomPropertyDefinitions"];
+        put?: never;
+        /** 只新增。需 Create 及获验证的原子新增能力 */
+        post: operations["createCustomPropertyDefinition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 用原键定位，只改显示名和描述 */
+        patch: operations["editCustomPropertyDefinition"];
+        trace?: never;
+    };
+    "/bff/v1/custom-properties/me/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人获准的用户属性和扩展值 */
+        get: operations["getMyCustomPropertyValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 保存或清空本人一项，value 必传 */
+        patch: operations["updateMyCustomPropertyValue"];
+        trace?: never;
+    };
+    "/bff/v1/custom-properties/creation/{target}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 向 033 提供定义，不读取表单 */
+        get: operations["listCreationCustomProperties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 编辑基线，不接受浏览器请求头或 OM 版本替代 */
+        PropertyRevision: string;
+        PropertyDefinition: {
+            name: string;
+            displayName?: string;
+            description?: string;
+            fieldType: string;
+            /** @description 仅 string 和 integer 为真，与授权独立 */
+            supported: boolean;
+        };
+        PropertyCatalog: {
+            /** @enum {string} */
+            category: "user" | "table" | "glossaryTerm";
+            typeRef: components["schemas"]["Ref"];
+            items: components["schemas"]["PropertyDefinition"][];
+            revision?: components["schemas"]["PropertyRevision"];
+            canCreate: boolean;
+            canEdit: boolean;
+            createTypes: ("string" | "integer")[];
+            unavailable?: ("configuration" | "fieldTypes" | "createProtection" | "editProtection" | "permissions")[];
+        };
+        PropertyCreate: {
+            revision: components["schemas"]["PropertyRevision"];
+            name: string;
+            /** @enum {string} */
+            fieldType: "string" | "integer";
+            displayName?: string;
+            description: string;
+        };
+        PropertyEdit: {
+            revision: components["schemas"]["PropertyRevision"];
+            /** @description 现有属性原键 */
+            name: string;
+            displayName?: string | null;
+            description?: string;
+        } | unknown | unknown;
+        MyPropertyValues: {
+            revision?: components["schemas"]["PropertyRevision"];
+            /** @enum {string} */
+            unavailable?: "configuration" | "editProtection" | "permissions";
+            items: components["schemas"]["MyPropertyRow"][];
+        };
+        MyPropertyRow: {
+            definition: components["schemas"]["PropertyDefinition"];
+            /** @enum {string} */
+            state: "absent" | "present" | "unrepresentable";
+            displayValue?: string;
+            editable: boolean;
+        };
+        MyPropertyEdit: {
+            revision: components["schemas"]["PropertyRevision"];
+            name: string;
+            /** @description 输入原文。整数按 FR-015 校验。文本按 Q7 修剪。null 或修剪后为空仅清空本项。 */
+            value: string | null;
+        };
         Me: {
             tenant_id: string;
             user_id: string;
@@ -1284,10 +1395,20 @@ export interface components {
                 "application/json": components["schemas"]["error"];
             };
         };
+        /** @description 沿用 042 写结果。仅 completed 且无未决变更并读回确认后报告已保存 */
+        CustomPropertyWrite: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WriteOutcome"];
+            };
+        };
     };
     parameters: {
         SourceName: string;
         PipelineKind: "metadata" | "lineage";
+        CustomPropertyCategory: "user" | "table" | "glossaryTerm";
     };
     requestBodies: never;
     headers: never;
@@ -2355,6 +2476,138 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listCustomPropertyDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功空集返回 items 空数组 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertyCatalog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createCustomPropertyDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CustomPropertyWrite"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    editCustomPropertyDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CustomPropertyWrite"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyCustomPropertyValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已获权且读取完整，未填项仍返回定义 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPropertyValues"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateMyCustomPropertyValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyPropertyEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CustomPropertyWrite"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listCreationCustomProperties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: "glossary" | "glossaryTerm";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功空集与失败分开 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        target: "glossary" | "glossaryTerm";
+                        items: components["schemas"]["PropertyDefinition"][];
+                    };
+                };
+            };
             default: components["responses"]["Error"];
         };
     };
