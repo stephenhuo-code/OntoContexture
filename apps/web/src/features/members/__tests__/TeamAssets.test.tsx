@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { TeamAssets } from "./TeamAssets";
+import { TeamAssets } from "../TeamAssets";
 afterEach(() => vi.unstubAllGlobals());
 it("keeps unknown separate from empty and rechecks when the domain changes", async () => {
   const fetch = vi

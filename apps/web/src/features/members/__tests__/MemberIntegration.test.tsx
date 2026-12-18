@@ -7,13 +7,13 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { directChanges, refreshMembers } from "../personas";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
+import { directChanges, refreshMembers } from "../../personas";
 import {
   MembersAdapter,
   MemberDetailDialog,
   invalidateMemberDetails,
-} from "./index";
+} from "../index";
 const user = {
   type: "user" as const,
   id: "00000000-0000-4000-8000-000000000001",

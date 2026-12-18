@@ -1,7 +1,7 @@
-import { MembersAdapter } from "./MembersSection";
+import { MembersAdapter } from "../MembersSection";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TeamDirectory } from "./TeamDirectory";
+import { TeamDirectory } from "../TeamDirectory";
 afterEach(() => vi.unstubAllGlobals());
 function node(...path: string[]) {
   const id = path.at(-1)!;

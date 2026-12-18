@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi, afterEach } from "vitest";
-import { MembersAdapter } from "./index";
+import { MembersAdapter } from "../index";
 
 afterEach(() => vi.unstubAllGlobals());
 const props = {
