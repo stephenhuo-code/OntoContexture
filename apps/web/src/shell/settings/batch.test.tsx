@@ -1,5 +1,5 @@
 import type { SettingsAccess } from "@contexture/ts-api";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
@@ -62,7 +62,7 @@ it("未授权不加载，撤回不留入口，有权成员传分项资格、领�
   await screen.findByText("visible / denied / domain");
   await userEvent.keyboard("{Escape}");
   expect(previous?.aborted).toBe(true);
-  dispose();
+  act(() => dispose?.());
   expect(settingsRegistry.section("members")).toBeUndefined();
 });
 it("资产以现有选择器切域，取消不写，成功只保存标签与筛选并携带登录实例", async () => {
