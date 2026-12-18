@@ -3,10 +3,10 @@
 from contextvars import ContextVar
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Any, NoReturn
+from typing import Any, Literal, NoReturn
 from uuid import UUID
 
-from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_client import EntityTag, OmClient
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -17,6 +17,8 @@ class ReadStats:
     calls: int = 0
     pages: int = 0
     upstream_ms: float = 0
+    readback_ms: float | None = None
+    outcome: str | None = None
 
 
 stats: ContextVar[ReadStats | None] = ContextVar("property_stats", default=None)
@@ -75,6 +77,34 @@ class PropertyReader:
             if current := stats.get():
                 current.calls += 1
                 current.pages += int(path == "/metadata/types")
+                current.upstream_ms += (perf_counter() - start) * 1000
+
+    async def versioned(
+        self, resource: Literal["user", "type"], uid: UUID
+    ) -> tuple[dict[str, Any], EntityTag | None]:
+        """仅按已核实的单体 UUID 读版本，不能用类别查询代替。"""
+        path, fields = {
+            "user": ("/users", "extension"),
+            "type": ("/metadata/types", "customProperties"),
+        }[resource]
+        start = perf_counter()
+        try:
+            body, tag = await self.om.request_versioned(
+                self.ctx, f"{path}/{uid}", params={"fields": fields}
+            )
+            if (
+                not isinstance(body, dict)
+                or body.get("deleted")
+                or body.get("id") != str(uid)
+                or fields not in body
+            ):
+                raise ContextureError(
+                    "properties.invalid_response", "无法核实编辑基线", status_code=502
+                )
+            return body, tag
+        finally:
+            if current := stats.get():
+                current.calls += 1
                 current.upstream_ms += (perf_counter() - start) * 1000
 
     async def definitions(self, category: str) -> Any:

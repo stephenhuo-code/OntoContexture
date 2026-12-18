@@ -66,7 +66,9 @@ class PropertyRoute(APIRoute):
                 elif response.status_code == 409:
                     outcome = "conflict"
                 elif response.status_code == 200:
-                    outcome = "completed"
+                    outcome = (
+                        "completed" if request.method == "GET" else current.outcome or "failed"
+                    )
                 return response
             finally:
                 stats.reset(token)
@@ -81,7 +83,7 @@ class PropertyRoute(APIRoute):
                                 "calls": current.calls,
                                 "pages": current.pages,
                                 "upstream_ms": round(current.upstream_ms, 3),
-                                "readback_ms": None,
+                                "readback_ms": current.readback_ms,
                             }
                         )
                     )
