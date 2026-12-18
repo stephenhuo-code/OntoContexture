@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi, afterEach } from "vitest";
-import { MembersAdapter } from "./index";
+import { MembersAdapter } from "../index";
 
 afterEach(() => vi.unstubAllGlobals());
 const props = {
@@ -76,6 +76,10 @@ it("never requests user data in team-only mode", async () => {
   );
   fireEvent.click(await screen.findByRole("button", { name: "甲组" }));
   expect(await screen.findByText("默认角色")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "团队信息" })).toBeVisible();
+  expect(screen.getByText("团队类型")).toBeVisible();
+  expect(screen.getByText("组 · Group")).toBeVisible();
+  expect(screen.getAllByText("未设置")).toHaveLength(2);
   expect(await screen.findByText("暂时无法核实团队资产")).toBeInTheDocument();
   expect(screen.queryByText(/^成员/, { selector: "h3" })).toBeNull();
   expect(fetch.mock.calls.some(([r]) => r.url.includes("/users"))).toBe(false);

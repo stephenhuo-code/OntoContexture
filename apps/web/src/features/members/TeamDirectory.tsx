@@ -1,9 +1,13 @@
 import { TeamAssets } from "./TeamAssets";
 import { useState, useCallback, useEffect } from "react";
-import type { MemberTeamNode, MemberTeamDetail } from "@contexture/ts-api";
+import type {
+  ApiError,
+  MemberTeamNode,
+  MemberTeamDetail,
+} from "@contexture/ts-api";
 import { bff } from "../../api";
 import { Failure, MemberButton, type RestoreFocus } from "./MemberDirectory";
-import { personaName } from "./MemberDetailDialog";
+import { personaLabel as personaName } from "../personas/label";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
 export type TreePosition = {
@@ -30,7 +34,11 @@ type TreeProps = {
   showPage: (cursor: string) => void;
   parent?: string[];
 };
-function Level({ after, ...props }: TreeProps & { after?: string }) {
+function Level({
+  after,
+  matched = false,
+  ...props
+}: TreeProps & { after?: string; matched?: boolean }) {
   const { parent, choose, selected, expanded, toggle } = props;
 
   const load = useCallback(
@@ -46,6 +54,19 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
     JSON.stringify([parent, after]),
     load,
   );
+  // 只沿已核实路径在同级续页查找，一旦遇到该段就停止自动翻页。
+  const selectedPath = selected?.split(",") ?? [];
+  const depth = parent?.length ?? 0;
+  const target = parent?.some((value, i) => selectedPath[i] !== value)
+    ? undefined
+    : selectedPath[depth];
+  const found =
+    matched || !!value?.items.some((node) => node.team.id === target);
+  const { loaded, showPage } = props;
+  const cursor = value?.next;
+  useEffect(() => {
+    if (target && cursor && !found && !loaded.has(cursor)) showPage(cursor);
+  }, [target, cursor, found, loaded, showPage]);
   if (error) return <Failure error={error} retry={retry} />;
   if (!value) return <p role="status">加载中…</p>;
   return (
@@ -87,7 +108,7 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
       {value.next && (
         <li>
           {props.loaded.has(value.next) ? (
-            <Level {...props} after={value.next} />
+            <Level {...props} after={value.next} matched={found} />
           ) : (
             <button type="button" onClick={() => props.showPage(value.next!)}>
               加载更多团队
@@ -101,6 +122,7 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
 
 type Paging = { pages: string[]; setPages: (pages: string[]) => void };
 function Users({
+  restrict,
   pages,
   setPages,
   node,
@@ -108,6 +130,7 @@ function Users({
   restoreFocus,
 }: {
   node: MemberTeamNode;
+  restrict: (error: ApiError) => void;
   openMember: Props["openMember"];
   restoreFocus?: RestoreFocus;
 } & Paging) {
@@ -127,6 +150,7 @@ function Users({
   const { value, error, retry } = useTeamRead(
     JSON.stringify([node.path, after]),
     load,
+    restrict,
   );
   if (error)
     return (
@@ -181,6 +205,14 @@ function TeamInfo({
   restoreFocus,
   retry,
 }: { data: MemberTeamDetail; retry: () => void } & Props & Paging) {
+  const [userFailure, deny] = useState<ApiError>();
+  const restrict = useCallback(
+    (error: ApiError) => {
+      setPages([]);
+      deny(error);
+    },
+    [setPages],
+  );
   const { node, defaultRoles: roles, defaultPersona: persona } = data;
   const block = (state: string) =>
     state === "denied" ? (
@@ -195,12 +227,17 @@ function TeamInfo({
       <h2 className="font-semibold">
         {node.team.displayName || node.team.name}
       </h2>
-      <p>{types[node.teamType]}</p>
+      <h3 className="font-medium">团队信息</h3>
       <dl className="space-y-2">
+        <dt>团队类型</dt>
+        <dd>
+          {types[node.teamType]} · {node.teamType}
+        </dd>
         <dt>默认角色</dt>
         <dd>
           {roles.state === "ready"
-            ? roles.value.map((r) => r.displayName || r.name).join("、") || "无"
+            ? roles.value.map((r) => r.displayName || r.name).join("、") ||
+              "未设置"
             : block(roles.state)}
         </dd>
         {node.teamType === "Group" && persona && (
@@ -210,23 +247,31 @@ function TeamInfo({
               {persona.state === "ready"
                 ? persona.value
                   ? personaName(persona.value)
-                  : "无"
+                  : "未设置"
                 : block(persona.state)}
             </dd>
           </>
         )}
       </dl>
-      {users && (
-        <Users
-          pages={pages}
-          setPages={setPages}
-          key={node.path.join(",")}
-          node={node}
-          restoreFocus={restoreFocus}
-          openMember={openMember}
-        />
-      )}
-      <TeamAssets node={node} domainFqn={domainFqn} users={users} />
+      {users &&
+        (userFailure ? (
+          <Failure error={userFailure} retry={() => deny(undefined)} />
+        ) : (
+          <Users
+            restrict={restrict}
+            pages={pages}
+            setPages={setPages}
+            key={node.path.join(",")}
+            node={node}
+            restoreFocus={restoreFocus}
+            openMember={openMember}
+          />
+        ))}
+      <TeamAssets
+        node={node}
+        domainFqn={domainFqn}
+        users={users && !userFailure}
+      />
     </article>
   );
 }
@@ -234,9 +279,14 @@ type Selection = { teamId: string; path?: string[] };
 function SelectionPanel({
   selection,
   located,
+  lost,
   ...props
 }: Props &
-  Paging & { selection: Selection; located: (path: string[]) => void }) {
+  Paging & {
+    selection: Selection;
+    lost: (error: ApiError) => void;
+    located: (path: string[]) => void;
+  }) {
   const { teamId, path } = selection;
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -247,13 +297,17 @@ function SelectionPanel({
       }),
     [teamId, path],
   );
-  const { value, error, retry } = useTeamRead(JSON.stringify(selection), load);
+  const { value, error, retry } = useTeamRead(
+    JSON.stringify(selection),
+    load,
+    lost,
+  );
   useEffect(() => {
     if (value && !path) located(value.node.path);
   }, [value, path, located]);
   if (error) return <Failure error={error} retry={retry} />;
-  return value ? (
-    <TeamInfo {...props} data={value} retry={retry} />
+  return value && path ? (
+    <TeamInfo key={path.join(",")} {...props} data={value} retry={retry} />
   ) : (
     <p role="status">加载中…</p>
   );
@@ -268,6 +322,13 @@ export function TeamDirectory(props: Props) {
     props.users ? (props.initial?.pages ?? []) : [],
   );
   const [loaded, setLoaded] = useState(new Set(props.initial?.loaded));
+  const [unavailable, setUnavailable] = useState<ApiError>();
+  const lost = useCallback((error: ApiError) => {
+    setSelection(undefined);
+    setPages([]);
+    setUnavailable(error);
+  }, []);
+  const [revision, restart] = useState(0);
   const { save } = props;
   useEffect(
     () =>
@@ -290,10 +351,12 @@ export function TeamDirectory(props: Props) {
       <nav aria-label="团队树">
         <h2 className="font-semibold">组织</h2>
         <Level
+          key={revision}
           selected={selection?.path?.join(",")}
           loaded={loaded}
           showPage={(cursor) => setLoaded((old) => new Set(old).add(cursor))}
           choose={(n) => {
+            setUnavailable(undefined);
             setPages([]);
             setSelection({ teamId: n.team.id, path: n.path });
           }}
@@ -308,8 +371,19 @@ export function TeamDirectory(props: Props) {
           }
         />
       </nav>
-      {selection ? (
+      {unavailable ? (
+        <Failure
+          error={unavailable}
+          retry={() => {
+            setUnavailable(undefined);
+            setLoaded(new Set());
+            expand(new Set());
+            restart((n) => n + 1);
+          }}
+        />
+      ) : selection ? (
         <SelectionPanel
+          lost={lost}
           {...props}
           pages={pages}
           setPages={setPages}

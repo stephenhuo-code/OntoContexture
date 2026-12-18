@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { TeamAssets } from "./TeamAssets";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { TeamAssets } from "../TeamAssets";
 afterEach(() => vi.unstubAllGlobals());
 it("keeps unknown separate from empty and rechecks when the domain changes", async () => {
   const fetch = vi
@@ -89,4 +89,34 @@ it("hides personal owners and drops earlier pages and summary if access is revok
   expect(new URL(fetch.mock.calls[4][0].url).searchParams.has("after")).toBe(
     false,
   );
+});
+
+it("keeps granted pages after a transient fault and ignores late data after a domain change", async () => {
+  let finish!: (r: Response) => void;
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({ state: "ready", items: [asset], next: "more" }),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "members.unavailable", message: "fault" },
+        { status: 503 },
+      ),
+    )
+    .mockReturnValueOnce(new Promise<Response>((r) => (finish = r)))
+    .mockResolvedValueOnce(Response.json({ state: "ready", items: [] }));
+  vi.stubGlobal("fetch", fetch);
+  const view = render(<TeamAssets users node={group} domainFqn="A" />);
+  fireEvent.click(await screen.findByText("加载更多资产"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("加载失败");
+  expect(screen.getByText("受控表")).toBeVisible();
+  fireEvent.click(screen.getByText("重试"));
+  view.rerender(<TeamAssets users node={group} domainFqn="B" />);
+  expect(await screen.findByText("当前范围内暂无可见资产")).toBeVisible();
+  await act(async () =>
+    finish(Response.json({ state: "ready", items: [asset] })),
+  );
+  expect(screen.queryByText("受控表")).toBeNull();
+  expect(fetch.mock.calls[2][0].signal.aborted).toBe(true);
 });

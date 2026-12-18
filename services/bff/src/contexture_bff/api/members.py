@@ -9,13 +9,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.routing import APIRoute
+from opentelemetry import trace
 from pydantic import TypeAdapter, ValidationError
 
+from contexture_bff.adapters import om_personas
 from contexture_bff.adapters.om_assets import AssetReader
 from contexture_bff.adapters.om_client import OmClient
-from contexture_bff.adapters.om_members import DirectoryGet, Row, entity_id
-from contexture_bff.api.deps import services, session_row
-from contexture_bff.api.sources import WebContext
+from contexture_bff.adapters.om_members import Directory, DirectoryGet, Row, entity_id
+from contexture_bff.api.deps import require_settings_context, services, session_row
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
 from contexture_bff.app.member_assets import Summary
 from contexture_bff.app.member_models import (
@@ -30,6 +31,8 @@ from contexture_bff.app.member_models import (
 )
 from contexture_bff.app.member_paging import deadline
 from contexture_bff.app.members import Labels, MemberReader
+from contexture_bff.app.settings_access import SettingsAccessService
+from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
 
@@ -72,6 +75,8 @@ def build_runtime(
     async def audit(ctx: RequestContext, event: Row) -> None:
         status = event["status"]
         outcome = "denied" if status in (401, 403) else "completed" if status == 200 else "failed"
+        if event.get("unverified"):
+            outcome = "unverified"
         audit_operation(
             ctx,
             caller="members",
@@ -125,14 +130,41 @@ def bind_runtime(
     )
 
 
+MemberContext = Annotated[RequestContext, Depends(require_settings_context)]
+
+
+def create_runtime(
+    om: OmClient, *, timeout: float | None = None, mixed_verified: bool = False
+) -> MemberRuntime:
+    """组合层仅传公共 OM 客户端和已批准的预算、检索能力。"""
+
+    async def authorized(client: OmClient, ctx: RequestContext) -> list[Row]:
+        async def get(actor: RequestContext, path: str, params: Row) -> Any:
+            return await client.request(actor, "GET", path, params=params)
+
+        access = Directory(ctx, get)
+        rows = await om_personas.directory(client, ctx)
+        return [
+            row
+            for row in rows
+            if not row.get("deleted") and await access.visible("persona", entity_id(row))
+        ]
+
+    return bind_runtime(
+        om,
+        personal=SettingsAccessService(om).require_personal,
+        audit_operation=audit_operation,
+        timeout=timeout,
+        directory=authorized,
+        collisions=om_personas.collisions,
+        mixed_verified=mixed_verified,
+    )
+
+
 async def session(request: Request) -> None:
     request.state.member_start = asyncio.get_running_loop().time()
     if await session_row(request) is None:
         raise InvalidToken()
-
-
-async def admitted(request: Request, ctx: WebContext) -> None:
-    request.state.member_ctx = ctx
 
 
 class MemberRoute(APIRoute):
@@ -142,6 +174,27 @@ class MemberRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def wrapped(request: Request) -> Response:
+            # 入口自动插桩已捕获原始 URL，仅保留路由模板。
+            trace.get_current_span().set_attributes(
+                {
+                    "http.url": self.path,
+                    "http.target": self.path,
+                    "url.full": self.path,
+                    "url.path": self.path,
+                    "url.query": "",
+                }
+            )
+            with trace.get_tracer(__name__).start_as_current_span(
+                "members.read", record_exception=False, set_status_on_exception=False
+            ) as span:
+                span.set_attribute("operation", self.operation_id or "members")
+                try:
+                    return await audited(request)
+                except ContextureError as exc:
+                    span.set_attribute("status", exc.status_code)
+                    raise
+
+        async def audited(request: Request) -> Response:
             outcome = "failed"
             try:
                 return await handler(request)
@@ -151,9 +204,10 @@ class MemberRoute(APIRoute):
                 raise
             finally:
                 runtime = services(request).members
-                if runtime and not getattr(request.state, "member_started", False):
-                    ctx = getattr(request.state, "member_ctx", None)
-                    runtime.admission_audit(
+                if not getattr(request.state, "member_started", False):
+                    ctx = getattr(request.state, "settings_actor", None)
+                    record = runtime.admission_audit if runtime else audit_operation
+                    record(
                         ctx,
                         caller="members",
                         token_source="session" if ctx else "unknown",
@@ -168,7 +222,7 @@ class MemberRoute(APIRoute):
 
 router = APIRouter(
     prefix="/bff/v1/members",
-    dependencies=[Depends(session), Depends(admitted)],
+    dependencies=[Depends(session), Depends(require_settings_context)],
     route_class=MemberRoute,
 )
 
@@ -250,7 +304,8 @@ async def execute(
     request.state.member_started = True
     basis = "personal"
     status = 500
-    count = 0
+    count: int | None = None
+    unverified = False
     try:
         async with read_window(request, rt.timeout):
             identity = await rt.personal(ctx)
@@ -275,9 +330,9 @@ async def execute(
             body = adapter.dump_python(value, mode="json", by_alias=True, exclude_unset=True)
             redact(body, access, operation)
             response.headers["Cache-Control"] = "no-store"
-            count = (
-                len(body["items"]) if "items" in body else int(body.get("state") != "unverified")
-            )
+            unverified = body.get("state") == "unverified"
+            if not unverified:
+                count = len(body["items"]) if "items" in body else 1
             status = 200
             return body
     except TimeoutError as exc:
@@ -297,7 +352,13 @@ async def execute(
             code = "members.access_unknown"
         raise error(code, status) from exc
     finally:
-        await rt.audit(ctx, audit_scope(ctx, operation, params, basis, status, count))
+        span = trace.get_current_span()
+        span.set_attributes({"status": status, "unverified": unverified})
+        if count is not None:
+            span.set_attribute("rows", count)
+        event = audit_scope(ctx, operation, params, basis, status, count)
+        event["unverified"] = unverified
+        await rt.audit(ctx, event)
 
 
 Limit = Annotated[int, Query(ge=1, le=100)]
@@ -314,7 +375,7 @@ TeamId = Annotated[UUID, Path(alias="teamId")]
 async def users(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     q: str | None = None,
     limit: Limit = 20,
     after: After = None,
@@ -333,7 +394,7 @@ async def users(
 async def user(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     user_id: Annotated[UUID, Path(alias="userId")],
 ) -> Any:
     return await execute(request, response, ctx, "getMemberUser", MemberDetail, userId=user_id)
@@ -348,7 +409,7 @@ async def user(
 async def teams(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     parent: Annotated[str | None, Query(alias="parentPath")] = None,
     limit: Limit = 20,
     after: After = None,
@@ -372,7 +433,11 @@ async def teams(
     response_model_exclude_unset=True,
 )
 async def team(
-    request: Request, response: Response, ctx: WebContext, team_id: TeamId, path: str | None = None
+    request: Request,
+    response: Response,
+    ctx: MemberContext,
+    team_id: TeamId,
+    path: str | None = None,
 ) -> Any:
     return await execute(
         request, response, ctx, "getMemberTeam", TeamDetail, teamId=team_id, path=path
@@ -388,7 +453,7 @@ async def team(
 async def team_users(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     team_id: TeamId,
     path: str,
     limit: Limit = 20,
@@ -416,7 +481,7 @@ async def team_users(
 async def assets(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     team_id: TeamId,
     path: str,
     limit: Limit = 20,
@@ -444,7 +509,7 @@ async def assets(
 async def asset(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     team_id: TeamId,
     asset_id: Annotated[UUID, Path(alias="assetId")],
     path: str,

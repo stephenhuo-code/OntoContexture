@@ -11,7 +11,7 @@ import {
   MemberDetailDialog,
   invalidateMemberDetails,
   MemberDirectory,
-} from "./index";
+} from "../index";
 
 const a = {
   id: "00000000-0000-4000-8000-000000000001",

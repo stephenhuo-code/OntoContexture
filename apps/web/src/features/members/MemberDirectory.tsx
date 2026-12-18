@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MemberAccessLoss } from "./memberAccess";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ApiError, MemberRow } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
 
@@ -9,6 +10,18 @@ export function Failure({
   error: ApiError;
   retry: () => void;
 }) {
+  const invalidate = useContext(MemberAccessLoss);
+  useEffect(() => {
+    if (
+      [
+        "members.access_unknown",
+        "auth.invalid_token",
+        "authz.denied",
+        "auth.web_access_denied",
+      ].includes(error.code)
+    )
+      invalidate?.(error);
+  }, [error, invalidate]);
   const message: Record<string, string> = {
     "members.not_configured": "尚未配置，请联系管理员。",
     "members.access_unknown": "暂时无法确认查看权限。",

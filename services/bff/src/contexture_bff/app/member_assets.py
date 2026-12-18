@@ -60,20 +60,28 @@ def batch(body: Any) -> tuple[int, list[Any]]:
 def owned(values: Any, group: str) -> bool:
     if not isinstance(values, list):
         raise Incomplete
+    match = False
     for owner in values:
-        if not isinstance(owner, dict) or not owner.get("type") or not owner.get("id"):
+        if (
+            not isinstance(owner, dict)
+            or not isinstance(owner.get("type"), str)
+            or not owner["type"]
+            or type(owner.get("deleted", False)) is not bool
+        ):
             raise Incomplete
-        if owner["type"] == "team" and owner["id"] == group and not owner.get("deleted"):
-            return True
-    return False
+        try:
+            key = entity_id(owner)
+        except ContextureError as exc:
+            raise Incomplete from exc
+        if owner["type"] == "team" and key == group and not owner.get("deleted"):
+            match = True
+    return match
 
 
 def in_scope(item: Row, domain: str | None) -> bool:
     if not domain:
         return True
     domains = item.get("domains")
-    if domains is None and item.get("entityType") == "page":
-        return True
     if not isinstance(domains, list):
         raise Incomplete
     if not domains:

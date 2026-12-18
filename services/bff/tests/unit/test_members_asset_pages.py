@@ -222,3 +222,23 @@ async def test_stale_owner_ref_not_a_user_directory(excluded: str) -> None:
         "state": "ready",
         "value": [dict(user, name="fresh")] if excluded == "renamed" else [],
     }
+
+
+async def test_sort_and_identity_evidence() -> None:
+    lost = response(ASSET)
+    del lost["hits"]["hits"][0]["sort"]
+    assert await Search(lost).run() == {"state": "unverified"}
+    assert await Search(response(ASSET, dict(ASSET, entityType="topic"))).run() == {
+        "state": "unverified"
+    }
+    swapped = AsyncMock(
+        return_value={
+            "ref": {"id": G, "entityType": "table", "fqn": "s.t"},
+            "governance": {"owners": [OWNER], "domains": []},
+        }
+    )
+    with pytest.raises(ContextureError) as exc:
+        await MemberReader(Search(response(ASSET)).get, summary=swapped)(
+            user_context(), "getMemberTeamAsset", {"teamId": G, "path": [G], "assetId": A}, ACCESS
+        )
+    assert exc.value.status_code == 404
