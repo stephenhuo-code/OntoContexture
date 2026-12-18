@@ -47,19 +47,23 @@ export function usePropertyEditor({
     request.current = controller;
     const abort = () => controller.abort();
     signal.addEventListener("abort", abort);
-    const pop = pushLayer?.(() => {
-      if (!submitting.current) close();
-    });
+
     form.current
       ?.querySelector<HTMLElement>("input:enabled,textarea:enabled")
       ?.focus();
     return () => {
-      pop?.();
       signal.removeEventListener("abort", abort);
       abort();
       if (!signal.aborted && opener instanceof HTMLElement) opener.focus();
     };
-  }, [signal, pushLayer, close]);
+  }, [signal]);
+  useEffect(
+    () =>
+      pushLayer?.(() => {
+        if (!submitting.current) close();
+      }),
+    [pushLayer, close],
+  );
   function cancel() {
     if (!submitting.current) close();
   }

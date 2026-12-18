@@ -1,5 +1,7 @@
 """049 浏览器会话边界。复用 045 个人空间身份和审计。"""
 
+import json
+import logging
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
 
@@ -9,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from contexture_bff import audit
-from contexture_bff.adapters.om_custom_properties import audit_target
+from contexture_bff.adapters.om_custom_properties import ReadStats, stats
 from contexture_bff.api import deps
 from contexture_bff.api.deps import services, settings
 from contexture_bff.app.custom_properties import (
@@ -54,7 +56,8 @@ class PropertyRoute(APIRoute):
             return response
 
         async def handle(request: Request) -> Response:
-            token = audit_target.set(None)
+            current = ReadStats()
+            token = stats.set(current)
             outcome = "failed"
             try:
                 response = await respond(request)
@@ -66,8 +69,22 @@ class PropertyRoute(APIRoute):
                     outcome = "completed"
                 return response
             finally:
-                target = audit_target.get()
-                audit_target.reset(token)
+                stats.reset(token)
+                actor = getattr(request.state, "settings_actor", None)
+                if actor:
+                    logging.getLogger("contexture_bff.custom_properties").info(
+                        json.dumps(
+                            {
+                                "trace_id": actor.trace_id,
+                                "operation": self.operation_id,
+                                "outcome": outcome,
+                                "calls": current.calls,
+                                "pages": current.pages,
+                                "upstream_ms": round(current.upstream_ms, 3),
+                                "readback_ms": None,
+                            }
+                        )
+                    )
                 record = getattr(audit, "audit_operation", None)
                 if record:
                     record(
@@ -77,7 +94,7 @@ class PropertyRoute(APIRoute):
                         if getattr(request.state, "session", None)
                         else "unknown",
                         basis=getattr(request.state, "audit_basis", "web.session"),
-                        target=target or getattr(request.state, "audit_target", self.path),
+                        target=current.target or getattr(request.state, "audit_target", self.path),
                         action="read" if request.method == "GET" else "write",
                         outcome=outcome,
                     )

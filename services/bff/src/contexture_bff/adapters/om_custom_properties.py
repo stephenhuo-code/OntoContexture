@@ -1,6 +1,8 @@
 """049 仅经 OmClient 用本人委托读取固定资源。"""
 
 from contextvars import ContextVar
+from dataclasses import dataclass
+from time import perf_counter
 from typing import Any, NoReturn
 from uuid import UUID
 
@@ -8,7 +10,21 @@ from contexture_bff.adapters.om_client import OmClient
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
-audit_target: ContextVar[str | None] = ContextVar("property_audit_target", default=None)
+
+@dataclass
+class ReadStats:
+    target: str | None = None
+    calls: int = 0
+    pages: int = 0
+    upstream_ms: float = 0
+
+
+stats: ContextVar[ReadStats | None] = ContextVar("property_stats", default=None)
+
+
+def identify(target: str) -> None:
+    if current := stats.get():
+        current.target = target
 
 
 def invalid_directory() -> NoReturn:
@@ -23,6 +39,7 @@ class PropertyReader:
     async def _read(
         self, path: str, fields: str | None = None, *, params: dict[str, Any] | None = None
     ) -> Any:
+        start = perf_counter()
         try:
             return await self.om.request(
                 self.ctx, "GET", path, params={"fields": fields} if fields else params
@@ -36,6 +53,12 @@ class PropertyReader:
             raise ContextureError(
                 "upstream.unavailable", "自定义属性读取失败", status_code=503
             ) from None
+
+        finally:
+            if current := stats.get():
+                current.calls += 1
+                current.pages += int(path == "/metadata/types")
+                current.upstream_ms += (perf_counter() - start) * 1000
 
     async def definitions(self, category: str) -> Any:
         return await self._read(f"/metadata/types/name/{category}", "customProperties")

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from contexture_bff.adapters.om_client import MASK, OmClient
-from contexture_bff.adapters.om_custom_properties import PropertyReader, audit_target
+from contexture_bff.adapters.om_custom_properties import PropertyReader, identify
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -248,7 +248,7 @@ class CustomProperties:
         await self.access(ctx, management=True)
         reader = PropertyReader(self.om, ctx)
         uid, items = await read_type(reader, category)
-        audit_target.set(f"type/{uid}/customProperties")
+        identify(f"type/{uid}/customProperties")
         permissions = grants(await reader.permissions("type", uid), "type")
         if draft is not None:
             create = isinstance(draft, PropertyCreate)
@@ -274,7 +274,7 @@ class CustomProperties:
     ) -> dict[str, Any]:
         uid = entity_id({"id": await self.access(ctx, management=False)})
         reader = PropertyReader(self.om, ctx)
-        audit_target.set(f"user/{uid}/extension")
+        identify(f"user/{uid}/extension")
         perms = grants(await reader.permissions("user", uid), "user")
         if not perms.get("ViewCustomFields", perms.get("ViewAll", False)):
             forbidden()
