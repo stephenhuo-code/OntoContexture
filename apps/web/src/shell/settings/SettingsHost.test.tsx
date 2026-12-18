@@ -163,3 +163,21 @@ it("无关锚点不拦截且菜单退出恢复锚点", async () => {
   await userEvent.keyboard("{Escape}");
   expect(location.hash).toBe("#work");
 });
+
+it("移动导航展开后 Esc 仅收起导航，再按才退出", async () => {
+  history.replaceState(null, "", "#preferences");
+  stubShellApi({}, { "GET /bff/v1/settings/access": () => ({ body: access }) });
+  await openShell();
+  await screen.findByRole("switch");
+  const nav = screen.getByRole("navigation", { name: "设置分区" });
+  await userEvent.click(screen.getByText("打开导航"));
+  expect(nav).toHaveClass("is-open");
+  await userEvent.keyboard("{Escape}");
+  expect(nav).not.toHaveClass("is-open");
+  expect(location.hash).toBe("#preferences");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.getByLabelText(/当前账号：/)).toHaveFocus(),
+  );
+  expect(location.hash).toBe("");
+});

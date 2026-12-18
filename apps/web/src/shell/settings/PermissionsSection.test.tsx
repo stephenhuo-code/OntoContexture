@@ -1,3 +1,4 @@
+import { shellSession } from "../../__tests__/shell-fixtures";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, afterEach, expect, vi } from "vitest";
@@ -183,4 +184,25 @@ it("切换登录实例时取消在途权限摘要，迟到内容不能重新显�
   });
   expect(location.hash).toBe("");
   expect(screen.queryByText(/质量策略|质量团队/)).toBeNull();
+});
+
+it("浏览器改用另一账号时不将原权限返回栈或摘要带给新主体", async () => {
+  history.replaceState(null, "", "#permissions");
+  const identity = shellSession({ loginInstance: "a".repeat(64) });
+  const calls = stubShellApi(identity, {
+    "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+    "GET /bff/v1/settings/permissions": () => ({
+      body: { membership, digest },
+    }),
+  });
+  await openShell();
+  await screen.findByText(/质量策略/);
+  identity.user = { ...identity.user, user_id: "different-subject" };
+  identity.loginInstance = "b".repeat(64);
+  fireEvent.focus(window);
+  await waitFor(() => expect(location.hash).toBe(""));
+  expect(screen.queryByText(/质量策略|质量团队/)).toBeNull();
+  expect(
+    calls.filter((c) => c.path.endsWith("/settings/permissions")),
+  ).toHaveLength(1);
 });
