@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, StrictStr
 
 from contexture_bff.adapters.om_settings import permission_digest, read_self, refs
+from contexture_bff.adapters.om_shell import holdings
 from contexture_bff.api.deps import SettingsRoute, require_settings_context, settings_access
 from contexture_bff.api.shell import shell_service
 from contexture_bff.app.settings_access import Visibility
@@ -56,20 +57,20 @@ async def _default(request: Request, ctx: RequestContext, user: dict[str, Any]) 
     default = checked.get("defaultPersona")
     if not default:
         return unset
-    held = [*checked["personas"], *checked["inheritedPersonas"]]
+    held = holdings(checked)
     target = next((p for p in held if p["id"] == default["id"]), None)
     if not target or await shell.is_system_default(ctx, target["id"]):
         return unset
-    if "_held_duplicate" not in target:
+    if "disambiguate" not in target:
         raise ValueError("无法确认同名 Persona")
     return {
         "status": "ready",
         "persona": {
             "id": target["id"],
             "type": "persona",
-            "name": target.get("displayName") or target["name"],
-            "fixedName": target["name"],
-            "disambiguate": target["_held_duplicate"],
+            "name": target["name"],
+            "fixedName": target["fixedName"],
+            "disambiguate": target["disambiguate"],
         },
     }
 
