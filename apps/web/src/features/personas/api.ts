@@ -50,3 +50,9 @@ export function verificationMessage(
   if (status === "in_progress") return "处理中";
   return verification === "verified" ? "已生效" : "结果未核实，请重新查看";
 }
+
+export function loadSystemDefault(signal: AbortSignal) {
+  return read(signal, () =>
+    bff.GET("/bff/v1/personas/system-default", { signal, cache: "no-store" }),
+  );
+}

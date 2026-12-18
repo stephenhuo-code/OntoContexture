@@ -8,6 +8,9 @@ import {
 import { afterEach, it, expect, vi } from "vitest";
 import { PersonasAdapter, personaLabel } from "./index";
 
+vi.mock("../../shell/settings/SettingsHost", () => ({
+  useCapabilities: () => ({ memberUsers: "visible" }),
+}));
 const session = { isAdmin: false };
 vi.mock("../../shell/ShellSessionProvider", () => ({
   useShellSession: () => ({ session }),
@@ -128,4 +131,39 @@ it("removes stale identity data on epoch changes, including denied responses", a
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent("无权"),
   );
+});
+
+it("separates unavailable settings configuration from an empty result and retries", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "settings.unconfigured", message: "private" },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json(page));
+  vi.stubGlobal("fetch", fetch);
+  render(<PersonasAdapter {...host()} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("尚未配置");
+  expect(screen.queryByText("private")).toBeNull();
+  fireEvent.click(screen.getByText("重试"));
+  await screen.findByText("Fixed");
+});
+it("returns focus to the originating direct member by ID", async () => {
+  const props = host();
+  props.target.personaId = "id1";
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      ...item,
+      directMembers: [{ type: "user", id: "uid", name: "alice" }],
+      directCount: 1,
+    }),
+  );
+  render(<PersonasAdapter {...props} restored="uid" />);
+  const trigger = await screen.findByRole("button", { name: /alice/ });
+  expect(trigger).toHaveFocus();
+  fireEvent.click(trigger);
+  expect(props.remember).toHaveBeenCalledWith("uid");
+  expect(props.openMember).toHaveBeenCalledWith("uid");
 });

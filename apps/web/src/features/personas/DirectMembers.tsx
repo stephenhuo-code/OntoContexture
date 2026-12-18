@@ -1,0 +1,28 @@
+import { MemberCandidateList, type UserRef } from "../members";
+
+export function DirectMembers({
+  selected,
+  onChange,
+  disabled,
+  creating,
+}: {
+  selected: UserRef[];
+  onChange: (next: UserRef[]) => void;
+  disabled: boolean;
+  creating: boolean;
+}) {
+  return (
+    <section>
+      {creating ? (
+        <h2>直接成员（可选）</h2>
+      ) : (
+        <p>取消勾选只移除直接分配，团队继承仍然有效。</p>
+      )}
+      <MemberCandidateList
+        selected={selected}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    </section>
+  );
+}

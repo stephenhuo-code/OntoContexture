@@ -1,5 +1,5 @@
 import pytest
-from persona_fixtures import PersonaOM, provide_test_audit
+from persona_fixtures import PersonaOM
 from shell_helpers import make_shell
 
 BASE = "/bff/v1/personas"
@@ -66,11 +66,6 @@ def test_default_unknown_and_collision() -> None:
     assert current["id"] == a["id"] and current["nameCollision"]
     b["default"] = True
     assert client.get(path).status_code == 502
-
-
-@pytest.fixture(autouse=True)
-def audit_sink(monkeypatch: pytest.MonkeyPatch) -> None:
-    provide_test_audit(monkeypatch)
 
 
 def test_public_personal_gate(monkeypatch: pytest.MonkeyPatch) -> None:

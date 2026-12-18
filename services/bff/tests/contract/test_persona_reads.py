@@ -1,6 +1,6 @@
 import pytest
 from contract_helpers import check
-from persona_fixtures import PersonaOM, provide_test_audit
+from persona_fixtures import PersonaOM
 from shell_helpers import make_shell
 
 BASE = "/bff/v1/personas"
@@ -68,8 +68,3 @@ def test_failed_page_and_retry() -> None:
     assert client.get(BASE).status_code == 502
     om.failure = ""
     assert client.get(BASE).status_code == 200
-
-
-@pytest.fixture(autouse=True)
-def audit_sink(monkeypatch: pytest.MonkeyPatch) -> None:
-    provide_test_audit(monkeypatch)

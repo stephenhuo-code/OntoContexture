@@ -37,3 +37,14 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 - 分区并行开发。主协调按 045→047→046→048→049 串行集成公共 OpenAPI、生成客户端及 main.py。046 仅交付本区七操作增量、路由和测试，保留逐操作 session。合并后重新生成并 check。045 独占 Web 外壳与组合注册、047 可见性注入、公共审计、条件写及领域策略。046 调用 045 已核准的目录无领域策略，混合搜索保留无域页面，不覆盖默认头或绕过权限。046 提供完整遍历与判重函数、导航行为要求和专项测试，045 负责接入 shell、om_shell.py、api/shell.py。
 - 管理页每次成功响应均含 canCreate 与 canCreateWithMembers，包括空页和无匹配。前者要求 G1、本人创建授权及 G2 唯一性已证。后者还要求 047 候选资格与初始关系事务已证。仅允许 false/false、true/false、true/true。未知按不可用。前者为假不开放提交，只有后者为假时仍允许无成员创建，不能静默丢弃已选成员。信号失效须重取，每次提交独立核权，明确拒绝 403，能力不足 503，同名冲突 409。已获权草稿保留。
 - 成员变更读回确认后按主体和目标 UUID 通知 047 失效并重取已打开的名单、候选和详情，未打开的投影下次进入重读。换人清缓存，不把未核实结果乐观回填。045 负责外壳持有集合刷新。
+
+## B1-R2-046 联合基线接入
+
+基线 `fead068` 已包含七项 046 路由和生成类型。045 在 Services 组合点绑定 `list_navigation_personas(om, ctx)` 和 `collisions(rows)`，独立导航继续经 042 的 `/bff/v1/shell/personas`。选择和默认重判的实际实现随 045 留在 `om_shell.py`，046 通过共同应用调用核对，不复制到另一服务。导航 GET 有管理员编辑的 raw，PUT 只回公开结果，必须用文档 GET 校验持久值。保留 042 既有授权与读回逻辑。
+
+### Web 分区
+
+- 保留 045 现有延迟导入 `PersonasAdapter`。它等价于无参数 `createPersonasAdapter()`，返回兼容 SectionContext 的组件。**生产保持无写入回调**。BFF 四项修改均保持 503，授权拒绝和校验失败按原契约处理。
+- `createPersonasAdapter(actions?: PersonaActions)` 供内存组件验证。类型由 `apps/web/src/features/personas/index.ts` 导出。仅内存测试注入 `write(command, signal): Promise<PersonaMutation>`，command 分为 create、edit、members，后两者含 id，body 取对应生成契约。独立可选 `changeDefault(body, signal): Promise<PersonaMutation>` 用于验证过期确认。没有提供浏览器写传输，不能仅凭前端许可接入生产。
+- `refresh(signal): Promise<void>` 由未来获准的组合层按当前会话重取持有及活动投影。046 在成员关系已完成且核实后先等待 047 的 `invalidateMemberDetails(epoch, userIds)`，再等待 refresh，随后重读本区详情。未打开的页面下次进入重取。读回失败不重放。
+- 045 的 `useCapabilities().memberUsers` 必须为 visible 才显示成员引用。通过 `openMember(userId)` 由 045 进入 047 的详情，返回按 UUID 恢复焦点。047 在当前基线提供 `MemberCandidateList` 和活动详情失效，尚无候选状态回调和活动名单、候选失效协议。候选失败保留选择和原组件重试。开放关系写之前需协调 047 补充候选状态、刷新接口及提交前服务端资格复核，045 提供同会话持有重取。不以页面勾选代替授权。
