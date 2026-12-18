@@ -334,6 +334,7 @@ function DetailBody({
     );
   if (!p) return <p role="status">正在加载…</p>;
   if (p.id !== id) return <Failure status={502} retry={retry} />;
+  const members = new Map(p.directMembers?.map((user) => [user.id, user]));
   const edit = !!host.actions && p.canEdit && !!p.baseline;
   const manage =
     !!host.actions &&
@@ -342,7 +343,7 @@ function DetailBody({
     !!p.baseline &&
     p.directMembers !== null &&
     p.directCount === p.directMembers.length &&
-    new Set(p.directMembers.map((u) => u.id)).size === p.directCount;
+    members.size === p.directCount;
   if (changing && host.actions?.changeDefault) {
     return (
       <SystemDefault
@@ -422,9 +423,7 @@ function DetailBody({
         ) : p.directMembers.length === 0 ? (
           <p>暂无直接成员</p>
         ) : (
-          Array.from(
-            new Map(p.directMembers.map((user) => [user.id, user])).values(),
-          ).map((user) => (
+          Array.from(members.values()).map((user) => (
             <button
               className="cp-row"
               key={user.id}

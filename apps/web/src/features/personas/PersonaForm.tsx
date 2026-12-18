@@ -33,6 +33,21 @@ type Props = {
   | { kind: "edit" | "members"; persona: Schema["ManagedPersonaDetail"] }
 );
 
+function normalizeFields(name: string, display: string, creating: boolean) {
+  const fixed = name.trim();
+  const text = display.trim();
+  if (!fixed) return { issue: "请输入名称" } as const;
+  if (Array.from(fixed).length > 128 || Array.from(text).length > 128)
+    return { issue: "名称和显示名称最多 128 个字符" } as const;
+  if (
+    creating &&
+    (name.includes("::") ||
+      Array.from(name).some((c) => c.charCodeAt(0) < 32 || '>"'.includes(c)))
+  )
+    return { issue: "名称包含不允许的字符" } as const;
+  return { fixed, text };
+}
+
 export function PersonaForm({
   kind,
   persona,
@@ -85,8 +100,6 @@ export function PersonaForm({
   );
 
   function build(): Command | undefined {
-    const fixed = name.trim(),
-      text = display.trim();
     if (kind === "members") {
       if (!changes || !persona.baseline) return;
       return {
@@ -95,22 +108,13 @@ export function PersonaForm({
         body: { baseline: persona.baseline, ...changes },
       };
     }
-    if (!fixed) {
-      setIssue("请输入名称");
+    const normalized = normalizeFields(name, display, kind === "create");
+    if (normalized.issue !== undefined) {
+      setIssue(normalized.issue);
       return;
     }
-    if (Array.from(fixed).length > 128 || Array.from(text).length > 128) {
-      setIssue("名称和显示名称最多 128 个字符");
-      return;
-    }
+    const { fixed, text } = normalized;
     if (kind === "create") {
-      if (
-        name.includes("::") ||
-        Array.from(name).some((c) => c.charCodeAt(0) < 32 || '>"'.includes(c))
-      ) {
-        setIssue("名称包含不允许的字符");
-        return;
-      }
       return {
         kind,
         body: {

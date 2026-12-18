@@ -98,3 +98,21 @@ def test_held_default_relogin_and_management_agree() -> None:
     session = fresh.get(ROOT + "/session").json()
     assert session["currentPersona"]["persona"]["id"] == b["id"]
     assert all(p["disambiguate"] for p in session["personas"])
+
+
+def test_navigation_rejects_total_drift_even_if_last_page_matches() -> None:
+    class Drift(PersonaOM):
+        def _shell(
+            self, req: httpx.Request, path: str, q: dict[str, str], body: Any
+        ) -> httpx.Response | None:
+            response = super()._shell(req, path, q, body)
+            if path == "/personas" and response and "after" not in q:
+                data = response.json()
+                data["paging"]["total"] += 1
+                return self._ok(data)
+            return response
+
+    client, _ = make_shell(Drift(101), roles=("admin",))
+    rejected = client.get(ROOT + "/personas")
+    assert rejected.status_code == 502
+    assert rejected.json()["code"] == "persona.incomplete"

@@ -305,3 +305,31 @@ it("handles rejected edits and post-write refresh failures without a retry write
   }
   expect(write).toHaveBeenCalledTimes(2);
 });
+
+it("uses the fixed name as fallback and renders raw descriptions as text", async () => {
+  const { Adapter, host } = setup("p");
+  respond({
+    ...detail,
+    displayName: null,
+    description: "<img src=x>",
+    directCount: 0,
+    directMembers: [],
+  });
+  const view = render(<Adapter {...host} />);
+  expect(await screen.findByRole("heading", { name: "Fixed" })).toBeVisible();
+  expect(screen.getByText("<img src=x>")).toBeVisible();
+  expect(view.container.querySelector("img")).toBeNull();
+  expect(screen.getByText("直接成员（0）")).toBeVisible();
+});
+it("requires base create permission even with a member capability", async () => {
+  const { Adapter, host } = setup();
+  const fetch = respond({
+    ...page,
+    canCreate: false,
+    canCreateWithMembers: true,
+  });
+  render(<Adapter {...host} />);
+  await screen.findByText("暂无 Persona");
+  expect(screen.getByText("新建 Persona")).toBeDisabled();
+  expect(fetch).toHaveBeenCalledOnce();
+});

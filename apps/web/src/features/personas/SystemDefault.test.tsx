@@ -1,4 +1,13 @@
-import { expect, it } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { SystemDefault } from "./SystemDefault";
+import { ApiFailure } from "../../api";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   personalDefault,
   switchFeedback,
@@ -45,16 +54,6 @@ it("never reinterprets stale cancellation as setting the original target", () =>
   expect(refreshConfirmation(null, undefined)).toEqual({ kind: "retry" });
 });
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
-import { afterEach, vi } from "vitest";
-import { SystemDefault } from "./SystemDefault";
-import { ApiFailure } from "../../api";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
