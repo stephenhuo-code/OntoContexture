@@ -227,12 +227,17 @@ function TeamInfo({
       <h2 className="font-semibold">
         {node.team.displayName || node.team.name}
       </h2>
-      <p>{types[node.teamType]}</p>
+      <h3 className="font-medium">团队信息</h3>
       <dl className="space-y-2">
+        <dt>团队类型</dt>
+        <dd>
+          {types[node.teamType]} · {node.teamType}
+        </dd>
         <dt>默认角色</dt>
         <dd>
           {roles.state === "ready"
-            ? roles.value.map((r) => r.displayName || r.name).join("、") || "无"
+            ? roles.value.map((r) => r.displayName || r.name).join("、") ||
+              "未设置"
             : block(roles.state)}
         </dd>
         {node.teamType === "Group" && persona && (
@@ -242,7 +247,7 @@ function TeamInfo({
               {persona.state === "ready"
                 ? persona.value
                   ? personaName(persona.value)
-                  : "无"
+                  : "未设置"
                 : block(persona.state)}
             </dd>
           </>
