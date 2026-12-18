@@ -17,6 +17,8 @@ from contexture_bff.adapters.keycloak import KeycloakOidc, Oidc
 from contexture_bff.adapters.om import ObjectTypes, OmObjectTypes
 from contexture_bff.adapters.om_assets import AssetReader
 from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_my_data import OmReads
+from contexture_bff.adapters.om_personas import collisions, directory
 from contexture_bff.adapters.om_search import SearchService
 from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
@@ -40,6 +42,7 @@ from contexture_bff.api import settings as personal_settings
 from contexture_bff.app.custom_properties import CustomProperties
 from contexture_bff.app.my_data import TrustedReads
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
+from contexture_bff.audit import audit_operation
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, RequestContext, TokenVerifier
 from contexture_core.config import load_settings
@@ -100,8 +103,32 @@ class Services:
 
     members: member_api.MemberRuntime | None = None
     my_data: TrustedReads | None = None
-    # 049 仅在 045 公共审计与权限接入后配置。
+    # 049 生产路径按请求构造，保留个人审计目标和管理门禁。
     custom_properties: CustomProperties | None = None
+
+    def bind_settings_reads(self) -> None:
+        if self.shell is None:
+            return
+        om = self.shell.om
+        personal = SettingsAccessService(om).require_personal
+        if self.members is None:
+            # 仅接受受信截止点，不以单次请求超时替代聚合预算。
+            self.members = member_api.bind_runtime(
+                om,
+                personal=personal,
+                audit_operation=audit_operation,
+                timeout=None,
+                directory=directory,
+                collisions=collisions,
+                mixed_verified=False,
+            )
+        if self.my_data is None:
+
+            async def current_user(ctx: RequestContext) -> str:
+                user = await personal(ctx)
+                return user["id"]
+
+            self.my_data = OmReads(om, require_personal=current_user)
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -171,6 +198,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
             asset_reader=AssetReader(om_client),
             shell=ShellService(om_client),
         )
+        app.state.services.bind_settings_reads()
         cleanup = asyncio.create_task(_cleanup_loop(store, cfg.session_cleanup_interval_seconds))
         try:
             yield
