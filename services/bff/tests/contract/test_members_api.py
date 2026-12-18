@@ -472,3 +472,158 @@ async def test_wire_query_and_detail_projection(session: tuple[LocalClient, Any]
         "/teams/{teamId}/assets/{assetId}",
     ):
         assert (await client.get(url(path).split("?")[0])).status_code == 422
+
+
+@pytest.mark.parametrize("conflict", ["bearer", "user", "tenant"])
+async def test_common_settings_admission(session: tuple[LocalClient, Any], conflict: str) -> None:
+    from dataclasses import replace
+
+    client, rt = session
+    if conflict == "user":
+        records = client.app.state.services.sessions.sessions
+        records["local"] = replace(records["local"], user_id="other")
+    if conflict == "tenant":
+
+        async def other_context() -> RequestContext:
+            return replace(user_context(), tenant_id="other")
+
+        client.app.dependency_overrides[current_context] = other_context
+    rt.read.return_value = {"items": []}
+    r = await client.get(
+        url("/users"), headers={"Authorization": "Bearer wrong"} if conflict == "bearer" else {}
+    )
+    assert r.status_code == 403
+    rt.personal.assert_not_awaited()
+    rt.admission_audit.assert_called_once()
+    assert rt.admission_audit.call_args.kwargs["outcome"] == "denied"
+
+
+@pytest.mark.parametrize("second", ["visible", "hidden", "unknown", "missing"])
+async def test_joint_runtime(
+    session: tuple[LocalClient, Any], second: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    import logging
+    from dataclasses import replace
+    from pathlib import Path
+    from uuid import UUID
+
+    import httpx
+
+    from contexture_bff.adapters.om_client import OmClient
+    from contexture_bff.api.members import create_runtime
+    from contexture_bff.audit import AUDIT_LOGGER
+
+    client, _ = session
+    svc = client.app.state.services
+    records = svc.sessions.sessions
+    records["local"] = replace(records["local"], domain_fqn="D")
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    own, first, other, group = [str(UUID(int=i)) for i in range(20, 24)]
+    p = {"type": "persona", "id": first, "name": "fixed", "displayName": "重名"}
+    team = {
+        "id": group,
+        "name": "G",
+        "type": "team",
+        "teamType": "Group",
+        "defaultPersona": p,
+        "defaultRoles": [],
+    }
+    user = {
+        **USER,
+        "isBot": False,
+        "teams": [team],
+        "personas": [p],
+        "inheritedPersonas": [p],
+        "roles": [],
+        "inheritedRoles": [],
+    }
+    calls: list[str] = []
+    denied: set[str] = set()
+
+    def reply(req: httpx.Request) -> httpx.Response:
+        path = req.url.path.removeprefix("/api/v1")
+        calls.append(path)
+        assert req.method == "GET" and req.headers["authorization"] == "Bearer delegated"
+        assert "domain" not in req.url.params
+        if path == "/users/loggedInUser":
+            data = {"name": "user1", "id": own, "isAdmin": False}
+        elif path.startswith("/permissions/"):
+            resource = path.split("/")[2]
+            if path.endswith(other) and second == "unknown":
+                return httpx.Response(503, json={})
+            access = (
+                "deny"
+                if path in denied or (path.endswith(other) and second == "hidden")
+                else "allow"
+            )
+            data = {
+                "resource": resource,
+                "permissions": [{"operation": "ViewAll", "access": access}],
+            }
+        elif path == "/personas":
+            assert "fields" not in req.url.params
+            data = (
+                {"data": [dict(p, id=other, name="other")], "paging": {"total": 2}}
+                if "after" in req.url.params
+                else {
+                    "data": [p],
+                    "paging": {"total": 2, **({} if second == "missing" else {"after": "cursor"})},
+                }
+            )
+        elif path == "/teams":
+            assert req.url.params["parentTeam"] == "Organization"
+            data = {"data": [team], "paging": {}}
+        elif path == "/teams/" + group:
+            data = team
+        elif path == "/users":
+            assert req.url.params["isBot"] == "false"
+            if "team" in req.url.params:
+                assert req.url.params["team"] == "G"
+            data = {"data": [user], "paging": {}}
+        else:
+            assert path == "/users/" + ID
+            data = user
+        return httpx.Response(200, json=data)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+        exchanger = Mock(exchange=AsyncMock(return_value="delegated"))
+        om = OmClient(om_url="https://om.invalid", exchanger=exchanger, http=http)
+        svc.members = create_runtime(om)
+        assert (await client.get(url("/users"))).status_code == 503 and not calls
+        svc.members = create_runtime(om, timeout=5)
+        r = await client.get(url("/users/{userId}"))
+        assert r.status_code == 200, r.text
+        block = r.json()["personas"]
+        if second in ("unknown", "missing"):
+            assert block == {"state": "unavailable"}
+        else:
+            expected = dict(p, disambiguate=second == "visible")
+            assert block["value"]["direct"] == [expected]
+            assert block["value"]["inherited"][0]["persona"] == expected
+            assert block["value"]["inherited"][0]["sources"][0]["id"] == group
+        assert (await client.get(PREFIX + "/users?q=private-query")).json() == {"items": []}
+        route = PREFIX + "/teams/" + group
+        assert (await client.get(route + "/users?path=" + group)).json()["items"][0]["user"][
+            "id"
+        ] == ID
+        denied.add("/permissions/user")
+        before = len(calls)
+        assert (await client.get(route + "/users?path=" + group)).status_code == 403
+        assert (await client.get(route)).status_code == 200
+        assert "/users" not in calls[before:]
+        assert (await client.get(route + "/assets?path=" + group)).status_code == 503
+        assert "/search/query" not in calls
+    schema = json.loads(
+        (Path(__file__).resolve().parents[4] / "contracts/schemas/audit-event.json").read_text()
+    )
+    events = [json.loads(r.getMessage()) for r in caplog.records if r.name == AUDIT_LOGGER]
+    assert all("private-query" not in str(e) and "delegated" not in str(e) for e in events)
+    own_events = [e for e in events if e["result_summary"]["caller"] == "members"]
+    assert {e["result_summary"]["outcome"] for e in own_events} == {"failed", "completed", "denied"}
+    for event in own_events:
+        jsonschema.validate(event, schema)
+        assert event["resource"]["ref"] != "redacted"
+        assert event["user_id"] == user_context().user_id and event["policy_refs"]
+        assert event["result_summary"]["token_source"] == "session"
+        assert event["action"] in ("read", "authz_deny")
