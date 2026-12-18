@@ -26,7 +26,7 @@
 | 导出 | 入参 | 责任 |
 | --- | --- | --- |
 | MemberDetailDialog | userId: string，onClose: () => void | 046、047 均传 OM 用户 UUID。组件自行读取并核权，统一渲染资料和关系，关闭后由调用者恢复焦点、选择、滚动位置 |
-| MemberCandidateList | selected: readonly UserRef[]，onChange: (next: UserRef[]) => void，disabled?: boolean | 046 受控多选。只增删本次明确选择的引用，保留跨页及搜索外选择，失败不清空。047 不写名单 |
+| MemberCandidateList | selected: readonly UserRef[]，onChange: (next: UserRef[]) => void，disabled?: boolean，onReadyChange?: (ready: boolean) => void | 046 受控多选。只增删本次明确选择的引用，保留跨页及搜索外选择，失败不清空。047 不写名单 |
 | MembersSection | initialTeamId?: string | 由 045 设置容器挂载。无指定团队时优先用户标签，只有团队权限则选团队。指定团队时先核权并展开返回的完整路径。关闭及跨页返回归 045，详情内层先消费 Esc |
 
 - 045 提供公共容器、身份生命周期和分区可见性。047 提供服务端用户/团队分权检查，共享同一判断用于 045 入口及本表每个操作。仅供显示的能力值不能替代请求授权。切换身份卸载旧实例、取消旧请求并清理历史。045 本人资料有多个可见团队时不得凭名称推算目标 ID。
@@ -75,3 +75,10 @@
 - 合并起点 fead068 的 Services 已有 member_visibility 组合，尚未为成员路由绑定运行时。联合测试通过 Services 构造过程注入同一客户端，模拟撤回用户权限后，045 入口保留团队，047 拒绝名单并保留团队详情。
 - 045 公共客户端 scope_search_filter 在该基线仅对显式 knowledge_page_search_index 加无域页面条件。006 混合查询发送 dataAsset，当前规则输出只有本域和点分后代。此差异须由 045 处理，047 保持 mixed_verified=False。即使公共条件修正，也须核实真实分片、排序及搜索降级证据后才可打开。
 - 046 直接成员详情跳转和 refreshMembers 已用真实模块跑通。测试用已核实或未核实的差异驱动失效，未发起写请求。MemberCandidateList 保持受控，多页草稿由 046 持有。实际写入、读回与候选刷新仍属于 046 的门禁。
+
+
+## B1-R3-047 基线 214d645 接入情况
+
+- 045 已在 Services 组合点注入工厂，默认 timeout=None、mixed_verified=False。受信入口与获批运行时时限取早。047 在会话读取前启动计时，后续沿用同一绝对截止点，逐次检查 OM 读取。未配置时拒绝业务读取。公共事件仍需 045 提供可选的已确认行数，未知结果不能填零。当前行数经同一 trace 的成员日志和 span 关联，未写入公共事件。
+- 046 可给 MemberCandidateList 的可选 onReadyChange 直接传入稳定的状态设置函数，初值 false。加载、换页、查询变化、失败及卸载均为 false，当前页读取成功后才为 true，包括已核实空页。切回相同检索词仍需等新响应。046 需将其与完整原始关系、写入资格和并发校验分别判断。当前页面就绪不能证明完整关系或允许写入。草稿归 046 持有，失效后仍按既有 invalidateMemberDetails 协议等待读取。
+- 048 同组样本复用 Scope、owned_by_scope 与 in_domain。当前域 D、D.sub、D2、无域 page、无域非 page 及异域 page 均已核对。空白 FQN 和缺少后缀的 D. 归入不可核实，请 048 联查。纯标签例外不适用于 047 的混合查询。
