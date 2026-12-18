@@ -253,34 +253,52 @@ def _total(body: dict[str, Any]) -> int | None:
     return _count(raw.get("value"))
 
 
+def _verified_buckets(body: dict[str, Any], total: int | None) -> dict[str, int] | None:
+    """空字典表示需独立核验，None 表示分桶与总数矛盾。"""
+    aggs = body.get("aggregations")
+    if total is None or not isinstance(aggs, dict):
+        return {}
+    agg = aggs.get("sterms#entityType", aggs.get("entityType"))
+    if not isinstance(agg, dict) or agg.get("doc_count_error_upper_bound"):
+        return {}
+    buckets = agg.get("buckets")
+    if not isinstance(buckets, list):
+        return {}
+    verified: dict[str, int] = {}
+    seen: set[str] = set()
+    remaining = total
+    for bucket in buckets:
+        if not isinstance(bucket, dict):
+            return None
+        name = bucket.get("key")
+        value = _count(bucket.get("doc_count"))
+        if (
+            name not in ENTITY_TYPES
+            or name == COLUMN
+            or name in seen
+            or value is None
+            or value > remaining
+        ):
+            return None
+        seen.add(name)
+        remaining -= value
+        if not bucket.get("doc_count_error_upper_bound"):
+            verified[name] = value
+    return verified
+
+
 def exact_stats(body: dict[str, Any], checks: dict[str, dict[str, Any]]) -> dict[str, int | None]:
     """禁止用缺桶补零。独立核对值只取相同范围的精确查询。"""
     total = _total(body)
-    counts: dict[str, int | None] = {"total": total, "table": None, "database": None}
-    aggs = body.get("aggregations")
-    agg = aggs.get("sterms#entityType", aggs.get("entityType")) if isinstance(aggs, dict) else None
-    if total is not None and isinstance(agg, dict) and not agg.get("doc_count_error_upper_bound"):
-        buckets = agg.get("buckets")
-        if isinstance(buckets, list):
-            seen: set[str] = set()
-            subtotal = 0
-            for bucket in buckets:
-                name = bucket.get("key") if isinstance(bucket, dict) else None
-                value = _count(bucket.get("doc_count")) if isinstance(bucket, dict) else None
-                if (
-                    name not in ENTITY_TYPES
-                    or name == COLUMN
-                    or name in seen
-                    or value is None
-                    or subtotal + value > total
-                ):
-                    counts = dict.fromkeys(counts)
-                    total = None
-                    break
-                seen.add(name)
-                subtotal += value
-                if name in ("table", "database") and not bucket.get("doc_count_error_upper_bound"):
-                    counts[name] = value
+    buckets = _verified_buckets(body, total)
+    if buckets is None:
+        total = None
+        buckets = {}
+    counts: dict[str, int | None] = {
+        "total": total,
+        "table": buckets.get("table"),
+        "database": buckets.get("database"),
+    }
     for name in ("table", "database"):
         if counts[name] is None:
             counts[name] = _total(checks.get(name, {}))
