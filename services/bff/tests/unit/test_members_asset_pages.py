@@ -166,3 +166,28 @@ async def test_invalid_shard_evidence() -> None:
         {"total": 2, "successful": 2, "failed": 0, "skipped": 3},
     ):
         assert await Search(dict(response(), _shards=shards)).run() == {"state": "unverified"}
+
+
+async def test_summary_rejects_asset_moved_out_of_current_domain() -> None:
+    summary = AsyncMock(
+        return_value={
+            "ref": {"entityType": "table", "id": A, "fqn": "s.t"},
+            "governance": {
+                "owners": [OWNER],
+                "domains": [{"type": "domain", "id": G, "name": "D2", "fullyQualifiedName": "D2"}],
+            },
+        }
+    )
+    search = Search(response(dict(ASSET, domains=[{"fullyQualifiedName": "D"}])))
+    read = MemberReader(search.get, summary=summary)
+    token = current_om_scope.set(OmScope(domain_fqn="D"))
+    try:
+        with pytest.raises(ContextureError):
+            await read(
+                user_context(),
+                "getMemberTeamAsset",
+                {"teamId": G, "path": [G], "assetId": A},
+                ACCESS,
+            )
+    finally:
+        current_om_scope.reset(token)

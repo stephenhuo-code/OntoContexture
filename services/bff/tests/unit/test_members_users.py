@@ -133,3 +133,52 @@ async def test_no_old_record_after_deleted_relationship() -> None:
     with pytest.raises(ContextureError) as exc:
         await MemberReader(get)(user_context(), "getMemberUser", {"userId": UUID(U)}, ACCESS)
     assert exc.value.status_code == 404
+
+
+async def test_approved_directory_uses_actor_get_and_complete_labels() -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import bind_runtime
+
+    actor = user_context()
+    om = Mock()
+
+    async def request(ctx: Any, method: str, path: str, *, params: dict[str, Any]) -> Any:
+        assert ctx is actor and method == "GET" and "domain" not in params
+        if path.startswith("/permissions/"):
+            return grant(path.split("/")[2])
+        assert path == "/users/" + U
+        return dict(ALICE, roles=[], inheritedRoles=[], personas=[PERSONA], inheritedPersonas=[])
+
+    om.request = AsyncMock(side_effect=request)
+    labels = [PERSONA, dict(PERSONA, id=V, name="other")]
+    directory = AsyncMock(return_value=labels)
+    collisions = Mock(return_value={P, V})
+    rt = bind_runtime(
+        om,
+        personal=AsyncMock(),
+        audit_operation=Mock(),
+        timeout=1,
+        directory=directory,
+        collisions=collisions,
+    )
+    data: Any = await rt.read(actor, "getMemberUser", {"userId": U}, ACCESS)
+    assert data["personas"]["value"]["direct"] == [dict(PERSONA, disambiguate=True)]
+    directory.assert_awaited_once_with(om, actor)
+    collisions.assert_called_once_with(labels)
+
+
+async def test_binding_keeps_unverified_mixed_search_closed() -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import bind_runtime
+
+    om = Mock()
+    om.request = AsyncMock(
+        side_effect=[{"data": [dict(GROUP, teamType="Group")], "paging": {}}, grant("team")]
+    )
+    rt = bind_runtime(om, personal=AsyncMock(), audit_operation=Mock(), timeout=1)
+    with pytest.raises(ContextureError) as e:
+        await rt.read(user_context(), "listMemberTeamAssets", {"teamId": G, "path": [G]}, ACCESS)
+    assert e.value.code == "members.not_configured"
+    assert om.request.await_count == 2
