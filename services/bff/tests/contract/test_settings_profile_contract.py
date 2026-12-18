@@ -139,3 +139,24 @@ def test_profile_and_shell_use_same_verified_holdings(fault: str) -> None:
     else:
         assert result == {"status": "failed"}
         assert not any(path.startswith("/personas/") for _, path in om.calls)
+
+
+@pytest.mark.parametrize("status", [403, 503])
+def test_profile_reads_old_default_after_switch_write_failed(status: int) -> None:
+    om = PersonalOM()
+    old = om.add_persona("old", display="同名")
+    target = om.add_persona("target", display="同名")
+    om.assign(old, inherited=(target,))
+    om.set_default(old)
+    om.fail_user_patch = status
+    client, _ = make_shell(om)
+    result = client.put(
+        "/bff/v1/shell/persona", json={"action": "select", "personaId": target["id"]}
+    ).json()
+    assert result["notSavedReason"] == "write_failed"
+    assert result["currentPersona"]["persona"]["id"] == target["id"]
+    profile = client.get("/bff/v1/settings/profile").json()
+    check(profile, "SettingsProfile")
+    default = profile["personalDefault"]["persona"]
+    assert default["id"] == old["id"]
+    assert default["fixedName"] == "old" and default["disambiguate"]
