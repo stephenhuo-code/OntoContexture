@@ -57,13 +57,21 @@
 
 047 在 apps/web/src/features/members/index.ts 导出 `invalidateMemberDetails(epoch, userIds)`，由 046 在直接成员写入已确认成功后、恢复入口前调用并等待。userIds 是实际新增与移除的 OM 用户 UUID 并集，范围无法核实时使该 epoch 全部成员详情失效。046 同步刷新自己的直接成员集合。047 按当前会话 epoch、实体类型 user 和 UUID 定位全部详情变体，先递增读取版本并取消旧请求、移除旧值，再对可见实例重取，未打开项下次必重读。已离开的 epoch 不得触发新身份读取。失效后重读失败保留失败提示，不恢复旧关系或重放写入。Persona 判重、完整游标及 042 导航业务由 046 负责，047 消费其获准判重结果，045 负责公共装配。
 
-## 2026-12-18 本地实现交接
+## 2026-12-18 B1-R2-047 联合基线交接
 
 本分支已增量落入正式 OpenAPI 和生成类型。集成以 045 → 047 → 046 → 048 → 049 为序，公共文件合并后重生成。以下是本树导出及装配条件，尚未通过跨分支验收。
 
 - 045 的 Services.member_visibility 使用 app.member_access.member_visibility(read_self, get_permission)。read_self 绑定 SettingsAccessService(om).require_personal，get_permission(ctx, path) 只读本人 user / team 资源权限。返回两项 bool 或 None，顺序为用户、团队，None 代表未知。045 持有设置入口汇总与注册。
-- 主协调在同一 Services 实例中绑定 api.members.bind_runtime(om, personal=SettingsAccessService(om).require_personal, audit_operation=audit_operation, timeout=approved_budget, directory=om_personas.directory, collisions=om_personas.collisions)。后两项来自 046，须确认目录为当前本人可见全集，否则不传，依赖的关系块显示不可用。未装配时 Services.members 为 None，返回 members.not_configured。无本区写路由。
+- 045 在同一 Services 组合点使用 `members=create_runtime(om, timeout=approved_budget)`，导入路径为 `contexture_bff.api.members`。完整签名为 `create_runtime(om: OmClient, *, timeout: float | None = None, mixed_verified: bool = False) -> MemberRuntime`。047 仅提供工厂。未注入运行时时业务读取返回 members.not_configured，仍经 045 记录准入拒绝。不要直接将 046 的原始 directory 注入低层 bind_runtime。
+- 工厂复用 045 require_settings_context、SettingsAccessService.require_personal、audit_operation。046 om_personas.directory 取全游标后，逐 ID 复核本人可见、排除删除项，再将可见集合交给 046 collisions。读取不完整或判权未知时不返回假空关系。Web 复用 046 personaLabel。三种来源均经 045 openMember 和相同 userId。
 - 预算单位为秒。受信入口可在 request.state.member_deadline 放同一单调时钟的绝对截止点，不接受浏览器传值。二者均缺失时禁止开始聚合。不得用 OM 客户端单次超时填充。单元测试仅使用夹具预算。
 - 047 使用公共客户端默认 GET 规则。请 045 联验目录、权限和单体无浏览域，委托不变。混合检索以 006 的 dataAsset 别名发起，原过滤和 must_not 保留，只添加一次本域、后代和无域 page 例外，不得将标签豁免应用到混合检索。通过联验前保持 mixed_verified=False。摘要经 006 AssetReader.summary 复核当前组、实体、领域与可见引用。首个完整性验证点为真实检索的精确总量、分片状态与排序证据，离线样本不能证明这些字段可得。
 - 045 的 registerBatch 只需加载 apps/web/src/features/members/index.ts 中的 MembersAdapter，传入 SectionContext、access、domainFqn。047 不写 App.tsx。046 复用 MemberCandidateList、MemberDetailDialog 或宿主 openMember。成功变更后等待 invalidateMemberDetails(epoch, userIds)，再恢复入口。
-- 047 的审计回调使用 045 的 caller、token_source、basis、target、action、outcome 形参。公共审计事件的实际 Schema、返回行数、时长与调用数关联仍需联测。拒绝和失败不得写入搜索词、个人资料与令牌正文。
+- 047 的审计回调使用 045 的 caller、token_source、basis、target、action、outcome 形参。内存测试已验证 Schema、身份、调用来源与拒绝。members.read 跟踪只用操作名、状态、是否可核实及已确认的行数，未核实的资产查询记 unverified，不记零行。公共审计事件尚无独立行数字段，上游出站追踪、调用量与完整耗时关联仍需联验。拒绝和失败不得写入搜索词、个人资料与令牌正文。
+
+
+### 本轮交接证据
+
+- 合并起点 fead068 的 Services 已有 member_visibility 组合，尚未为成员路由绑定运行时。联合测试通过 Services 构造过程注入同一客户端，模拟撤回用户权限后，045 入口保留团队，047 拒绝名单并保留团队详情。
+- 045 公共客户端 scope_search_filter 在该基线仅对显式 knowledge_page_search_index 加无域页面条件。006 混合查询发送 dataAsset，当前规则输出只有本域和点分后代。此差异须由 045 处理，047 保持 mixed_verified=False。即使公共条件修正，也须核实真实分片、排序及搜索降级证据后才可打开。
+- 046 直接成员详情跳转和 refreshMembers 已用真实模块跑通。测试用已核实或未核实的差异驱动失效，未发起写请求。MemberCandidateList 保持受控，多页草稿由 046 持有。实际写入、读回与候选刷新仍属于 046 的门禁。

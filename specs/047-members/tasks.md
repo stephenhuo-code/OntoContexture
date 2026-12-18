@@ -2,9 +2,20 @@
 
 分支 `047-members`，规格 `e0207d8`，方案 `3591798`，公共原型 `741ff97`。原任务提交 `020ca64`，整改已核准，按 aaa903b 联审依据及负责人指令启动第一批五路并行本地开发。
 
-**输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[七个 GET](contracts/members.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。跨分支以主仓 `specs/Phase2-第一批技术方案联审.md` 为准。
+**输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[七个 GET](contracts/members.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。本轮以联合基线 fead068 的 `specs/Phase2-第一批技术方案联审.md` 为准。
 
-## 2026-12-18 分支离线交接
+## B1-R2-047 第二轮离线交接
+
+本轮基于 fead068，第一批采用同一 PR，由主协调统一集成。045 独占 App、外壳和 main.py。T018 在本区只提供 `api.members.create_runtime`，测试通过联合 Services 组合，不代表生产环境已开放。下方保留原计划路径。浏览器测试按仓库约定统一在 tests/e2e/members.spec.ts，契约检查集中在 services/bff/tests/contract/test_members_api.py。
+
+- 0985776 → 80afc4e、74775d5 → 5dc3946、5cbd25f → e37c304。已用 045 公共会话与审计、046 完整目录及授权后判重，检查入口和逐请求资格、审计 Schema、入口追踪脱敏与不可核实结果。5e52c05 覆盖 045 组合后撤权入口。公共审计独立行数字段、出站日志及指标的全链路证据仍不足，T007、T010–T012 保留待验。
+- 279d3b4 → 7d74bda、fa56091 → c815b06、ccaba05 → df4addc、4b22a44 → 40bc0dd。验证真实设置宿主、内层 Esc、搜索与分页恢复、失效清理、跨身份旧通知、团队精确路径及资产摘要撤权。3b05228 复用 046 的名称展示，89266d5 按项目约定移动测试，保留全部用例与原覆盖规则。T014、T024 等以本区 __tests__ 和联合宿主的内存测试为据，现场登录及写后验收尚未执行。
+- 8d08f40 → b25db31、a11851c。对照 048 所有权，验证完整可见组、域和授权、五类分配、用户字面搜索、跨索引重复与摘要置换。T047 的非组、越权和互斥响应在契约测试和 test_members_tree.py 分层断言。T048、T054 保留阻塞，公共 dataAsset 别名尚缺无域 page 条件，按 quickstart 复现。T001 仍待公共策略完整交付。
+- 33b11ab 只完成 9 个预约用例的离线发现，未启动浏览器。真实委托、账户切换、写入及读回、索引与审计对账、性能和完整现场回归均未通过，不勾选相应任务。E2E 的独立 tsc 缺少 @types/node，未改依赖或放宽配置。006 的空白关键词契约差异归联合基线跟踪，本轮未改动其测试或接口。T060–T068 和 acceptance.md 仍按原门禁执行。
+
+- 60fdd00 覆盖真实设置菜单到团队的返回焦点及旧身份通知隔离。本轮定向 BFF 118/118，行覆盖率 93.00%。Web 联合测试 35/35，行覆盖率 94.07%。相对 fead068 的变更行覆盖率 97/103（94.17%）。定向 Ruff、Pyright、ESLint、Prettier、Web 类型与生成客户端一致性检查通过。上述结果仅针对离线范围。
+
+## 第一轮分支离线交接（历史）
 
 - 正式契约增量 f66830d，路由失败用例 3de35bf，首次转绿 c600dba，重构 2e23c7d。七路的成功、失败、参数和会话断言集中于 services/bff/tests/contract/test_members_api.py，按路径参数化，覆盖 T005、T022、T035 和 T047 的部分用例。分页、断连和预算联合该文件与 test_members_paging.py 复跑。团队树、组资产分别拆到 app/member_tree.py、app/member_assets.py。
 - 目录、候选和详情从 85914a1 到 cff5e59，团队与资产从 17c5826、e4e5f2e、b9e6f17 到 c3c09ec、c4a5484、4f176bf。撤权、返回、预算与引用修复各有独立失败测试提交。045、046、006 接入见 [组合函数与门禁](contracts/integration.md)。T020、T033 勾选仅指本区导出和宿主协议夹具，实际挂载及写后通知联验未放行。
@@ -42,17 +53,17 @@
 ### 红灯测试
 
 - [X] T013 [P] [US1] 在 services/bff/tests/unit/test_members_access.py 验证 personal 前置、User 与 Team 独立三态、对象条件、伪造身份、042 导航与 OM 管理分离，团队单权和用户未知时禁止名单、数量、个人引用及推断提示
-- [ ] T014 [P] [US1] 在 apps/web/src/features/members/MembersSection.test.tsx 覆盖菜单及直达、默认标签、拒绝、503 待配置联系管理员、依赖失败局部重试、判权未知清历史与缓存、切换重置、内层 Esc、焦点恢复、切身份清栈和迟到响应
+- [X] T014 [P] [US1] 在 apps/web/src/features/members/__tests__/MembersSection.test.tsx 覆盖菜单及直达、默认标签、拒绝、503 待配置联系管理员、依赖失败局部重试、判权未知清历史与缓存、切换重置、内层 Esc、焦点恢复、切身份清栈和迟到响应
 - [ ] T015 [P] [US1] 在 services/bff/tests/integration/test_members_access.py 编写真实本人委托、策略撤回、会话失效与审计关联测试，覆盖 045 入口摘要和请求重判，执行待预约
 - [ ] T016 [P] [US1] 在 tests/e2e/test_members_access.py 编写桌面和窄屏八条路径、重登、无来源关闭及双管理员边界检查，执行待预约
 
 ### 最小实现与重构
 
 - [X] T017 [US1] 在 services/bff/src/contexture_bff/app/member_access.py 实现 resolve_member_access(ctx)，以本人委托分别判定 memberUsers、memberTeams 的 visible、denied、unknown，按 OM 管理身份或明确允许的 ViewBasic/ViewAll 判断，实体和关系再核，拒绝 403、未知 503
-- [ ] T018 [US1] 在 services/bff/src/contexture_bff/api/members.py 逐请求先调用 045 require_personal(ctx) 再复核资源与目标，禁止回调 access HTTP。047 仅导出路由与判定函数。本树仅在 services/bff/src/contexture_bff/main.py 增量装配本区路由，主协调串行集成。045 唯一负责将判定注入入口汇总
-- [ ] T019 [US1] 在 apps/web/src/features/members/MembersSection.tsx 实现 SectionContext 适配、initialTeamId 与 userId 互斥分流、优先用户标签、受限及错误态，按 specs/047-members/contracts/integration.md 的 code 表清理、提示和恢复，未知错误封闭。用 epoch、signal、序号隔离响应，切标签清筛选选择，remember/restored 仅恢复有效位置，退出清缓存
+- [X] T018 [US1] 在 services/bff/src/contexture_bff/api/members.py 逐请求先调用 045 require_personal(ctx) 再复核资源与目标，禁止回调 access HTTP。047 导出路由、判定函数和运行时工厂。045 独占 services/bff/src/contexture_bff/main.py 装配与入口判定注入，主协调串行集成。
+- [X] T019 [US1] 在 apps/web/src/features/members/MembersSection.tsx 实现 SectionContext 适配、initialTeamId 与 userId 互斥分流、优先用户标签、受限及错误态，按 specs/047-members/contracts/integration.md 的 code 表清理、提示和恢复，未知错误封闭。用 epoch、signal、序号隔离响应，切标签清筛选选择，remember/restored 仅恢复有效位置，退出清缓存
 - [X] T020 [US1] 在 apps/web/src/features/members/index.ts 导出 MembersAdapter 和 MembersSection，由 045 独占 apps/web/src/App.tsx 和外壳的注册、注销，047 仅提供导出和 T014 的宿主协议测试，沿用 pushLayer、返回与焦点协议，未接通内容不伪造空目录
-- [ ] T021 [US1] 复跑 T013–T014，绿灯后在 apps/web/src/features/members/MembersSection.tsx 合并失效清理分支，对照 specs/047-members/prototype/index.html 的 members 和公共评审栏权限切换检查 V1，记录待联验的真实内容
+- [X] T021 [US1] 复跑 T013–T014，绿灯后在 apps/web/src/features/members/MembersSection.tsx 合并失效清理分支，对照 specs/047-members/prototype/index.html 的 members 和公共评审栏权限切换检查 V1，记录待联验的真实内容
 
 ## Phase 4: User Story 2 - 搜索成员并辨别授权来源（P1）
 
@@ -61,21 +72,21 @@
 ### 红灯测试
 
 - [X] T022 [P] [US2] 在 services/bff/tests/contract/test_members_users.py 为 listMemberUsers、getMemberUser 各写成功及失败测试，核验 q、分页、必填 userId（string, format: uuid）、缺 teams、分块错误、无邮件与非法参数
-- [ ] T023 [P] [US2] 在 services/bff/tests/unit/test_members_users.py 先测 045 公共规则下 /users 不注入浏览域且保留委托，覆盖非 Bot、未删除、异源、空中间页、中文与字面特殊字符、Unicode casefold、五类分配、跨页重名和隐藏来源
-- [ ] T024 [P] [US2] 在 apps/web/src/features/members/MemberDirectory.test.tsx 先测输入法组合、清空、域切换、旧请求逆序、无匹配、跨页增删候选、失败保留草稿及三入口详情和返回。先测 046 成功后失效受影响 UUID、旧响应不得回填、重新读取失败、跨 epoch 拒绝和未打开项重读
+- [X] T023 [P] [US2] 在 services/bff/tests/unit/test_members_users.py 先测 045 公共规则下 /users 不注入浏览域且保留委托，覆盖非 Bot、未删除、异源、空中间页、中文与字面特殊字符、Unicode casefold、五类分配、跨页重名和隐藏来源
+- [X] T024 [P] [US2] 在 apps/web/src/features/members/__tests__/MemberDirectory.test.tsx 先测输入法组合、清空、域切换、旧请求逆序、无匹配、跨页增删候选、失败保留草稿及三入口详情和返回。先测 046 成功后失效受影响 UUID、旧响应不得回填、重新读取失败、跨 epoch 拒绝和未打开项重读
 - [ ] T025 [P] [US2] 在 services/bff/tests/integration/test_members_users.py 编写真实 OM 用户游标、切域前后目录及权限读取范围、字段权限、继承来源及无新增建档的对账测试，执行待预约
 - [ ] T026 [P] [US2] 在 tests/e2e/test_members_details.py 编写从 046、用户及团队进入同一详情、移除直接关系仍保留继承、撤权拒绝的联验，执行待预约
 
 ### 最小实现与重构
 
 - [X] T027 [US2] 在 services/bff/src/contexture_bff/app/member_models.py 定义 MemberRow 必含 user、可选 teams，MemberDetail 必含 user、teams、roles、personas，可选 description。RoleSet 与 PersonaSet 必含 direct、inherited 数组，继承 Persona 必含 persona 与 sources 数组，缺失关系不可补空
-- [ ] T028 [US2] 在 services/bff/src/contexture_bff/adapters/om_members.py 复用本人 OM 客户端沿 after 读 /v1/users?isBot=false 及 UUID 详情，仅用 045 已登记的公共目录策略，目录不附领域，排除已删除及不可见记录，分块读取关系，禁用 044 服务身份和建档入口
+- [X] T028 [US2] 在 services/bff/src/contexture_bff/adapters/om_members.py 复用本人 OM 客户端沿 after 读 /v1/users?isBot=false 及 UUID 详情，仅用 045 已登记的公共目录策略，目录不附领域，排除已删除及不可见记录，分块读取关系，禁用 044 服务身份和建档入口
 - [X] T029 [US2] 在 services/bff/src/contexture_bff/app/members.py 实现去首尾空白、空串等同全部、姓名或用户名不区分大小写的字面子串筛选，授权后按 UUID 去重续页。分列直接和继承，来源只连可见所属 Group 的匹配默认值，消费 046 完整授权集合判重结果，将 nameCollision 映射为 disambiguate，无法判重标 unavailable
 - [X] T030 [US2] 在 services/bff/src/contexture_bff/api/members.py 接入 GET /users 与 /users/{userId}，校验 T022 的入参，处理部分失败、对象失效和受限投影，复跑 T005 对应两项
 - [X] T031 [US2] 在 apps/web/src/features/members/MemberDirectory.tsx 接入生成客户端与用户标签，显示名称、用户名和可见团队，处理组合结束检索、翻页、清除、无匹配、重试及有效范围内返回
 - [X] T032 [US2] 在 apps/web/src/features/members/MemberDetailDialog.tsx 实现 userId、onClose 只读详情，安全显示姓名标识、简介、团队、角色与 Persona 分列。重名同时展示显示名和固定名，二者相同仅一次，无显示名回退固定名，失败分区可重试
 - [X] T033 [US2] 在 apps/web/src/features/members/MemberCandidateList.tsx 实现 selected、onChange、disabled 受控候选，按 type + OM UUID 保持跨页选择。在 apps/web/src/features/members/index.ts 导出候选和详情并接入 045 openMember(userId)，导出 invalidateMemberDetails(epoch, userIds) 按接入协议取消、失效并重读，046 持有名单完整性且成功改成员后负责调用。未交付时阻断跨区验收
-- [ ] T034 [US2] 复跑 T022–T024 及已接通行为，绿灯后在 apps/web/src/features/members/MemberDirectory.tsx 提取共用查询逻辑供候选复用，对照 specs/047-members/prototype/index.html 的 memberInfo、memberChoices 及 Q3 复核 V2、V3
+- [X] T034 [US2] 复跑 T022–T024 及已接通行为，绿灯后在 apps/web/src/features/members/MemberDirectory.tsx 提取共用查询逻辑供候选复用，对照 specs/047-members/prototype/index.html 的 memberInfo、memberChoices 及 Q3 复核 V2、V3
 
 ## Phase 5: User Story 3 - 沿团队树核对成员（P1）
 
@@ -84,20 +95,20 @@
 ### 红灯测试
 
 - [X] T035 [P] [US3] 在 services/bff/tests/contract/test_members_teams.py 分别覆盖 listMemberTeams、getMemberTeam、listMemberTeamUsers 的请求、响应与拒绝。teamId 为 string, format: uuid。parentPath 和定位 path 可选，成员 path 必需，均为 UUID 数组，style: form、explode: false、minItems: 1、uniqueItems: true，指定 path 末项必须等于 teamId
-- [ ] T036 [P] [US3] 在 services/bff/tests/unit/test_members_tree.py 先测 045 公共规则下 /teams、/users?team 和权限请求不附浏览域且保留委托，覆盖 Q5 多父边裁剪、同父重复、只剩孤儿、环、过期路径、空中间页、组关系复核、同名异 ID、跨组跨页并集及不可推断计数
-- [ ] T037 [P] [US3] 在 apps/web/src/features/members/TeamDirectory.test.tsx 覆盖按路径展开收起、045 按 ID 定位、默认值的空与失败、重名、详情返回、成员撤权、仅团队权不发成员请求
+- [X] T036 [P] [US3] 在 services/bff/tests/unit/test_members_tree.py 先测 045 公共规则下 /teams、/users?team 和权限请求不附浏览域且保留委托，覆盖 Q5 多父边裁剪、同父重复、只剩孤儿、环、过期路径、空中间页、组关系复核、同名异 ID、跨组跨页并集及不可推断计数
+- [X] T037 [P] [US3] 在 apps/web/src/features/members/__tests__/TeamDirectory.test.tsx 覆盖按路径展开收起、045 按 ID 定位、默认值的空与失败、重名、详情返回、成员撤权、仅团队权不发成员请求
 - [ ] T038 [P] [US3] 在 services/bff/tests/integration/test_members_teams.py 编写真实多父关系、授权边、空页游标和用户可见交集核验，执行待预约
 - [ ] T039 [P] [US3] 在 tests/e2e/test_members_tree.py 编写 V4 与 V1 场景 5–6 的树和名单部分，核对网络响应、可见文本、链接及可访问名称，执行待预约
 
 ### 最小实现与重构
 
 - [X] T040 [US3] 在 services/bff/src/contexture_bff/app/member_models.py 实现 TeamNode 必含 team、teamType（enum: BusinessUnit、Division、Department、Group）、path（T035 约束）、hasVisibleChildren: boolean。TeamDetail 必含 node、defaultRoles，仅 Group 必含 defaultPersona，其他类型禁止，确认未设为 ready + null，禁止原始人数和子级数
-- [ ] T041 [US3] 在 services/bff/src/contexture_bff/adapters/om_members.py 经 045 公共目录策略由 parentTeam=Organization 起按已核实父名逐层读取直接子团队，用真实组名和 isBot=false 取成员，续读 after 到真实末尾，分取 defaultRoles 和组 defaultPersona
+- [X] T041 [US3] 在 services/bff/src/contexture_bff/adapters/om_members.py 经 045 公共目录策略由 parentTeam=Organization 起按已核实父名逐层读取直接子团队，用真实组名和 isBot=false 取成员，续读 after 到真实末尾，分取 defaultRoles 和组 defaultPersona
 - [X] T042 [US3] 在 services/bff/src/contexture_bff/app/members.py 从首层逐段核验授权边，同父按 ID 去重、跨父保留，未传路径定位首条完整路径，指定路径失效返回不可用，不另选或提升节点。仅可见孩子触发展开，按路径检测环，请求内复用邻接页
 - [X] T043 [US3] 在 services/bff/src/contexture_bff/app/members.py 对业务单元、分部、部门汇总可见下级组，按组 ID 只读一次，复核组员关系并按用户 ID 去重分页，组织标题不汇总。仅团队权或用户未知时禁止个人引用、数量和名单请求，部分可见仅投影获准引用
 - [X] T044 [US3] 在 services/bff/src/contexture_bff/api/members.py 接通 GET /teams、/teams/{teamId}、/teams/{teamId}/users，落实 T035 逗号路径校验及单体复核，成员需双权，复跑 T005 对应三项
-- [ ] T045 [US3] 在 apps/web/src/features/members/TeamDirectory.tsx 接入团队标签和 initialTeamId，按路径维护展开、分页、焦点和选中，展示类型、默认角色、仅组默认 Persona 和含下级提示，按权加载名单并调用 openMember，失败清理失效选择
-- [ ] T046 [US3] 复跑 T035–T037 及 V1 防漏断言，绿灯后在 apps/web/src/features/members/TeamDirectory.tsx 分离路径状态与实体详情，对照 specs/047-members/prototype/index.html 的 teamNode、showTeam、teamDirectory 验证 Q5、默认值和返回
+- [X] T045 [US3] 在 apps/web/src/features/members/TeamDirectory.tsx 接入团队标签和 initialTeamId，按路径维护展开、分页、焦点和选中，展示类型、默认角色、仅组默认 Persona 和含下级提示，按权加载名单并调用 openMember，失败清理失效选择
+- [X] T046 [US3] 复跑 T035–T037 及 V1 防漏断言，绿灯后在 apps/web/src/features/members/TeamDirectory.tsx 分离路径状态与实体详情，对照 specs/047-members/prototype/index.html 的 teamNode、showTeam、teamDirectory 验证 Q5、默认值和返回
 
 ## Phase 6: User Story 4 - 查看团队拥有的资产（P2）
 
@@ -105,10 +116,10 @@
 
 ### 红灯测试
 
-- [ ] T047 [P] [US4] 在 services/bff/tests/contract/test_members_assets.py 为 listMemberTeamAssets 和 getMemberTeamAsset 分别测试 teamId、assetId（string, format: uuid）、必填 path 沿用 T035、非组拒绝、已撤权、摘要无个人泄露与互斥响应
+- [X] T047 [P] [US4] 在 services/bff/tests/contract/test_members_assets.py 为 listMemberTeamAssets 和 getMemberTeamAsset 分别测试 teamId、assetId（string, format: uuid）、必填 path 沿用 T035、非组拒绝、已撤权、摘要无个人泄露与互斥响应
 - [ ] T048 [P] [US4] 在 services/bff/tests/unit/test_members_asset_scope.py 编写 006 类型减列、同条 owner 的 type 和 ID、同名、个人拥有、关注、父子域、兄弟前缀、无域页面、纯标签和混合检索反例，向 045 提供 dataAsset 别名、仅无域 page 例外、原 must_not 保留及禁止二次注入的回归样本
-- [ ] T049 [P] [US4] 在 services/bff/tests/unit/test_members_asset_pages.py 先测超 10,000、跨索引重复、排序丢失、总量不精确、分片部分失败、合成零、超时及 ID 替换。分别覆盖非零候选全部合法排除、中间空批后续有效、归属证据缺失及索引与权威数据矛盾
-- [ ] T050 [P] [US4] 在 apps/web/src/features/members/TeamAssets.test.tsx 验证非组无入口、当前组只读摘要、切域成败、后页重试、受限个人负责人、故障不伪空及迟到响应隔离
+- [X] T049 [P] [US4] 在 services/bff/tests/unit/test_members_asset_pages.py 先测超 10,000、跨索引重复、排序丢失、总量不精确、分片部分失败、合成零、超时及 ID 替换。分别覆盖非零候选全部合法排除、中间空批后续有效、归属证据缺失及索引与权威数据矛盾
+- [X] T050 [P] [US4] 在 apps/web/src/features/members/__tests__/TeamAssets.test.tsx 验证非组无入口、当前组只读摘要、切域成败、后页重试、受限个人负责人、故障不伪空及迟到响应隔离
 - [ ] T051 [P] [US4] 在 services/bff/tests/integration/test_members_assets.py 编写真实索引授权、跨窗口排序、分片完整性、组归属和摘要复核测试，执行待预约
 - [ ] T052 [P] [US4] 在 tests/e2e/test_members_assets.py 编写与 048 同身份同领域对账、仅团队权摘要保护、管理员无写入口及前后关系快照校验，执行待预约
 
@@ -120,7 +131,7 @@
 - [X] T056 [US4] 在 services/bff/src/contexture_bff/app/members.py 限定完整可见路径上的 Group，同一 owner 必须 type=team 且 ID 匹配，重核权限、删除、领域与类型，跨页按资产 UUID 去重。通过核实结果定位类型和 FQN，调用 006 AssetReader.summary 单体免域读取，重验 ID、归属和授权，用户权不足省略 users
 - [X] T057 [US4] 在 services/bff/src/contexture_bff/api/members.py 接入 GET /teams/{teamId}/assets 和 /teams/{teamId}/assets/{assetId}，拒绝失效路径与越权直达，复跑 T005 对应两项及全部七个操作
 - [X] T058 [US4] 在 apps/web/src/features/members/TeamAssets.tsx 实现名称、标识、类型和只读摘要，在 apps/web/src/features/members/TeamDirectory.tsx 仅为组挂载。切域成功清页和选择，失败保留原范围，局部重试保留有效区域，无法核实时提示“暂时无法核实团队资产”，禁止编辑或关注
-- [ ] T059 [US4] 复跑 T047–T050 和 US1 受限引用断言，绿灯后在 apps/web/src/features/members/TeamAssets.tsx 分离列表与摘要状态，对照 specs/047-members/prototype/index.html 的 showTeam 检查 V5、V6 与 FR-018
+- [X] T059 [US4] 复跑 T047–T050 和 US1 受限引用断言，绿灯后在 apps/web/src/features/members/TeamAssets.tsx 分离列表与摘要状态，对照 specs/047-members/prototype/index.html 的 showTeam 检查 V5、V6 与 FR-018
 
 ## Phase 7: Polish & Cross-Cutting Concerns（放行前）
 

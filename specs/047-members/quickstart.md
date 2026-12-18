@@ -1,6 +1,6 @@
 # 047 验证指南
 
-工作目录为仓库根。当前只可执行离线静态检查。评审时对照[接口边界](contracts/integration.md)、[字段与状态](data-model.md)及[验收口径](spec.md)。原型数字仅为示意。
+工作目录为仓库根。当前仅授权离线静态检查与内存测试。评审时对照[接口边界](contracts/integration.md)、[字段与状态](data-model.md)及[验收口径](spec.md)。原型数字仅为示意。
 
 ## 当前可执行的离线检查
 
@@ -127,8 +127,10 @@ pnpm --filter @contexture/web build
 在仓库根目录使用已安装的本地依赖。只跑 047 的内存 ASGI、单元和 jsdom 用例，禁止将以下结果当作真实 OM、浏览器端到端或跨分支放行证据。
 
 ```bash
-python -m pytest -q services/bff/tests/contract/test_members_api.py services/bff/tests/unit/test_members*.py --cov=contexture_bff.app --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing
-pnpm --filter @contexture/web exec vitest run src/features/members --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text
+python -m pytest -q services/bff/tests/contract/test_members_api.py services/bff/tests/unit/test_members*.py --cov=contexture_bff.app.{member_access,member_assets,member_models,member_paging,member_tree,members} --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing --cov-report=json:.venv/047-coverage.json
+pnpm --filter @contexture/web exec vitest run src/features/members src/features/personas/DirectMembers.test.tsx src/shell/settings/batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
+cp apps/web/coverage/members/lcov.info apps/web/coverage/047-lcov.info
+python -m tools.coverage_gate --base fead068 --python .venv/047-coverage.json --lcov apps/web/coverage/047-lcov.info
 pnpm --filter @contexture/ts-api check
 flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit
 ```
@@ -137,3 +139,31 @@ flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/tsc -p apps/web/tsconfig.
 - V2、V3 联看 test_members_users.py、MemberDirectory.test.tsx，检查输入法、过期响应、Persona 同名、限定 epoch 的失效重取及撤权后重新分页。
 - V4 联看 test_members_tree.py、TeamDirectory.test.tsx，检查多父独立展开、按 ID 定位、后页成员返回焦点及团队单权不读用户。
 - V5、V6 联看 test_members_asset_pages.py、TeamAssets.test.tsx，检查 10,001 条合成候选、零结果证据、组归属、域变更、个人引用撤权、后页失败和摘要清除。真实样本需另行预约。
+
+## B1-R2-047 验证与联验前检查
+
+成员前端测试集中在 `apps/web/src/features/members/__tests__/`。使用 Vitest 文件选择器 `src/features/members`，不需要运行真实服务。MemberIntegration.test.tsx 连接 045 的实际 App、设置宿主与 046 的直接关系差异函数，以内存响应核对从三处打开、Esc 返回、身份切换、直接分配移除和继承保留。对照联合稿与本区 members、teamDirectory、memberInfo、showTeam、memberChoices，检查单个分区标题、默认值未设置、受限引用、重名文案、路径选中与键盘焦点。窄屏实际布局、真实写后结果与现场审计仍待预约。
+
+### 混合检索规则的离线诊断
+
+以下命令只调用本树纯函数。当前基线输出 BLOCKED，不能据此启用混合检索。公共规则改变后再复跑并对照 tests/unit/test_members_asset_scope.py 的纯标签及显式页面反例。规则满足也不代表真实搜索能力通过。
+
+```bash
+python - <<'PY'
+import json
+from contexture_bff.adapters.om_client import apply_domain_rule
+from contexture_bff.adapters.om_search import Criteria, query_params
+raw = query_params(Criteria(page_size=100, sort_order="asc"))
+params, _ = apply_domain_rule("GET", "/search/query", raw, None, "D", "auto")
+assert params["index"] == "dataAsset"
+rules = json.loads(params["query_filter"])["query"]["bool"]["must"][-1]["bool"]["should"]
+page = {"bool":{"must":[{"term":{"entityType":"page"}}],"must_not":{"exists":{"field":"domains.fullyQualifiedName"}}}}
+print("含无域页面条件" if page in rules else "BLOCKED: dataAsset 缺少无域页面条件")
+PY
+```
+
+### 预约浏览器验证
+
+Playwright 规范文件为 `tests/e2e/members.spec.ts`，与现有项目浏览器入口一致。当前仅可在无凭据环境以 `playwright test -c tests/e2e/playwright.config.ts --list --project=chromium members.spec.ts` 发现用例。发现数量不计验收。
+
+待授权隔离窗口先由夹具负责人核实专用账号和独立预期，再在测试进程使用 CTX_E2E_047 前缀。开关 CTX_E2E_047 设为 1。后缀 BOTH、USERS、TEAMS、NEITHER 对应四种资源权限，均须有个人空间权限。SUBJECT 是两类用户可见身份都能准确命中的唯一测试账号。所有账号名以 t047- 开头。PATH_A、PATH_B 为同组两条可见完整路径，USER_IDS 为该组完整可见成员，BOTH_ASSETS、TEAMS_ASSETS 为按各自身份及同域与 048 独立对账的非空预期资产集合。每个路径和集合使用逗号分隔的 OM UUID。不得使用被测响应反填预期。浏览器覆盖 390 和 1280 两种宽度，检查成员请求无写入、名单无权时直达被拒、资产摘要无个人引用。现场补充记录身份重登、索引实况、批准预算和性能、审计及关系快照，按 G2–G6 验收。
