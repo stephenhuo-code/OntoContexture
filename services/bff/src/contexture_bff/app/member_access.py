@@ -78,3 +78,17 @@ def audit_scope(
         count=count,
         targets={k: str(targets[k]) for k in ("userId", "teamId", "assetId") if k in targets},
     )
+
+
+def member_visibility(
+    read_self: Callable[[RequestContext], Awaitable[Mapping[str, Any]]], get: GetPermission
+) -> Callable[[RequestContext], Awaitable[tuple[bool | None, bool | None]]]:
+    """045 SettingsAccessService.member_visibility，使用已校验的本人读取。"""
+
+    async def lookup(ctx: RequestContext) -> tuple[bool | None, bool | None]:
+        user = await read_self(ctx)
+        access = await resolve_member_access(ctx, get, om_admin=user.get("isAdmin") is True)
+        flags: dict[Visibility, bool | None] = {"visible": True, "denied": False, "unknown": None}
+        return flags[access["memberUsers"]], flags[access["memberTeams"]]
+
+    return lookup
