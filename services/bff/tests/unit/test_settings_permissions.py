@@ -1,3 +1,4 @@
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -16,7 +17,7 @@ def test_opposite_grants() -> None:
         "rules": [{"effect": "allow", "operations": ["ViewAll"], "condition": "private"}],
     }
     deny = {"policy": policy, "rules": [{"effect": "deny", "operations": ["ViewAll"]}]}
-    info = {
+    info: dict[str, Any] = {
         "user": {"id": user_id},
         "summary": {
             "totalRoles": 1,
@@ -35,6 +36,13 @@ def test_opposite_grants() -> None:
     check(result, "PermissionDigest")
     assert result["grants"][0]["policies"][0]["allowedOperations"] == ["ViewAll"]
     assert result["grants"][1]["policies"][0]["deniedOperations"] == ["ViewAll"]
+    assert result["grants"][1]["role"] is None
+    assert result["totalRules"] == 2
+    assert result["totalRoles"] == result["totalPolicies"] == result["teamCount"] == 1
+    for missing in info["summary"]:
+        incomplete = {key: value for key, value in info["summary"].items() if key != missing}
+        with pytest.raises(ValueError):
+            permission_digest({**info, "summary": incomplete}, user_id)
     assert "private" not in str(result) and "secret" not in str(result)
     with pytest.raises(ValueError):
         permission_digest(info, str(uuid4()))

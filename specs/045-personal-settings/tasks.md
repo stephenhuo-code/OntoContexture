@@ -83,8 +83,8 @@
 
 ### 先提交失败测试
 
-- [ ] T044 [P] [US3] 在 `services/bff/tests/contract/test_settings_permissions_contract.py` 验证 GET /bff/v1/settings/permissions（getSettingsPermissions）仅本人，membership、digest 都必填。“ready 的空数组为已知空，非 ready 仅 status”，后者仅 denied、failed、unconfigured，拒绝混入旧统计。逐路径断言 PolicySummary 必填 allowedOperations、deniedOperations，数组内唯一，允许为空和跨集合重叠。
-- [ ] T045 [P] [US3] 在 `services/bff/tests/unit/test_settings_permissions.py` 验证角色、策略、团队按 OM 摘要计数，规则沿来源累计，允许与拒绝重叠，团队直接策略角色可空。摘要缺字段时整块失效，不以零填充。直接允许、团队拒绝同一操作须能区分来源。
+- [X] T044 [P] [US3] 在 `services/bff/tests/contract/test_settings_permissions_contract.py` 验证 GET /bff/v1/settings/permissions（getSettingsPermissions）仅本人，membership、digest 都必填。“ready 的空数组为已知空，非 ready 仅 status”，后者仅 denied、failed、unconfigured，拒绝混入旧统计。逐路径断言 PolicySummary 必填 allowedOperations、deniedOperations，数组内唯一，允许为空和跨集合重叠。
+- [X] T045 [P] [US3] 在 `services/bff/tests/unit/test_settings_permissions.py` 验证角色、策略、团队按 OM 摘要计数，规则沿来源累计，允许与拒绝重叠，团队直接策略角色可空。摘要缺字段时整块失效，不以零填充。直接允许、团队拒绝同一操作须能区分来源。
 - [ ] T046 [P] [US3] 在 `apps/web/src/shell/settings/PermissionsSection.test.tsx` 覆盖两块独立加载、空数据、部分与完整失败、待配置、仅摘要撤权、外层失权、换人、重试及迟到回填。分别断言允许和拒绝路径，移除来源后无残留。
 - [ ] T047 [P] [US3] 在 `tests/e2e/settings-permissions.spec.ts` 写真实直接与继承来源、撤权、恢复和浏览返回测试，断言旧统计与受限关系残留为零，实跑待预约。
 
@@ -120,15 +120,15 @@
 
 ### 先提交失败测试
 
-- [ ] T061 [P] [US5] 在 `apps/web/src/shell/settings/compact.test.ts` 验证分用户和租户键、非法值与读取失败回常规、写入失败仅当前页生效、切换身份无串用。
-- [ ] T062 [P] [US5] 在 `apps/web/src/shell/settings/PreferencesSection.test.tsx` 测唯一紧凑开关、临时展开、显式导航、模块初始化与断点互斥。
+- [X] T061 [P] [US5] 在 `apps/web/src/shell/settings/compact.test.ts` 验证分用户和租户键、非法值与读取失败回常规、写入失败仅当前页生效、切换身份无串用。
+- [X] T062 [P] [US5] 在 `apps/web/src/shell/settings/PreferencesSection.test.tsx` 测唯一紧凑开关、临时展开、显式导航、模块初始化与断点互斥。
 - [ ] T063 [P] [US5] 在 `tests/e2e/settings-preferences.spec.ts` 写双账号、切域、刷新和存储受限用例，断言每次保存失败均提示且双栏同时展开零次，实跑待预约。
 
 ### 实现与复验
 
 - [X] T064 [US5] 在 `apps/web/src/shell/settings/compact.ts` 实现“localStorage 按版本、租户、登录人分段编码键，仅保存布尔值”。读失败或非法值按常规初态，写失败仅本页生效并提示。
 - [X] T065 [US5] 在 `apps/web/src/shell/settings/PreferencesSection.tsx` 注册偏好页并连接 `apps/web/src/shell/useCollapse.ts`，即时应用开关。宽度 ≤850px 两栏初始仅图标，宽屏有二级时仅二级展开，无二级按偏好，临时开合不改存储。
-- [ ] T066 [US5] 复跑 `apps/web/src/shell/settings/compact.test.ts` 与 T062，转绿后重构初始化和互斥处理，检查刷新、切模块和跨断点重算及原 042 显式导航，T063 待预约。
+- [X] T066 [US5] 复跑 `apps/web/src/shell/settings/compact.test.ts` 与 T062，转绿后重构初始化和互斥处理，检查刷新、切模块和跨断点重算及原 042 显式导航，T063 待预约。
 
 ## Phase 8 · Polish 与联合验收
 

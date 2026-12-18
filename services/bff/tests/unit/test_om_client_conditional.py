@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import httpx
@@ -68,9 +69,13 @@ async def test_conflict_binding() -> None:
 
 @pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), -0.0])
 async def test_reject_nonfinite_or_negative_zero(invalid: float) -> None:
-    from contexture_bff.adapters.om_client import _version_number
+    def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=json.dumps({"id": ID, "version": invalid}))
 
-    assert _version_number(invalid) is None
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+        om = OmClient(om_url="http://om", exchanger=FakeExchanger(), http=http)
+        _, tag = await om.request_versioned(user_context(), PATH)
+        assert tag is None
 
 
 async def test_no_browser_header_passthrough_or_blind_write() -> None:

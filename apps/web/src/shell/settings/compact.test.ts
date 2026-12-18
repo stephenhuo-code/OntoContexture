@@ -13,3 +13,17 @@ it("隔离主体和租户，非法值回退", () => {
   expect(writeCompact(a, true)).toBe(false);
   save.mockRestore();
 });
+
+it("损坏的值或不可读时保持常规布局", () => {
+  const user = { tenant_id: "tenant", user_id: "user" };
+  writeCompact(user, true);
+  const key = localStorage.key(0)!;
+  localStorage.setItem(key, "1");
+  expect(readCompact(user)).toBe(false);
+  const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw Error("denied");
+  });
+  expect(readCompact(user)).toBe(false);
+  read.mockRestore();
+  localStorage.clear();
+});
