@@ -2,7 +2,7 @@ import { TeamAssets } from "./TeamAssets";
 import { useState, useCallback, useEffect } from "react";
 import type { MemberTeamNode, MemberTeamDetail } from "@contexture/ts-api";
 import { bff } from "../../api";
-import { Failure, MemberLabel } from "./MemberDirectory";
+import { Failure, MemberLabel, type RestoreFocus } from "./MemberDirectory";
 import { personaName } from "./MemberDetailDialog";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
@@ -18,6 +18,7 @@ type Props = {
   initialTeamId?: string;
   users: boolean;
   openMember: (id: string) => void;
+  restoreFocus?: RestoreFocus;
   domainFqn?: string | null;
 };
 type TreeProps = {
@@ -104,9 +105,11 @@ function Users({
   setPages,
   node,
   openMember,
+  restoreFocus,
 }: {
   node: MemberTeamNode;
   openMember: Props["openMember"];
+  restoreFocus?: RestoreFocus;
 } & Paging) {
   const after = pages.at(-1);
   const load = useCallback(
@@ -144,6 +147,7 @@ function Users({
           key={row.user.id}
           type="button"
           className="flex w-full items-center gap-2 py-2"
+          ref={(button) => restoreFocus?.(row.user.id, button)}
           onClick={() => openMember(row.user.id)}
         >
           <MemberLabel row={row} />
@@ -176,6 +180,7 @@ function TeamInfo({
   data,
   users,
   openMember,
+  restoreFocus,
   retry,
 }: { data: MemberTeamDetail; retry: () => void } & Props & Paging) {
   const { node, defaultRoles: roles, defaultPersona: persona } = data;
@@ -219,6 +224,7 @@ function TeamInfo({
           setPages={setPages}
           key={node.path.join(",")}
           node={node}
+          restoreFocus={restoreFocus}
           openMember={openMember}
         />
       )}

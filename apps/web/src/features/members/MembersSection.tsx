@@ -85,6 +85,32 @@ export function MembersSection(props: Props) {
       ? "团队"
       : "用户",
   );
+  const current = useRef(position);
+  const restored = props.restored;
+  const focus = useRef(
+    users &&
+      position &&
+      restored &&
+      typeof restored === "object" &&
+      "focus" in restored &&
+      typeof restored.focus === "string"
+      ? restored.focus
+      : undefined,
+  );
+  function remember(next: Position | undefined) {
+    current.current = next;
+    props.remember(next);
+  }
+  function show(userId: string) {
+    props.remember({ ...current.current, focus: userId });
+    openMember(userId);
+  }
+  function restoreFocus(id: string, button: HTMLButtonElement | null) {
+    if (button && focus.current === id) {
+      button.focus();
+      focus.current = undefined;
+    }
+  }
   const id = target.userId;
   const unregister = useRef<(() => void) | undefined>(undefined);
   const close = useCallback(() => {
@@ -144,7 +170,8 @@ export function MembersSection(props: Props) {
                   if (t !== tab) {
                     select(t);
                     setPosition(undefined);
-                    props.remember(undefined);
+                    focus.current = undefined;
+                    remember(undefined);
                   }
                 }}
               >
@@ -155,17 +182,19 @@ export function MembersSection(props: Props) {
       </div>
       {tab === "用户" ? (
         <MemberDirectory
-          openMember={openMember}
+          openMember={show}
+          restoreFocus={restoreFocus}
           initial={position?.tab === "用户" ? position.value : undefined}
-          save={(value) => props.remember({ tab: "用户", value })}
+          save={(value) => remember({ tab: "用户", value })}
         />
       ) : (
         <TeamDirectory
           initial={position?.tab === "团队" ? position.value : undefined}
-          save={(value) => props.remember({ tab: "团队", value })}
+          save={(value) => remember({ tab: "团队", value })}
           initialTeamId={target.initialTeamId}
           users={users}
-          openMember={openMember}
+          openMember={show}
+          restoreFocus={restoreFocus}
           domainFqn={props.domainFqn}
         />
       )}

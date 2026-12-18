@@ -13,6 +13,7 @@ export function Failure({
     "members.not_configured": "尚未配置，请联系管理员。",
     "members.access_unknown": "暂时无法确认查看权限。",
     "members.changed": "结果已变化，请重新读取。",
+    "authz.denied": "访问受限。",
     "auth.om_forbidden": "访问受限。",
     "auth.invalid_token": "会话已失效。",
     "upstream.not_found": "对象已不可用。",
@@ -136,9 +137,14 @@ export function UserList({
           error={current.error}
           retry={() => {
             if (
-              ["members.changed", "members.access_unknown"].includes(
-                current.error?.code ?? "",
-              )
+              [
+                "members.changed",
+                "members.access_unknown",
+                "authz.denied",
+                "auth.om_forbidden",
+                "auth.invalid_token",
+                "members.not_configured",
+              ].includes(current.error?.code ?? "")
             )
               setPages([]);
             retry((n) => n + 1);
@@ -180,11 +186,17 @@ export function UserList({
     </div>
   );
 }
+export type RestoreFocus = (
+  id: string,
+  button: HTMLButtonElement | null,
+) => void;
 export function MemberDirectory({
+  restoreFocus,
   openMember,
   ...position
 }: {
   openMember: (id: string) => void;
+  restoreFocus?: RestoreFocus;
 } & PositionProps) {
   return (
     <UserList
@@ -193,6 +205,7 @@ export function MemberDirectory({
         <button
           type="button"
           className="flex w-full items-center gap-3 p-3 hover:bg-slate-50"
+          ref={(button) => restoreFocus?.(row.user.id, button)}
           onClick={() => openMember(row.user.id)}
         >
           <MemberLabel row={row} />
