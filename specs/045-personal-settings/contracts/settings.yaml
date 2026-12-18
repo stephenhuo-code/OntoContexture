@@ -8,6 +8,7 @@ paths:
   /bff/v1/settings/access:
     get:
       operationId: getSettingsAccess
+      security: [{ session: [] }]
       responses:
         '200':
           description: 仅返回本人获准投影，模块状态独立
@@ -21,6 +22,7 @@ paths:
   /bff/v1/settings/profile:
     get:
       operationId: getSettingsProfile
+      security: [{ session: [] }]
       responses:
         '200':
           description: 仅返回本人获准投影，模块状态独立
@@ -34,6 +36,7 @@ paths:
   /bff/v1/settings/permissions:
     get:
       operationId: getSettingsPermissions
+      security: [{ session: [] }]
       responses:
         '200':
           description: 仅返回本人获准投影，模块状态独立
@@ -47,6 +50,7 @@ paths:
   /bff/v1/settings/profile/bio:
     patch:
       operationId: updateSettingsBio
+      security: [{ session: [] }]
       description: 只接收原文与新文。本人版本校验、条件写及读回要求见 integration.md。
       requestBody:
         required: true
@@ -117,10 +121,35 @@ components:
     SettingsProfile:
       type: object
       additionalProperties: false
-      required: [core, affiliations]
+      required: [core, affiliations, personalDefault]
       properties:
         core: { $ref: '#/components/schemas/ProfileCoreResult' }
         affiliations: { $ref: '#/components/schemas/ProfileAffiliationsResult' }
+        personalDefault:
+          description: 本人有效默认独立读取。ready 且 persona 为空表示核实后未设置，其他状态禁止回填。
+          oneOf:
+            - { $ref: '#/components/schemas/Unavailable' }
+            - { $ref: '#/components/schemas/SettingsPersonalDefault' }
+    SettingsPersonalDefault:
+      type: object
+      additionalProperties: false
+      required: [status, persona]
+      properties:
+        status: { type: string, const: ready }
+        persona:
+          oneOf:
+            - { $ref: '#/components/schemas/SettingsPersonaLabel' }
+            - { type: 'null' }
+    SettingsPersonaLabel:
+      type: object
+      additionalProperties: false
+      required: [type, id, name, fixedName, disambiguate]
+      properties:
+        type: { type: string, const: persona }
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, description: 展示名称，沿用 042 回退规则 }
+        fixedName: { type: string, minLength: 1 }
+        disambiguate: { type: boolean }
     ProfileCore:
       type: object
       additionalProperties: false
@@ -180,10 +209,20 @@ components:
     PolicySummary:
       type: object
       additionalProperties: false
-      required: [policy, ruleCount]
+      required: [policy, ruleCount, allowedOperations, deniedOperations]
       properties:
         policy: { $ref: '#/components/schemas/EntityReference' }
         ruleCount: { type: integer, minimum: 0 }
+        allowedOperations:
+          description: 仅本授予路径的本策略中允许规则操作
+          type: array
+          uniqueItems: true
+          items: { type: string, minLength: 1 }
+        deniedOperations:
+          description: 仅本授予路径的本策略中拒绝规则操作，可与允许集合重叠
+          type: array
+          uniqueItems: true
+          items: { type: string, minLength: 1 }
     BioEdit:
       type: object
       additionalProperties: false

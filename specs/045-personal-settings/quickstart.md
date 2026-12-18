@@ -23,6 +23,7 @@ for key, count in [("FR", 21), ("SC", 11)]:
     assert len(ids) == count and all(i in p for i in ids)
 d = yaml.safe_load((f / "contracts/settings.yaml").read_text())
 assert len(d["paths"]) == 4 and d["security"] == [{"session":[]}]
+assert all(op["security"] == [{"session":[]}] for path in d["paths"].values() for op in path.values())
 assert all(k.startswith("/bff/v1/settings/") for k in d["paths"])
 PY
 ```
@@ -38,13 +39,15 @@ uv sync --all-packages
 pnpm install --frozen-lockfile
 pnpm --filter @contexture/ts-api generate
 pnpm --filter @contexture/ts-api check
-uv run pytest services/bff/tests/contract services/bff/tests/integration
+uv run pytest services/bff/tests/contract
 pnpm --filter @contexture/web test:coverage
+pnpm --filter @contexture/ui test:coverage
 make lint
-make test
-make coverage-check DIFF_BASE=219153a8b42bf65c5d83cf119ff91176bb07620f
 make components-check
 make patches-check
+# 下列全套回归仅在预约窗口执行，make test 包含集成套件
+make test
+make coverage-check DIFF_BASE=219153a8b42bf65c5d83cf119ff91176bb07620f
 make e2e
 ```
 
@@ -85,3 +88,12 @@ make e2e
 3. 逐项记录 User 简介新增、修改、清空，049 扩展增改清，046 Persona 标量和直接关系，049 Type 定义增改。使用经授权的上游真实依赖事务测试验证写中失败回滚，从公开接口复读实体、关系、历史和副作用，禁止 BFF 直查 OM 库。不能证明落库条件、版本推进和完整回滚时该项保持禁写。
 4. 046 在确认后另改系统默认，再尝试设置、替换、取消及编辑原默认，必须拒绝旧确认并刷新重确认，竞争不允许误清其他记录。049 对同名追加并发不得丢失定义或重复创建。单记录 ETag 不能单独满足这两组。未证实路径返回 503 om.conditional_write_unavailable。审批延后、断线、净化或读回不一致不得计成功。
 5. 按 trace_id 核对授权依据、读写结果、拒绝和冲突审计，日志与指标无原始输入、邮箱、凭据或验证符。开发方在后续 acceptance.md 逐项记录版本、结果、证据及未通过原因。
+
+## 联审补验及证据责任
+
+- V1。仅织境管理员与双管理员分别走独立导航和允许的预选入口。模拟 completed 但再 GET 返回默认、fallback_error、403、超时或不一致，均不报保存，不覆盖当前导航。只在读回同目标配置一致后通知并关闭。未完成写入不得抢先更新。
+- V3、V5。原默认 A、当前 B、保存失败时重取 profile，确认 personalDefault 仍为已核实 A。另测已核实无默认、缺系统值、持有列表失败、重名、系统值变化和重登，分别区分 null、失败和真实引用。042 原客户端仍能读取旧结构。
+- V4。令直接角色允许某操作、团队策略拒绝同一操作。核对两条路径各自的 allowedOperations 和 deniedOperations、同一策略多路径、规则数与顶部两个集合，清除一条路径后重读。缺失规则时整个摘要失败，已授权成员关系保留。
+- V6。分别测试同一会话正常令牌刷新、同账号重新登录、遗漏跨标签通知、会话在应用前或重载中变化、无标记和存储拒绝。有效连续性比较仅在第一种通过。确认新旧客户端兼容，不同实例不恢复，应用前不一致不写。伪造可见标记不能扩大 048 范围或读取非自有表。对照有域与全部领域下的成员目录、/permissions/type、category=field 翻页均无 domain，普通列表仍带域。混合搜索包含符合原条件的无域知识页，排除无域普通表和不满足原 should 的页面。对 GET、POST、聚合及实体类型计数分别断言。
+- V7 证据链。045 负责记录经批准的构建、依赖版本、用例、时间、脱敏 trace_id、前后版本与公开读回。先以旧条件验证预检 412。再由相应实体负责人提供同构建上游真实事务测试证据，标明两个写请求均已通过版本预检、条件更新前的同步屏障、影响行数及事务提交或回滚。若路径先锁定再校验，记录锁获取顺序和锁内版本拒绝，不能伪称命中零行分支。另在授权的事务测试中验证发生副作用后提交前失败，核对主记录、历史、关系及扩展无部分残留。公开读回和错误码只作佐证。不可定位竞争阶段或无回滚证据时该路径禁写且验收阻塞，不改上游、不直查数据库。
+- 证据分段。故事阶段只跑对应本地测试，留下红测提交、转绿结果及待预约项。公共审计先通过读、写、拒绝、异常、脱敏测试。真实验证时先按实体做 V7 分项准入，跨区只补版本差异及相互影响，最终一次全套回归仍须执行。同一构建同一用例复用证据索引，范围或版本变化重测。全套自动化结束后才编写 acceptance.md，之后交负责人手验。
