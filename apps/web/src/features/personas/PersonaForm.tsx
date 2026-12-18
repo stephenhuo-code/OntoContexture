@@ -67,6 +67,7 @@ export function PersonaForm({
     kind === "members" ? (persona.directMembers ?? []) : [],
   );
   const [issue, setIssue] = useState("");
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -184,7 +185,13 @@ export function PersonaForm({
     } catch (error) {
       if (ctrl.signal.aborted) return;
       setRefreshing(false);
-      if (!accepted && error instanceof ApiFailure && error.status === 409) {
+      if (accepted) {
+        setRefreshFailed(true);
+        setConflict(true);
+        setIssue("刷新失败，请重新加载");
+      } else if (error instanceof ApiFailure && error.status === 422) {
+        setIssue("请核对输入后重新保存");
+      } else if (error instanceof ApiFailure && error.status === 409) {
         if (kind === "create") setIssue("名称已被占用，请更换名称");
         else {
           setConflict(true);
@@ -197,11 +204,9 @@ export function PersonaForm({
       } else {
         setConflict(true);
         setIssue(
-          accepted
-            ? "刷新失败，请重新加载"
-            : error instanceof ApiFailure && error.status === 403
-              ? "无权保存，请重新加载"
-              : "结果未核实，请重新查看",
+          error instanceof ApiFailure && error.status === 403
+            ? "无权保存，请重新加载"
+            : "结果未核实，请重新查看",
         );
       }
     } finally {
@@ -254,7 +259,7 @@ export function PersonaForm({
             </label>
           </>
         )}
-        {canChoose && kind !== "edit" && (
+        {canChoose && !refreshFailed && kind !== "edit" && (
           <DirectMembers
             selected={users}
             onChange={setUsers}
