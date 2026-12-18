@@ -1,0 +1,118 @@
+import type { SettingsAccess } from "@contexture/ts-api";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+import { browser } from "../browser";
+import { settingsRegistry } from "./registry";
+import { registerBatch, type AssetProps } from "./batch";
+let dispose: (() => void) | undefined;
+afterEach(() => {
+  dispose?.();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+  sessionStorage.clear();
+});
+const loginInstance = "a".repeat(64);
+const access = {
+  personal: "visible",
+  members: "visible",
+  memberUsers: "visible",
+  memberTeams: "denied",
+  assets: "visible",
+};
+it("未授权不加载，撤回不留入口，有权成员传分项资格、领域与本人会话信号", async () => {
+  let previous: AbortSignal | undefined;
+  const members = vi.fn(async () => ({
+    MembersAdapter: (p: {
+      access?: SettingsAccess;
+      signal: AbortSignal;
+      domainFqn?: string | null;
+    }) => {
+      previous = p.signal;
+      return (
+        <p>
+          {p.access?.memberUsers} / {p.access?.memberTeams} / {p.domainFqn}
+        </p>
+      );
+    },
+  }));
+  dispose = registerBatch({ members });
+  history.replaceState(null, "", "#members");
+  let visible = false;
+  stubShellApi(
+    { loginInstance, currentDomain: { name: "测试", fqn: "domain" } },
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: visible ? access : { personal: "denied" },
+      }),
+    },
+  );
+  await openShell();
+  await screen.findByText(/无权访问/);
+  expect(members).not.toHaveBeenCalled();
+  visible = true;
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "设置" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "成员与团队" }),
+  );
+  await screen.findByText("visible / denied / domain");
+  await userEvent.keyboard("{Escape}");
+  expect(previous?.aborted).toBe(true);
+  dispose();
+  expect(settingsRegistry.section("members")).toBeUndefined();
+});
+it("资产以现有选择器切域，取消不写，成功只保存标签与筛选并携带登录实例", async () => {
+  const replace = vi.spyOn(browser, "replace").mockImplementation(() => {});
+  function Panel({ pickDomain, applyDomain, scope }: AssetProps) {
+    return (
+      <button
+        onClick={async () => {
+          const value = await pickDomain();
+          if (value !== undefined)
+            await applyDomain(value, { tab: "following", type: "table" });
+        }}
+      >
+        选择领域 {scope.user}
+      </button>
+    );
+  }
+  dispose = registerBatch({
+    assets: async () => ({
+      assetsSection: { section: "assets", component: Panel },
+    }),
+  });
+  history.replaceState(null, "", "/home?q=ok#assets");
+  const calls = stubShellApi(
+    { loginInstance },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/shell/domains": () => ({
+        body: { domains: [{ name: "新域", fqn: "new" }] },
+      }),
+      "PUT /bff/v1/shell/domain": () => ({
+        body: { currentDomain: { fqn: "new", name: "新域" } },
+      }),
+    },
+  );
+  await openShell();
+  const trigger = await screen.findByText("选择领域 subject-1");
+  await userEvent.click(trigger);
+  await screen.findByText("新域");
+  await userEvent.keyboard("{Escape}");
+  expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  await userEvent.click(trigger);
+  await userEvent.click(await screen.findByText("新域"));
+  await userEvent.click(screen.getByRole("button", { name: "应用" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/home?q=ok"));
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+    domainFqn: "new",
+    expectedLoginInstance: loginInstance,
+  });
+  expect(
+    JSON.parse(sessionStorage.getItem("settings.assetResume")!).filters,
+  ).toEqual({ tab: "following", keyword: "", type: "table" });
+});
