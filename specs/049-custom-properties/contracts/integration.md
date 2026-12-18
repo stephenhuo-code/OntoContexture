@@ -4,11 +4,11 @@
 
 ## 045 容器与用户生命周期
 
-- 045 在 apps/web/src/shell/settings/index.ts 导出 SettingsHost 的注册协议。049 在 apps/web/src/features/custom-properties/index.ts 输出注册适配器，组合处用 registerSettingsSection("properties", CustomPropertiesSection) 与 registerProfileExtension(MyCustomPropertyValuesSection)，各注册一次，可撤回。未注册不挂载、不预取。045 维护公共代码，不在 049 重写菜单、历史、OmClient 或权限提供器。
+- 045 在 apps/web/src/shell/settings/index.ts 导出 SettingsHost 的注册协议。049 在 apps/web/src/features/custom-properties/index.ts 仅导出组件适配器，不在 main.tsx、App.tsx 或模块加载时注册。仅 045 在 App.tsx 组合处负责注册和注销，使用 registerSettingsSection("properties", CustomPropertiesSection) 与 registerProfileExtension(MyCustomPropertyValuesSection)，各注册一次，可撤回。未注册不挂载、不预取。045 维护公共代码，不在 049 重写菜单、历史、OmClient 或权限提供器。
 - GET /bff/v1/settings/access 归 045。properties = personal 且 Type 可查看。仅 visible 挂载定义页，denied 拦截直达，unknown 提示重试。个人资料身份与访问区之后的值插槽仅依赖 personal 及本人定义和值授权，不要求 properties。无查看权不显示属性名称或旧值。正文或授权读取失败仅影响该区域。
 - 定义页使用 SectionContext 的 remember/restored 保留类别、查询、滚动位置，恢复先核权。用户→表→术语，默认用户，完整定义集合上搜索。取消、Esc、遮罩、焦点恢复走 pushLayer，先关内层。禁止把输入内容放入历史或 URL。页面导航使用 #properties 与 #profile，无锚点行为归 045。
 - 值组件只收 ProfileExtensionProps 的 signal、epoch、pushLayer、invalidateSelf。独立读取本人扩展，禁止任意用户参数。成功后失效本人、资料与值的版本快照，调用 invalidateSelf。简介更新也使值快照失效，两侧保留仍获权的在编草稿，禁止后台刷新替换编辑基线。简介冲突归 045，文本属性按 Q7。定义写成功后失效相应类别和关联的本人或创建读取。注册入口切换、身份或权限变更时取消请求，抛弃过期 epoch，清空旧身份缓存。047 MemberDetailDialog 保持只读，绝不挂本人插槽。
-- BFF 在 WebContext 基础上强制 session_row，拒绝无会话直调，沿用现有同源、防跨站与审计要求。每个设置和资料请求均在进程内调用 045 app/settings_access.py 的 require_personal(ctx)。入口判定走 resolve_access(ctx) 的 properties 语义，不经 HTTP 回调。设置还要 Type 查看权及目标分类权限。033 独立创建上下文不借用设置入口权，按其创建上下文及 Type.ViewBasic 核权，不向无权主体暴露管理信息。所有请求复用同一登录身份和委托，不用服务账号。
+- BFF 在 WebContext 基础上强制 session_row，拒绝无会话直调，沿用现有同源、防跨站与审计要求。每个设置和资料请求均在进程内调用 045 app/settings_access.py 的 require_personal(ctx)。入口判定走 resolve_access(ctx) 的 properties 语义，不经 HTTP 回调。设置还要 Type 查看权及目标分类权限。创建定义 GET 的上下文仅由受信 WebContext、session_row 和目标枚举确定。使用本人委托，由 OM 定义读取接口核验 Type.ViewBasic。无会话 401，明确拒绝 403，无法确认权限或依赖异常按第 5 项失败且不返回定义。不另查 personal、Create、表单权或 033 页面状态，不接受浏览器声称的创建资格。所有请求复用同一登录身份和委托，不用服务账号。
 
 ## 路由与上游映射
 
@@ -25,7 +25,7 @@
 
 新增候选按 T:253–295 的 GET /metadata/types?category=field&limit=100 逐页取 after，按 id 去重，检测重复游标、同名多 ID、缺失、已删除和非 field，禁止用展示标签猜 id。服务端只映射 string、integer，核实后以 {id,type:"type"} 作为 propertyType。失败则停用新增，保留可读列表。canCreate、canEdit 和 editable 都是权限与能力门禁的交集。canEdit 仅作用于 supported 项。不能新增时 createTypes 为空。权限未知时拒绝写入，配置或能力未就绪用 unavailable 指出。每个写请求重新计算，绝不相信界面标志。
 
-统一经 042 OmClient，按会话注入 Persona，除 045 本人身份引导外不关闭。沿用 domain_rule="auto"。写操作和单体不附加领域，/permissions/type 与 field 列表按公共规则核对实际是否接受领域参数。类别与定义不由资产领域决定。如有冲突交 045 统一登记例外，049 不改公共规则。
+统一经 042 OmClient，按会话注入 Persona，除 045 本人身份引导外不关闭。沿用 domain_rule="auto"。写操作、单体以及 /permissions/type 和 field 类型目录均由 045 公共规则保证不注入领域，混合搜索的无域页面策略也归 045。类别与定义不由资产领域决定。如有冲突交 045 统一登记例外，049 不改公共规则。
 
 ## 条件写与失败反馈
 
@@ -38,6 +38,6 @@
 
 ## 审计与回归
 
-services/bff/src/contexture_bff/audit.py:21–37 的现成写事件只记录方法和路径，049 的键不在 URL。遵循 contracts/schemas/audit-event.json，以 read、write、authz_deny 区分动作，resource.kind 取 api，ref 记录操作及获准审计的目标类型、UUID 与字段标识，关联 trace_id 和受信主体。授权依据与结果使用关联的结构化日志，不给封闭事件结构任意加字段。不记录字段值或原始错误。校验日志与追踪对读取失败、写入拒绝、超时和冲突同样可追溯。
+services/bff/src/contexture_bff/audit.py:21–37 的现成写事件只记录方法和路径，049 的键不在 URL。由 045 先交付覆盖三类动作的公共能力，049 仅在本区接入并验证，不用旧写事件冒充读取或拒绝。真实请求及测试专用探测均须先具备审计。遵循 contracts/schemas/audit-event.json，以 read、write、authz_deny 区分动作，resource.kind 取 api，ref 记录操作及获准审计的目标类型、UUID 与字段标识，关联 trace_id 和受信主体。受信主体、调用方（含适用的 Agent）、租户、令牌来源、授权依据、目标范围及结果通过事件与关联的结构化日志共同记录，禁止记录凭据，不给封闭事件结构任意加字段。不记录字段值或原始错误。校验日志与追踪对读取失败、写入拒绝、超时和冲突同样可追溯。
 
 验证 rolesCode 等特殊键触发 OM 额外授权时不重试其他写路径。对 045 的 request、request_write 旧签名和原 WriteOutcome 行为跑 042 回归。字段请求与 045 简介必须共享版本失效通知，不能共用可互相覆盖的提交正文。

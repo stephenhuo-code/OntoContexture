@@ -16,7 +16,7 @@ J/resources/permissions/PermissionsResource.java:53,96–154 提供 /permissions
 
 **校正** [原对照表](om-parity.md) 的“新增定义”行将重复拒绝条件概括得过宽。T:610–634 公开 PUT /metadata/types/{id} 取 Type.Create，调用 R:173–175 的 addCustomProperty，实际 updateExisting=true。R:178–180 的 createCustomProperty 才传 false，调用者见 J/rdf/GlossaryRdfImporter.java:1740–1752。R:183–214 在进程内按 Type 加锁，按精确字符串比较，同名时仅 false 分支拒绝。公开 PUT 没有把 If-Match 传给该方法。不能拿 RDF 导入当新增接口。S/type/basic.json:129–135 和 U/constants/regex.constants.ts:41–42 限制键，UI 的忽略大小写查重比底座严格。
 
-**决定 G2** 现有公开 PUT 无法证明只新增，默认不发。仅有 Create 的路径目前阻断，SC-001/002/007 相关验收不通过。对同时具有 Create 和 EditAll 的主体，唯一拟验证的替代是同一 Type 的条件 PATCH，完整读取、按规格规范化查重、校验 field 类型引用及客户端配置，保护原集合再追加一项。必须验证 OM 接受空集合与非空集合、校验等价、名称大小写并发、注册缓存更新与回滚。R:355–438 按名称计算成员变化，不能推断可跳过 PUT 校验。缺少任一保障则该路径同样禁写。绝不自动把 Create 要求改成必须有 EditAll，向负责人报告能力缺口。只要未能兑现原权限矩阵，就不能签完整验收。
+**决定 G2** 现有公开 PUT 无法证明只新增，禁用。仅有 Create 的路径目前阻断，SC-002 仅新增组不通过，SC-001/004/007 的新增结果须按实际身份分开举证，不能用禁写断言代替成功。对同时具有 Create 和 EditAll 的主体，唯一拟验证的替代是同一 Type 的条件 PATCH，完整读取、按规格规范化查重、校验 field 类型引用及客户端配置，保护原集合再追加一项。必须验证 OM 接受空集合与非空集合、校验等价、名称大小写并发、注册缓存更新与回滚。R:355–438 按名称计算成员变化，不能推断可跳过 PUT 校验。缺少任一保障则该路径同样禁写。绝不自动把 Create 要求改成必须有 EditAll，向负责人报告能力缺口。只要未能兑现原权限矩阵，就不能签完整验收。
 
 **舍弃** 查重后无条件 PUT、单副本锁、跨请求凭据缓存、失败退回 PUT、提升权限、额外服务或补丁。它们不能满足跨窗口保护或超出授权范围。
 

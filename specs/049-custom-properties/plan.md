@@ -2,11 +2,11 @@
 
 **Branch** `049-custom-properties` · **Date** 2026-12-18 · **Spec** [已澄清规格](spec.md) · **Input** specs/049-custom-properties/spec.md，提交 `14c66fc`
 
-**状态** Phase 1 设计待审。公共决策以 741ff97 为准，当前分支不合入公共分支。两份联合稿与该基线相同。[统一设计](../phase2-prototypes/batch-1/review.html#properties)、[本分区细化](prototype/index.html#properties)、[负责人记录](../phase2-prototypes/batch-1/review.md) 和 [源码对照](om-parity.md) 随规格提交。新增定义存在实现阻断项，见 G2。
+**状态** 方案提交 0d8680b、任务提交 89c9cc6 后的联审修订稿，待复核，尚未实施。公共决策以 741ff97 为准，当前分支不合入公共分支。两份联合稿与该基线相同。[统一设计](../phase2-prototypes/batch-1/review.html#properties)、[本分区细化](prototype/index.html#properties)、[负责人记录](../phase2-prototypes/batch-1/review.md) 和 [源码对照](om-parity.md) 随规格提交。新增定义存在实现阻断项，见 G2。
 
 ## Summary
 
-049 在 045 的设置容器注册自定义属性分区及本人资料插槽。分别处理用户、表、术语的文本与整数定义，以及本人单项扩展值。033 自行读取 OM 既有表单，049 仅提供术语和术语库定义，050 暂缓。只改已有定义的显示名与描述，其他类型只读，禁止删除定义、编辑他人资料、增加表或术语值编辑页面。
+049 仅导出自定义属性分区及本人资料插槽适配器，045 在外壳统一注册及注销。分别处理用户、表、术语的文本与整数定义，以及本人单项扩展值。033 自行读取 OM 既有表单，049 仅提供术语和术语库定义，050 暂缓。只改已有定义的显示名与描述，其他类型只读，禁止删除定义、编辑他人资料、增加表或术语值编辑页面。
 
 浏览器只访问 /bff/v1/custom-properties 下的六项操作。BFF 通过当前会话核权并以本人身份使用公开 OM 接口。复用 045 的 EntityTag 条件写、042 的 WriteOutcome 与错误提示。缺乏安全写能力时只保留获权读取，未满足的验收项须显式登记。
 
@@ -63,8 +63,8 @@
 
 | 所属 | 目录及责任 |
 | --- | --- |
-| 049 Web | apps/web/src/features/custom-properties/ 分区、值插槽、受控表单、只读投影与注册导出。apps/web/src/__tests__/ 验证权限、交互与状态隔离 |
-| 049 BFF | services/bff/src/contexture_bff/api/custom_properties.py 白名单路由，app/custom_properties.py 处理授权、校验、冲突及读回，adapters/om_custom_properties.py 固定 OM 路径与最小补丁。在既有应用组合处注册 |
+| 049 Web | apps/web/src/features/custom-properties/ 分区、值插槽、受控表单、只读投影与适配器导出。apps/web/src/__tests__/ 验证权限、交互与状态隔离 |
+| 049 BFF | services/bff/src/contexture_bff/api/custom_properties.py 白名单路由，app/custom_properties.py 处理授权、校验、冲突及读回，adapters/om_custom_properties.py 固定 OM 路径与最小补丁。只提供本区路由增量，由主协调合入组合处 |
 | 公共维护 | 045 负责 apps/web/src/shell/settings/、app/settings_access.py 和 adapters/om_client.py 的公共入口与受控条件写。049 按协议接入。047 只读成员详情无 049 写入 |
 | 契约与测试 | contracts/openapi/bff.yaml 由协调顺序合入，packages/ts-api 生成。services/bff/tests/{unit,contract,integration}/ 和 tests/e2e/ 覆盖边界与真实依赖 |
 
@@ -90,15 +90,22 @@
 | FR-014 | US1/2，版本保护下仅修改目标，冲突重读 | SC-007，七组双窗口及实际并行请求 |
 | FR-015 | US2，无损十进制、超限和精度保护 | SC-008，九组输入与已存超限值 |
 
+### 交付顺序与责任
+
+- 045 独占外壳及 App.tsx 组合、047 可见性注入、公共审计、目录领域规则与条件写。049 不改 main.tsx、App.tsx、042 导航或公共客户端。契约先行，主协调按 045 → 047 → 046 → 048 → 049 串行集成 contracts/openapi/bff.yaml、生成客户端及 BFF main.py，合并后重新生成。各区可并行开发，真实验证串行预约。
+- 首次真实调用前，先提交本区审计失败测试，再接入 045 公共能力并验证读取、写回、拒绝全程可追溯。公共审计未到位不得实测。每故事单独确认红测、提交、最小实现转绿与重构，全套另验。
+- G2–G4 的上游证据先由测试目录内独立用例经 045 受控条件写取得，不依赖尚未实现的 049 写路由。通过后才实现对应写分支，再以真实 BFF 和浏览器复验。步骤与阻断证据见 [验证指南 §3](quickstart.md)。
+- 创建定义读取仅需受信会话及本人委托的 Type.ViewBasic 判定，见 [接入约定](contracts/integration.md)。049 八组由本区独验，033 就绪后单独联验场景 4–5，记录未完成项，不推定联合通过。
+
 ### 实施与验收门禁
 
 | 编号 | 放行所需证据 | 失败处理 |
 | --- | --- | --- |
 | G1 身份与管理边界 | 045 完成本人与 Type 分区门禁，真实委托按类别和字段分别验证。ADR-0003 §5 确认已授权的业务配置边界，超出先更新 ADR | 未确认的操作不开放，不借管理账号回退 |
-| G2 原子新增 | 公开路径证明只增、字段类型校验、同名并发仅一项成功，已有定义和值不受损。仅 Create 与同时持有 EditAll 分开 | 当前仅 Create 无已证明的安全路径。禁用该写，SC-001/002/007 相关项阻断，不能合并为已验收 |
+| G2 原子新增 | 公开路径证明只增、字段类型校验、同名并发仅一项成功，已有定义和值不受损。仅 Create 与同时持有 EditAll 分开 | 当前仅 Create 无已证明的安全路径。禁用该写，仅 Create 的 SC-002 正向验收阻断。若双权追加也未证明，SC-001/004/007 的新增场景同样阻断。双权成功不能替代仅 Create，须向负责人报告，不能合并为已验收 |
 | G3 条件写 | 045 EntityTag 公共适配到位。Type 编辑、Type 追加、User.extension 单独验证版本推进、原子条件入库、事务失败回滚、跨副本重读及审批状态 | 任一目标未证明则该路径禁写并返回能力不足，不能降级为普通 PATCH |
 | G4 完整性 | 证明扩展读取完整且不误用遮罩值，精度、单键清空、并发异字段、旧值及待审批读回均正确 | 保留安全读取，无法核实的字段不写，记录损失风险 |
-| G5 工程与联合验收 | 契约生成、TDD 历史、CI、覆盖率、真实集成及桌面窄屏原型比对。独立验收后再与 045、033 联调 | 缺口登记未来 acceptance.md，不能用离线示例代替实测。负责人手验与独立 PR 评审通过后才可非 squash 合并 |
+| G5 工程与联合验收 | 契约生成、TDD 历史、CI、覆盖率、真实集成及桌面窄屏原型比对。本区故事独验后与 045 联调，033 后续联验独立排期，不阻塞 049 独验 | 前期仅留测试证据，全部自动化验证结束后单列编写 acceptance.md，不能用离线示例代替实测。负责人手验与独立 PR 评审通过后才可非 squash 合并 |
 
 ## Constitution Check · 设计后复核
 
@@ -106,4 +113,4 @@ I 对应六操作正反契约、四层用例与 G5。II 已给出版本化草案
 
 ## Complexity Tracking
 
-无新增服务、存储、跨库访问或宪法例外。上述风险保留为实施与验收门禁。阶段止于设计，无任务或生产代码。
+无新增服务、存储、跨库访问或宪法例外。上述风险保留为实施与验收门禁。任务见 [tasks.md](tasks.md)，本次未改生产代码。
