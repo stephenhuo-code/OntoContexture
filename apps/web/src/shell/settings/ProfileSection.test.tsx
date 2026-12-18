@@ -173,3 +173,24 @@ it("未核实默认值与扩展加载失败独立展示，简介保持多行纯�
   expect(await extension.findByRole("alert")).toHaveTextContent("失败");
   expect(extension.getByRole("button", { name: "重试" })).toBeEnabled();
 });
+
+it("普通失败可原稿重试，Tab 和逆向 Tab 均留在编辑层", async () => {
+  const { dialog, calls, text } = await edit(422);
+  const save = dialog.getByRole("button", { name: "保存" });
+  const close = dialog.getByRole("button", { name: "关闭" });
+  save.focus();
+  await userEvent.tab();
+  expect(close).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  expect(save).toHaveFocus();
+  await userEvent.click(save);
+  expect(await dialog.findByRole("alert")).toHaveTextContent(
+    "保存失败，请重试",
+  );
+  expect(save).toBeEnabled();
+  await userEvent.click(save);
+  expect(text).toHaveValue("  <b>\n草稿  ");
+  const writes = calls.filter((c) => c.method === "PATCH");
+  expect(writes).toHaveLength(2);
+  expect(writes[1].body).toEqual(writes[0].body);
+});
