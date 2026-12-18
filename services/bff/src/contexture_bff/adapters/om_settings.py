@@ -38,15 +38,19 @@ async def read_self(om: SettingsReader, ctx: RequestContext, fields: str = "") -
         raise ContextureError(
             "settings.identity_unknown", "无法核实本人身份", status_code=503
         ) from exc
+    verify_subject(ctx, body)
+    return {**body, "id": str(uuid)}
+
+
+def verify_subject(ctx: RequestContext, body: dict[str, Any]) -> None:
     if (
         not ctx.username
         or body.get("name") != ctx.username
-        or body.get("deleted") is True
-        or body.get("isBot") is True
+        or body.get("deleted")
+        or body.get("isBot")
         or body.get("identityProviderSubject") not in (None, ctx.user_id)
     ):
         raise ContextureError("authz.denied", "无法核实本人身份", status_code=403)
-    return {**body, "id": str(uuid)}
 
 
 async def permitted(

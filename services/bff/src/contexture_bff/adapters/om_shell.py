@@ -10,6 +10,7 @@ from typing import Any
 from urllib.parse import quote
 
 from contexture_bff.adapters.om_client import OmClient, WriteOutcome
+from contexture_bff.adapters.om_settings import verify_subject
 from contexture_bff.audit import audit_write
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -207,6 +208,7 @@ class ShellService:
         )
         if not isinstance(user, dict) or not user.get("id"):
             raise ContextureError("upstream.rejected", "本人信息不完整", status_code=502)
+        verify_subject(ctx, user)
         for key in ("personas", "inheritedPersonas"):
             refs = user.get(key)
             if not isinstance(refs, list) or any(
@@ -328,8 +330,13 @@ class ShellService:
         }
         try:
             await self._patch_user(ctx, user, [op])
-            latest = await self.load_user(ctx)
         except ContextureError:
+            return user, SwitchResult(resolution, False, "write_failed")
+        try:
+            latest = await self.load_user(ctx)
+        except ContextureError as exc:
+            if exc.code == "authz.denied":
+                raise
             return user, SwitchResult(resolution, False, "write_failed")
         if latest["id"] != user["id"]:
             raise ContextureError("authz.denied", "本人身份不一致", status_code=403)
