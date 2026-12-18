@@ -20,7 +20,7 @@ from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
-from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
+from contexture_bff.api import assets, auth, catalog, deps, me, objects, personas, shell, sources
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, TokenVerifier
 from contexture_core.config import load_settings
@@ -160,6 +160,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(catalog.router)
     app.include_router(assets.router)
     app.include_router(shell.router)
+    app.include_router(personas.router)
     return app
 
 
