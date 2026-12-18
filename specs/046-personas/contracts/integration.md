@@ -1,10 +1,10 @@
 # Persona 管理集成约定
 
-设计输入为 2026-12-18 的 045-personal-settings、047-members 各自 specs 同名目录下的 contracts/integration.md，以及 042 [调用规则](../../042-ai-shell/contracts/om-client-rules.md)。[046 OpenAPI](personas.yaml) 仅供评审。实施时合入 contracts/openapi/bff.yaml，复用已有 session、WriteOutcome 和统一错误，合并时将本草案的 session 要求明确写至每个新增 operation，避免继承公共 Bearer 选项，再生成 packages/ts-api。路由注册先放字面量 system-default，再匹配 UUID。
+设计输入为 2026-12-18 的 045-personal-settings、047-members 各自 specs 同名目录下的 contracts/integration.md，以及 042 [调用规则](../../042-ai-shell/contracts/om-client-rules.md)。[046 OpenAPI](personas.yaml) 仅供评审。主协调在集成窗口增量合入 contracts/openapi/bff.yaml，复用已有 session、WriteOutcome 和统一错误，合并时将本草案的 session 要求明确写至每个新增 operation，避免继承公共 Bearer 选项，再生成 packages/ts-api。路由注册先放字面量 system-default，再匹配 UUID。
 
 ## 接入及隔离
 
-- 045 独占 SettingsHost、GET /bff/v1/settings/access 与 navigation 注册。046 通过 apps/web/src/shell/settings/index.ts 的 registerSettingsSection 注册 personas，适配 SectionContext.target 的 personaId。仅 personas=visible 挂载。unknown 提供重试，denied 清空。#personas 和返回同样核权。remember/restored 只保存过滤、页位置、选中 ID、滚动和焦点。pushLayer 让 Esc 仅退出顶层。身份切换、关闭或撤权清理草稿和缓存，检查 signal 与 epoch 丢弃迟到响应。
+- 045 独占 SettingsHost、GET /bff/v1/settings/access 与 navigation 注册。046 只从 apps/web/src/features/personas/index.ts 导出 PersonasAdapter 和展示逻辑，045 在 App.tsx 通过 registerSettingsSection 统一注册、注销 personas，适配 SectionContext.target 的 personaId。仅 personas=visible 挂载。unknown 提供重试，denied 清空。#personas 和返回同样核权。remember/restored 只保存过滤、页位置、选中 ID、滚动和焦点。pushLayer 让 Esc 仅退出顶层。身份切换、关闭或撤权清理草稿和缓存，检查 signal 与 epoch 丢弃迟到响应。
 - 所有新接口仅用 ctx_session，纯 Bearer 返回 401。BFF 依会话取身份，复用现有请求防护及本人委托，每次调用 045 require_personal(ctx) 并核实本人 loggedInUser 的 OM 管理员资格与实际目标权限。不得从浏览器接受操作者、角色、领域、Persona、原始补丁或 OM 请求头。明确无权 403，不存在 404，未知资格 503。直达、重试、候选及返回均无权限旁路。
 - 详情需同时为织境管理员才可 open({section:"navigation",personaId})，目标必须经 042 授权列表确认，不能回退首项。独立 navigation 只按织境管理员进入，无需 OM 管理员或本人 ViewAll，不触发 personal、046 或 047 内容请求。两条入口同用 PersonaNavEditor，文档由本人实际读写权控制。
 - 047 拥有 MemberCandidateList({selected,onChange,disabled})，用 GET /bff/v1/members/users 的 q、limit、after 和 items[].user、next，selected 为完整 UserRef[]。046 以 047 授权的有效用户为候选，原始选择由详情完整直接关系初始化，搜索换页不清除。提交前 BFF 同进程复用 047 范围和目标判断，禁止自调 HTTP。成员详情经 openMember(userId) 核 memberUsers 后复用 MemberDetailDialog 和 GET /bff/v1/members/users/{userId}。返回恢复来源，隐藏资料不在 046 补取。候选失败保留选择，阻止未核实的变更。
@@ -30,4 +30,10 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 
 1. baseline 仅供比较，取会话主体、租户、目标、基线类别（详情或系统默认）、原版本及规范化原值的确定性摘要。详情涵盖可编辑字段及排序后的直接 UUID，默认涵盖当前默认或空标记。每次核权后重算，不将摘要当授权或版本。版本或相关原值变化拒绝旧稿。默认旧确认失效返回 409，重新 GET 最新值。设置意图仍有效时明确新旧对象并再次确认，取消过期时退出原确认且仅展示最新状态，不能变成设置或取消另一项。
 2. 复用 045 唯一维护的 OmClient.request_versioned 及 request_write_if_match。仅接受同一次本人 GET 的同实体 EntityTag，response_etag 只留内部。if_match 为数值 version 按 OM 规则生成的 `W/"<version>"`。拒绝无版本、伪造头、通配和跨对象复用。旧 request、request_write 与 WriteOutcome 不变。单体 PATCH 仍需通过 [D3](../research.md) 的版本、落库条件和回滚门禁。无能力返回 503 om.conditional_write_unavailable，禁止无条件重试。412 或已证实的条件失败经 om.precondition_failed 转 409，其余冲突保留原语义。
-3. 校验错误 422，依赖异常 502/503，超时 504。已受理的 200 中仅 completed 且读回一致为 verified，无法核实为 unverified。pending_approval 和 in_progress 为 deferred，交 042 WriteOutcomeNotice。响应丢失先读回，不重发。错误按统一 code、message、trace_id 返回，无权清理数据。每次提交含前置拒绝均记主体或未认证状态、对象、动作、结果与 trace_id。仅记必要标识和计数，禁记凭证、版本标签、正文及名单。
+3. 校验错误 422，依赖异常 502/503，超时 504。已受理的 200 中仅 completed 且读回一致为 verified，无法核实为 unverified。pending_approval 和 in_progress 为 deferred，交 042 WriteOutcomeNotice。响应丢失先读回，不重发。错误按统一 code、message、trace_id 返回，无权清理数据。每次读、写和前置拒绝复用 045 公共审计，记录受信主体（未认证时明确缺失）、调用方、令牌来源类别、授权依据、目标范围、动作、结果与 trace_id。仅记必要标识和计数，禁记凭证、版本标签、正文及名单。
+
+## 联审责任与能力信号
+
+- 分区并行开发。主协调按 045→047→046→048→049 串行集成公共 OpenAPI、生成客户端及 main.py。046 仅交付本区七操作增量、路由和测试，保留逐操作 session。合并后重新生成并 check。045 独占 Web 外壳与组合注册、047 可见性注入、公共审计、条件写及领域策略。046 调用 045 已核准的目录无领域策略，混合搜索保留无域页面，不覆盖默认头或绕过权限。046 提供完整遍历与判重函数、导航行为要求和专项测试，045 负责接入 shell、om_shell.py、api/shell.py。
+- 管理页每次成功响应均含 canCreate 与 canCreateWithMembers，包括空页和无匹配。前者要求 G1、本人创建授权及 G2 唯一性已证。后者还要求 047 候选资格与初始关系事务已证。仅允许 false/false、true/false、true/true。未知按不可用。前者为假不开放提交，只有后者为假时仍允许无成员创建，不能静默丢弃已选成员。信号失效须重取，每次提交独立核权，明确拒绝 403，能力不足 503，同名冲突 409。已获权草稿保留。
+- 成员变更读回确认后按主体和目标 UUID 通知 047 失效并重取已打开的名单、候选和详情，未打开的投影下次进入重读。换人清缓存，不把未核实结果乐观回填。045 负责外壳持有集合刷新。

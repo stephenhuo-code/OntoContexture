@@ -152,8 +152,16 @@ components:
             directCount: {type: [integer, 'null'], minimum: 0}
     ManagedPersonaPage:
       type: object
-      required: [items]
+      required: [items, canCreate, canCreateWithMembers]
+      if:
+        properties:
+          canCreateWithMembers: {const: true}
+      then:
+        properties:
+          canCreate: {const: true}
       properties:
+        canCreate: {type: boolean, description: 本人基础创建权限及能力均已核实}
+        canCreateWithMembers: {type: boolean, description: 基础创建且初始成员授权及事务保障均已核实}
         items:
           type: array
           items: {$ref: '#/components/schemas/ManagedPersona'}
