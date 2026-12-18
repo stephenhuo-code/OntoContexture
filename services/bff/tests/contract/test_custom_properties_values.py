@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import jsonschema
 import pytest
 from contract_helpers import check
@@ -189,7 +191,9 @@ async def test_readback_contract(result: str, caplog: pytest.LogCaptureFixture) 
             outcome.status = "in_progress"
         if result == "count":
             outcome.pendingChangeCount = 1
-        return await confirm_result(None if result == "empty" else {"id": USER}, outcome, verify)
+        return await confirm_result(
+            None if result == "empty" else {"id": USER}, outcome, verify, expected_id=UUID(USER)
+        )
 
     service.values.side_effect = submit
     async with property_client(service=service) as client:

@@ -64,7 +64,7 @@ def test_trim() -> None:
         ("a  b", {"A.b~/0": "a  b"}, True),
     ],
 )
-def test_exact_readback(value: object, after: dict[str, object], valid: bool) -> None:
+def test_exact_readback(value: int | str | None, after: dict[str, object], valid: bool) -> None:
     from contexture_bff.app.custom_properties import matches_extension
 
     neighbor = {"a.b~/0": 9007199254740993, "constructor": {"x": [1]}}

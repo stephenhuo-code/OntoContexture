@@ -114,10 +114,11 @@ def blocked() -> NoReturn:
 
 
 def edit_revision(
-    ctx: RequestContext, tag: EntityTag | None, category: Category, projection: dict[str, Any]
+    reader: PropertyReader, tag: EntityTag | None, category: Category, projection: dict[str, Any]
 ) -> str:
     """对已授权的定义及字段快照计算整份基线，不能据此直接发起写入。"""
-    if tag is None or tag._context is not ctx or not ctx.user_id or not ctx.tenant_id:
+    ctx = reader.ctx
+    if tag is None or not tag.belongs_to(reader.om, ctx) or not ctx.user_id or not ctx.tenant_id:
         blocked()
     if tag.entity_type == "user" and category != "user":
         blocked()
@@ -147,12 +148,35 @@ def check_revision(submitted: str, current: str) -> None:
         raise ContextureError("properties.conflict", "属性已变化，请重新读取", status_code=409)
 
 
+def matches_extension(
+    before: dict[str, Any], after: object, name: str, value: int | str | None
+) -> bool:
+    """整份无损比较。Python 的相等判断会把 false 和 0 当作同一个值。"""
+    if not isinstance(after, dict) or name == "password" or value == MASK:
+        return False
+    expected = before.copy()
+    if value is None:
+        expected.pop(name, None)
+    else:
+        expected[name] = value
+    try:
+        return json.dumps(after, sort_keys=True, allow_nan=False) == json.dumps(
+            expected, sort_keys=True, allow_nan=False
+        )
+    except (ValueError, TypeError):
+        return False
+
+
 def unconfirmed() -> NoReturn:
     raise ContextureError("properties.unconfirmed", "保存结果未确认，请重新读取", status_code=502)
 
 
 async def confirm_result(
-    body: object, outcome: WriteOutcome, readback: Callable[[], Awaitable[bool]]
+    body: object,
+    outcome: WriteOutcome,
+    readback: Callable[[], Awaitable[bool]],
+    *,
+    expected_id: UUID,
 ) -> dict[str, Any]:
     """只判定已收到的结果，不执行写入或重放。回调须重新授权并逐项比对。"""
     count = outcome.pendingChangeCount or 0
@@ -167,7 +191,11 @@ async def confirm_result(
         if count:
             status = "in_progress"
         else:
-            if not isinstance(body, dict) or not body.get("id"):
+            if (
+                not isinstance(body, dict)
+                or body.get("id") != str(expected_id)
+                or body.get("deleted")
+            ):
                 unconfirmed()
             start = perf_counter()
             try:

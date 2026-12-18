@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import jsonschema
 import pytest
 from contract_helpers import ERROR, check
@@ -107,14 +109,20 @@ async def test_definition_write_contract(method: str, category: str, result: str
     """仅替换应用层，覆盖真实路由及审计；没有 OM 写权限开关。"""
     from unittest.mock import AsyncMock
 
-    from contexture_bff.app.custom_properties import check_revision
+    from contexture_bff.adapters.om_client import WriteOutcome
+    from contexture_bff.app.custom_properties import check_revision, confirm_result
 
     async def submit(*args: object) -> dict[str, str]:
         check_revision("old", "fresh" if result == "conflict" else "old")
-        return {
-            "status": result,
-            **({"changeRequestId": "id"} if result == "pending_approval" else {}),
-        }
+        outcome = WriteOutcome.model_validate(
+            {
+                "status": result,
+                **({"changeRequestId": "id"} if result == "pending_approval" else {}),
+            }
+        )
+        return await confirm_result(
+            {"id": TYPE}, outcome, AsyncMock(return_value=True), expected_id=UUID(TYPE)
+        )
 
     service = AsyncMock()
     service.catalog.side_effect = submit
