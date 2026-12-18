@@ -34,7 +34,11 @@ type TreeProps = {
   showPage: (cursor: string) => void;
   parent?: string[];
 };
-function Level({ after, ...props }: TreeProps & { after?: string }) {
+function Level({
+  after,
+  matched = false,
+  ...props
+}: TreeProps & { after?: string; matched?: boolean }) {
   const { parent, choose, selected, expanded, toggle } = props;
 
   const load = useCallback(
@@ -50,6 +54,19 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
     JSON.stringify([parent, after]),
     load,
   );
+  // 只沿已核实路径在同级续页查找，一旦遇到该段就停止自动翻页。
+  const selectedPath = selected?.split(",") ?? [];
+  const depth = parent?.length ?? 0;
+  const target = parent?.some((value, i) => selectedPath[i] !== value)
+    ? undefined
+    : selectedPath[depth];
+  const found =
+    matched || !!value?.items.some((node) => node.team.id === target);
+  const { loaded, showPage } = props;
+  const cursor = value?.next;
+  useEffect(() => {
+    if (target && cursor && !found && !loaded.has(cursor)) showPage(cursor);
+  }, [target, cursor, found, loaded, showPage]);
   if (error) return <Failure error={error} retry={retry} />;
   if (!value) return <p role="status">加载中…</p>;
   return (
@@ -91,7 +108,7 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
       {value.next && (
         <li>
           {props.loaded.has(value.next) ? (
-            <Level {...props} after={value.next} />
+            <Level {...props} after={value.next} matched={found} />
           ) : (
             <button type="button" onClick={() => props.showPage(value.next!)}>
               加载更多团队
