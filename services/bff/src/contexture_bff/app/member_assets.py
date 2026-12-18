@@ -160,6 +160,12 @@ async def asset_summary(
     governance = data.get("governance")
     if not isinstance(governance, dict) or not owned(governance.get("owners"), group):
         raise missing()
+    scope = current_om_scope.get()
+    if not in_scope(
+        {"entityType": asset["entityType"], "domains": governance.get("domains")},
+        scope.domain_fqn if scope else None,
+    ):
+        raise Incomplete
     out: Row = {"asset": asset}
     for kind in ["domain", "team", "user"] if users else ["domain", "team"]:
         refs = governance.get("domains") if kind == "domain" else governance.get("owners")

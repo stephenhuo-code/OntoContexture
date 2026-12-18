@@ -11,7 +11,9 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.routing import APIRoute
 from pydantic import TypeAdapter, ValidationError
 
-from contexture_bff.adapters.om_members import DirectoryGet, Row
+from contexture_bff.adapters.om_assets import AssetReader
+from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_members import DirectoryGet, Row, entity_id
 from contexture_bff.api.deps import services, session_row
 from contexture_bff.api.sources import WebContext
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
@@ -87,6 +89,39 @@ def build_runtime(
         audit,
         timeout,
         audit_operation,
+    )
+
+
+def bind_runtime(
+    om: OmClient,
+    *,
+    personal: Callable[[RequestContext], Awaitable[Row]],
+    audit_operation: Callable[..., None],
+    timeout: float | None,
+    directory: Callable[[OmClient, RequestContext], Awaitable[list[Row]]] | None = None,
+    collisions: Callable[[list[Row]], set[str]] | None = None,
+    mixed_verified: bool = False,
+) -> MemberRuntime:
+    """供主协调装配。沿用公共客户端的目录、单体和混合域规则，不覆盖委托。"""
+
+    async def get(ctx: RequestContext, path: str, params: Row) -> Any:
+        return await om.request(ctx, "GET", path, params=params)
+
+    async def labels(ctx: RequestContext) -> dict[str, Row]:
+        if directory is None or collisions is None:
+            raise error("members.not_configured", 503)
+        rows = await directory(om, ctx)
+        duplicates = collisions(rows)
+        return {entity_id(row): {**row, "nameCollision": row["id"] in duplicates} for row in rows}
+
+    return build_runtime(
+        personal=personal,
+        get=get,
+        audit_operation=audit_operation,
+        timeout=timeout,
+        labels=labels if directory and collisions else None,
+        summary=AssetReader(om).summary,
+        mixed_verified=mixed_verified,
     )
 
 
