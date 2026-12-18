@@ -11,11 +11,11 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.routing import APIRoute
 from pydantic import TypeAdapter, ValidationError
 
+from contexture_bff.adapters import om_personas
 from contexture_bff.adapters.om_assets import AssetReader
 from contexture_bff.adapters.om_client import OmClient
-from contexture_bff.adapters.om_members import DirectoryGet, Row, entity_id
-from contexture_bff.api.deps import services, session_row
-from contexture_bff.api.sources import WebContext
+from contexture_bff.adapters.om_members import Directory, DirectoryGet, Row, entity_id
+from contexture_bff.api.deps import require_settings_context, services, session_row
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
 from contexture_bff.app.member_assets import Summary
 from contexture_bff.app.member_models import (
@@ -30,6 +30,8 @@ from contexture_bff.app.member_models import (
 )
 from contexture_bff.app.member_paging import deadline
 from contexture_bff.app.members import Labels, MemberReader
+from contexture_bff.app.settings_access import SettingsAccessService
+from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
 
@@ -125,13 +127,44 @@ def bind_runtime(
     )
 
 
+MemberContext = Annotated[RequestContext, Depends(require_settings_context)]
+
+
+def create_runtime(
+    om: OmClient, *, timeout: float | None = None, mixed_verified: bool = False
+) -> MemberRuntime:
+    """组合层仅传公共 OM 客户端和已批准的预算、检索能力。"""
+
+    async def authorized(client: OmClient, ctx: RequestContext) -> list[Row]:
+        async def get(actor: RequestContext, path: str, params: Row) -> Any:
+            return await client.request(actor, "GET", path, params=params)
+
+        access = Directory(ctx, get)
+        rows = await om_personas.directory(client, ctx)
+        return [
+            row
+            for row in rows
+            if not row.get("deleted") and await access.visible("persona", entity_id(row))
+        ]
+
+    return bind_runtime(
+        om,
+        personal=SettingsAccessService(om).require_personal,
+        audit_operation=audit_operation,
+        timeout=timeout,
+        directory=authorized,
+        collisions=om_personas.collisions,
+        mixed_verified=mixed_verified,
+    )
+
+
 async def session(request: Request) -> None:
     request.state.member_start = asyncio.get_running_loop().time()
     if await session_row(request) is None:
         raise InvalidToken()
 
 
-async def admitted(request: Request, ctx: WebContext) -> None:
+async def admitted(request: Request, ctx: MemberContext) -> None:
     request.state.member_ctx = ctx
 
 
@@ -152,7 +185,7 @@ class MemberRoute(APIRoute):
             finally:
                 runtime = services(request).members
                 if runtime and not getattr(request.state, "member_started", False):
-                    ctx = getattr(request.state, "member_ctx", None)
+                    ctx = getattr(request.state, "settings_actor", None)
                     runtime.admission_audit(
                         ctx,
                         caller="members",
@@ -314,7 +347,7 @@ TeamId = Annotated[UUID, Path(alias="teamId")]
 async def users(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     q: str | None = None,
     limit: Limit = 20,
     after: After = None,
@@ -333,7 +366,7 @@ async def users(
 async def user(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     user_id: Annotated[UUID, Path(alias="userId")],
 ) -> Any:
     return await execute(request, response, ctx, "getMemberUser", MemberDetail, userId=user_id)
@@ -348,7 +381,7 @@ async def user(
 async def teams(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     parent: Annotated[str | None, Query(alias="parentPath")] = None,
     limit: Limit = 20,
     after: After = None,
@@ -372,7 +405,11 @@ async def teams(
     response_model_exclude_unset=True,
 )
 async def team(
-    request: Request, response: Response, ctx: WebContext, team_id: TeamId, path: str | None = None
+    request: Request,
+    response: Response,
+    ctx: MemberContext,
+    team_id: TeamId,
+    path: str | None = None,
 ) -> Any:
     return await execute(
         request, response, ctx, "getMemberTeam", TeamDetail, teamId=team_id, path=path
@@ -388,7 +425,7 @@ async def team(
 async def team_users(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     team_id: TeamId,
     path: str,
     limit: Limit = 20,
@@ -416,7 +453,7 @@ async def team_users(
 async def assets(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     team_id: TeamId,
     path: str,
     limit: Limit = 20,
@@ -444,7 +481,7 @@ async def assets(
 async def asset(
     request: Request,
     response: Response,
-    ctx: WebContext,
+    ctx: MemberContext,
     team_id: TeamId,
     asset_id: Annotated[UUID, Path(alias="assetId")],
     path: str,
