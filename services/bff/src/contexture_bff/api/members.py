@@ -9,6 +9,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.routing import APIRoute
+from opentelemetry import trace
 from pydantic import TypeAdapter, ValidationError
 
 from contexture_bff.adapters import om_personas
@@ -175,6 +176,27 @@ class MemberRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def wrapped(request: Request) -> Response:
+            # 入口自动插桩已捕获原始 URL，仅保留路由模板。
+            trace.get_current_span().set_attributes(
+                {
+                    "http.url": self.path,
+                    "http.target": self.path,
+                    "url.full": self.path,
+                    "url.path": self.path,
+                    "url.query": "",
+                }
+            )
+            with trace.get_tracer(__name__).start_as_current_span(
+                "members.read", record_exception=False, set_status_on_exception=False
+            ) as span:
+                span.set_attribute("operation", self.operation_id or "members")
+                try:
+                    return await audited(request)
+                except ContextureError as exc:
+                    span.set_attribute("status", exc.status_code)
+                    raise
+
+        async def audited(request: Request) -> Response:
             outcome = "failed"
             try:
                 return await handler(request)
@@ -184,9 +206,10 @@ class MemberRoute(APIRoute):
                 raise
             finally:
                 runtime = services(request).members
-                if runtime and not getattr(request.state, "member_started", False):
+                if not getattr(request.state, "member_started", False):
                     ctx = getattr(request.state, "settings_actor", None)
-                    runtime.admission_audit(
+                    record = runtime.admission_audit if runtime else audit_operation
+                    record(
                         ctx,
                         caller="members",
                         token_source="session" if ctx else "unknown",
@@ -330,6 +353,7 @@ async def execute(
             code = "members.access_unknown"
         raise error(code, status) from exc
     finally:
+        trace.get_current_span().set_attributes({"rows": count, "status": status})
         await rt.audit(ctx, audit_scope(ctx, operation, params, basis, status, count))
 
 
