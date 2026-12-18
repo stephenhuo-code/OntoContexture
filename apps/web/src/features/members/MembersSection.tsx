@@ -1,3 +1,6 @@
+import type { ApiError } from "@contexture/ts-api";
+import { MemberAccessLoss } from "./memberAccess";
+import { Failure } from "./MemberDirectory";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { MemberDirectory, type SearchPosition } from "./MemberDirectory";
 import { MemberDetailDialog } from "./MemberDetailDialog";
@@ -71,6 +74,8 @@ export function MembersAdapter(props: Props) {
   }, [signal]);
   if (expired === signal || signal.aborted || target.section !== "members")
     return null;
+  if (target.initialTeamId && target.userId)
+    return <p role="alert">无效的成员与团队入口。</p>;
   return (
     <MembersSection key={JSON.stringify([epoch, target, access])} {...props} />
   );
@@ -111,6 +116,18 @@ export function MembersSection(props: Props) {
       focus.current = undefined;
     }
   }
+  const [failure, setFailure] = useState<ApiError>();
+  const { remember: save } = props;
+  const invalidate = useCallback(
+    (error: ApiError) => {
+      current.current = undefined;
+      focus.current = undefined;
+      setPosition(undefined);
+      save(undefined);
+      setFailure(error);
+    },
+    [save],
+  );
   const id = target.userId;
   const unregister = useRef<(() => void) | undefined>(undefined);
   const close = useCallback(() => {
@@ -144,60 +161,65 @@ export function MembersSection(props: Props) {
       </p>
     );
   }
+  if (failure)
+    return <Failure error={failure} retry={() => setFailure(undefined)} />;
   if (id)
     return (
-      <MemberDetailDialog
-        userId={id}
-        epoch={epoch}
-        signal={signal}
-        onClose={close}
-      />
+      <MemberAccessLoss.Provider value={invalidate}>
+        <MemberDetailDialog
+          userId={id}
+          epoch={epoch}
+          signal={signal}
+          onClose={close}
+        />
+      </MemberAccessLoss.Provider>
     );
   return (
-    <section className="space-y-4">
-      <h1 className="text-lg font-semibold">成员与团队</h1>
-      <div role="tablist" className="flex gap-5 border-b border-slate-200">
-        {(["用户", "团队"] as const).map(
-          (t) =>
-            (t === "用户" ? users : teams) && (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                className="border-b-2 border-transparent pb-2 aria-selected:border-current aria-selected:text-brand"
-                onClick={() => {
-                  if (t !== tab) {
-                    select(t);
-                    setPosition(undefined);
-                    focus.current = undefined;
-                    remember(undefined);
-                  }
-                }}
-              >
-                {t}
-              </button>
-            ),
+    <MemberAccessLoss.Provider value={invalidate}>
+      <section className="space-y-4">
+        <div role="tablist" className="flex gap-5 border-b border-slate-200">
+          {(["用户", "团队"] as const).map(
+            (t) =>
+              (t === "用户" ? users : teams) && (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  className="border-b-2 border-transparent pb-2 aria-selected:border-current aria-selected:text-brand"
+                  onClick={() => {
+                    if (t !== tab) {
+                      select(t);
+                      setPosition(undefined);
+                      focus.current = undefined;
+                      remember(undefined);
+                    }
+                  }}
+                >
+                  {t}
+                </button>
+              ),
+          )}
+        </div>
+        {tab === "用户" ? (
+          <MemberDirectory
+            openMember={show}
+            restoreFocus={restoreFocus}
+            initial={position?.tab === "用户" ? position.value : undefined}
+            save={(value) => remember({ tab: "用户", value })}
+          />
+        ) : (
+          <TeamDirectory
+            initial={position?.tab === "团队" ? position.value : undefined}
+            save={(value) => remember({ tab: "团队", value })}
+            initialTeamId={target.initialTeamId}
+            users={users}
+            openMember={show}
+            restoreFocus={restoreFocus}
+            domainFqn={props.domainFqn}
+          />
         )}
-      </div>
-      {tab === "用户" ? (
-        <MemberDirectory
-          openMember={show}
-          restoreFocus={restoreFocus}
-          initial={position?.tab === "用户" ? position.value : undefined}
-          save={(value) => remember({ tab: "用户", value })}
-        />
-      ) : (
-        <TeamDirectory
-          initial={position?.tab === "团队" ? position.value : undefined}
-          save={(value) => remember({ tab: "团队", value })}
-          initialTeamId={target.initialTeamId}
-          users={users}
-          openMember={show}
-          restoreFocus={restoreFocus}
-          domainFqn={props.domainFqn}
-        />
-      )}
-    </section>
+      </section>
+    </MemberAccessLoss.Provider>
   );
 }
