@@ -105,3 +105,25 @@ async def test_union_and_defaults() -> None:
     with pytest.raises(ContextureError) as ex:
         await read(ctx, "listMemberTeamUsers", params, ACCESS)
     assert ex.value.status_code == 502
+
+
+async def test_intermediate_empty_page_and_stale_membership() -> None:
+    graph = Graph()
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path in ("/teams", "/users") and "after" not in params:
+            return {"paging": {"after": "more"}, "data": []}
+        body = await graph.get(ctx, path, params)
+        if path == "/users":
+            body["data"].append({"id": V, "name": "stale", "teams": [team(H)], "isBot": False})
+        return body
+
+    read = MemberReader(get)
+    result = await read(
+        user_context(), "listMemberTeamUsers", {"teamId": G, "path": [A, C, G]}, ACCESS
+    )
+    assert [row["user"]["id"] for row in result["items"]] == [U]
+    assert set(result) == {"items"}
+    with pytest.raises(ContextureError) as exc:
+        await read(user_context(), "listMemberTeamAssets", {"teamId": C, "path": [A, C]}, ACCESS)
+    assert exc.value.status_code == 422
