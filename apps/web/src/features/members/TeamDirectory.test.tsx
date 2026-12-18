@@ -1,3 +1,4 @@
+import { MembersAdapter } from "./MembersSection";
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TeamDirectory } from "./TeamDirectory";
@@ -77,4 +78,35 @@ it("locates an ID using its authorized path without reading users for team-only 
   expect(await screen.findByText("无")).toBeVisible();
   expect(calls.some((u) => u.pathname.endsWith("/users"))).toBe(false);
   expect(calls.some((u) => u.searchParams.get("path") === "a,c")).toBe(true);
+});
+
+it("replays loaded tree pages and the current member page on return without saving rows", async () => {
+  fixture();
+  const remember = vi.fn();
+  const props = {
+    remember,
+    epoch: 2,
+    target: { section: "members" },
+    access: { memberUsers: "visible", memberTeams: "visible" },
+    openMember: vi.fn(),
+    back: vi.fn(),
+    pushLayer: () => () => {},
+    signal: new AbortController().signal,
+  } as const;
+  const { unmount } = render(<MembersAdapter {...props} />);
+  fireEvent.click(screen.getByRole("tab", { name: "团队" }));
+  await click("加载更多团队");
+  await click("展开团队b");
+  await click("团队c");
+  await click("下一页");
+  fireEvent.click(await screen.findByText("乙用户"));
+  const restored = remember.mock.calls.at(-1)?.[0];
+  expect(JSON.stringify(restored)).not.toContain("乙用户");
+  unmount();
+  render(<MembersAdapter {...props} epoch={3} restored={restored} />);
+  expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(await screen.findByText("乙用户")).toBeVisible();
 });
