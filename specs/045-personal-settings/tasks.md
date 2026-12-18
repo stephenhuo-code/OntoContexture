@@ -20,11 +20,11 @@
 - [X] T005 [P] 在 `services/bff/tests/contract/test_settings_contract.py` 写红测，逐操作比对 OpenAPI 与 FastAPI 的路径、operationId、请求和响应、错误、纯 Bearer 401、冲突主体与跨站写拒绝，校验旧 PersonaRef 仍合法。覆盖个人默认三态、操作来源、会话标记可选兼容与 409。
 - [X] T006 [P] 在 `services/bff/tests/unit/test_settings_access.py` 写红测，覆盖登录主体与 OM 用户映射不符、本人 ViewAll、OM 管理员、织境管理员、未知或失权、047 分权注入及未注入时默认拒绝。
 - [X] T007 [P] 在 `services/bff/tests/unit/test_om_client_conditional.py` 写红测，验证 request、request_write 和 WriteOutcome 兼容。不同投影下版本 1、1.25 分别生成 `W/"1.0"`、`W/"1.25"`。拒绝缺失、负值、非有限、布尔、字符串、越主体或越实体版本、任意头、星号及无条件重试。
-- [ ] T008 [P] 在 `apps/web/src/shell/settings/registry.test.tsx` 写红测，验证八类 Target、互斥 initialTeamId 和 userId、重复注册与撤回、未注册不加载、个人值插槽无主体参数、epoch 与 AbortSignal 失效。
+- [X] T008 [P] 在 `apps/web/src/shell/settings/registry.test.tsx` 写红测，验证八类 Target、互斥 initialTeamId 和 userId、重复注册与撤回、未注册不加载、个人值插槽无主体参数、epoch 与 AbortSignal 失效。
 - [ ] T009 [P] 在 `services/bff/tests/integration/test_om_conditional.py` 编写 V7 真实依赖测试，区分预检 412 与条件入库零命中，覆盖版本变化、同时写入、失败回滚及审批延后。仅使用授权测试设施与公开接口，实跑待预约。
 - [X] T010 [P] 在 `services/bff/tests/unit/test_settings_audit.py` 先测每次读取、写入、拒绝、部分失败、异常和冲突的受信身份、调用方、令牌来源、授权依据、范围、结果及脱敏，含进入路由前的拒绝。
 - [X] T011 [P] 在 `services/bff/tests/unit/test_settings_domain_scope.py` 先测成员目录及 049 权限和 field 目录不注域、其他列表不豁免。纳入 047/048 的混合索引反例，验证无域知识页、无域表、原 should、子域和前缀兄弟，覆盖 GET、POST、聚合、计数及不合法过滤。
-- [ ] T012 [P] 在 `services/bff/tests/unit/test_settings_login_instance.py` 先测同会话刷新稳定、同账号新登录变更、只持 Bearer 不签发、冲突不写、旧客户端兼容和日志脱敏。标记及 Cookie 不能证明 048 数据范围。
+- [X] T012 [P] 在 `services/bff/tests/unit/test_settings_login_instance.py` 先测同会话刷新稳定、同账号新登录变更、只持 Bearer 不签发、冲突不写、旧客户端兼容和日志脱敏。标记及 Cookie 不能证明 048 数据范围。
 - [X] T013 基础红测全部提交后由主协调在 045 窗口运行 `pnpm --filter @contexture/ts-api generate` 和 `pnpm --filter @contexture/ts-api check`，验证 `packages/ts-api/src/bff.d.ts` 新类型和旧调用兼容。按需在 `packages/ts-api/src/index.ts` 导出，冲突时以合并后契约重生成。
 - [X] T014 在 `services/bff/src/contexture_bff/audit.py`、`services/bff/src/contexture_bff/api/deps.py` 实现共享 audit_operation 和前置拒绝审计，复用既有受信上下文。按接入协议记录主体、租户、调用方、令牌来源类别、授权依据、目标与字段、结果、trace_id，不记凭据、会话摘要或正文。验证 T010 转绿，发布给 046–049 复用。
 - [X] T015 在 `services/bff/src/contexture_bff/adapters/om_client.py` 实现 request_versioned 和 request_write_if_match，EntityTag 仅绑定当次本人 GET 的类型、UUID、版本、response_etag、if_match。仅从受信数值按 OM 格式生成 `W/"<version>"`，强标签只作元数据。限定获准单体 PATCH，保持委托及写结果语义，412 转 om.precondition_failed，缺保护返回 503 om.conditional_write_unavailable。
