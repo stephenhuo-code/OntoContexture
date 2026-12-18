@@ -52,24 +52,28 @@ router = APIRouter(prefix="/bff/v1/my-data", dependencies=[Depends(require_sessi
 
 @router.post("/search", operation_id="searchMyData")
 async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, Any]:
-    return await (await authorized(request, ctx)).search(body)
+    reader = await authorized(request, ctx)
+    return await reader.search(body)
 
 
 @router.get("/stats", operation_id="getMyDataStats")
 async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
-    return await (await authorized(request, ctx)).stats()
+    reader = await authorized(request, ctx)
+    return await reader.stats()
 
 
 @router.post("/summary", operation_id="getMyDataSummary")
 async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[str, Any]:
-    return await (await authorized(request, ctx)).summary(body)
+    reader = await authorized(request, ctx)
+    return await reader.summary(body)
 
 
 @router.get("/tables/{tableId}/follow", operation_id="getMyDataFollow")
 async def follow_state(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:
-    return await (await authorized(request, ctx)).relation(str(table_id))
+    reader = await authorized(request, ctx)
+    return await reader.relation(str(table_id))
 
 
 @router.put("/tables/{tableId}/follow", operation_id="followMyDataTable")

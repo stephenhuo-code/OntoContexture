@@ -27,3 +27,7 @@
 红测 92cf01d 后，BFF 同组 61 passed。pytest-cov 限 api.my_data、app.my_data、adapters.om_my_data 的语句覆盖率 88.03%。Web 新增后页失败、切域失败、摘要和统计重试测试后 7 passed，Vitest 单 worker 对 my-data 目录的行覆盖率由 67.39% 提升至 92.75%。Ruff、ESLint、Prettier、Web tsc 通过。按本树源路径与项目严格选项运行 Pyright，0 错误，78 警告。局部覆盖不能代替变更行和全套门禁。
 
 048 导出 features/my-data/section.ts 的 assetsSection。待 045 包装其 scope、signal、restored、pickDomain 和 applyDomain。范围键或主体变化重挂载，无持久化用户缓存。T011 仅验证本区隔离，真实外壳恢复另按 T025–026、T058 验证。T036、T037 在内存组合下完成。BFF Services.my_data 缺省为空，未接入公共权限和审计时拒绝服务。写路由不执行 OM 变更。G1–G5 未签通过。
+
+## 读取重构回归
+
+ccc260a 后提取共用约束和重置操作，BFF 61 项与 Web 7 项复跑通过。按原型静态核对标题、两标签、统计、领域与筛选、分栏摘要。尚未通过真实外壳进行桌面和窄屏视觉验收。

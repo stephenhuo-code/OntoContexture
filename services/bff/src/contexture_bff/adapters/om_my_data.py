@@ -113,6 +113,24 @@ def _relationship(scope: Scope, tab: str, kinds: list[str]) -> dict[str, Any]:
     return _any(clauses) if clauses else {"match_none": {}}
 
 
+def _scope_filters(scope: Scope, tab: str, kinds: list[str]) -> list[dict[str, Any]]:
+    filters = [
+        {"term": {"deleted": False}},
+        {"terms": {"entityType": kinds}},
+        _relationship(scope, tab, kinds),
+    ]
+    if scope.domain and "page" in kinds:
+        filters.append(
+            _any(
+                [
+                    {"exists": {"field": "domains.fullyQualifiedName"}},
+                    {"term": {"entityType": "page"}},
+                ]
+            )
+        )
+    return filters
+
+
 def search_params(
     scope: Scope, tab: str, kind: str | None, keyword: str, page: int, *, stats: bool = False
 ) -> dict[str, Any]:
@@ -128,20 +146,7 @@ def search_params(
         kinds = [k for k in kinds if k not in NO_FOLLOW]
     if not kinds:
         raise unavailable()
-    filters = [
-        {"term": {"deleted": False}},
-        {"terms": {"entityType": kinds}},
-        _relationship(scope, tab, kinds),
-    ]
-    if scope.domain and "page" in kinds:
-        filters.append(
-            _any(
-                [
-                    {"exists": {"field": "domains.fullyQualifiedName"}},
-                    {"term": {"entityType": "page"}},
-                ]
-            )
-        )
+    filters = _scope_filters(scope, tab, kinds)
     return {
         "q": escape_keyword(keyword),
         "index": ",".join(INDEXES[k] for k in kinds),

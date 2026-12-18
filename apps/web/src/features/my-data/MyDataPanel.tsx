@@ -76,6 +76,7 @@ function Panel({
   const [revoked, setRevoked] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [problem, setProblem] = useState("");
+  const reset = (tab: Resume["tab"]) => setSelection({ tab });
   const revoke = useCallback(() => setRevoked(true), []);
   const keyword = selection.keyword?.trim() ?? "";
   const type = selection.type,
@@ -123,7 +124,7 @@ function Panel({
             role="tab"
             aria-selected={tab === t}
             onClick={() => {
-              if (tab !== t) setSelection({ tab: t });
+              if (tab !== t) reset(t);
             }}
           >
             {t === "owned" ? "我的数据" : "关注"}
@@ -172,7 +173,7 @@ function Panel({
           filters={filters}
           signal={signal}
           revoke={revoke}
-          clear={() => setSelection({ tab })}
+          clear={() => reset(tab)}
         />
       )}
     </section>
