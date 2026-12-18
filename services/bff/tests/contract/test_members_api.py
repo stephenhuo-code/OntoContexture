@@ -370,3 +370,63 @@ async def test_expired_trusted_deadline_stops_before_personal(
     r = await client.get(url("/users"), headers={"X-Deadline": "999999999"})
     assert r.status_code == 504
     rt.personal.assert_not_awaited()
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_member_operation_failures(session: tuple[LocalClient, Any], path: str) -> None:
+    client, rt = session
+    endpoint = url(path)
+    sep = "&" if "?" in endpoint else "?"
+    invalid = await client.get(endpoint + sep + "actor=admin")
+    assert invalid.status_code == 422
+    jsonschema.validate(invalid.json(), ERROR)
+    rt.read.assert_not_awaited()
+    op = SPEC["paths"][PREFIX + path]["get"]["operationId"]
+    for code, status in [
+        ("auth.om_forbidden", 403),
+        ("upstream.not_found", 404),
+        ("members.changed", 409),
+        ("upstream.unavailable", 502),
+        ("members.access_unknown", 503),
+        ("members.not_configured", 503),
+        ("members.unavailable", 503),
+        ("members.timeout", 504),
+    ]:
+        if status == 409 and not op.startswith("list"):
+            continue
+        rt.read.side_effect = ContextureError(code, "private candidate", status_code=status)
+        result = await client.get(endpoint + (sep + "after=stale" if status == 409 else ""))
+        assert result.status_code == status
+        assert result.json()["code"] == code and "private candidate" not in result.text
+        jsonschema.validate(result.json(), ERROR)
+        assert rt.read.await_args.args[1] == op
+
+
+def test_parameter_schemas() -> None:
+    params = SPEC["components"]["parameters"]
+    assert params["MemberLimit"]["schema"] == {
+        "type": "integer",
+        "default": 20,
+        "minimum": 1,
+        "maximum": 100,
+    }
+    assert params["MemberAfter"]["schema"] == {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "minLength": 1,
+        "maxLength": 512,
+    }
+    for key in ("MemberParent", "MemberPath", "MemberLocate"):
+        item = params[key]
+        assert item["style"] == "form" and item["explode"] is False
+        assert item["required"] is (key == "MemberPath")
+        assert item["schema"] == {
+            "type": "array",
+            "uniqueItems": True,
+            "minItems": 1,
+            "items": {"type": "string", "format": "uuid"},
+        }
+    for key in ("MemberUserId", "MemberTeamId", "MemberAssetId"):
+        item = params[key]
+        assert item["in"] == "path" and item["required"] is True
+        assert item["schema"] == {"type": "string", "format": "uuid"}
