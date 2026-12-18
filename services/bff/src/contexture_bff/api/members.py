@@ -1,0 +1,300 @@
+"""047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from pydantic import TypeAdapter, ValidationError
+
+from contexture_bff.api.deps import services, session_row
+from contexture_bff.api.sources import WebContext
+from contexture_bff.app.member_access import Visibility, audit_scope
+from contexture_bff.app.member_models import (
+    Assets,
+    MemberDetail,
+    MemberRow,
+    Page,
+    TeamAssetSummary,
+    TeamDetail,
+    TeamNode,
+    Unverified,
+)
+from contexture_bff.app.member_paging import deadline
+from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError, InvalidToken
+
+
+@dataclass(frozen=True)
+class MemberRuntime:
+    personal: Callable[[RequestContext], Awaitable[object]]
+    access: Callable[[RequestContext], Awaitable[dict[str, Visibility]]]
+    read: Callable[[RequestContext, str, dict[str, Any], dict[str, Visibility]], Awaitable[object]]
+    audit: Callable[[dict[str, Any]], Awaitable[None]]
+    timeout: float | None
+
+
+async def session(request: Request) -> None:
+    request.state.member_start = asyncio.get_running_loop().time()
+    if await session_row(request) is None:
+        raise InvalidToken()
+
+
+router = APIRouter(prefix="/bff/v1/members", dependencies=[Depends(session)])
+
+
+def error(code: str, status: int) -> ContextureError:
+    return ContextureError(code, "成员与团队读取失败", status_code=status)
+
+
+async def execute(
+    request: Request,
+    response: Response,
+    ctx: RequestContext,
+    operation: str,
+    model: Any,
+    **params: Any,
+) -> Any:
+    rt = services(request).members
+    if rt is None:
+        raise error("members.not_configured", 503)
+    basis = "personal"
+    status = 500
+    count = 0
+    try:
+        end = deadline(request.state.member_start, rt.timeout, None)
+        async with asyncio.timeout_at(end):
+            await rt.personal(ctx)
+            access = await rt.access(ctx)
+            need = (
+                ["memberUsers"]
+                if operation in ("listMemberUsers", "getMemberUser")
+                else ["memberTeams"]
+            )
+            if operation == "listMemberTeamUsers":
+                need.append("memberUsers")
+            basis = "+".join(["personal", *need])
+            for resource in need:
+                if access.get(resource) == "denied":
+                    raise error("auth.om_forbidden", 403)
+                if access.get(resource) != "visible":
+                    raise error("members.access_unknown", 503)
+            query = request.query_params
+            allowed = set(params) - set(request.path_params)
+            if any(k not in allowed or len(query.getlist(k)) != 1 for k in query):
+                raise error("members.invalid", 422)
+            for k in ("path", "parentPath"):
+                if params.get(k) is None:
+                    continue
+                try:
+                    ids = [UUID(x) for x in params[k].split(",")]
+                except ValueError as exc:
+                    raise error("members.invalid", 422) from exc
+                if len(ids) != len(set(ids)) or (k == "path" and ids[-1] != params["teamId"]):
+                    raise error("members.invalid", 422)
+                params[k] = ids
+            raw = await rt.read(ctx, operation, params, access)
+            adapter: TypeAdapter[Any] = TypeAdapter(model)
+            value = adapter.validate_python(raw)
+            body = adapter.dump_python(value, mode="json", by_alias=True, exclude_unset=True)
+            if access.get("memberUsers") != "visible":
+                body.pop("users", None)
+            if access.get("memberTeams") != "visible":
+                if operation == "listMemberUsers":
+                    for item in body["items"]:
+                        item.pop("teams", None)
+                if operation == "getMemberUser":
+                    body["teams"] = {
+                        "state": "denied"
+                        if access.get("memberTeams") == "denied"
+                        else "unavailable"
+                    }
+                    for inherited in body["personas"].get("value", {}).get("inherited", []):
+                        inherited["sources"] = []
+            response.headers["Cache-Control"] = "no-store"
+            count = (
+                len(body["items"]) if "items" in body else int(body.get("state") != "unverified")
+            )
+            status = 200
+            return body
+    except TimeoutError as exc:
+        status = 504
+        raise error("members.timeout", 504) from exc
+    except ValidationError as exc:
+        status = 502
+        raise error("upstream.unavailable", 502) from exc
+    except ContextureError as exc:
+        status = exc.status_code
+        code = exc.code
+        if status == 503 and code not in {
+            "members.access_unknown",
+            "members.not_configured",
+            "members.unavailable",
+        }:
+            code = "members.access_unknown"
+        raise error(code, status) from exc
+    finally:
+        await rt.audit(audit_scope(ctx, operation, params, basis, status, count))
+
+
+Limit = Annotated[int, Query(ge=1, le=100)]
+After = Annotated[str | None, Query(min_length=1, max_length=512, pattern="^[A-Za-z0-9_-]+$")]
+TeamId = Annotated[UUID, Path(alias="teamId")]
+
+
+@router.get(
+    "/users",
+    operation_id="listMemberUsers",
+    response_model=Page[MemberRow],
+    response_model_exclude_unset=True,
+)
+async def users(
+    request: Request,
+    response: Response,
+    ctx: WebContext,
+    q: str | None = None,
+    limit: Limit = 20,
+    after: After = None,
+) -> Any:
+    return await execute(
+        request, response, ctx, "listMemberUsers", Page[MemberRow], q=q, limit=limit, after=after
+    )
+
+
+@router.get(
+    "/users/{userId}",
+    operation_id="getMemberUser",
+    response_model=MemberDetail,
+    response_model_exclude_unset=True,
+)
+async def user(
+    request: Request,
+    response: Response,
+    ctx: WebContext,
+    user_id: Annotated[UUID, Path(alias="userId")],
+) -> Any:
+    return await execute(request, response, ctx, "getMemberUser", MemberDetail, userId=user_id)
+
+
+@router.get(
+    "/teams",
+    operation_id="listMemberTeams",
+    response_model=Page[TeamNode],
+    response_model_exclude_unset=True,
+)
+async def teams(
+    request: Request,
+    response: Response,
+    ctx: WebContext,
+    parent: Annotated[str | None, Query(alias="parentPath")] = None,
+    limit: Limit = 20,
+    after: After = None,
+) -> Any:
+    return await execute(
+        request,
+        response,
+        ctx,
+        "listMemberTeams",
+        Page[TeamNode],
+        parentPath=parent,
+        limit=limit,
+        after=after,
+    )
+
+
+@router.get(
+    "/teams/{teamId}",
+    operation_id="getMemberTeam",
+    response_model=TeamDetail,
+    response_model_exclude_unset=True,
+)
+async def team(
+    request: Request, response: Response, ctx: WebContext, team_id: TeamId, path: str | None = None
+) -> Any:
+    return await execute(
+        request, response, ctx, "getMemberTeam", TeamDetail, teamId=team_id, path=path
+    )
+
+
+@router.get(
+    "/teams/{teamId}/users",
+    operation_id="listMemberTeamUsers",
+    response_model=Page[MemberRow],
+    response_model_exclude_unset=True,
+)
+async def team_users(
+    request: Request,
+    response: Response,
+    ctx: WebContext,
+    team_id: TeamId,
+    path: str,
+    limit: Limit = 20,
+    after: After = None,
+) -> Any:
+    return await execute(
+        request,
+        response,
+        ctx,
+        "listMemberTeamUsers",
+        Page[MemberRow],
+        teamId=team_id,
+        path=path,
+        limit=limit,
+        after=after,
+    )
+
+
+@router.get(
+    "/teams/{teamId}/assets",
+    operation_id="listMemberTeamAssets",
+    response_model=Assets | Unverified,
+    response_model_exclude_unset=True,
+)
+async def assets(
+    request: Request,
+    response: Response,
+    ctx: WebContext,
+    team_id: TeamId,
+    path: str,
+    limit: Limit = 20,
+    after: After = None,
+) -> Any:
+    return await execute(
+        request,
+        response,
+        ctx,
+        "listMemberTeamAssets",
+        Assets | Unverified,
+        teamId=team_id,
+        path=path,
+        limit=limit,
+        after=after,
+    )
+
+
+@router.get(
+    "/teams/{teamId}/assets/{assetId}",
+    operation_id="getMemberTeamAsset",
+    response_model=TeamAssetSummary,
+    response_model_exclude_unset=True,
+)
+async def asset(
+    request: Request,
+    response: Response,
+    ctx: WebContext,
+    team_id: TeamId,
+    asset_id: Annotated[UUID, Path(alias="assetId")],
+    path: str,
+) -> Any:
+    return await execute(
+        request,
+        response,
+        ctx,
+        "getMemberTeamAsset",
+        TeamAssetSummary,
+        teamId=team_id,
+        assetId=asset_id,
+        path=path,
+    )
