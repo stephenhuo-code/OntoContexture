@@ -66,12 +66,13 @@ async def test_unauthorized_and_upstream_failures_do_not_publish_a_page() -> Non
     from bff_fakes import user_context
     from my_data_samples import ME, TYPES
 
-    from contexture_bff.adapters.om_my_data import Scope
+    from contexture_bff.adapters.om_my_data import Evidence, Scope
     from contexture_bff.app.my_data import MyData, Search
     from contexture_core.errors import ContextureError
 
     class Failing:
         verified = frozenset(TYPES)
+        evidence = Evidence(ownership=verified, mixed=True)
         status = 502
 
         async def authorize(self, ctx: Any) -> Scope:

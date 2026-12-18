@@ -136,11 +136,12 @@ def test_tied_prefix_rejects_shifts(change: str) -> None:
 async def test_unverified_cross_index_uniqueness_blocks_window_and_aggregate() -> None:
     from bff_fakes import user_context
 
-    from contexture_bff.adapters.om_my_data import Scope
+    from contexture_bff.adapters.om_my_data import Evidence, Scope
     from contexture_bff.app.my_data import MyData, Search
 
     class Isolated:
         verified = frozenset({"table"})
+        evidence = Evidence(ownership=verified, counts=verified)
 
         async def authorize(self, ctx: Any) -> Scope:
             return Scope(ME, (), frozenset(), None)

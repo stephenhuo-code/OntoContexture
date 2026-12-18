@@ -141,7 +141,11 @@ async def test_om_projection_uses_delegated_identity_and_never_writes() -> None:
     token = current_om_scope.set(OmScope(domain_fqn="a"))
     try:
         reads = OmReads(
-            cast(OmClient, lookup), approved, verified=frozenset({"table"}), complete_follows=True
+            cast(OmClient, lookup),
+            approved,
+            verified=frozenset({"table"}),
+            evidence=om.Evidence(ownership=frozenset({"table"})),
+            complete_follows=True,
         )
         scope = await reads.authorize(ctx)
         result = await MyData(reads, ctx, scope).search(Search(tab="owned", page=1, type="table"))
