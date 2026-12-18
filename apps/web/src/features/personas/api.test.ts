@@ -1,0 +1,46 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { loadPage, loadPersona, verificationMessage } from "./api";
+
+afterEach(() => vi.unstubAllGlobals());
+it("requests only the same-origin management page, passing opaque cursors unchanged", async () => {
+  const page = { items: [], canCreate: false, canCreateWithMembers: false };
+  const fetch = vi.fn(async (_: Request) => Response.json(page));
+  vi.stubGlobal("fetch", fetch);
+  await expect(
+    loadPage("产品", "x+/=", new AbortController().signal),
+  ).resolves.toEqual(page);
+  const req = fetch.mock.calls[0][0];
+  const url = new URL(req.url);
+  expect(url.pathname).toBe("/bff/v1/personas");
+  expect(url.searchParams.get("after")).toBe("x+/=");
+  expect(url.searchParams.get("q")).toBe("产品");
+  expect(req.credentials).toBe("same-origin");
+  expect(req.cache).toBe("no-store");
+});
+it("discards a late body even if fetch ignored abort", async () => {
+  const ctrl = new AbortController();
+  vi.stubGlobal("fetch", async () => {
+    ctrl.abort();
+    return Response.json({ id: "old" });
+  });
+  await expect(loadPersona("old", ctrl.signal)).rejects.toMatchObject({
+    name: "AbortError",
+  });
+});
+it("preserves HTTP status and trace, never invents empty data", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json(
+      { code: "auth.om_forbidden", message: "拒绝", trace_id: "t" },
+      { status: 403 },
+    ),
+  );
+  await expect(
+    loadPage("", undefined, new AbortController().signal),
+  ).rejects.toMatchObject({ status: 403, error: { trace_id: "t" } });
+});
+it("only confirms a completed and verified mutation", () => {
+  expect(verificationMessage("completed", "verified")).toBe("已生效");
+  expect(verificationMessage("completed", "unverified")).toContain("核实");
+  expect(verificationMessage("pending_approval", "deferred")).toContain("审批");
+  expect(verificationMessage("in_progress", "deferred")).toContain("处理中");
+});
