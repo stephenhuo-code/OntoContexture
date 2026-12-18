@@ -4,6 +4,7 @@ import {
   replace,
   controls,
   restorePosition,
+  focusKey,
   type Frame,
 } from "./history";
 import {
@@ -68,9 +69,16 @@ function Container({ children }: { children: ReactNode }) {
   const active = useRef<AbortController | undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
+  function syncLayer() {
+    for (const el of [navigation.current, header.current])
+      el?.toggleAttribute("inert", layers.current.length > 0);
+  }
   function clear() {
     active.current?.abort();
     layers.current = [];
+    syncLayer();
     remembered.current = undefined;
     toggle(false);
   }
@@ -147,9 +155,7 @@ function Container({ children }: { children: ReactNode }) {
       target: view.target,
       restored: remembered.current,
       scroll: body.current?.scrollTop,
-      focus: body.current
-        ? controls(body.current).indexOf(document.activeElement as HTMLElement)
-        : -1,
+      focus: focusKey(document.activeElement),
     });
     show({ target });
   }
@@ -328,6 +334,7 @@ function Container({ children }: { children: ReactNode }) {
     return (
       <button
         key={key}
+        data-settings-focus={"nav-" + key}
         aria-current={key === page ? "page" : undefined}
         onClick={() => {
           if (key !== page) open({ section: key } as Target);
@@ -364,7 +371,11 @@ function Container({ children }: { children: ReactNode }) {
             tabIndex={-1}
           >
             {!assets && (
-              <nav className={mobile ? "is-open" : ""} aria-label="设置分区">
+              <nav
+                ref={navigation}
+                className={mobile ? "is-open" : ""}
+                aria-label="设置分区"
+              >
                 <strong>
                   设置{" "}
                   <button
@@ -398,11 +409,13 @@ function Container({ children }: { children: ReactNode }) {
                 el?.toggleAttribute("inert", mobile);
               }}
             >
-              <header>
+              <header ref={header}>
                 {!assets && (
                   <button
                     className="account-mobile"
-                    onClick={() => toggle(true)}
+                    onClick={() => {
+                      if (!layers.current.length) toggle(true);
+                    }}
                   >
                     打开导航
                   </button>
@@ -454,10 +467,12 @@ function Container({ children }: { children: ReactNode }) {
                       pushLayer={(dismiss) => {
                         if (view.signal.aborted) return () => {};
                         layers.current.push(dismiss);
+                        syncLayer();
                         return () => {
                           layers.current = layers.current.filter(
                             (layer) => layer !== dismiss,
                           );
+                          syncLayer();
                         };
                       }}
                       applyDomain={async (domain, resume) => {

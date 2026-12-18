@@ -227,7 +227,7 @@ it("分区导航返回保留来源按钮焦点", async () => {
   await screen.findByText(/加载失败/);
   await userEvent.keyboard("{Escape}");
   await screen.findByRole("switch");
-  expect(trigger).toHaveFocus();
+  expect(screen.getByRole("button", { name: "权限" })).toHaveFocus();
 });
 it("简介编辑时外层导航、关闭按钮和遮罩不可穿透，Esc 归还焦点", async () => {
   history.replaceState(null, "", "#profile");

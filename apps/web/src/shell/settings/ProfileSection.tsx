@@ -76,6 +76,7 @@ export function ProfileSection(ctx: SectionContext) {
                           canTeam ? (
                             <button
                               key={team.id}
+                              data-settings-focus={"team-" + team.id}
                               onClick={() =>
                                 ctx.open({
                                   section: "members",
@@ -131,7 +132,10 @@ export function ProfileSection(ctx: SectionContext) {
             )}
             <div className="account-row">
               权限
-              <button onClick={() => ctx.open({ section: "permissions" })}>
+              <button
+                data-settings-focus="profile-permissions"
+                onClick={() => ctx.open({ section: "permissions" })}
+              >
                 查看权限
               </button>
             </div>

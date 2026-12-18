@@ -13,7 +13,7 @@ export type Frame = {
   target: Target;
   restored?: unknown;
   scroll?: number;
-  focus?: number;
+  focus?: string;
 };
 export function anchor(): Target | undefined {
   const section = location.hash.slice(1);
@@ -36,6 +36,12 @@ export function controls(el: HTMLElement) {
   ).filter((node) => !node.closest("[inert]"));
 }
 
+export function focusKey(element: Element | null) {
+  return element instanceof HTMLElement
+    ? element.dataset.settingsFocus
+    : undefined;
+}
+
 // 重新核权并异步挂载后才可恢复；用户移动焦点或页面失效即停止。
 export function restorePosition(
   body: HTMLElement,
@@ -49,12 +55,13 @@ export function restorePosition(
       return;
     }
     body.scrollTop = frame.scroll ?? 0;
-    const index = frame.focus ?? -1;
-    const destination = controls(body)[index];
+    const destination =
+      frame.focus &&
+      controls(panel).find((item) => focusKey(item) === frame.focus);
     if (destination) {
       observer.disconnect();
       destination.focus({ preventScroll: true });
-    } else if (index < 0 && body.scrollTop === (frame.scroll ?? 0))
+    } else if (!frame.focus && body.scrollTop === (frame.scroll ?? 0))
       observer.disconnect();
   }
   observer.observe(body, { childList: true, subtree: true });
