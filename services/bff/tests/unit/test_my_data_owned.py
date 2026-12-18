@@ -1,4 +1,5 @@
 import json
+from typing import Any
 
 import pytest
 from contract_helpers import check
@@ -111,3 +112,70 @@ def test_independent_exact_statistics() -> None:
     assert exact_stats(data, {})["total"] is None
     data["aggregations"]["entityType"]["buckets"].append({"key": "table", "doc_count": 1})
     assert exact_stats(data, {})["table"] is None
+
+
+@pytest.mark.parametrize("change", ["insert", "remove", "swap", "short"])
+def test_tied_prefix_rejects_shifts(change: str) -> None:
+    from contexture_bff.adapters.om_my_data import Scope, page_result
+
+    scope = Scope(ME, (), frozenset(), None)
+    rows = [hit(i, totalVotes=1) for i in range(1, 28)]
+    if change == "insert":
+        rows.insert(0, hit(99, totalVotes=1))
+    if change == "remove":
+        rows.pop(0)
+    if change == "swap":
+        rows[0], rows[1] = rows[1], rows[0]
+    if change == "short":
+        rows = rows[:24]
+    page = page_result(response(*rows), scope, page=2, prior=prefix(25))
+    assert page["pageState"] == "interrupted" and page["stopReason"] == "drift"
+    assert not page["items"] and not page["more"]
+
+
+async def test_unverified_cross_index_uniqueness_blocks_window_and_aggregate() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.adapters.om_my_data import Scope
+    from contexture_bff.app.my_data import MyData, Search
+
+    class Isolated:
+        verified = frozenset({"table"})
+
+        async def authorize(self, ctx: Any) -> Scope:
+            return Scope(ME, (), frozenset(), None)
+
+        async def read(self, ctx: Any, path: str, params: dict[str, Any]) -> dict[str, Any]:
+            assert params["index"] == "table_search_index" and params["size"] == 0
+            return response(total=10000)
+
+    gate = Isolated()
+    ctx = user_context()
+    reader = MyData(gate, ctx, await gate.authorize(ctx))
+    # 同一个 UUID 落在表窗口和窗口外的另一个索引。单索引通过不证明混合完整。
+    inside = hit(1)
+    outside = hit(1, "dashboard")
+    assert inside["_source"]["id"] == outside["_source"]["id"]
+    with pytest.raises(ContextureError):
+        await reader.search(Search(tab="owned", page=1))
+    assert await reader.stats() == {"total": None, "table": 10000, "database": None}
+
+
+def test_team_sample_matches_group_subset_without_extending_membership() -> None:
+    from my_data_samples import EXPECTED_GROUP_IN_A, EXPECTED_OWNED_IN_A, team_fixture
+
+    from contexture_bff.adapters.om_my_data import Scope, page_result
+
+    fixture = team_fixture()
+    current = Scope(ME, (GROUP,), frozenset(), "a")
+    eligible = [fixture[k] for k in EXPECTED_OWNED_IN_A]
+    actual = page_result(response(*eligible), current)
+    ids = [row["asset"]["id"] for row in actual["items"]]
+    assert ids == [fixture[k]["_source"]["id"] for k in EXPECTED_OWNED_IN_A]
+    assert set(ids) - {fixture["mine"]["_source"]["id"]} == {
+        fixture[k]["_source"]["id"] for k in EXPECTED_GROUP_IN_A
+    }
+    for name in ("other", "removed", "sibling", "outsideTag", "noDomainTable"):
+        with pytest.raises(ContextureError):
+            page_result(response(fixture[name]), current)
+    assert page_result(response(fixture["outsideTag"]), current, kind="tag")["items"]

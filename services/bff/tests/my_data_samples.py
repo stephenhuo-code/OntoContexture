@@ -65,3 +65,25 @@ def cases() -> dict[str, dict[str, Any]]:
             fullyQualifiedName="svc.db.schema.item1.x",
         ),
     }
+
+
+def team_fixture(group_id: str = GROUP) -> dict[str, dict[str, Any]]:
+    """与 047 对账时传同一组的 UUID。键为独立期望清单，未授权行不得出现在响应。"""
+    common = {"type": "team", "id": group_id, "name": "same"}
+    person = {"type": "user", "id": ME, "name": "same"}
+    return {
+        "group": hit(41, owners=[common]),
+        "mine": hit(42, owners=[person]),
+        "both": hit(43, owners=[common, person]),
+        "other": hit(44, owners=[{"type": "team", "id": OTHER, "name": "same"}]),
+        "forbidden": hit(45, owners=[common]),
+        "removed": hit(46, owners=[common], deleted=True),
+        "sibling": hit(47, owners=[common], domains=[{"fullyQualifiedName": "aa"}]),
+        "outsideTag": hit(48, "tag", owners=[common], domains=[]),
+        "noDomainPage": hit(49, "page", owners=[common], domains=[]),
+        "noDomainTable": hit(50, owners=[common], domains=[]),
+    }
+
+
+EXPECTED_GROUP_IN_A = ("group", "both", "noDomainPage")
+EXPECTED_OWNED_IN_A = ("group", "mine", "both", "noDomainPage")

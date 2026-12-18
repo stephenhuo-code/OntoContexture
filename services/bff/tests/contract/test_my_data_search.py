@@ -60,3 +60,32 @@ def test_page_contract_requires_credible_end_and_valid_prefix() -> None:
     ):
         with pytest.raises(jsonschema.ValidationError):
             check(bad, "MyDataPage")
+
+
+async def test_unauthorized_and_upstream_failures_do_not_publish_a_page() -> None:
+    from bff_fakes import user_context
+    from my_data_samples import ME, TYPES
+
+    from contexture_bff.adapters.om_my_data import Scope
+    from contexture_bff.app.my_data import MyData, Search
+    from contexture_core.errors import ContextureError
+
+    class Failing:
+        verified = frozenset(TYPES)
+        status = 502
+
+        async def authorize(self, ctx: Any) -> Scope:
+            return Scope(ME, (), frozenset(), None)
+
+        async def read(self, ctx: Any, path: str, params: dict[str, Any]) -> dict[str, Any]:
+            raise ContextureError("upstream.unavailable", "private body", status_code=self.status)
+
+    access = Failing()
+    ctx = user_context()
+    reader = MyData(access, ctx, await access.authorize(ctx))
+    for status in (403, 502, 503, 504):
+        access.status = status
+        with pytest.raises(ContextureError) as e:
+            await reader.search(Search(tab="owned", page=1))
+        assert e.value.status_code == status
+        assert "private body" not in str(e.value)

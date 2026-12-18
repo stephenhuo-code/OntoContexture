@@ -103,3 +103,49 @@ it("handles interruptions separately from empty results", async () => {
   expect(screen.queryByText("暂无记录")).toBeNull();
   expect(screen.getByText(/单独搜索分类标签/)).toBeInTheDocument();
 });
+
+it("discards older matches and normalizes blank keywords before combining type", async () => {
+  const { query } = setup();
+  await screen.findByText("交易明细");
+  const input = screen.getByRole("searchbox");
+  fireEvent.change(input, { target: { value: "   " } });
+  fireEvent.change(screen.getByRole("combobox"), {
+    target: { value: "table" },
+  });
+  await waitFor(() =>
+    expect(query).toHaveBeenCalledWith({
+      tab: "owned",
+      page: 1,
+      type: "table",
+    }),
+  );
+  let finish: (value: typeof page) => void = () => {};
+  query.mockImplementationOnce(
+    () =>
+      new Promise<typeof page>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.change(input, { target: { value: " old " } });
+  await waitFor(() =>
+    expect(query).toHaveBeenCalledWith({
+      tab: "owned",
+      page: 1,
+      type: "table",
+      keyword: "old",
+    }),
+  );
+  fireEvent.change(input, { target: { value: " new " } });
+  await waitFor(() =>
+    expect(query).toHaveBeenCalledWith({
+      tab: "owned",
+      page: 1,
+      type: "table",
+      keyword: "new",
+    }),
+  );
+  await screen.findByText("交易明细");
+  finish({ ...page, items: [] });
+  await waitFor(() => expect(screen.getByText("交易明细")).toBeInTheDocument());
+  expect(screen.queryByText("无匹配结果")).toBeNull();
+});

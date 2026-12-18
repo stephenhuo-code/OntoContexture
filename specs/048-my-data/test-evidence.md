@@ -59,3 +59,10 @@ d90729d 提取投影后 3 个相关单测通过。新增身份组 2 failed、11 
 ## 只读路径重构
 
 d07f8ff 后提取 OM GET 路径白名单。使用 flock /tmp/onto-phase2-b1-heavy.lock 复跑 048 组。BFF 79 passed，三个 048 模块语句覆盖率 90.66%。Web 8 passed，my-data 目录行覆盖率 92.85%。生成 check、Web tsc、Prettier、ESLint、Ruff 均通过。Pyright 按项目严格选项及本地解释器路径检查，0 errors、108 warnings，含 JSON 动态类型警告。未运行集群测试、生产访问、全仓验证或变更行覆盖率门禁。
+
+## 本轮交接
+
+- 使用本树 PYTHONPATH、已有 Python 解释器及 flock，执行 python -m pytest -q services/bff/tests/{contract,unit}/test_my_data*.py --cov=contexture_bff.api.my_data --cov=contexture_bff.app.my_data --cov=contexture_bff.adapters.om_my_data。86 passed，三个模块 91.17%。T014 跨索引仅断言未证实唯一性时混合读取被拒，未证明实际唯一性。团队夹具在 my_data_samples.team_fixture(group_id)，待与 047 联验。
+- pnpm --filter @contexture/web test:coverage src/features/my-data --maxWorkers=1 --coverage.include='src/features/my-data/**/*.{ts,tsx}' --coverage.reportsDirectory=coverage/my-data 得 9 passed，行覆盖率 92.85%。T030 用例拆分在 AssetBrowser 和 MyDataPanel 测试中。T033 的引用约束位于 app/my_data.py，投影校验位于 adapters/om_my_data.py。T003 仅完成 E2E 辅助文件类型检查、格式和 lint，未执行真实 E2E。
+- Web tsc、ESLint、Prettier、Ruff 和生成客户端 check 通过。契约仅按 Prettier 规范化本区新增段，解析前后完全相同。Pyright 局部检查零错误、108 个警告。没有运行全仓检查或计算变更行门禁。
+- 仍需 045 的公共准入和审计、域规则及 SettingsHost 注册与恢复，047 同组对账，主协调串行合入，真实身份、索引完整性、字段授权和 G4 可信只读证明。Services.my_data 默认 None，无法接入时返回 503。未开放任何关注写入。未编写最终 acceptance.md，未验收任务保持待办。
