@@ -1,0 +1,123 @@
+import { Button, TextInput } from "@contexture/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ErrorNotice } from "../../shell/feedback/ErrorNotice";
+import { PropertyRow } from "./PropertyRow";
+import {
+  catalog,
+  categories,
+  type Category,
+  type Scope,
+  useRead,
+} from "./read";
+
+type SectionProps = Scope & {
+  restored?: unknown;
+  remember: (state: unknown) => void;
+};
+function restore(value: unknown) {
+  const state = value && typeof value === "object" ? value : {};
+  const category: Category =
+    "category" in state &&
+    (state.category === "table" || state.category === "glossaryTerm")
+      ? state.category
+      : "user";
+  return {
+    category,
+    query:
+      "query" in state && typeof state.query === "string" ? state.query : "",
+    scroll:
+      "scroll" in state &&
+      typeof state.scroll === "number" &&
+      Number.isFinite(state.scroll)
+        ? Math.max(0, state.scroll)
+        : 0,
+  };
+}
+
+export function CustomPropertiesSection(props: SectionProps) {
+  if (props.signal.aborted) return null;
+  return <Catalog key={props.epoch} {...props} />;
+}
+
+function Catalog({ signal, epoch, remember, restored }: SectionProps) {
+  const [view, setView] = useState(() => restore(restored));
+  const { category, query } = view;
+  const load = useCallback(
+    (s: AbortSignal) => catalog(category, s),
+    [category],
+  );
+  const { data, failure, retry } = useRead({ signal, epoch }, load);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (data && list.current) list.current.scrollTop = view.scroll;
+  }, [data, view.scroll]);
+  function change(next: typeof view) {
+    setView(next);
+    remember(next);
+  }
+  if (signal.aborted) return null;
+  const key = query.trim().toLowerCase();
+  const filtered = data?.items.filter((item) =>
+    [item.name, item.displayName].some((text) =>
+      text?.toLowerCase().includes(key),
+    ),
+  );
+  return (
+    <section className="cp-section" aria-label="自定义属性">
+      <h1>自定义属性</h1>
+      <div className="cp-tabs" role="group" aria-label="对象类别">
+        {(Object.keys(categories) as Category[]).map((id) => (
+          <button
+            key={id}
+            aria-pressed={category === id}
+            onClick={() => change({ category: id, query: "", scroll: 0 })}
+          >
+            {categories[id]}
+          </button>
+        ))}
+      </div>
+      <TextInput
+        type="search"
+        label="搜索属性名称"
+        placeholder="搜索属性名称"
+        value={query}
+        onChange={(e) => change({ ...view, query: e.target.value, scroll: 0 })}
+      />
+      {failure ? (
+        <ErrorNotice error={failure} onRetry={retry} />
+      ) : !data ? (
+        <p role="status">正在加载属性定义…</p>
+      ) : !data.items.length ? (
+        <p>暂无自定义属性</p>
+      ) : !filtered?.length ? (
+        <p>
+          没有匹配的属性{" "}
+          <Button
+            variant="ghost"
+            onClick={() => change({ ...view, query: "", scroll: 0 })}
+          >
+            清除筛选
+          </Button>
+        </p>
+      ) : (
+        <ul
+          className="cp-list"
+          ref={list}
+          onScroll={(event) =>
+            remember({ ...view, scroll: event.currentTarget.scrollTop })
+          }
+        >
+          {filtered.map((item) => (
+            <PropertyRow key={item.name} item={item} />
+          ))}
+        </ul>
+      )}
+      <p className="cp-note">
+        这里维护{categories[category]}的属性定义。
+        {category === "user"
+          ? "在个人资料中填写本人的值。"
+          : "此处不编辑属性值。"}
+      </p>
+    </section>
+  );
+}
