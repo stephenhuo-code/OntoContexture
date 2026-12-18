@@ -113,3 +113,29 @@ def test_bio_response_mapping(monkeypatch: pytest.MonkeyPatch, status: int) -> N
     assert reply.status_code == status
     if status in (200, 202):
         check(reply.json(), "BioConfirmed" if status == 200 else "BioPending")
+
+
+@pytest.mark.parametrize("fault", ["type", "deleted", "label", "duplicate"])
+def test_profile_and_shell_use_same_verified_holdings(fault: str) -> None:
+    om = PersonalOM()
+    p = om.add_persona("direct", display="直接名称")
+    om.assign(p, inherited=(p,))
+    om.set_default(p)
+    if fault == "type":
+        om.me["defaultPersona"]["type"] = "team"
+    elif fault == "deleted":
+        om.me["personas"][0]["deleted"] = True
+    elif fault == "label":
+        om.me["personas"][0]["displayName"] = 123
+    else:
+        om.me["inheritedPersonas"][0]["displayName"] = "继承名称"
+    client, _ = make_shell(om)
+    body = client.get("/bff/v1/settings/profile").json()
+    check(body, "SettingsProfile")
+    result = body["personalDefault"]
+    if fault == "duplicate":
+        current = client.get("/bff/v1/shell/session").json()["personas"]
+        assert result["persona"]["name"] == current[0]["name"] == "直接名称"
+    else:
+        assert result == {"status": "failed"}
+        assert not any(path.startswith("/personas/") for _, path in om.calls)
