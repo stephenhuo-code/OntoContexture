@@ -4,12 +4,16 @@ from time import monotonic
 from typing import Any, cast
 
 import httpx
+import pytest
+from bff_fakes import user_context
 from fastapi import FastAPI
 from om_fake import FakeOM
 from shell_helpers import SESSION_ID, make_shell, session_record
 
 from contexture_bff.adapters.om_my_data import OmReads
+from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.main import Services
+from contexture_core.errors import ContextureError
 
 
 class AdminOM(FakeOM):
@@ -56,11 +60,16 @@ def test_batch_uses_complete_navigation_and_live_admission() -> None:
 
 def test_member_detail_uses_verified_directory_and_current_permission() -> None:
     class MemberOM(AdminOM):
+        hidden: str | None = None
         allowed = True
 
         def _shell(
             self, req: httpx.Request, path: str, q: dict[str, str], body: Any
         ) -> httpx.Response | None:
+            if path.startswith("/permissions/persona/"):
+                denied = path.rsplit("/", 1)[1] == self.hidden
+                grant = {"operation": "ViewAll", "access": "deny" if denied else "allow"}
+                return self._ok({"resource": "persona", "permissions": [grant]})
             if path == "/permissions/user/" + self.me["id"]:
                 return self._ok(
                     {
@@ -85,7 +94,7 @@ def test_member_detail_uses_verified_directory_and_current_permission() -> None:
 
     om = MemberOM()
     held = om.add_persona("first", display="同名")
-    om.add_persona("other", display="同名")
+    other = om.add_persona("other", display="同名")
     om.assign(held)
     client, _ = make_shell(om)
     services: Services = cast(FastAPI, client.app).state.services
@@ -98,6 +107,14 @@ def test_member_detail_uses_verified_directory_and_current_permission() -> None:
     assert [(p["id"], p["name"], p["disambiguate"]) for p in direct] == [
         (held["id"], "first", True)
     ]
+    om.hidden = other["id"]
+    visible = client.get(url).json()["personas"]["value"]["direct"]
+    assert [(p["id"], p["disambiguate"]) for p in visible] == [(held["id"], False)]
+    assert ("GET", "/permissions/persona/" + other["id"]) in om.calls
+    om.hidden = held["id"]
+    revoked = client.get(url)
+    assert held["id"] not in revoked.text
+    assert revoked.json()["personas"]["value"]["direct"] == []
     om.allowed = False
     om.calls.clear()
     assert client.get(url).status_code == 403
@@ -136,6 +153,8 @@ def test_private_reads_are_request_scoped_without_domain_injection() -> None:
     first = client.get(path)
     assert first.status_code == 200, first.text
     assert first.json()["items"] == []
+    assert ("GET", "/metadata/types/name/user") in om.calls
+    assert ("GET", "/users/" + om.me["id"]) in om.calls
     assert services.custom_properties is None
     om.allowed = False
     om.calls.clear()
@@ -148,3 +167,23 @@ def test_private_reads_are_request_scoped_without_domain_injection() -> None:
     assert stats.json() == {"total": None, "database": None, "table": None}
     assert not om.search_requests
     assert all("domain" not in r.url.params and r.method == "GET" for r in om.requests)
+
+
+@pytest.mark.parametrize("invalid", [{"id": "invalid"}, {"deleted": True}])
+async def test_my_data_rejects_invalid_admitted_user(
+    monkeypatch: pytest.MonkeyPatch, invalid: dict[str, Any]
+) -> None:
+    om = AdminOM()
+    client, _ = make_shell(om)
+    services: Services = cast(FastAPI, client.app).state.services
+
+    async def admitted(self: Any, ctx: Any) -> dict[str, Any]:
+        return {**om.me, **invalid}
+
+    monkeypatch.setattr(SettingsAccessService, "require_personal", admitted)
+    services.bind_settings_reads()
+    assert isinstance(services.my_data, OmReads)
+    with pytest.raises(ContextureError) as exc:
+        await services.my_data.require_personal(user_context())
+    assert exc.value.code == "mydata.unverified" and exc.value.status_code == 503
+    assert not om.requests
