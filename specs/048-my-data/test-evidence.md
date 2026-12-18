@@ -51,3 +51,7 @@ bb101af 新增的五项均已通过。严格 Stats 在 app/my_data.py 定义并�
 ## 组合边界红灯
 
 d90729d 提取投影后 3 个相关单测通过。新增身份组 2 failed、11 passed，缺少可供后续公共组合使用的 OmReads。AssetSummary.test.tsx 失败，部分不可核实时丢失已获准展示的领域和负责人。
+
+## 组合边界局部绿灯
+
+27fc786 后身份组 13 项、摘要组件 1 项通过。T019、T023、T035 只表示本区代码和内存验证。OmReads 使用已有 OmClient，先经授权回调取得本人 OM UUID，读取真实类型排除 Organization，检索保留 042 自动领域约束。注册六条方法，未绑定生产实例。只有在 045 本人准入、公共审计及真实证据齐备后才可由组合点注入，verified 默认空集，complete_follows 默认 false。G1–G5 仍未通过，禁止将这些任务勾选解释为真实授权。

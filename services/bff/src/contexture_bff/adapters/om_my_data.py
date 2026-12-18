@@ -2,11 +2,12 @@
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from contexture_bff.adapters.om_assets import COLLECTIONS
 from contexture_bff.adapters.om_client import OmClient, current_om_scope
 from contexture_bff.adapters.om_search import (
     ENTITY_TYPES,
@@ -98,6 +99,7 @@ async def read_scope(
     user: str,
     team_types: Mapping[str, str] | None,
     complete_follows: bool,
+    verify_teams: bool = False,
 ) -> Scope:
     """由通过 045 准入和审计的组合点逐请求调用。user 是已核实的 OM UUID。"""
     shell = current_om_scope.get()
@@ -118,6 +120,8 @@ async def read_scope(
         or record.get("deleted")
     ):
         raise unavailable()
+    if verify_teams:
+        team_types = await _team_types(om, ctx, record.get("teams"))
     return Scope(
         user,
         _membership(record.get("teams"), team_types),
@@ -577,3 +581,66 @@ def public_references(entity: dict[str, Any]) -> tuple[dict[str, Any], list[str]
             public.setdefault((r["type"], r["id"]), r)
         refs[field] = list(public.values())
     return refs, missing
+
+
+async def _team_types(om: OmClient, ctx: RequestContext, refs: Any) -> dict[str, str] | None:
+    if not isinstance(refs, list):
+        return None
+    verified: dict[str, str] = {}
+    for ref in refs:
+        if not isinstance(ref, dict) or ref.get("type") != "team" or not valid_uuid(ref.get("id")):
+            return None
+        key = str(ref["id"])
+        if key in verified or ref.get("deleted"):
+            continue
+        try:
+            team = await om.request(ctx, "GET", f"/teams/{key}")
+        except ContextureError as exc:
+            if exc.status_code in (401, 403):
+                raise
+            return None
+        if not isinstance(team, dict) or team.get("id") != key or team.get("deleted"):
+            return None
+        kind = team.get("teamType")
+        if not isinstance(kind, str) or not kind:
+            return None
+        verified[key] = kind
+    return verified
+
+
+@dataclass(frozen=True)
+class OmReads:
+    """供公共装配使用。需注入经过公共审计的本人门禁，返回核实过的 OM UUID。
+
+    verified 仅允许包含通过完整性及同权校验的类型。默认无已验证类型。
+    不持有登录状态、用户关系或跨请求查询结果。
+    """
+
+    om: OmClient
+    require_personal: Callable[[RequestContext], Awaitable[str]]
+    verified: frozenset[str] = frozenset()
+    complete_follows: bool = False
+
+    async def authorize(self, ctx: RequestContext) -> Scope:
+        user = await self.require_personal(ctx)
+        return await read_scope(
+            self.om,
+            ctx,
+            user=user,
+            team_types=None,
+            complete_follows=self.complete_follows,
+            verify_teams=True,
+        )
+
+    async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
+        by_name = any(
+            path.startswith(base + "/name/") and "/" not in path[len(base) + 6 :]
+            for base in COLLECTIONS.values()
+        )
+        by_id = path.startswith("/tables/") and valid_uuid(path.removeprefix("/tables/"))
+        if not by_name and not by_id and path not in {"/search/query", "/search/entityTypeCounts"}:
+            raise unavailable()
+        raw = await self.om.request(ctx, "GET", path, params=params)
+        if not isinstance(raw, dict):
+            raise unavailable()
+        return raw

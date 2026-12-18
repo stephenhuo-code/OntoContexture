@@ -3,17 +3,18 @@ import type { Summary } from "./api";
 
 export function AssetSummary({ data }: { data: Summary }) {
   const { item, owners, domains, unavailable } = data;
-  const labels = (refs: Summary["owners"]) =>
-    refs
-      .map(
-        (ref) =>
-          ref.displayName || ref.name || ref.fullyQualifiedName || ref.id,
-      )
-      .join("、") || "未设置";
+  function labels(refs: Summary["owners"], field: "owners" | "domains") {
+    const values = refs.map(
+      (ref) => ref.displayName || ref.name || ref.fullyQualifiedName || ref.id,
+    );
+    if (unavailable.includes(field)) values.push("暂时无法核实");
+    return values.join("、") || "未设置";
+  }
   const ownersOf = (type: string) =>
-    unavailable.includes("owners")
-      ? "暂时无法核实"
-      : labels(owners.filter((ref) => ref.type === type));
+    labels(
+      owners.filter((ref) => ref.type === type),
+      "owners",
+    );
   return (
     <article className="md-asset">
       <header>
@@ -25,9 +26,7 @@ export function AssetSummary({ data }: { data: Summary }) {
         <dt>类型</dt>
         <dd>{typeLabel(item.asset.entityType)}</dd>
         <dt>领域</dt>
-        <dd>
-          {unavailable.includes("domains") ? "暂时无法核实" : labels(domains)}
-        </dd>
+        <dd>{labels(domains, "domains")}</dd>
         {item.asset.parentTableId && (
           <>
             <dt>所属表</dt>

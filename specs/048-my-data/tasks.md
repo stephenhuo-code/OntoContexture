@@ -43,11 +43,11 @@
 ### 最小实现与复测
 
 - [X] T018 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 定义搜索及统计模型，约束“owned 或 following，去端空白，按 Unicode 码点最多 200，空为全部，类型限 006，页 1..400。固定 25 条”。total、table、database 必填，“三项分别为精确非负整数或 null”。 续页和对应摘要必须带 priorPrefix，首页禁传，限制 64 位小写十六进制。
-- [ ] T019 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 从 loggedInUser 获取实际团队，识别 Organization 占位。区分无团队和未知。复用 006 转义与类型白名单，query_filter 合取未删除、可见性及本人或当前团队 type+UUID，禁止扩展祖先。按 R3 组合精确域与点前缀，纯 tag 豁免，混合仅 page 允许无域。
+- [X] T019 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 从 loggedInUser 获取实际团队，识别 Organization 占位。区分无团队和未知。复用 006 转义与类型白名单，query_filter 合取未删除、可见性及本人或当前团队 type+UUID，禁止扩展祖先。按 R3 组合精确域与点前缀，纯 tag 豁免，混合仅 page 允许无域。
 - [ ] T020 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 contracts/integration.md 连续分页约定先核全局唯一、授权、稳定补键，单次取至多 10,000 项前缀，验证分片、精确总数、键唯一和前缀摘要再切页。禁止裸 offset、重复跳行及估算 overflow。无证据时关闭受影响能力，返回 interrupted 和原因或按权限拒绝。
 - [ ] T021 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 以 entityTypeCounts 查询全混合 23 个非列目标，排除局部筛选，检查超时、分片、权限一致与跨索引唯一性。缺桶按 R4 独立精确回查，无法证明的项返回 null，不用窗口或近似值。
 - [ ] T022 [US1] 在 `services/bff/src/contexture_bff/app/my_data.py` 组合授权、拥有检索与独立统计，处理关系未知、部分失败和不可证范围。仅向当前身份返回安全投影，未接入的关系不得伪造为空。
-- [ ] T023 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 接通 searchMyData 和 getMyDataStats，仅提供 `services/bff/src/contexture_bff/main.py` 所需的 048 增量装配供主协调串行集成，复用现有会话和 OM 客户端。
+- [X] T023 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 接通 searchMyData 和 getMyDataStats，仅提供 `services/bff/src/contexture_bff/main.py` 所需的 048 增量装配供主协调串行集成，复用现有会话和 OM 客户端。
 - [ ] T024 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 用生成客户端展示默认拥有列表、首选项、翻页及三卡。统计键排除搜索、类型、页和关注。区分“暂时无法核实”、零、部分失败与失权，保留后页失败前的有效行，超限按 FR-012 原文提示。 仅 next 传 prefix 为下一页 priorPrefix，end 显示正常终点。interrupted 解释重复、漂移、证据不足或同步中，禁止续页，重查从首页开始。
 - [ ] T025 [US1] 在 `apps/web/src/features/my-data/section.ts` 只导出 assets 分区适配器和 MyDataPanel，使用 045 的 SectionContext、remember/back/close、pushLayer 和焦点约定，未获准不预取。唯一由 045 在 App.tsx 注册注销，048 不改外壳、main.tsx 或 App.tsx。
 - [ ] T026 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入 045 applyDomain，仅传 tab、keyword、type。重载后核验会话、租户、身份、预期域及权限，消费一次意图、从首页重选。失败保留原状态，普通菜单和重放不得恢复。
@@ -71,7 +71,7 @@
 
 - [ ] T033 [US2] 在 `services/bff/src/contexture_bff/api/my_data.py` 约束资产“entityType、id、fqn、name、可选 displayName”，name、id、fqn 非空，列为“tableColumn、完整列 FQN 作 id、父 table UUID”，非列仅用 OM UUID 且禁止 parentTableId。摘要含“一项资产、0..n 个领域、0..n 个可见 owner、可选 description”。
 - [ ] T034 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 R7 区分 24 类检索、归属和关注证据。实现 following 的本人直接 UUID 过滤，按每次完整重读的 F 过滤表，非表按本人 followers，禁止使用会话待核列表替代，排除列与无依据类型，不要求拥有。区分 unsupported、unavailable 与真实空集，沿用同一窗口和域规则。
-- [ ] T035 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 复用 006 按名摘要，校验类型、UUID、全名与父表完整路径。只投影可见字段，多 owner 按 type+id 保留，缺权限标 unavailable，不返回原始 HTML、联系方式或 followers。
+- [X] T035 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 复用 006 按名摘要，校验类型、UUID、全名与父表完整路径。只投影可见字段，多 owner 按 type+id 保留，缺权限标 unavailable，不返回原始 HTML、联系方式或 followers。
 - [X] T036 [US2] 在 `services/bff/src/contexture_bff/app/my_data.py` 重新核对 search 范围和选中引用，阻止旧页、越域与任意引用绕过。于 `services/bff/src/contexture_bff/api/my_data.py` 接通 getMyDataSummary，未核实写资格保持只读。 对照 priorPrefix 重新核验目标仍在该页。
 - [X] T037 [US2] 在 `apps/web/src/features/my-data/AssetBrowser.tsx` 实现两标签、搜索资产、单类型、清除、页重置及全范围重新检索。切标签清条件和选择，超长清旧结果，纯 tag 提示统计口径，关注隐藏三卡。区分暂无记录、无匹配和能力不足。
 - [ ] T038 [US2] 在 `apps/web/src/features/my-data/AssetSummary.tsx` 展示名称、显示名、类型、领域、团队、个人负责人和描述，缺描述显示“暂无描述”。保留有效选择或选首项，空时清摘要，失败独立重试。通过 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入列表与摘要，切域恢复两标签条件并丢弃过期响应。
