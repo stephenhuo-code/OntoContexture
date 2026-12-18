@@ -2,24 +2,42 @@
 
 from collections.abc import AsyncIterator
 from contextlib import suppress
-from typing import Annotated, Any, Literal, NoReturn
+from typing import Annotated, Any, Literal, NoReturn, Protocol, Self, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.routing import APIRoute
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 from contexture_bff import audit
 from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_personas import collisions, directory
+from contexture_bff.api import deps
 from contexture_bff.api.deps import session_row
 from contexture_bff.api.shell import shell_service
-from contexture_bff.api.sources import WebContext
 from contexture_bff.app.personas import default_row, detail, management_page, reference
+from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
 
-router = APIRouter(prefix="/bff/v1/personas")
+# 045 owns the route wrapper. Without the shared gate and audit sink, fail closed.
+route_type = getattr(deps, "SettingsRoute", APIRoute)
+router = APIRouter(prefix="/bff/v1/personas", route_class=route_type)
+WebContext = Annotated[
+    RequestContext, Depends(getattr(deps, "require_settings_context", deps.require_web_context))
+]
+
+
+class PersonalAccess(Protocol):
+    async def require_personal(self, ctx: RequestContext) -> dict[str, Any]: ...
 
 
 async def authorized(
@@ -28,17 +46,30 @@ async def authorized(
     row = await session_row(request)
     if not row or not ctx.user_id or row[1].user_id != ctx.user_id:
         raise InvalidToken("请重新登录")
+    if route_type is APIRoute and (
+        request.headers.get("authorization")
+        or ctx.tenant_id != deps.settings(request).tenant_id
+        or (
+            request.method != "GET"
+            and (
+                request.headers.get("sec-fetch-site") == "cross-site"
+                or request.headers.get("origin")
+                not in (None, str(deps.settings(request).public_url).rstrip("/"))
+            )
+        )
+    ):
+        raise ContextureError("authz.denied", "需要同源会话", status_code=403)
+    access = getattr(deps, "settings_access", None)
     emit = getattr(audit, "audit_operation", None)
-    if not callable(emit):
+    if not callable(emit) or not callable(access):
         raise ContextureError("persona.audit_unavailable", "审计能力尚未就绪", status_code=503)
     response.headers["Cache-Control"] = "no-store"
     outcome = "failed"
     try:
         om = shell_service(request).om
-        user = await om.request(
-            ctx, "GET", "/users/loggedInUser", persona=False, domain_rule="none"
-        )
-        if not isinstance(user, dict) or not isinstance(user.get("isAdmin"), bool):
+        request.state.audit_basis = "web.session+user.isAdmin"
+        user = await cast(PersonalAccess, access(request)).require_personal(ctx)
+        if not isinstance(user.get("isAdmin"), bool):
             raise ContextureError("persona.access_unknown", "无法核实管理权限", status_code=503)
         if user["isAdmin"] is not True:
             raise ContextureError("auth.om_forbidden", "需要 OM 管理员权限", status_code=403)
@@ -61,15 +92,18 @@ async def authorized(
         if "personaId" in request.path_params:
             with suppress(ValueError):
                 target = target.replace("{personaId}", str(UUID(request.path_params["personaId"])))
-        emit(
-            ctx,
-            caller="personas",
-            token_source="session",  # noqa: S106 - enum classification only
-            basis="web_session+om_admin",
-            target=target,
-            action="read" if request.method == "GET" else "write",
-            outcome=outcome,
-        )
+        request.state.audit_target = target
+        request.state.audit_outcome = outcome
+        if route_type is APIRoute:
+            emit(
+                ctx,
+                caller="personas",
+                token_source="session",  # noqa: S106 - enum classification only
+                basis="web_session+om_admin",
+                target=target,
+                action="read" if request.method == "GET" else "write",
+                outcome=outcome,
+            )
 
 
 Admin = Annotated[OmClient, Depends(authorized, scope="function")]
@@ -112,11 +146,29 @@ class UserKey(Payload):
     id: UUID
 
 
+Display = Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)]
+
+
 class Create(Payload):
-    name: str = Field(min_length=1, max_length=128)
-    display_name: str = Field(default="", max_length=128)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+    display_name: Display = ""
     description: str = ""
     direct_members: list[UserKey] = Field(default_factory=list)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def valid_name(cls, value: object) -> object:
+        if isinstance(value, str) and (
+            "::" in value or any(ord(c) < 32 or c in '>"' for c in value)
+        ):
+            raise ValueError("名称含有不允许的字符")
+        return value
+
+    @model_validator(mode="after")
+    def unique_members(self) -> Self:
+        if len({u.id for u in self.direct_members}) != len(self.direct_members):
+            raise ValueError("直接成员重复")
+        return self
 
 
 class Based(Payload):
@@ -124,18 +176,37 @@ class Based(Payload):
 
 
 class Edit(Based):
-    display_name: str | None = Field(default=None, max_length=128)
+    display_name: Display | None = None
     description: str | None = None
+
+    @model_validator(mode="after")
+    def changed(self) -> Self:
+        if not self.model_fields_set.intersection({"description", "display_name"}):
+            raise ValueError("请指定要修改的字段")
+        return self
 
 
 class Members(Based):
     add: list[UserKey]
     remove: list[UserKey]
 
+    @model_validator(mode="after")
+    def disjoint(self) -> Self:
+        changes = self.add + self.remove
+        if not changes or len({u.id for u in changes}) != len(changes):
+            raise ValueError("请指定不重复且互斥的成员变更")
+        return self
+
 
 class ChangeDefault(Based):
     expected_id: UUID | None
     target_id: UUID | None
+
+    @model_validator(mode="after")
+    def different(self) -> Self:
+        if self.expected_id == self.target_id:
+            raise ValueError("默认项没有变化")
+        return self
 
 
 def unavailable() -> NoReturn:

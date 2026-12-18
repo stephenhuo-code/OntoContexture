@@ -50,7 +50,24 @@ class PersonaOM(FakeOM):
 
 def provide_test_audit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Placeholder for the 045 sink in isolated route tests only."""
+    from fastapi import Request
+
     from contexture_bff import audit
+    from contexture_bff.api import deps
+    from contexture_bff.api.shell import shell_service
+    from contexture_core.auth import RequestContext
+
+    class TestAccess:
+        def __init__(self, request: Request) -> None:
+            self.om = shell_service(request).om
+
+        async def require_personal(self, ctx: RequestContext) -> Any:
+            return await self.om.request(
+                ctx, "GET", "/users/loggedInUser", persona=False, domain_rule="none"
+            )
+
+    if not hasattr(deps, "settings_access"):
+        monkeypatch.setattr(deps, "settings_access", TestAccess, raising=False)
 
     def sink(*_args: Any, **_kwargs: Any) -> None:
         pass
