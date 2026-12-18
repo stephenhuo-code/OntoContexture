@@ -608,6 +608,22 @@ async def _team_types(om: OmClient, ctx: RequestContext, refs: Any) -> dict[str,
     return verified
 
 
+def _allowed_read(path: str) -> bool:
+    if path in {"/search/query", "/search/entityTypeCounts"}:
+        return True
+    if path.startswith("/tables/") and valid_uuid(path.removeprefix("/tables/")):
+        return True
+    collection, marker, name = path.partition("/name/")
+    return (
+        bool(marker)
+        and collection in COLLECTIONS.values()
+        and name not in {"", ".", ".."}
+        and "/" not in name
+        and "?" not in name
+        and "#" not in name
+    )
+
+
 @dataclass(frozen=True)
 class OmReads:
     """供公共装配使用。需注入经过公共审计的本人门禁，返回核实过的 OM UUID。
@@ -633,12 +649,7 @@ class OmReads:
         )
 
     async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
-        by_name = any(
-            path.startswith(base + "/name/") and "/" not in path[len(base) + 6 :]
-            for base in COLLECTIONS.values()
-        )
-        by_id = path.startswith("/tables/") and valid_uuid(path.removeprefix("/tables/"))
-        if not by_name and not by_id and path not in {"/search/query", "/search/entityTypeCounts"}:
+        if not _allowed_read(path):
             raise unavailable()
         raw = await self.om.request(ctx, "GET", path, params=params)
         if not isinstance(raw, dict):

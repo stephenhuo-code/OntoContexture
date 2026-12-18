@@ -55,3 +55,7 @@ d90729d 提取投影后 3 个相关单测通过。新增身份组 2 failed、11 
 ## 组合边界局部绿灯
 
 27fc786 后身份组 13 项、摘要组件 1 项通过。T019、T023、T035 只表示本区代码和内存验证。OmReads 使用已有 OmClient，先经授权回调取得本人 OM UUID，读取真实类型排除 Organization，检索保留 042 自动领域约束。注册六条方法，未绑定生产实例。只有在 045 本人准入、公共审计及真实证据齐备后才可由组合点注入，verified 默认空集，complete_follows 默认 false。G1–G5 仍未通过，禁止将这些任务勾选解释为真实授权。
+
+## 只读路径重构
+
+d07f8ff 后提取 OM GET 路径白名单。使用 flock /tmp/onto-phase2-b1-heavy.lock 复跑 048 组。BFF 79 passed，三个 048 模块语句覆盖率 90.66%。Web 8 passed，my-data 目录行覆盖率 92.85%。生成 check、Web tsc、Prettier、ESLint、Ruff 均通过。Pyright 按项目严格选项及本地解释器路径检查，0 errors、108 warnings，含 JSON 动态类型警告。未运行集群测试、生产访问、全仓验证或变更行覆盖率门禁。
