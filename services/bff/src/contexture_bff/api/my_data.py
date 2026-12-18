@@ -1,6 +1,7 @@
 """048 浏览器边界。仅接受本人的 Web 会话与固定结构的检索条件。"""
 
 from collections.abc import Callable, Coroutine
+from time import perf_counter
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -8,7 +9,7 @@ from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.routing import APIRoute
 
 from contexture_bff.api.deps import require_settings_context, services, session_row, settings
-from contexture_bff.app.my_data import MyData, Search, Selection, Stats, unconfigured
+from contexture_bff.app.my_data import MyData, Search, Selection, Stats, observe, unconfigured
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
@@ -21,6 +22,7 @@ class MyDataRoute(APIRoute):
         handle = super().get_route_handler()
 
         async def audited(request: Request) -> Response:
+            started = perf_counter()
             state = request.state
             outcome = "failed"
             try:
@@ -37,6 +39,7 @@ class MyDataRoute(APIRoute):
                     outcome = "conflict"
                 raise
             finally:
+                observe(self.operation_id or self.name, outcome, started)
                 audit_operation(
                     getattr(state, "settings_actor", None),
                     caller=self.operation_id or self.name,
@@ -76,6 +79,21 @@ async def require_session(request: Request, ctx: WebContext) -> None:
 
 
 async def authorized(request: Request, ctx: WebContext) -> MyData:
+    started = perf_counter()
+    outcome = "failed"
+    try:
+        reader = await _resolve(request, ctx)
+        outcome = "completed"
+        return reader
+    except ContextureError as exc:
+        if exc.status_code in (401, 403):
+            outcome = "denied"
+        raise
+    finally:
+        observe("authorize", outcome, started)
+
+
+async def _resolve(request: Request, ctx: RequestContext) -> MyData:
     access = services(request).my_data
     if access is None:
         raise unconfigured()
