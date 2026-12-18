@@ -175,3 +175,47 @@ def test_metrics_bound_to_operations_not_subjects(
     assert all(event["trace_id"] for event in events(caplog))
     for secret in ("secret-query", ME):
         assert secret not in caplog.text + str(calls) + str(errors.mock_calls)
+
+
+def test_web_admin_requires_live_om_self_permission(caplog: pytest.LogCaptureFixture) -> None:
+    import httpx
+
+    class Member(Personal):
+        access = "allow"
+        checks = 0
+
+        def _logged_in_user(self, fields: str) -> dict[str, Any]:
+            return {**super()._logged_in_user(fields), "isAdmin": False}
+
+        def _shell(
+            self, req: httpx.Request, path: str, q: dict[str, str], body: Any
+        ) -> httpx.Response | None:
+            if path == "/permissions/user/" + ME:
+                assert req.method == "GET"
+                self.checks += 1
+                return self._ok(
+                    {
+                        "resource": "user",
+                        "permissions": [{"operation": "ViewAll", "access": self.access}],
+                    }
+                )
+            return super()._shell(req, path, q, body)
+
+    om = Member()
+    c, _ = make_shell(om, cookie=True, roles=("admin",))
+    svc: Services = cast(FastAPI, c.app).state.services
+    assert svc.shell
+    svc.my_data = md.build_my_data(svc.shell.om)
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    for permission, status, outcome in [
+        ("allow", 200, "partial"),
+        ("deny", 403, "denied"),
+        ("unknown", 503, "failed"),
+    ]:
+        om.access = permission
+        result = c.get(BASE + "/stats")
+        assert result.status_code == status
+        gate, final = events(caplog)[-2:]
+        assert gate["policy_refs"] == ["user.ViewAll"]
+        assert final["result_summary"]["outcome"] == outcome
+    assert om.checks == 3
