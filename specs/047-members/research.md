@@ -38,14 +38,20 @@
 
 **决定**。047 组列表使用本人 `GET /v1/search/query`，限定 006 dataAsset 类型白名单、有效记录、owners.id 为该组，排除 tableColumn。命中还须复核所有者 type=team 且 id 匹配同一引用，复核当前领域、删除及类型，缺少证据不得当作有效命中。以资产 ID 去重。与 048 共用条件语义和夹具，不并入本人资产或关注。读取摘要由 BFF 对当前结果中的 assetId 定位类型与 FQN，再用 006 AssetReader.summary，校验回读 ID、当前组所有权和可见性，防止同名替换。摘要本身按 042 单实体豁免。仅交付名称、标识、类型及可见领域、团队和个人负责人。禁止透传治理对象和导航写操作。
 
-**依据**。B/adapters/om_search.py:26–52,309–333,423–448,615–665，B/adapters/om_assets.py:16–52,133–184。E/indexMapping.json:652–657 说明 page 在 dataAsset 下。B/adapters/om_client.py:65–76,91–166 中 dataAsset 别名不会触发页面专属分支，混入 knowledge_page_search_index 的无域分支本身也未限定类型。设计在 BFF 统一的领域逻辑增加 047/048 显式混合搜索策略，保留原过滤和 must_not，将域条件收为一个必须满足的析取，至少匹配一项：精确 D、前缀 D 加点、或 entityType=page 且领域不存在。仅纯标签/用户/团队组合豁免，047 混合搜索不能豁免。仅注入一次，保留现有 auto 行为，不能手拼后再次被通用过滤收窄。BFF 实现前须协调 042 客户端规则表和公共文件责任人。
+**依据**。B/adapters/om_search.py:26–52,309–333,423–448,615–665，B/adapters/om_assets.py:16–52,133–184。E/indexMapping.json:652–657 说明 page 在 dataAsset 下。B/adapters/om_client.py:65–76,91–166 中 dataAsset 别名不会触发页面专属分支，混入 knowledge_page_search_index 的无域分支本身也未限定类型。设计在 BFF 统一的领域逻辑增加 047/048 显式混合搜索策略，保留原过滤和 must_not，将域条件收为一个必须满足的析取，至少匹配一项：精确 D、前缀 D 加点、或 entityType=page 且领域不存在。仅纯标签/用户/团队组合豁免，047 混合搜索不能豁免。仅注入一次，保留现有 auto 行为，不能手拼后再次被通用过滤收窄。由 045 先交付 042 公共客户端规则表、实现与正反测试，047/048 提供用例。
 
 **排除**。拒绝按名称或 ownerDisplayName 过滤，不读截断的 owns。不能只调用 /teams/{id}/assets，因为 UUID 子路径豁免领域，且 J/jdbi3/TeamRepository.java:669–692 搜索降级返回零。不能直接把 006 浏览器摘要发给仅团队可见者。G4。
 
 ## D6 分页、空结果可信度及降级
 
-**决定**。目录使用 OM after，资产按固定排序和重复的 search_after 参数继续，from=0、track_total_hits=true。外部游标不透传 OM 排序值，见[模型](data-model.md)。只有实际执行检索、范围和结果结构可核实、timed_out=false、无失败分片、有效分片总数大于零且成功数覆盖全部、精确总数为零且首批无命中时，才报告确实空。明确超时、分片失败、索引缺失对应失败；状态缺失、合成零分片、返回结构矛盾或结果不完整则不可核实。均不产生空状态和精确零值。非空命中仍需检查权限及范围，不信任被忽略的过滤条件。
+**决定**。目录使用 OM after，资产按固定排序和重复的 search_after 参数继续，from=0、track_total_hits=true。外部游标不透传 OM 排序值，见[模型](data-model.md)。只有实际执行检索、范围和结果结构可核实、timed_out=false、无失败分片、有效分片总数大于零且成功数覆盖全部、精确总量与遍历相符且可见集合为空，才报告确实空。可以是精确零命中，也可以是完整遍历后每个候选都有合法排除证据，按读取模型逐项核对。明确超时、分片失败、索引缺失对应失败；状态缺失、合成零分片、返回结构矛盾或结果不完整则不可核实。均不产生空状态和精确零值。非空命中仍需检查权限及范围，不信任被忽略的过滤条件。
 
 **依据**。J/resources/search/SearchResource.java:176–203,254–279；J/search/opensearch/OpenSearchSearchManager.java:1843–1889,1915–1917,2484 和 J/search/SearchRankingHelper.java:803–810 提供续页及排序依据。J/search/SearchRepository.java:239–244,4807–4828 有禁列索引时合成零分片响应，不能据此断言每次零命中都降级。J/search/SearchShardFailures.java:50–69 和 J/search/SearchEntityTypeCounts.java:352–366 说明仍有命中的部分失败也要检查。B/adapters/om_search.py:615–665 的缺失 total 回退零不能直接作为 FR-018 依据。
 
 **排除**。不把 048 Q6 浏览上限自行移植到 047。006 普通窗口为 10,000，047 需证明 search_after 能稳定续取并跨页去重。若有缺失 sort、重复游标、索引变化或无法证实权限范围，返回失效或不可核实，报告 FR-005 能力差异，阻止该场景放行。无跨请求快照保证。G3、G4。
+
+## 联审核对
+
+- B/adapters/om_client.py:38,66,137–166 和 specs/042-ai-shell/contracts/om-client-rules.md:23–33 仅有现行 auto/none 及有限例外。普通 /users、/teams 列表落入注入域的默认分支。045 必须登记并验证目录、成员关系及相关权限读取的定点策略，保留本人委托与 OM 服务端限制。若仍受保存领域影响而无法满足 FR-015，阻断相关验收。
+- B/adapters/om_client.py:224–229 的 30 秒是 HTTP 客户端单次调用配置。B/adapters/om_sources.py:584–586 的单调时钟只示范其他操作的等待方式。两处均不能证明成员聚合已有端到端预算。采用模型规定的受信剩余时间，禁止把每页重试当成重置期限的理由。
+- contracts/schemas/error.json:6–15 已提供 code、message、trace_id。公共 502 上游错误沿用 B/adapters/om_client.py:6，047 仅细分本区 503。错误文案不可用于判断权限和配置。

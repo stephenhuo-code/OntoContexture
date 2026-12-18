@@ -36,6 +36,17 @@ for path, methods in api["paths"].items():
     assert {p["name"] for p in params if p["in"]=="path" and p["required"]} == set(re.findall(r"{(\w+)}",path))
     assert path in (root/"contracts/integration.md").read_text()
 assert len(ops) == 7
+response = api["components"]["responses"]["MemberError503"]
+error = response["content"]["application/json"]["schema"]
+assert all(op["get"]["responses"]["503"]["$ref"] == "#/components/responses/MemberError503" for op in api["paths"].values())
+rule = dict(error, allOf=[resolve("../../../contracts/schemas/error.json"), error["allOf"][1]])
+assert resolve(error["allOf"][0]["$ref"]) == api["components"]["schemas"]["MemberError"]
+Validator.check_schema(rule)
+check = Validator(rule)
+for code in ("members.not_configured", "members.access_unknown", "members.unavailable"):
+    assert check.is_valid(dict(code=code, message="x", trace_id="t"))
+assert not check.is_valid(dict(code="members.other", message="x", trace_id="t"))
+assert not check.is_valid(dict(code="members.unavailable", message="x"))
 schemas = api["components"]["schemas"]
 for name, schema in schemas.items():
     Validator.check_schema(schema)
@@ -63,7 +74,7 @@ PY
 
 ## 实现后准备与自动化
 
-仅在后续实现获准、正式契约合入及隔离测试窗口开放后执行。需 Python 3.12、uv、Node ≥22、pnpm 11.20.0、容器测试依赖，以及项目已授权的测试身份和真实 OM、索引、身份服务。对照 G1 先确认 045 注册和 046 消费契约。以下命令假定测试名称含 members，比较基线为本地 main。测试未收集、跳过、依赖缺失均须单独记录。
+仅在后续实现获准、正式契约合入及隔离测试窗口开放后执行。需 Python 3.12、uv、Node ≥22、pnpm 11.20.0、容器测试依赖，以及项目已授权的测试身份和真实 OM、索引、身份服务。先确认 045 公共审计、目录及混合策略、注册与可见性注入，以及 046 判重和写后失效协议。缺少必要能力时关闭受影响功能并阻断验收。下面生成与校验步骤由主协调在本区契约失败测试先提交后按 045 → 047 → 046 → 048 → 049 集成，合并后重生成。以下命令假定测试名称含 members，比较基线为本地 main。测试未收集、跳过、依赖缺失均须单独记录。
 
 ```bash
 uv sync --all-packages --frozen
@@ -93,4 +104,11 @@ pnpm --filter @contexture/web build
 5. **V5 · SC-005**　选组与 048 按相同可见范围及归属对账。全部域、父域、子域分别覆盖同名前缀兄弟、无域普通资产、无域知识页面、标签、列、同名异 ID、仅个人拥有、仅关注、他组和重复命中。单独对照 042 纯标签豁免与混合查询。跨 10,000 条核对排序、去重与末页。切域成功清旧选择，失败保留原范围。摘要重查 ID 与归属，个人引用按权裁剪。管理员与普通用户查看前后核对目录、角色、Persona、所有权及关注关系均未改变。
 6. **V6 · SC-006**　分别复现空数据、无匹配、局部失败、整体失败、拒绝及待配置。对比已执行且精确零命中、超时或分片失败、缺分片或合成零结果。仅第一类显示空，其余分别提示失败或暂时无法核实。后页失败保留已授权区域。恢复后重试，逆序送达旧搜索、旧路径和旧身份响应，旧内容出现次数须为零。
 
-按 [G1–G6](plan.md) 保存脱敏的预期差异、测试版本、实际覆盖率、性能读数、审计及 trace 关联证据，检查日志无敏感参数。测试结束由夹具所有者清理隔离数据并复核。将差距及负责人验收结论写入后续 acceptance.md，缺证据的项目不得标为通过。
+### 联审补充反例
+
+- V1、V6 对照接入协议的三种 503，验证仅 members.not_configured 提示联系管理员，members.access_unknown 清空受影响的旧资料、历史及缓存，members.unavailable 保留获准的独立区域。检查读取和拒绝公共审计包含受信主体、调用方、令牌来源、授权依据、目标范围及结果，不含凭据。
+- V2、V4、V5 核验公共客户端出站参数。目录和成员关系不注入领域，仍以本人授权。切换浏览领域和 OM 保存领域分别对账，记录服务端限制。dataAsset 必须仅一次应用混合条件，保留原过滤，禁止无域普通资产。用受控时钟和真实请求分别核验预算来源、共享期限、深页重放及取消，按数据模型记录分位数与新增调用数。缺期限禁用，超时返回 504，不得截断。
+- V3 在 046 移除直接关系时保留旧详情在途请求，确认成功后调用 047 失效接口，再放行旧响应。打开中与重新打开两种情况均需重取，只保留已核实继承。重取失败不得复活旧值或重复写入，切身份后旧通知无效。
+- V5、V6 用精确非零候选分别覆盖全部合法排除、只首批排除、归属证据缺失、索引与权威记录矛盾。依次应为已核实空、继续取后页有效行、不可核实、不可核实。执行失败单独显示错误，不可核实不得通过 G4。
+
+按 [G1–G6](plan.md) 保存脱敏的预期差异、测试版本、实际覆盖率、性能读数、审计及 trace 关联证据，检查日志无敏感参数。测试结束由夹具所有者清理隔离数据并复核。前期仅留脱敏测试证据，T066 完成全部自动化验证后由 T067 单独编写完整手验文档 acceptance.md，T068 再进行负责人手验并记录结论，缺证据不得通过。

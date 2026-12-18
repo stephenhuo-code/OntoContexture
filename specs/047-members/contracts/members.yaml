@@ -391,11 +391,16 @@ components:
           schema:
             $ref: '#/components/schemas/MemberError'
     MemberError503:
-      description: 依赖不可用、未配置或判权失败
+      description: 本区未配置、当前请求资格未知或依赖暂不可用，按 code 区分
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/MemberError'
+            allOf:
+            - $ref: '#/components/schemas/MemberError'
+            - type: object
+              properties:
+                code:
+                  enum: [members.not_configured, members.access_unknown, members.unavailable]
     MemberError504:
       description: 超时
       content:
