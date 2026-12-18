@@ -1,0 +1,194 @@
+"""047 浏览器契约，离线替换最外层身份和已核权读取依赖。"""
+
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
+from unittest.mock import AsyncMock, Mock
+
+import jsonschema
+import pytest
+from bff_fakes import user_context
+from contract_helpers import ERROR, SPEC, check
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
+
+from contexture_bff.adapters.sessions import SessionRecord
+from contexture_bff.api.deps import current_context
+from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError
+
+ID = "00000000-0000-4000-8000-000000000001"
+PREFIX = "/bff/v1/members"
+USER = {"type": "user", "id": ID, "name": "甲"}
+BLOCK = {"state": "unavailable"}
+NODE = {
+    "team": dict(USER, type="team"),
+    "teamType": "Group",
+    "path": [ID],
+    "hasVisibleChildren": False,
+}
+CASES = {
+    "/users": {"items": [{"user": USER}]},
+    "/users/{userId}": {"user": USER, "teams": BLOCK, "roles": BLOCK, "personas": BLOCK},
+    "/teams": {"items": [NODE]},
+    "/teams/{teamId}": {
+        "node": NODE,
+        "defaultRoles": BLOCK,
+        "defaultPersona": {"state": "ready", "value": None},
+    },
+    "/teams/{teamId}/users": {"items": []},
+    "/teams/{teamId}/assets": {"state": "unverified"},
+    "/teams/{teamId}/assets/{assetId}": {
+        "asset": {"entityType": "table", "id": ID, "name": "t", "fqn": "x.t"},
+        "teams": BLOCK,
+        "domains": BLOCK,
+    },
+}
+
+
+def url(path: str) -> str:
+    return (
+        PREFIX
+        + path.format(userId=ID, teamId=ID, assetId=ID)
+        + ("?path=" + ID if "{teamId}/" in path else "")
+    )
+
+
+class LocalClient(AsyncClient):
+    app: FastAPI
+
+
+@pytest.fixture
+async def local(authed_client: TestClient) -> AsyncIterator[LocalClient]:
+    app = cast(FastAPI, authed_client.app)
+
+    async def context() -> RequestContext:
+        return user_context()
+
+    app.dependency_overrides[current_context] = context
+    async with LocalClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        client.app = app
+        yield client
+
+
+@pytest.fixture
+def session(local: LocalClient) -> tuple[LocalClient, Any]:
+    svc = local.app.state.services
+    expires = datetime.now(UTC) + timedelta(hours=1)
+    svc.sessions.sessions["local"] = SessionRecord(
+        "user-1-id", "access-token", "", "", expires, expires
+    )
+    local.cookies.set("ctx_session", "local")
+    runtime = Mock(
+        timeout=5.0,
+        personal=AsyncMock(),
+        access=AsyncMock(return_value={"memberUsers": "visible", "memberTeams": "visible"}),
+        read=AsyncMock(),
+        audit=AsyncMock(),
+    )
+    svc.members = runtime
+    return local, runtime
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_members_session_only(path: str, local: LocalClient) -> None:
+    contract = SPEC["paths"][PREFIX + path]
+    assert list(contract) == ["get"]
+    op = contract["get"]
+    assert op["security"] == [{"session": []}]
+    assert set(op["responses"]) == set(
+        ["200", "401", "403", "404", "409", "422", "502", "503", "504"]
+    )
+    response = await local.get(
+        url(path), headers={"Authorization": "Bearer fixture", "X-User": "admin"}
+    )
+    assert response.status_code == 401
+    jsonschema.validate(response.json(), ERROR)
+    assert (await local.post(url(path))).status_code == 405
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_members_projection(session: tuple[LocalClient, Any], path: str) -> None:
+    client, rt = session
+    rt.read.return_value = CASES[path]
+    result = await client.get(url(path))
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    assert result.json() == CASES[path]
+    operation = SPEC["paths"][PREFIX + path]["get"]
+    check(
+        result.json(),
+        operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].split("/")[
+            -1
+        ],
+    )
+    assert (
+        client.app.openapi()["paths"][PREFIX + path]["get"]["operationId"]
+        == operation["operationId"]
+    )
+    rt.personal.assert_awaited_once()
+    rt.audit.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (403, "auth.om_forbidden"),
+        (404, "upstream.not_found"),
+        (409, "members.changed"),
+        (502, "upstream.unavailable"),
+        (503, "members.not_configured"),
+        (503, "members.access_unknown"),
+        (503, "members.unavailable"),
+        (504, "members.timeout"),
+    ],
+)
+async def test_failure(session: tuple[LocalClient, Any], status: int, code: str) -> None:
+    client, rt = session
+    rt.read.side_effect = ContextureError(code, "upstream private", status_code=status)
+    r = await client.get(url("/users"), params={"after": "abc"})
+    assert r.status_code == status
+    assert r.json()["code"] == code and "upstream private" not in r.text
+    jsonschema.validate(r.json(), ERROR)
+    rt.audit.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "limit=0",
+        "limit=101",
+        "after=!",
+        "after=" + "x" * 513,
+        "domain=D",
+        "userId=" + ID,
+        "q=x&q=y",
+    ],
+)
+async def test_invalid(session: tuple[LocalClient, Any], q: str) -> None:
+    client, rt = session
+    assert (await client.get(url("/users") + "?" + q)).status_code == 422
+    rt.read.assert_not_awaited()
+
+
+async def test_protected_refs(session: tuple[LocalClient, Any]) -> None:
+    client, rt = session
+    rt.access.return_value = {"memberUsers": "unknown", "memberTeams": "visible"}
+    assert (await client.get(url("/teams/{teamId}/users"))).status_code == 503
+    rt.read.assert_not_awaited()
+    path = "/teams/{teamId}/assets/{assetId}"
+    rt.read.return_value = {**CASES[path], "users": {"state": "ready", "value": [USER]}}
+    result = await client.get(url(path))
+    assert result.status_code == 200 and "users" not in result.json()
+    rt.read.return_value = {"items": [dict(NODE, userCount=1)]}
+    assert (await client.get(url("/teams"))).status_code == 502
+
+
+async def test_missing_runtime(session: tuple[LocalClient, Any]) -> None:
+    client, _ = session
+    client.app.state.services.members = None
+    r = await client.get(url("/users"))
+    assert r.status_code == 503 and r.json()["code"] == "members.not_configured"
