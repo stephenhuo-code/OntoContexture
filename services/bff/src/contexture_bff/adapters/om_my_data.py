@@ -345,8 +345,6 @@ def in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
     if not scope.domain or kind == "tag":
         return True
     domains = src.get("domains")
-    if domains is None and src.get("entityType") == "page":
-        return True
     if not isinstance(domains, list):
         return False
     if not domains:

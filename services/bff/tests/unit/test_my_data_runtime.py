@@ -21,6 +21,7 @@ from contexture_bff import audit
 from contexture_bff.adapters import om_my_data as md
 from contexture_bff.app import member_assets
 from contexture_bff.main import Services
+from contexture_core.errors import ContextureError
 
 
 class Personal(FakeOM):
@@ -91,7 +92,7 @@ def test_no_bearer_or_raw_audit(
 def test_same_visible_group_and_personal_union() -> None:
     scope = md.Scope(user=ME, teams=(GROUP,), followed_tables=None, domain="a")
     rows = team_fixture()
-    rows["noDomainPage"]["_source"].pop("domains")
+    assert rows["noDomainPage"]["_source"]["domains"] == []
     gone = rows["group"]["_source"] | {"owners": [{"type": "team", "id": GROUP, "deleted": True}]}
     assert not member_assets.owned(gone["owners"], GROUP)
     assert not md.owned_by_scope(gone, scope)
@@ -219,3 +220,21 @@ def test_web_admin_requires_live_om_self_permission(caplog: pytest.LogCaptureFix
         assert gate["policy_refs"] == ["user.ViewAll"]
         assert final["result_summary"]["outcome"] == outcome
     assert om.checks == 3
+
+
+@pytest.mark.parametrize("missing", [True, False], ids=["omitted", "null"])
+def test_missing_page_domains_cannot_prove_unassigned(missing: bool) -> None:
+    scope = md.Scope(user=ME, teams=(GROUP,), followed_tables=None, domain="a")
+    page = team_fixture()["noDomainPage"]["_source"]
+    if missing:
+        page.pop("domains")
+    else:
+        page["domains"] = None
+    assert member_assets.owned(page["owners"], GROUP)
+    assert md.owned_by_scope(page, scope)
+    with pytest.raises(member_assets.Incomplete):
+        member_assets.in_scope(page, "a")
+    with pytest.raises(ContextureError) as exc:
+        md.verify_entity(page, scope, "page", page["id"])
+    assert exc.value.code == "mydata.unverified"
+    assert not md.in_domain(page, scope, None)
