@@ -162,3 +162,78 @@ it("drops sensitive search history on authority loss, without calling it an empt
   expect(await screen.findByText("暂无可见成员")).toBeVisible();
   expect(new URL(fetch.mock.calls[2][0].url).search).toBe("");
 });
+
+it("opens the same read-only detail from 046 through the real host and restores the persona", async () => {
+  const item = {
+    ...persona,
+    id: "00000000-0000-4000-8000-000000000003",
+    systemDefault: false,
+    nameCollision: true,
+    directCount: 1,
+  };
+  history.replaceState(null, "", "#personas");
+  const calls = stubShellApi(
+    { loginInstance: "b".repeat(64) },
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: { ...access, personas: "visible" },
+      }),
+      "GET /bff/v1/personas": () => ({
+        body: { items: [item], canCreate: false, canCreateWithMembers: false },
+      }),
+      ["GET /bff/v1/personas/" + item.id]: () => ({
+        body: { ...item, directMembers: [user] },
+      }),
+      ["GET /bff/v1/members/users/" + user.id]: () => ({ body: detail(true) }),
+    },
+  );
+  await openShell();
+  await userEvent.click(await screen.findByText("base"));
+  await userEvent.click(await screen.findByText(user.name));
+  expect(await screen.findAllByText("同名（base）")).toHaveLength(2);
+  await userEvent.keyboard("{Escape}");
+  expect(await screen.findByText("直接成员（1）")).toBeVisible();
+  expect(
+    calls
+      .filter((c) => c.path.startsWith("/bff/v1/members/"))
+      .map((c) => [c.method, c.path]),
+  ).toEqual([["GET", "/bff/v1/members/users/" + user.id]]);
+});
+it("keeps the directory on a domain change and distinguishes search misses, clear, configuration and transient errors", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ items: [{ user }] }))
+    .mockResolvedValueOnce(Response.json({ items: [] }))
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "members.not_configured", message: "private" },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "members.unavailable", message: "private" },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json({ items: [{ user }] }));
+  vi.stubGlobal("fetch", fetch);
+  const props = {
+    ...host,
+    remember: vi.fn(),
+    signal: new AbortController().signal,
+  };
+  const view = render(<MembersAdapter {...props} domainFqn="D" />);
+  await screen.findByText(user.name);
+  view.rerender(<MembersAdapter {...props} domainFqn="D2" />);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const input = screen.getByRole("searchbox");
+  fireEvent.change(input, { target: { value: "unknown" } });
+  expect(await screen.findByText("没有匹配的成员")).toBeVisible();
+  fireEvent.change(input, { target: { value: "" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent("联系管理员");
+  fireEvent.click(screen.getByText("重试"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("加载失败");
+  fireEvent.click(screen.getByText("重试"));
+  expect(await screen.findByText(user.name)).toBeVisible();
+});
