@@ -46,8 +46,8 @@
 ### 实现与复验
 
 - [X] T023 [US1] 在 `services/bff/src/contexture_bff/api/settings.py` 实现 access，强制 WebContext 加 session_row 和一致身份。按协议三态与或合成、unknown 不放行、no-store。向 `services/bff/src/contexture_bff/main.py` 提供本区依赖与路由增量，保留原装配，接入已有审计。由主协调串行装配。按公共协议对全部 045 操作接入授权前拒绝及读写结果审计。
-- [ ] T024 [US1] 在 `apps/web/src/shell/settings/history.ts` 建立 BrowseFrame 页内栈，replaceState 保留背景路径、查询与 history.state。显式入口清栈，未知设置目标回资料核权，不改其他合法锚点。返回仅恢复已核权的目标、标签、搜索、类型、页码、选中、焦点和滚动。
-- [ ] T025 [US1] 在 `apps/web/src/shell/settings/SettingsHost.tsx`、`apps/web/src/shell/ShellLayout.tsx` 和 `apps/web/src/shell/shell.css` 挂载唯一宿主，保留 Outlet 和资产上下文。按联合稿实现账户、工作空间、功能分组、禁用 050、空组隐藏、当前位置、窄屏导航及无侧栏 assets。
+- [X] T024 [US1] 在 `apps/web/src/shell/settings/history.ts` 建立 BrowseFrame 页内栈，replaceState 保留背景路径、查询与 history.state。显式入口清栈，未知设置目标回资料核权，不改其他合法锚点。返回仅恢复已核权的目标、标签、搜索、类型、页码、选中、焦点和滚动。
+- [X] T025 [US1] 在 `apps/web/src/shell/settings/SettingsHost.tsx`、`apps/web/src/shell/ShellLayout.tsx` 和 `apps/web/src/shell/shell.css` 挂载唯一宿主，保留 Outlet 和资产上下文。按联合稿实现账户、工作空间、功能分组、禁用 050、空组隐藏、当前位置、窄屏导航及无侧栏 assets。
 - [ ] T026 [US1] 在 `apps/web/src/shell/settings/layers.tsx` 与 `apps/web/src/shell/settings/SettingsHost.tsx` 实现 pushLayer、焦点圈定与恢复，Esc 逐层消费，编辑阻断外层操作，取消、子关闭、子遮罩或 Esc 清稿，失败留稿。042 首选对话框只允许确认或稍后。
 - [ ] T027 [US1] 在 `apps/web/src/auth/SessionProvider.tsx`、`apps/web/src/shell/settings/scope.ts` 按租户、主体、登录实例、视图代次和请求序号隔离缓存。401、换人、关闭、直达或失权清理对应状态、在途请求、提示和草稿，禁止旧结果回填。在 `services/bff/src/contexture_bff/api/shell.py` 与 `apps/web/src/shell/api.ts` 接入仅供比较的 loginInstance、expectedLoginInstance。按协议派生与核验，不暴露凭据、不代签 048，复跑 T012。
 - [X] T028 [US1] 在 `apps/web/src/shell/UserMenu.tsx` 接入生成客户端，按原型排列资料头、领域、Persona、我的数据与关注、设置和退出，保留待办。支持键盘、子菜单、外部关闭及仅退出织境会话的失败重试，普通设置进偏好，仅导航可用时进导航。

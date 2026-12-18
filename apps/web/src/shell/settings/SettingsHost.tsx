@@ -1,4 +1,12 @@
 import {
+  titles,
+  anchor,
+  replace,
+  controls,
+  restorePosition,
+  type Frame,
+} from "./history";
+import {
   createContext,
   useContext,
   useEffect,
@@ -22,25 +30,9 @@ import { matches, rememberDomain, scope, takeDomain } from "./domainResume";
 import { readAccess } from "./access";
 import "./settings.css";
 
-const titles = {
-  profile: "个人资料",
-  permissions: "权限",
-  preferences: "偏好设置",
-  personas: "Persona 管理",
-  navigation: "Persona 导航",
-  members: "成员与团队",
-  properties: "自定义属性",
-  assets: "我的数据与关注",
-};
 const groups: Record<string, Section[]> = {
   账户: ["profile", "permissions", "preferences"],
   工作空间: ["personas", "navigation", "members", "properties"],
-};
-type Frame = {
-  target: Target;
-  restored?: unknown;
-  scroll?: number;
-  focus?: number;
 };
 type View = Frame & {
   epoch: number;
@@ -50,26 +42,6 @@ type View = Frame & {
 };
 const Capabilities = createContext<SettingsAccess | undefined>(undefined);
 export const useCapabilities = () => useContext(Capabilities);
-function anchor(): Target | undefined {
-  const section = location.hash.slice(1);
-  if (Object.hasOwn(titles, section)) return { section } as Target;
-  if (section.startsWith("settings/") || section === "settings")
-    return { section: "profile" };
-}
-function replace(hash: string) {
-  history.replaceState(
-    history.state,
-    "",
-    location.pathname + location.search + hash,
-  );
-}
-function controls(el: HTMLElement) {
-  return Array.from(
-    el.querySelectorAll<HTMLElement>(
-      'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]',
-    ),
-  ).filter((node) => !node.closest("[inert]"));
-}
 export function SettingsHost({ children }: { children: ReactNode }) {
   const { session } = useShellSession();
   return <Container key={scope(session)}>{children}</Container>;
@@ -187,11 +159,16 @@ function Container({ children }: { children: ReactNode }) {
     session.currentPersona.state === "unselected";
   useEffect(() => {
     if (first) return;
-    const resume = takeDomain(session);
-    const target = anchor();
-    if (target) enter(target);
-    else if (resume && registry.section("assets"))
-      show({ target: { section: "assets", tab: resume.tab } }, resume);
+    // 等待挂载稳定后再消费一次性意图，避免 StrictMode 首次清理吞掉筛选。
+    let disposed = false;
+    queueMicrotask(() => {
+      if (disposed) return;
+      const resume = takeDomain(session);
+      const target = anchor();
+      if (target) enter(target);
+      else if (resume && registry.section("assets"))
+        show({ target: { section: "assets", tab: resume.tab } }, resume);
+    });
     function hash() {
       const link = anchor();
       if (link) enter(link);
@@ -212,6 +189,7 @@ function Container({ children }: { children: ReactNode }) {
     window.addEventListener("settings-open", launch);
     window.addEventListener("settings-expired", expire);
     return () => {
+      disposed = true;
       active.current?.abort();
       window.removeEventListener("hashchange", hash);
       window.removeEventListener("settings-open", launch);
@@ -223,9 +201,10 @@ function Container({ children }: { children: ReactNode }) {
     if (!view) return;
     const root = panel.current;
     root?.focus();
-    if (body.current) body.current.scrollTop = view.scroll ?? 0;
-    if (view.loaded && body.current && view.focus !== undefined)
-      controls(body.current)[view.focus]?.focus();
+    const stop =
+      view.loaded && root && body.current && view.scroll !== undefined
+        ? restorePosition(body.current, root, view)
+        : undefined;
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || !root) return;
       if (e.key === "Escape") {
@@ -251,7 +230,10 @@ function Container({ children }: { children: ReactNode }) {
       }
     }
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    return () => {
+      stop?.();
+      document.removeEventListener("keydown", key);
+    };
   }, [view, mobile]);
   useEffect(() => {
     if (!view?.loaded) return;
