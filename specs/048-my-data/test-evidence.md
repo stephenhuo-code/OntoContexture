@@ -31,3 +31,7 @@
 ## 读取重构回归
 
 ccc260a 后提取共用约束和重置操作，BFF 61 项与 Web 7 项复跑通过。按原型静态核对标题、两标签、统计、领域与筛选、分栏摘要。尚未通过真实外壳进行桌面和窄屏视觉验收。
+
+## 关系与聚合红灯
+
+python -m pytest -q services/bff/tests/unit/test_my_data_identity.py 结果 10 failed、1 passed。本人关系读取尚未接入，重复桶、列桶、超总数与负值仍会泄露不可信总数，残缺 followers 标识被判未关注。独立空页保护已通过。
