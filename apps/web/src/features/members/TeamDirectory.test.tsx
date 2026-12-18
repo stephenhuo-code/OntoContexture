@@ -1,0 +1,80 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { TeamDirectory } from "./TeamDirectory";
+afterEach(() => vi.unstubAllGlobals());
+function node(...path: string[]) {
+  const id = path.at(-1)!;
+  return {
+    team: { name: "团队" + id, id, type: "team" },
+    teamType: "Department",
+    path,
+    hasVisibleChildren: id !== "c",
+  };
+}
+function fixture() {
+  const calls: URL[] = [];
+  vi.stubGlobal("fetch", async (req: Request) => {
+    const url = new URL(req.url);
+    calls.push(url);
+    const p = url.searchParams;
+    const parent = p.get("parentPath");
+    if (url.pathname.endsWith("/teams"))
+      return Response.json(
+        parent
+          ? { items: [node(parent, "c")] }
+          : p.has("after")
+            ? { items: [node("b")] }
+            : { items: [node("a")], next: "two" },
+      );
+    if (url.pathname.endsWith("/c"))
+      return Response.json({
+        node: node(p.get("path")?.split(",")[0] ?? "a", "c"),
+        defaultRoles: { state: "ready", value: [] },
+      });
+    if (url.pathname.endsWith("/users"))
+      return Response.json(
+        p.has("after")
+          ? { items: [{ user: { id: "2", name: "乙用户" } }] }
+          : { items: [{ user: { id: "1", name: "甲用户" } }], next: "next" },
+      );
+    throw Error("unexpected");
+  });
+  return calls;
+}
+async function click(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name }));
+}
+it("keeps expansions separate for a shared child and pages its visible users on the selected path", async () => {
+  const calls = fixture(),
+    open = vi.fn();
+  render(<TeamDirectory users openMember={open} />);
+  await click("展开团队a");
+  await click("加载更多团队");
+  await click("展开团队b");
+  await waitFor(() => expect(screen.getAllByText("团队c")).toHaveLength(2));
+  await click("收起团队a");
+  await click("团队c");
+  await click("下一页");
+  fireEvent.click(await screen.findByText("乙用户"));
+  expect(open).toHaveBeenCalledWith("2");
+  await click("上一页");
+  expect(await screen.findByText("甲用户")).toBeVisible();
+  expect(
+    calls
+      .filter((u) => u.pathname.endsWith("/users"))
+      .map((u) => u.searchParams.get("path")),
+  ).toEqual(["b,c", "b,c", "b,c"]);
+});
+it("locates an ID using its authorized path without reading users for team-only access", async () => {
+  const calls = fixture();
+  render(
+    <TeamDirectory users={false} initialTeamId="c" openMember={vi.fn()} />,
+  );
+  expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(await screen.findByText("无")).toBeVisible();
+  expect(calls.some((u) => u.pathname.endsWith("/users"))).toBe(false);
+  expect(calls.some((u) => u.searchParams.get("path") === "a,c")).toBe(true);
+});
