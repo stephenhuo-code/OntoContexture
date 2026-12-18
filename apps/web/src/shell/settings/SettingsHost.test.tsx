@@ -1,0 +1,93 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+const access = {
+  personal: "visible",
+  navigation: "denied",
+  personas: "denied",
+  members: "denied",
+  memberUsers: "denied",
+  memberTeams: "denied",
+  properties: "denied",
+  assets: "visible",
+};
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+  window.localStorage.clear();
+});
+it("普通用户打开偏好，切换后关闭并回到头像", async () => {
+  stubShellApi({}, { "GET /bff/v1/settings/access": () => ({ body: access }) });
+  await openShell();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "设置" }));
+  const toggle = await screen.findByRole("switch", { name: "紧凑侧栏" });
+  await userEvent.click(toggle);
+  expect(screen.getByRole("switch")).toBeChecked();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByLabelText(/当前账号：/)).toHaveFocus();
+});
+it("资料到权限再返回，取消简介不穿透", async () => {
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            preferredName: "别名",
+            contactEmail: null,
+            description: "原文",
+            canEditDescription: true,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "ready", persona: null },
+        },
+      }),
+      "GET /bff/v1/settings/permissions": () => ({
+        body: {
+          membership: {
+            status: "ready",
+            teams: [],
+            directRoles: [],
+            inheritedRoles: [],
+          },
+          digest: { status: "denied" },
+        },
+      }),
+    },
+  );
+  await openShell();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "个人资料" }),
+  );
+  expect(await screen.findByText("未提供联系邮箱")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "编辑简介" }));
+  const editor = screen.getByRole("dialog", { name: "编辑简介" });
+  expect(within(editor).getByRole("button", { name: "保存" })).toBeDisabled();
+  await userEvent.type(within(editor).getByRole("textbox"), "草稿");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByText("原文")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "查看权限" }));
+  expect(await screen.findByText("无权查看权限摘要")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "返回" }));
+  expect(await screen.findByText("原文")).toBeVisible();
+});
+it("失权直达不取资料", async () => {
+  window.history.replaceState(null, "", "#profile");
+  const calls = stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: { ...access, personal: "denied" },
+      }),
+    },
+  );
+  await openShell();
+  expect(await screen.findByText(/无权访问/)).toBeVisible();
+  expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
+});
