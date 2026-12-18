@@ -1,28 +1,30 @@
 # 049 自定义属性任务清单
 
-依据 [规格](spec.md)、[方案](plan.md)、[研究](research.md)、[模型](data-model.md)、[接口](contracts/custom-properties.yaml)、[接入协议](contracts/integration.md)、[验证指南](quickstart.md) 与主仓 /root/src/OntoContexture/specs/Phase2-第一批技术方案联审.md。所有路径相对仓库根目录，跨分支文件按合入位置描述。仅规划，真实依赖、部署及浏览器联调均待预约，按主协调窗口串行执行，最多三个特性同时编码测试。
+依据 [规格](spec.md)、[方案](plan.md)、[研究](research.md)、[模型](data-model.md)、[接口](contracts/custom-properties.yaml)、[接入协议](contracts/integration.md)、[验证指南](quickstart.md) 与主仓 /root/src/OntoContexture/specs/Phase2-第一批技术方案联审.md。所有路径相对仓库根目录，跨分支文件按合入位置描述。按 aaa903b 联审与实施授权，045–049 五路并行开展本地开发与离线测试，公共基础优先。各分支仅准备本区增量，主协调串行集成。真实依赖、部署及在线联调未授权，后续另行预约。
 
 ## Phase 1 准备
 
+ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与 G2 仅新增阻断。045 的宿主、资格、目录策略、审计与条件写未合入本树，相关能力在接线前关闭。
+
 - [ ] T001 [P] 对照 docs/adr/0003-前端架构与管理端策略.md §5 与 specs/049-custom-properties/plan.md G1 核定管理写边界，按路径保留脱敏测试证据，超界先交架构决策，未确认不得实施管理写。
 - [ ] T002 [P] 核对 specs/045-personal-settings/contracts/integration.md 和 specs/047-members/contracts/integration.md 的实际交付，检查 apps/web/src/shell/settings/index.ts、services/bff/src/contexture_bff/app/settings_access.py、services/bff/src/contexture_bff/adapters/om_client.py 的签名和所有权，确认 045 先提供读写与拒绝审计、目录不注入领域及混合搜索无域页面策略，缺口退给 045，047 成员详情只读。
-- [ ] T003 按 specs/049-custom-properties/quickstart.md §1 离线解析 specs/049-custom-properties/contracts/custom-properties.yaml 全部引用和六个操作，核对 Ref、WriteOutcome、Error 及根契约冲突，由主协调按 045 → 047 → 046 → 048 → 049 串行集成公共 OpenAPI、生成客户端及 main.py，合并后重生成。此顺序不限制各区并行开发。
+- [X] T003 按 specs/049-custom-properties/quickstart.md §1 离线解析 specs/049-custom-properties/contracts/custom-properties.yaml 全部引用和六个操作，核对 Ref、WriteOutcome、Error 及根契约冲突，由主协调按 045 → 047 → 046 → 048 → 049 串行集成公共 OpenAPI、生成客户端及 main.py，合并后重生成。此顺序不限制各区并行开发。
 
 ## Phase 2 公共前置
 
-- [ ] T004 由主协调在 contracts/openapi/bff.yaml 增量合入 /bff/v1/custom-properties 六操作，逐操作仅允许会话，重定位引用并核对路径、operationId、封闭字段与错误码，保留 042/006 和其他分区，先提交契约。
+- [X] T004 本分支在 contracts/openapi/bff.yaml 增量合入 /bff/v1/custom-properties 六操作，逐操作仅允许会话，重定位引用并核对路径、operationId、封闭字段与错误码，保留 042/006 和其他分区，先提交契约。
 - [ ] T005 [P] 在 services/bff/tests/contract/test_custom_properties_definitions.py 分别为 listCustomPropertyDefinitions、createCustomPropertyDefinition、editCustomPropertyDefinition 写 GET/POST/PATCH /definitions/{category} 正反契约测试，覆盖三类别、只读能力、缺字段、额外配置、重复、过期、禁写及 WriteOutcome。
 - [ ] T006 [P] 在 services/bff/tests/contract/test_custom_properties_values.py 分别为 getMyCustomPropertyValues、updateMyCustomPropertyValue 写 GET/PATCH /me/values 正反契约测试，拒绝 userId、数值 JSON、整对象和伪造权限，核对三态、清空、冲突及结果未确认。
 - [ ] T007 [P] 在 services/bff/tests/contract/test_custom_properties_creation.py 为 listCreationCustomProperties 写 GET /creation/{target} 正反契约测试，断言目标枚举、空数组、拒绝、畸形响应和无管理字段。
 - [ ] T008 在 services/bff/tests/contract/test_custom_properties.py 对六操作比较 FastAPI 与正式契约，测试无会话、纯 Bearer、跨站、任意头与补丁注入、响应脱敏和错误形状，逐项确认因路由缺失失败，连同 T005–T007 先提交红测。
-- [ ] T009 由主协调用 pnpm --filter @contexture/ts-api generate 生成 packages/ts-api/src/bff.d.ts，执行 pnpm --filter @contexture/ts-api check，合并冲突从合并后契约重新生成，单独提交生成结果。
+- [ ] T009 本分支用 pnpm --filter @contexture/ts-api generate 生成 packages/ts-api/src/bff.d.ts，执行 pnpm --filter @contexture/ts-api check，合并冲突从合并后契约重新生成，单独提交生成结果。
 - [ ] T010 [P] 在 services/bff/tests/unit/test_custom_properties_common.py 先写失败测试，覆盖 045 公共规则下 Type 目录和权限路径不注入领域、保留受信 Persona、定义键、身份绑定、同 UUID 条件写、版本 1 与 1.25、强标签缺失或投影不同、错实体、布尔/字符串/负数/非有限版本、通配符、审批、空 202、超时及日志泄露。
 - [ ] T011 [P] 在 apps/web/src/__tests__/custom-properties-lifecycle.test.tsx 先写失败测试，覆盖未注册不预取、未授权分区正文请求零次、撤销注册、退出重登、撤权、迟到响应、取消恢复焦点、重复提交、冲突不重放和未确认不报成功，待 T010、T011 都完成后统一提交红测再实现。
 - [ ] T012 在 services/bff/src/contexture_bff/app/custom_properties.py 建立共享定义和编辑基线投影。name、fieldType 非空，supported 必填。「类型名严格为 string 或 integer 时才支持维护。」「显示名回退 name，原键区分大小写且点号不拆分。」保留可选 displayName、description，按 type 与 OM UUID 识别主体对象，仅可写时给非空 revision，绑定主体、租户、用途、类别、UUID、版本、编辑投影摘要及目标定义，不含正文、不授权。
 - [ ] T013 在 services/bff/src/contexture_bff/adapters/om_custom_properties.py 复用 045 request_versioned 和 request_write_if_match，固定路径、会话委托、Persona 与 domain_rule="auto"，仅用本请求受信同实体 EntityTag 的 `W/"<version>"`，1 编码为 W/"1.0"。拒绝不可复现版本、跨对象、浏览器标签、通配和无条件重试，保留原 request、request_write。
 - [ ] T014 在 services/bff/src/contexture_bff/app/custom_properties.py 实现核权后重读比对、目标消失 404、陈旧或已证实 412/om.precondition_failed 转 409 properties.conflict，其他 409 不误判。未证明原子性返回 503 om.conditional_write_unavailable。相同内容不重写，completed 无待决且独立读回匹配才成功，未知结果 502 properties.unconfirmed 不重放。
 - [ ] T015 在 services/bff/src/contexture_bff/api/custom_properties.py 建立路由和会话守卫，复用 services/bff/src/contexture_bff/api/deps.py WebContext 和 session_row、同源防护，拒绝额外字段和任意上游参数，按接入协议处理 401/403/404/409/422/502/503，禁止共享缓存和透传上游正文。
-- [ ] T016 由主协调在 services/bff/src/contexture_bff/main.py 仅追加本分区依赖与路由装配，复用 045 进程内资格判定，禁止回调 access HTTP 或另建账户、权限库。
+- [ ] T016 本分支在 services/bff/src/contexture_bff/main.py 仅追加本分区依赖与路由装配，复用 045 进程内资格判定，禁止回调 access HTTP 或另建账户、权限库。
 - [ ] T017 在 apps/web/src/features/custom-properties/usePropertyEditor.ts 实现受控草稿、signal/epoch、提交锁、取消、失权清除、普通失败保留原文、冲突主动放弃后重读重编、待决查证和单区失效，接入 apps/web/src/features/custom-properties/PropertyWriteFeedback.tsx 复用 WriteOutcomeNotice 区分 pending_approval、in_progress、正 pendingChangeCount。
 - [ ] T018 在 apps/web/src/features/custom-properties/index.ts 先定义两个符合 SettingsHost 协议的适配器的导出边界，T033、T045 分别提供实际组件，模块无注册副作用。外壳和 App.tsx 组合注册、注销、047 可见性注入归 045，049 不改 main.tsx 或 App.tsx。跑通 services/bff/tests/unit/test_custom_properties_common.py 与 apps/web/src/__tests__/custom-properties-lifecycle.test.tsx，提交公共绿测实现，再独立重构重复清理逻辑并复测。
 
@@ -117,14 +119,14 @@
 ## 依赖与并行示例
 
 1. T001 与 T002 可并行，随后 T003 → T004 → T005–T007 → T008 → T009 → T010–T011 → T012–T018 → T019 → T020。共享契约、生成文件、main.py 按主协调顺序串行。045 负责公共条件写与容器，049 不改公共客户端。
-2. 公共阶段后 US1、US2、US3 无相互交付依赖。每组 [P] 表示前置完成后可在组内并行，跨组同文件必须串行，包括两个故事共享的 E2E 文件。BFF 三层和 Web 注册导出按故事排队。未通过门禁只交付安全读取与禁写，阻断的正向任务保持未勾选。
+2. 公共交付未到位可先进行独立逻辑和离线测试，受阻任务不勾选。公共阶段后 US1、US2、US3 无相互交付依赖。每组 [P] 表示前置完成后可在组内并行，跨组同文件必须串行，包括两个故事共享的 E2E 文件。BFF 三层和 Web 注册导出按故事排队。未通过门禁只交付安全读取与禁写，阻断的正向任务保持未勾选。
 3. **US1 并行示例** 同时分派 T021、T022、T023、T024，汇合后 T025–T034。T028 必须早于写能力放行。
 4. **US2 并行示例** 同时分派 T035、T036、T037、T038，汇合后 T039–T047。T042 独立于 Type 证据。
 5. **US3 并行示例** 同时分派 T048 与 T049，随后 T050–T053，不等待新增解禁。三故事汇合后 T054 与 T055 → T056 → T057 → T058 → T059。T053 → T060 为单独分支，不作为 049 独验、全套回归、手验或合并前置，未执行时 SC-005 联合部分保持待验。
 
 ## 增量交付策略
 
-首个 MVP 为 US1 三类定义维护。先验读取、搜索与权限，再按 G1–G3 逐路径放行，未证明安全新增时只能演示部分范围。US2 用既有定义独立验，US3 可先交独立读取。每个切片先确认预期失败并提交测试，故事绿测仅指本故事实际通过的用例，阻断项保留未通过状态，再提交最小实现，最后独立重构复测。契约红测按操作转绿，全套转绿前不合并。上游能力验证属于独立证据，不要求底座故意失败。真实测试编写可离线，所有实际执行均待授权预约。不得通过改 OM、扩权或新增存储规避限制。
+首个 MVP 为 US1 三类定义维护。先验读取、搜索与权限，再按 G1–G3 逐路径放行，未证明安全新增时只能演示部分范围。US2 用既有定义独立验，US3 可先交独立读取。每个切片先确认预期失败并提交测试，故事绿测仅指本故事实际通过的用例，阻断项保留未通过状态，再提交最小实现，最后独立重构复测。契约红测按操作转绿，全套转绿前不合并。上游能力验证属于独立证据，不要求底座故意失败。真实测试编写可离线，真实依赖验证仍待授权预约。不得通过改 OM、扩权或新增存储规避限制。
 
 ## 追踪矩阵
 
