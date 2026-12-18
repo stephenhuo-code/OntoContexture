@@ -66,6 +66,7 @@ export function PersonaForm({
   const [users, setUsers] = useState<UserRef[]>(() =>
     kind === "members" ? (persona.directMembers ?? []) : [],
   );
+  const [candidateReady, setCandidateReady] = useState(false);
   const [issue, setIssue] = useState("");
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,6 +79,8 @@ export function PersonaForm({
     conflict ||
     !!result ||
     (!canChoose && (kind === "members" || users.length > 0));
+  const waitingForCandidates =
+    !candidateReady && (kind === "members" || users.length > 0);
   const changes = directChanges(persona?.directMembers ?? [], users);
   const title =
     kind === "create"
@@ -140,7 +143,8 @@ export function PersonaForm({
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (blocked || request.current || signal.aborted) return;
+    if (blocked || waitingForCandidates || request.current || signal.aborted)
+      return;
     const command = build();
     if (!command) return;
     const ctrl = new AbortController();
@@ -262,7 +266,12 @@ export function PersonaForm({
         {canChoose && !refreshFailed && kind !== "edit" && (
           <DirectMembers
             selected={users}
-            onChange={setUsers}
+            onReadyChange={setCandidateReady}
+            onChange={(selected) => {
+              // 047 只允许在已核实的当前页勾选。换页及失败会重新报告未就绪。
+              setCandidateReady(true);
+              setUsers(selected);
+            }}
             disabled={blocked}
             creating={kind === "create"}
           />
@@ -291,7 +300,9 @@ export function PersonaForm({
         )}
         <button
           type="submit"
-          disabled={blocked || (kind === "members" && !changes)}
+          disabled={
+            blocked || waitingForCandidates || (kind === "members" && !changes)
+          }
         >
           {kind === "create" ? "创建" : "保存"}
         </button>

@@ -36,6 +36,11 @@ it.each(["create", "members"] as const)(
             kind,
             persona: {
               id: "p",
+              type: "persona" as const,
+              displayName: null,
+              nameCollision: false,
+              description: null,
+              systemDefault: false,
               name: "fixed",
               baseline: "v",
               canManageMembers: true,
