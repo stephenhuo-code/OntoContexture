@@ -16,10 +16,15 @@ export function ProfileSection(ctx: SectionContext) {
   const Extension = settingsRegistry.extension();
   const [revision, refreshValues] = useState(0);
   const [editing, set] = useState(false);
+  // 扩展提交可早于打开简介编辑器，通知回调必须读取当前编辑状态。
+  const draft = useRef<{ refresh?: () => void } | null>(null);
   const edit = useRef<HTMLButtonElement>(null);
   const name = user.display_name || user.user_id;
   const cancel = () => {
+    const refresh = draft.current?.refresh;
+    draft.current = null;
     set(false);
+    if (!ctx.signal.aborted) refresh?.();
     requestAnimationFrame(() => edit.current?.focus());
   };
   return (
@@ -42,7 +47,13 @@ export function ProfileSection(ctx: SectionContext) {
                 <>
                   <p>{core.description || "暂无简介"}</p>
                   {core.canEditDescription && (
-                    <button ref={edit} onClick={() => set(true)}>
+                    <button
+                      ref={edit}
+                      onClick={() => {
+                        draft.current = {};
+                        set(true);
+                      }}
+                    >
                       编辑简介
                     </button>
                   )}
@@ -148,7 +159,11 @@ export function ProfileSection(ctx: SectionContext) {
                 signal={ctx.signal}
                 epoch={ctx.epoch}
                 pushLayer={ctx.pushLayer}
-                invalidateSelf={reload}
+                invalidateSelf={() => {
+                  if (ctx.signal.aborted) return;
+                  if (draft.current) draft.current.refresh = reload;
+                  else reload();
+                }}
               />
             )}
           </div>
@@ -158,6 +173,7 @@ export function ProfileSection(ctx: SectionContext) {
               original={core.description}
               cancel={cancel}
               reload={() => {
+                draft.current = null;
                 cancel();
                 refreshValues((v) => v + 1);
                 reload();
