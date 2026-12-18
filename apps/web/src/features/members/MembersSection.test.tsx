@@ -76,6 +76,7 @@ it("never requests user data in team-only mode", async () => {
   );
   fireEvent.click(await screen.findByRole("button", { name: "甲组" }));
   expect(await screen.findByText("默认角色")).toBeInTheDocument();
+  expect(await screen.findByText("暂时无法核实团队资产")).toBeInTheDocument();
   expect(screen.queryByText(/^成员/, { selector: "h3" })).toBeNull();
   expect(fetch.mock.calls.some(([r]) => r.url.includes("/users"))).toBe(false);
 });
