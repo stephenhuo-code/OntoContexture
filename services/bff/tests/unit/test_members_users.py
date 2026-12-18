@@ -248,3 +248,30 @@ async def test_unicode_and_literal_candidates_from_multiple_origins() -> None:
         result = await read(user_context(), "listMemberUsers", {"q": q}, ACCESS)
         assert [row["user"]["id"] for row in result["items"]] == ids
         assert "provider" not in str(result)
+
+
+@pytest.mark.parametrize("path", ["/users", "/teams"])
+@pytest.mark.parametrize("total", [True, -1, 2, 0, None])
+async def test_directory_rejects_contradictory_totals(path: str, total: object) -> None:
+    from contexture_bff.adapters.om_members import Directory
+
+    get = AsyncMock(return_value={"data": [ALICE], "paging": {"total": total}})
+    with pytest.raises(ContextureError) as failure:
+        _ = [row async for row in Directory(user_context(), get).scan(path)]
+    assert failure.value.status_code == 502
+
+
+async def test_candidate_replay_counts_distinct_records_before_visibility() -> None:
+    from contexture_bff.app.members import MemberReader
+
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/user/"):
+            return grant("user")
+        return {
+            None: {"data": [ALICE], "paging": {"total": 2, "after": "mid"}},
+            "mid": {"data": [], "paging": {"after": "end"}},
+            "end": {"data": [ALICE, BOB], "paging": {"total": 2}},
+        }[params.get("after")]
+
+    result = await MemberReader(get)(user_context(), "listMemberUsers", {"q": "bob"}, ACCESS)
+    assert [item["user"]["id"] for item in result["items"]] == [V]
