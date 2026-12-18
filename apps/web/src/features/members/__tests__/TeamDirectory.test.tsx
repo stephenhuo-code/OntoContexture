@@ -75,7 +75,8 @@ it("locates an ID using its authorized path without reading users for team-only 
     "aria-current",
     "true",
   );
-  expect(await screen.findByText("无")).toBeVisible();
+  expect(await screen.findByText("未设置")).toBeVisible();
+  expect(screen.getByText("部门 · Department")).toBeVisible();
   expect(calls.some((u) => u.pathname.endsWith("/users"))).toBe(false);
   expect(calls.some((u) => u.searchParams.get("path") === "a,c")).toBe(true);
 });
