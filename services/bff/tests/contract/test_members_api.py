@@ -591,7 +591,12 @@ async def test_joint_runtime(
         om = OmClient(om_url="https://om.invalid", exchanger=exchanger, http=http)
         svc.members = create_runtime(om)
         assert (await client.get(url("/users"))).status_code == 503 and not calls
-        svc.members = create_runtime(om, timeout=5)
+        # 让联合 Services 的组合点注入 047 可见性，不在测试中代填入口结果。
+        svc = replace(svc, shell=Mock(om=om), members=create_runtime(om, timeout=5))
+        client.app.state.services = svc
+        entry = await client.get("/bff/v1/settings/access")
+        assert entry.status_code == 200
+        assert entry.json()["members"] == entry.json()["memberUsers"] == "visible"
         r = await client.get(url("/users/{userId}"))
         assert r.status_code == 200, r.text
         block = r.json()["personas"]
@@ -611,6 +616,9 @@ async def test_joint_runtime(
         before = len(calls)
         assert (await client.get(route + "/users?path=" + group)).status_code == 403
         assert (await client.get(route)).status_code == 200
+        after = (await client.get("/bff/v1/settings/access")).json()
+        assert after["members"] == after["memberTeams"] == "visible"
+        assert after["memberUsers"] == "denied"
         assert "/users" not in calls[before:]
         assert (await client.get(route + "/assets?path=" + group)).status_code == 503
         assert "/search/query" not in calls
@@ -625,6 +633,10 @@ async def test_joint_runtime(
         jsonschema.validate(event, schema)
         assert event["resource"]["ref"] != "redacted"
         assert event["user_id"] == user_context().user_id and event["policy_refs"]
+        assert event["tenant_id"] == user_context().tenant_id
+        assert event["agent_id"] == user_context().agent_id
+        assert event["token_id"] == user_context().token_id
+        assert event["trace_id"] and user_context().token not in str(event)
         assert event["result_summary"]["token_source"] == "session"
         assert event["action"] in ("read", "authz_deny")
 
