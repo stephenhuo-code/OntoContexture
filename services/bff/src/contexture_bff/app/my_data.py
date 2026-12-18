@@ -151,8 +151,12 @@ class MyData:
                     "overflow": False,
                     "pageState": "end",
                 }
-            if "table" in targets and self.scope.followed_tables is None:
-                return om.interrupted("syncing")
+            if "table" in targets:
+                tables = self.scope.followed_tables
+                limit = self.access.evidence.follow_filter_limit
+                # 已确定空集无需 terms 条件。非空集合必须能够一次完整提交。
+                if tables is None or (tables and (type(limit) is not int or len(tables) > limit)):
+                    return om.interrupted("syncing")
         evidence = self.access.evidence
         allowed = evidence.ownership if q.tab == "owned" else evidence.following
         if not targets.issubset(self.access.verified & allowed) or (
@@ -258,6 +262,8 @@ class MyData:
         if "table" not in self.access.verified & evidence.following:
             raise om.unavailable()
         entity = await self._read("/tables/" + table_id, {"fields": "followers,owners,domains"})
+        if entity.get("entityType", "table") != "table":
+            raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
         entity = {**entity, "entityType": "table"}
         try:
             om.verify_entity(entity, self.scope, "table", table_id)

@@ -69,7 +69,12 @@ def _membership(raw: Any, team_types: Mapping[str, str] | None) -> tuple[str, ..
         return None
     members: set[str] = set()
     for ref in raw:
-        if not isinstance(ref, dict) or ref.get("type") != "team" or not valid_uuid(ref.get("id")):
+        if (
+            not isinstance(ref, dict)
+            or type(ref.get("deleted", False)) is not bool
+            or ref.get("type") != "team"
+            or not valid_uuid(ref.get("id"))
+        ):
             return None
         team = ref["id"]
         kind = team_types.get(team)
@@ -85,7 +90,13 @@ def _table_ids(raw: Any) -> frozenset[str] | None:
         return None
     tables: set[str] = set()
     for ref in raw:
-        if not isinstance(ref, dict) or not ref.get("type") or not valid_uuid(ref.get("id")):
+        if (
+            not isinstance(ref, dict)
+            or type(ref.get("deleted", False)) is not bool
+            or not isinstance(ref.get("type"), str)
+            or not ref.get("type")
+            or not valid_uuid(ref.get("id"))
+        ):
             return None
         if ref["type"] == "table" and not ref.get("deleted"):
             tables.add(ref["id"])
@@ -604,7 +615,12 @@ async def _team_types(om: OmClient, ctx: RequestContext, refs: Any) -> dict[str,
         return None
     verified: dict[str, str] = {}
     for ref in refs:
-        if not isinstance(ref, dict) or ref.get("type") != "team" or not valid_uuid(ref.get("id")):
+        if (
+            not isinstance(ref, dict)
+            or type(ref.get("deleted", False)) is not bool
+            or ref.get("type") != "team"
+            or not valid_uuid(ref.get("id"))
+        ):
             return None
         key = str(ref["id"])
         if key in verified or ref.get("deleted"):
@@ -649,6 +665,7 @@ class Evidence:
     summary: frozenset[str] = frozenset()
     counts: frozenset[str] = frozenset()
     mixed: bool = False
+    follow_filter_limit: int | None = None
 
 
 @dataclass(frozen=True)
