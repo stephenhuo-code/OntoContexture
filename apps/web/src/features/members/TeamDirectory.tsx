@@ -1,6 +1,10 @@
 import { TeamAssets } from "./TeamAssets";
 import { useState, useCallback, useEffect } from "react";
-import type { MemberTeamNode, MemberTeamDetail } from "@contexture/ts-api";
+import type {
+  ApiError,
+  MemberTeamNode,
+  MemberTeamDetail,
+} from "@contexture/ts-api";
 import { bff } from "../../api";
 import { Failure, MemberButton, type RestoreFocus } from "./MemberDirectory";
 import { personaName } from "./MemberDetailDialog";
@@ -101,6 +105,7 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
 
 type Paging = { pages: string[]; setPages: (pages: string[]) => void };
 function Users({
+  restrict,
   pages,
   setPages,
   node,
@@ -108,6 +113,7 @@ function Users({
   restoreFocus,
 }: {
   node: MemberTeamNode;
+  restrict: (error: ApiError) => void;
   openMember: Props["openMember"];
   restoreFocus?: RestoreFocus;
 } & Paging) {
@@ -127,6 +133,7 @@ function Users({
   const { value, error, retry } = useTeamRead(
     JSON.stringify([node.path, after]),
     load,
+    restrict,
   );
   if (error)
     return (
@@ -181,6 +188,14 @@ function TeamInfo({
   restoreFocus,
   retry,
 }: { data: MemberTeamDetail; retry: () => void } & Props & Paging) {
+  const [userFailure, deny] = useState<ApiError>();
+  const restrict = useCallback(
+    (error: ApiError) => {
+      setPages([]);
+      deny(error);
+    },
+    [setPages],
+  );
   const { node, defaultRoles: roles, defaultPersona: persona } = data;
   const block = (state: string) =>
     state === "denied" ? (
@@ -216,17 +231,25 @@ function TeamInfo({
           </>
         )}
       </dl>
-      {users && (
-        <Users
-          pages={pages}
-          setPages={setPages}
-          key={node.path.join(",")}
-          node={node}
-          restoreFocus={restoreFocus}
-          openMember={openMember}
-        />
-      )}
-      <TeamAssets node={node} domainFqn={domainFqn} users={users} />
+      {users &&
+        (userFailure ? (
+          <Failure error={userFailure} retry={() => deny(undefined)} />
+        ) : (
+          <Users
+            restrict={restrict}
+            pages={pages}
+            setPages={setPages}
+            key={node.path.join(",")}
+            node={node}
+            restoreFocus={restoreFocus}
+            openMember={openMember}
+          />
+        ))}
+      <TeamAssets
+        node={node}
+        domainFqn={domainFqn}
+        users={users && !userFailure}
+      />
     </article>
   );
 }
@@ -234,9 +257,14 @@ type Selection = { teamId: string; path?: string[] };
 function SelectionPanel({
   selection,
   located,
+  lost,
   ...props
 }: Props &
-  Paging & { selection: Selection; located: (path: string[]) => void }) {
+  Paging & {
+    selection: Selection;
+    lost: (error: ApiError) => void;
+    located: (path: string[]) => void;
+  }) {
   const { teamId, path } = selection;
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -247,13 +275,17 @@ function SelectionPanel({
       }),
     [teamId, path],
   );
-  const { value, error, retry } = useTeamRead(JSON.stringify(selection), load);
+  const { value, error, retry } = useTeamRead(
+    JSON.stringify(selection),
+    load,
+    lost,
+  );
   useEffect(() => {
     if (value && !path) located(value.node.path);
   }, [value, path, located]);
   if (error) return <Failure error={error} retry={retry} />;
-  return value ? (
-    <TeamInfo {...props} data={value} retry={retry} />
+  return value && path ? (
+    <TeamInfo key={path.join(",")} {...props} data={value} retry={retry} />
   ) : (
     <p role="status">加载中…</p>
   );
@@ -268,6 +300,13 @@ export function TeamDirectory(props: Props) {
     props.users ? (props.initial?.pages ?? []) : [],
   );
   const [loaded, setLoaded] = useState(new Set(props.initial?.loaded));
+  const [unavailable, setUnavailable] = useState<ApiError>();
+  const lost = useCallback((error: ApiError) => {
+    setSelection(undefined);
+    setPages([]);
+    setUnavailable(error);
+  }, []);
+  const [revision, restart] = useState(0);
   const { save } = props;
   useEffect(
     () =>
@@ -290,10 +329,12 @@ export function TeamDirectory(props: Props) {
       <nav aria-label="团队树">
         <h2 className="font-semibold">组织</h2>
         <Level
+          key={revision}
           selected={selection?.path?.join(",")}
           loaded={loaded}
           showPage={(cursor) => setLoaded((old) => new Set(old).add(cursor))}
           choose={(n) => {
+            setUnavailable(undefined);
             setPages([]);
             setSelection({ teamId: n.team.id, path: n.path });
           }}
@@ -308,8 +349,19 @@ export function TeamDirectory(props: Props) {
           }
         />
       </nav>
-      {selection ? (
+      {unavailable ? (
+        <Failure
+          error={unavailable}
+          retry={() => {
+            setUnavailable(undefined);
+            setLoaded(new Set());
+            expand(new Set());
+            restart((n) => n + 1);
+          }}
+        />
+      ) : selection ? (
         <SelectionPanel
+          lost={lost}
           {...props}
           pages={pages}
           setPages={setPages}
