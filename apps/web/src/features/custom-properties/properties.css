@@ -102,3 +102,35 @@
     min-width: 45%;
   }
 }
+.cp-editor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.cp-editor label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.cp-editor input,
+.cp-editor textarea,
+.cp-editor select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ctx-border);
+  border-radius: var(--ctx-radius);
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+}
+.cp-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.cp-editor [role="alert"] {
+  color: var(--ctx-danger);
+}

@@ -1,3 +1,5 @@
+import { DefinitionEditor } from "./DefinitionEditor";
+import type { Editing } from "./usePropertyEditor";
 import { Button, TextInput } from "@contexture/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "../../shell/feedback/ErrorNotice";
@@ -10,10 +12,11 @@ import {
   useRead,
 } from "./read";
 
-type SectionProps = Scope & {
-  restored?: unknown;
-  remember: (state: unknown) => void;
-};
+type SectionProps = Scope &
+  Editing & {
+    restored?: unknown;
+    remember: (state: unknown) => void;
+  };
 function restore(value: unknown) {
   const state = value && typeof value === "object" ? value : {};
   const category: Category =
@@ -39,7 +42,15 @@ export function CustomPropertiesSection(props: SectionProps) {
   return <Catalog key={props.epoch} {...props} />;
 }
 
-function Catalog({ signal, epoch, remember, restored }: SectionProps) {
+function Catalog({
+  signal,
+  epoch,
+  remember,
+  restored,
+  ...editing
+}: SectionProps) {
+  const [selected, select] = useState<string | null>();
+  const close = useCallback(() => select(undefined), []);
   const [view, setView] = useState(() => restore(restored));
   const { category, query } = view;
   const load = useCallback(
@@ -52,10 +63,21 @@ function Catalog({ signal, epoch, remember, restored }: SectionProps) {
     if (data && list.current) list.current.scrollTop = view.scroll;
   }, [data, view.scroll]);
   function change(next: typeof view) {
+    close();
     setView(next);
     remember(next);
   }
   if (signal.aborted) return null;
+  const revision =
+    editing.write && data?.revision?.trim() ? data.revision : undefined;
+  const create =
+    revision &&
+    data?.canCreate === true &&
+    Array.isArray(data.createTypes) &&
+    data.createTypes.length > 0 &&
+    data.createTypes.every((t) => t === "string" || t === "integer");
+  const edit = revision && data?.canEdit === true;
+  const item = data?.items.find((x) => x.name === selected);
   const key = query.trim().toLowerCase();
   const filtered = data?.items.filter((item) =>
     [item.name, item.displayName].some((text) =>
@@ -76,6 +98,20 @@ function Catalog({ signal, epoch, remember, restored }: SectionProps) {
           </button>
         ))}
       </div>
+      {create && <Button onClick={() => select(null)}>新增属性</Button>}
+      {revision &&
+        data &&
+        (selected === null ? create : edit && item?.supported) && (
+          <DefinitionEditor
+            {...editing}
+            signal={signal}
+            revision={revision}
+            data={data}
+            item={item}
+            close={close}
+            reload={retry}
+          />
+        )}
       <TextInput
         type="search"
         label="搜索属性名称"
@@ -116,7 +152,13 @@ function Catalog({ signal, epoch, remember, restored }: SectionProps) {
           }
         >
           {filtered.map((item) => (
-            <PropertyRow key={item.name} item={item} />
+            <PropertyRow
+              key={item.name}
+              item={item}
+              onEdit={
+                edit && item.supported ? () => select(item.name) : undefined
+              }
+            />
           ))}
         </ul>
       )}

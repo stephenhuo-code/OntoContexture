@@ -100,11 +100,13 @@ export function useRead<T>(
         if (!controller.signal.aborted) setResult({ key, data });
       },
       (error) => {
-        if (!controller.signal.aborted)
-          setResult({
-            key,
-            failure: error instanceof ApiFailure ? error : new ApiFailure(0),
-          });
+        if (controller.signal.aborted) return;
+        if (error instanceof ApiFailure && error.status === 401)
+          window.dispatchEvent(new Event("settings-expired"));
+        setResult({
+          key,
+          failure: error instanceof ApiFailure ? error : new ApiFailure(0),
+        });
       },
     );
     return () => {

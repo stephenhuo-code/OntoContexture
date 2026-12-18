@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划和门禁](plan.md) · [路由及状态](contracts/integration.md) · [数据模型](data-model.md)
 
-当前仅可验设计和离线原型。以下从仓库根运行。第 2–4 节为未来实施并获准使用隔离环境后的验证步骤，本轮未运行。不要访问共享业务数据、重置集群或删除属性定义。
+以下从仓库根运行。本轮仅执行定向离线验证，结果见 tasks.md。第 3–4 节须另行授权与预约。不要访问共享业务数据、重置集群或删除属性定义。
 
 ## 1. 离线检查
 
@@ -83,6 +83,18 @@ make coverage-check DIFF_BASE="$(git merge-base HEAD main)"
 ```
 
 浏览器套件由统一环境提供目标地址和登录条件，必须核准目标后运行。覆盖率基线以 PR 实际合并基点复核，新增和修改行至少 80%。集成与关键 E2E 必须有真实依赖，跳过、空收集及只用模拟数据均不能签收。
+
+### 本轮只读验收脚本
+
+tests/e2e/custom-properties.spec.ts 使用现有 045 专用隔离身份选择器。仅收集可执行下列命令，不加载现场变量。
+
+```bash
+env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test --list --project=chromium -c tests/e2e/playwright.config.ts custom-properties.spec.ts
+```
+
+实际执行须在获准的窗口设置 CTX_E2E_045 和 CTX_E2E_049_READ 均为 1。使用 045 约定的 CTX_E2E_045_CP_ 前缀，夹具名仅用 t045- 隔离账号。HIDDEN 无入口，RESTRICTED 只拒绝表，其余 READ、CREATE、EDIT、BOTH 各有三类非空定义。VALUE_DENIED、VALUE_READ、VALUE_EDIT 分别无本人查看、只读、拥有编辑权，后两组预置一个零和未填写项。此脚本验证写保护期间均无写入口，可写验收须另外完成。
+
+创建读取按 PRESENT、EMPTY、DENIED、FAILED 分别选择隔离窗口与对应测试身份。PRESENT 只有 Type 基本查看权，分别预置 glossary.key 和 glossaryTerm.key。EMPTY 需独立空目录快照，DENIED 只有表单权，FAILED 在核准的失败夹具中验证依赖不可用。定义是全局数据，按快照用 Playwright 的 -g 选择对应状态，不用换账号冒充空目录。脚本不创建、删除或更改任何属性。浏览器断言只计 BFF 请求，仍须按实际委托审计复核上游调用。收集结果与未执行的用例均不计验收。
 
 ### 独立验证入口与证据
 

@@ -1,13 +1,15 @@
-import { StatusBadge } from "@contexture/ui";
+import { Button, StatusBadge } from "@contexture/ui";
 import type { Definition } from "./read";
 import "./properties.css";
 
 export function PropertyRow({
   item,
   value,
+  onEdit,
 }: {
   item: Definition;
   value?: string;
+  onEdit?: () => void;
 }) {
   const label = item.displayName?.trim() || item.name;
   const kind =
@@ -40,7 +42,15 @@ export function PropertyRow({
             .join(" · ")}
         </small>
       </div>
-      <StatusBadge>{kind} · 只读</StatusBadge>
+      <StatusBadge>
+        {kind}
+        {!onEdit && " · 只读"}
+      </StatusBadge>
+      {onEdit && (
+        <Button variant="ghost" aria-label={"编辑 " + label} onClick={onEdit}>
+          编辑
+        </Button>
+      )}
     </li>
   );
 }

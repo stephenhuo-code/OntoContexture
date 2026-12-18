@@ -1,6 +1,9 @@
 """049 仅经 OmClient 用本人委托读取固定资源。"""
 
-from typing import Any
+from contextvars import ContextVar
+from dataclasses import dataclass
+from time import perf_counter
+from typing import Any, NoReturn
 from uuid import UUID
 
 from contexture_bff.adapters.om_client import OmClient
@@ -8,15 +11,55 @@ from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
 
+@dataclass
+class ReadStats:
+    target: str | None = None
+    calls: int = 0
+    pages: int = 0
+    upstream_ms: float = 0
+
+
+stats: ContextVar[ReadStats | None] = ContextVar("property_stats", default=None)
+
+
+def identify(target: str) -> None:
+    if current := stats.get():
+        current.target = target
+
+
+def invalid_directory() -> NoReturn:
+    raise ContextureError("properties.invalid_response", "无法核实属性类型", status_code=502)
+
+
+def field_identity(row: Any) -> tuple[UUID, str]:
+    if (
+        not isinstance(row, dict)
+        or row.get("category") != "field"
+        or row.get("deleted", False) is not False
+    ):
+        invalid_directory()
+    name = row.get("name")
+    if not isinstance(name, str) or not name.strip() or not isinstance(row.get("id"), str):
+        invalid_directory()
+    try:
+        uid = UUID(row["id"])
+    except ValueError:
+        invalid_directory()
+    return uid, name
+
+
 class PropertyReader:
     def __init__(self, om: OmClient, ctx: RequestContext) -> None:
         self.om = om
         self.ctx = ctx
 
-    async def _read(self, path: str, fields: str | None = None) -> Any:
+    async def _read(
+        self, path: str, fields: str | None = None, *, params: dict[str, Any] | None = None
+    ) -> Any:
+        start = perf_counter()
         try:
             return await self.om.request(
-                self.ctx, "GET", path, params={"fields": fields} if fields else None
+                self.ctx, "GET", path, params={"fields": fields} if fields else params
             )
         except ContextureError as exc:
             if exc.status_code == 403:
@@ -27,6 +70,12 @@ class PropertyReader:
             raise ContextureError(
                 "upstream.unavailable", "自定义属性读取失败", status_code=503
             ) from None
+
+        finally:
+            if current := stats.get():
+                current.calls += 1
+                current.pages += int(path == "/metadata/types")
+                current.upstream_ms += (perf_counter() - start) * 1000
 
     async def definitions(self, category: str) -> Any:
         return await self._read(f"/metadata/types/name/{category}", "customProperties")
@@ -39,3 +88,36 @@ class PropertyReader:
 
     async def user(self, user_id: UUID) -> Any:
         return await self._read(f"/users/{user_id}", "extension")
+
+    async def field_types(self) -> dict[str, dict[str, str]]:
+        """完整核对 field 目录，未开放新增时不预取。"""
+        ids: dict[UUID, str] = {}
+        refs: dict[str, dict[str, str]] = {}
+        seen: set[str] = set()
+        params: dict[str, Any] = {"category": "field", "limit": 100}
+        while True:
+            page = await self._read("/metadata/types", params=params)
+            if (
+                not isinstance(page, dict)
+                or not isinstance(page.get("data"), list)
+                or not isinstance(page.get("paging"), dict)
+            ):
+                invalid_directory()
+            for row in page["data"]:
+                uid, name = field_identity(row)
+                if ids.setdefault(uid, name) != name:
+                    invalid_directory()
+                if name in ("string", "integer"):
+                    ref = {"id": str(uid), "type": "type"}
+                    if refs.setdefault(name, ref) != ref:
+                        invalid_directory()
+            after = page["paging"].get("after")
+            if after is None:
+                break
+            if not isinstance(after, str) or not after.strip() or after in seen:
+                invalid_directory()
+            seen.add(after)
+            params = {**params, "after": after}
+        if len(refs) != 2:
+            invalid_directory()
+        return refs

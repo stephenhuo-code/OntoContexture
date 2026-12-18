@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from contexture_bff.adapters.om_client import MASK, OmClient
-from contexture_bff.adapters.om_custom_properties import PropertyReader
+from contexture_bff.adapters.om_custom_properties import PropertyReader, identify
+from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -217,6 +218,23 @@ class CustomProperties:
         self.om = om
         self.access = access
 
+    @classmethod
+    def from_access(cls, om: OmClient, access: SettingsAccessService) -> "CustomProperties":
+        async def personal(ctx: RequestContext, *, management: bool) -> str | None:
+            if not management:
+                user = await access.require_personal(ctx)
+                return user["id"]
+            state = (await access.resolve_access(ctx)).get("properties")
+            if state == "denied":
+                forbidden()
+            if state != "visible":
+                raise ContextureError(
+                    "settings.access_unknown", "无法确认访问权限", status_code=503
+                )
+            return None
+
+        return cls(om, personal)
+
     async def creation(self, ctx: RequestContext, target: Target) -> dict[str, Any]:
         raw = await PropertyReader(self.om, ctx).creation(target)
         return {"target": target, "items": definitions(raw)}
@@ -230,6 +248,7 @@ class CustomProperties:
         await self.access(ctx, management=True)
         reader = PropertyReader(self.om, ctx)
         uid, items = await read_type(reader, category)
+        identify(f"type/{uid}/customProperties")
         permissions = grants(await reader.permissions("type", uid), "type")
         if draft is not None:
             create = isinstance(draft, PropertyCreate)
@@ -255,6 +274,7 @@ class CustomProperties:
     ) -> dict[str, Any]:
         uid = entity_id({"id": await self.access(ctx, management=False)})
         reader = PropertyReader(self.om, ctx)
+        identify(f"user/{uid}/extension")
         perms = grants(await reader.permissions("user", uid), "user")
         if not perms.get("ViewCustomFields", perms.get("ViewAll", False)):
             forbidden()
@@ -284,3 +304,12 @@ class CustomProperties:
             "items": [value_row(item, user["extension"]) for item in items],
             "unavailable": "editProtection",
         }
+
+
+def build_custom_properties(
+    om: OmClient, *, member_visibility: MemberVisibility | None = None
+) -> CustomProperties:
+    """仅注入会话委托客户端，不提供绕过写入门禁的选项。"""
+    return CustomProperties.from_access(
+        om, SettingsAccessService(om, member_visibility=member_visibility)
+    )
