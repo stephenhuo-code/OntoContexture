@@ -76,6 +76,9 @@ it("资料到权限再返回，取消简介不穿透", async () => {
   expect(await screen.findByText("无权查看权限摘要")).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "返回" }));
   expect(await screen.findByText("原文")).toBeVisible();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "查看权限" })).toHaveFocus(),
+  );
 });
 it("失权直达不取资料", async () => {
   window.history.replaceState(null, "", "#profile");
@@ -115,4 +118,48 @@ it("未验证的 members 能力不因 personal 可见而开放", async () => {
   );
   await openShell();
   expect(await screen.findByText(/无法核实权限/)).toBeVisible();
+});
+it.each([
+  "profile",
+  "preferences",
+  "permissions",
+  "members",
+  "assets",
+  "personas",
+  "properties",
+  "navigation",
+  "settings/missing",
+])("无本人资格时直达 %s 不挂载内容，保留背景", async (key) => {
+  history.replaceState({ idx: 3 }, "", "/home?tab=1#" + key);
+  const calls = stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: { ...access, personal: "denied" },
+      }),
+    },
+  );
+  await openShell();
+  await screen.findByText(/无权访问/);
+  await userEvent.keyboard("{Escape}");
+  expect(location.pathname + location.search + location.hash).toBe(
+    "/home?tab=1",
+  );
+  expect(history.state).toEqual({ idx: 3 });
+  expect(
+    calls
+      .filter((c) => c.path.startsWith("/bff/v1/settings/"))
+      .every((c) => c.path.endsWith("/access")),
+  ).toBe(true);
+});
+it("无关锚点不拦截且菜单退出恢复锚点", async () => {
+  history.replaceState(null, "", "/home?tab=2#work");
+  stubShellApi({}, { "GET /bff/v1/settings/access": () => ({ body: access }) });
+  await openShell();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "设置" }));
+  await screen.findByRole("switch");
+  await userEvent.keyboard("{Escape}");
+  expect(location.hash).toBe("#work");
 });

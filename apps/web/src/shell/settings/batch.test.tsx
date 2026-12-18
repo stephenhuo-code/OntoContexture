@@ -1,3 +1,9 @@
+import { shellSession } from "../../__tests__/shell-fixtures";
+import { rememberDomain } from "./domainResume";
+import { StrictMode } from "react";
+import { MemoryRouter } from "react-router";
+import { App } from "../../App";
+import { render } from "@testing-library/react";
 import type { SettingsAccess } from "@contexture/ts-api";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -115,4 +121,39 @@ it("资产以现有选择器切域，取消不写，成功只保存标签与筛�
   expect(
     JSON.parse(sessionStorage.getItem("settings.assetResume")!).filters,
   ).toEqual({ tab: "following", keyword: "", type: "table" });
+});
+
+it("同一实例切域后严格模式只恢复一次筛选，不丢失也不重复加载", async () => {
+  const session = shellSession({ loginInstance });
+  expect(
+    rememberDomain(session, null, {
+      tab: "following",
+      keyword: "质量",
+      type: "table",
+    }),
+  ).toBe(true);
+  const renderPanel = vi.fn(({ restored }: AssetProps) => (
+    <p>{restored?.keyword ?? "无筛选"}</p>
+  ));
+  dispose = registerBatch({
+    assets: async () => ({
+      assetsSection: { section: "assets", component: renderPanel },
+    }),
+  });
+  stubShellApi(
+    { loginInstance },
+    { "GET /bff/v1/settings/access": () => ({ body: access }) },
+  );
+  render(
+    <StrictMode>
+      <MemoryRouter initialEntries={["/home"]}>
+        <App />
+      </MemoryRouter>
+    </StrictMode>,
+  );
+  expect(await screen.findByText("质量")).toBeVisible();
+  expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
+  expect(
+    renderPanel.mock.calls.every(([p]) => p.restored?.tab === "following"),
+  ).toBe(true);
 });
