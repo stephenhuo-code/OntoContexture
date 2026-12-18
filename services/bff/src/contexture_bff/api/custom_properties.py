@@ -136,7 +136,7 @@ def service(request: Request) -> CustomProperties:
 
 @router.get("/definitions/{category}", operation_id="listCustomPropertyDefinitions")
 async def catalog(request: Request, ctx: Subject, category: Category) -> dict[str, Any]:
-    request.state.audit_basis = "type.ViewCustomFields"
+    request.state.audit_basis = f"{category}.ViewCustomFields"
     request.state.audit_target = f"type/{category}/customProperties"
     return await service(request).catalog(ctx, category)
 
