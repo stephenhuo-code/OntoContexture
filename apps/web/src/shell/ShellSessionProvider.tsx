@@ -50,7 +50,9 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const auth = useSession();
   const userId =
-    auth.state.status === "authenticated" ? auth.state.user.user_id : "";
+    auth.state.status === "authenticated"
+      ? JSON.stringify([auth.state.user.tenant_id, auth.state.user.user_id])
+      : "";
   const key = shellSessionKey(userId);
   const query = useQuery({
     queryKey: key,
@@ -61,12 +63,13 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const instance = query.data?.loginInstance;
   const update = useCallback(
     (change: Partial<ShellSession>) =>
       client.setQueryData<ShellSession>(shellSessionKey(userId), (old) =>
-        old ? { ...old, ...change } : old,
+        old && old.loginInstance === instance ? { ...old, ...change } : old,
       ),
-    [client, userId],
+    [client, userId, instance],
   );
   const ui = useShellUi(update);
   if (query.data)

@@ -73,7 +73,7 @@
 - [ ] T038 [US2] 在 `services/bff/src/contexture_bff/app/settings_profile.py` 核对本人、目标操作权和原文。仅构造 /description 的 add 或 replace，空值语义须验证。调用 T015 条件适配，门禁未通过拒写。过期原文和条件失败映射 409 settings.bio_conflict，无盲重试。
 - [X] T039 [US2] 在 `services/bff/src/contexture_bff/api/settings.py` 接入资料与简介操作，严格校验输入，completed 且独立读回一致才返回 200，pending_approval 或 in_progress 返回 202，结果不明或读回不符返回 502 settings.write_unconfirmed，错误脱敏并保留 trace_id。
 - [ ] T040 [US2] 在 `apps/web/src/shell/settings/ProfileSection.tsx` 注册资料分区。展示登录身份、只读 OM 信息、团队与所属领域、持有与本人默认、权限链接。缺名显示“未设置”，邮箱不可展示时显示“未提供联系邮箱”。团队跳转仅传授权 UUID，049 值插槽置于身份与访问后。展示 personalDefault 及其独立错误，禁止据当前选择推断。
-- [ ] T041 [US2] 在 `apps/web/src/shell/settings/BioEditor.tsx` 实现“原文 originalDescription 保留 null 与空串差别，输入 description 为纯文本”。不裁剪、不截断、无原型长度上限，转义并保留换行。无变化、提交中及冲突态禁保存，清空与取消独立处理。
+- [X] T041 [US2] 在 `apps/web/src/shell/settings/BioEditor.tsx` 实现“原文 originalDescription 保留 null 与空串差别，输入 description 为纯文本”。不裁剪、不截断、无原型长度上限，转义并保留换行。无变化、提交中及冲突态禁保存，清空与取消独立处理。
 - [ ] T042 [US2] 在 `apps/web/src/shell/settings/ProfileSection.tsx` 和 `apps/web/src/shell/settings/BioEditor.tsx` 处理普通失败留稿重试、冲突主动重读、仅写权丧失禁提交、未确认重读与 WriteOutcomeNotice。成功后双向失效本人和扩展快照，不覆盖其他编辑草稿。
 - [ ] T043 [US2] 复跑 `services/bff/tests/contract/test_settings_profile_contract.py` 与 T033–T034，转绿后重构投影和错误处理。仅留本阶段测试证据与待验清单，写路径默认关闭，真实准入归 T072，端到端归 T073。
 
@@ -92,7 +92,7 @@
 
 - [X] T048 [US3] 在 `services/bff/src/contexture_bff/adapters/om_settings.py` 分别读取本人 teams、roles、inheritedRoles 和 /v1/permissions/debug/me。保留 source、teamPath 子到父、role、policies 和 ruleCount。各计数为非负整数，禁止反推资产权限、透传条件或拼装遗漏计数。按每条授予路径内的策略规则 effect 分类生成两组操作，保留实际空集合，缺规则或无法追溯时摘要失效。
 - [X] T049 [US3] 在 `services/bff/src/contexture_bff/api/settings.py` 返回独立 Membership 与 PermissionDigest 结果，资格失败清全部，摘要拒绝区分临时失败，保留独立可读关系。禁用跨主体缓存并审计读取。
-- [ ] T050 [US3] 在 `apps/web/src/shell/settings/PermissionsSection.tsx` 注册只读权限页，分路径展示直接、继承、策略、规则和两组操作，明确实际目标另核。刷新立即清旧摘要，部分失败只显示独立可用块，外层撤权清内容及历史。关联显示每个操作的允许与拒绝来源。
+- [X] T050 [US3] 在 `apps/web/src/shell/settings/PermissionsSection.tsx` 注册只读权限页，分路径展示直接、继承、策略、规则和两组操作，明确实际目标另核。刷新立即清旧摘要，部分失败只显示独立可用块，外层撤权清内容及历史。关联显示每个操作的允许与拒绝来源。
 - [ ] T051 [US3] 运行 `apps/web/src/shell/settings/PermissionsSection.test.tsx` 及 T044–T045，转绿后重构来源展示，复验资料入口和直接定位等价，T047 待预约。
 
 ## Phase 6 · US4 区分当前 Persona 与本人默认（P1）

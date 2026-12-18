@@ -75,7 +75,7 @@ export function SettingsHost({ children }: { children: ReactNode }) {
   return <Container key={scope(session)}>{children}</Container>;
 }
 function Container({ children }: { children: ReactNode }) {
-  const { session, notify } = useShellSession();
+  const { session, notify, update } = useShellSession();
   const { recheck } = useSession();
   useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const [view, set] = useState<View>();
@@ -121,8 +121,20 @@ function Container({ children }: { children: ReactNode }) {
     void (async () => {
       let access: SettingsAccess | undefined;
       try {
-        if (resume && !matches(session, await loadShellSession(signal)))
-          throw Error();
+        if (session.loginInstance) {
+          const latest = await loadShellSession(signal);
+          if (signal.aborted) return;
+          if (!matches(session, latest)) {
+            close();
+            recheck();
+            if (
+              latest.user.user_id === session.user.user_id &&
+              latest.user.tenant_id === session.user.tenant_id
+            )
+              update(latest);
+            return;
+          }
+        }
         access = await readAccess(signal);
         if (
           resume &&
@@ -241,17 +253,77 @@ function Container({ children }: { children: ReactNode }) {
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [view, mobile]);
+  useEffect(() => {
+    if (!view?.loaded) return;
+    let latest = 0;
+    const current = view;
+    function refresh() {
+      if (current.signal.aborted) return;
+      if (!layers.current.length) {
+        show({
+          target: current.target,
+          restored: remembered.current,
+          scroll: body.current?.scrollTop,
+        });
+        return;
+      }
+      const request = ++latest;
+      // 重新聚焦时保留仍有权编辑的草稿。身份不一致或资格未知时销毁编辑层。
+      void (async () => {
+        const identity = await loadShellSession(current.signal);
+        if (current.signal.aborted || request !== latest) return;
+        if (scope(identity) !== scope(session)) {
+          layers.current = [];
+          close();
+          recheck();
+          if (
+            identity.user.user_id === session.user.user_id &&
+            identity.user.tenant_id === session.user.tenant_id
+          )
+            update(identity);
+          return;
+        }
+        const next = await readAccess(current.signal);
+        if (current.signal.aborted || request !== latest) return;
+        if (!next || JSON.stringify(next) !== JSON.stringify(current.access))
+          show({ target: current.target });
+      })().catch(() => {
+        if (!current.signal.aborted && request === latest) {
+          layers.current = [];
+          close();
+        }
+      });
+    }
+    function visible() {
+      if (document.visibilityState === "visible") refresh();
+    }
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      latest++;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [view]);
   const access = view?.access;
   function allowed(target: Target) {
     const key = target.section;
+    if (
+      key === "navigation" &&
+      target.personaId &&
+      access?.personas !== "visible"
+    )
+      return "denied";
     if (key === "navigation")
       return session.isAdmin ? (access?.navigation ?? "visible") : "denied";
     if (access?.personal !== "visible") return access?.personal ?? "unknown";
     if (key === "members" && target.userId) return access.memberUsers;
     if (key === "members" && target.initialTeamId) return access.memberTeams;
-    return key in access
-      ? access[key as keyof SettingsAccess]
-      : access.personal;
+    if (key === "preferences" || key === "profile" || key === "permissions")
+      return access.personal;
+    return access[key] ?? "unknown";
   }
   const target = view?.target;
   const page = target?.section;
