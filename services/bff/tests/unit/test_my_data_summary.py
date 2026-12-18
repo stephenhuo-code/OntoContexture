@@ -249,3 +249,41 @@ async def test_each_summary_rechecks_reference_and_redacts(kind: str) -> None:
     gate.entity["id"] = ME
     with pytest.raises(ContextureError, match="资产已变更"):
         await reader.summary(selection)
+
+
+async def test_quoted_nested_column_rename_and_ambiguous_path() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.app.my_data import MyData, Search, Selection
+
+    gate = TrustedRead()
+    parent = 'svc.db."sales.eu".records'
+    path = parent + '."order.item".code'
+    gate.row = cases()["column"]
+    gate.row["_source"]["fullyQualifiedName"] = path
+    gate.row["_source"]["table"]["fullyQualifiedName"] = parent
+    gate.entity["fullyQualifiedName"] = parent
+    leaf = {"fullyQualifiedName": path, "name": "code", "description": "correct"}
+    gate.entity["columns"] = [
+        {
+            "name": "other",
+            "children": [
+                {**leaf, "fullyQualifiedName": parent + ".other.code", "description": "wrong"}
+            ],
+        },
+        {"name": "order.item", "children": [leaf]},
+    ]
+    reader = MyData(gate, user_context(), gate.scope)
+    query = Search(tab="owned", page=1, type="tableColumn")
+    ref = (await reader.search(query))["items"][0]["asset"]
+    selection = Selection(search=query, asset=ref)
+    data = await reader.summary(selection)
+    assert data["description"] == "correct" and data["item"]["follow"] == "unsupported"
+    assert gate.params[-1]["fields"] == "owners,domains,columns"
+    gate.entity["columns"].append(leaf)
+    with pytest.raises(ContextureError, match="资产已变更"):
+        await reader.summary(selection)
+    gate.entity["columns"].pop()
+    gate.entity["fullyQualifiedName"] = parent + "2"
+    with pytest.raises(ContextureError, match="资产已变更"):
+        await reader.summary(selection)

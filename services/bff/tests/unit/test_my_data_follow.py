@@ -31,3 +31,44 @@ def test_direct_and_index_are_independent(known: bool) -> None:
         index_follow(response(hit(1, followers=[] if known else [ME])), TABLE, scope) is not known
     )
     assert index_follow(response(hit(1)), TABLE, scope) is None
+
+
+async def test_unproven_or_exceeded_terms_limit_interrupts_only_table_queries() -> None:
+    from dataclasses import replace
+
+    from bff_fakes import user_context
+    from my_data_samples import OTHER, TrustedRead
+
+    from contexture_bff.app.my_data import MyData, Search
+
+    gate = TrustedRead()
+    gate.scope = Scope(ME, (), frozenset({TABLE, OTHER}), None)
+    reader = MyData(gate, user_context(), gate.scope)
+    table = Search(tab="following", type="table", page=1)
+    for kind in ["table", None]:
+        result = await reader.search(table.model_copy(update={"type": kind}))
+        assert result["pageState"] == "interrupted" and not gate.params
+    gate.evidence = replace(gate.evidence, follow_filter_limit=1)
+    assert (await reader.search(table))["stopReason"] == "syncing"
+    assert not gate.params
+    gate.row = hit(2, "dashboard", followers=[ME], owners=[])
+    result = await reader.search(Search(tab="following", type="dashboard", page=1))
+    assert result["items"][0]["follow"] == "following"
+    gate.evidence = replace(gate.evidence, follow_filter_limit=2)
+    gate.row = hit(1, followers=[], owners=[])
+    assert (await reader.search(table))["items"][0]["follow"] == "following"
+    assert all(key in gate.params[-1]["query_filter"] for key in [TABLE, OTHER])
+
+
+async def test_wrong_entity_type_cannot_authorize_follow_read() -> None:
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData
+    from contexture_core.errors import ContextureError
+
+    gate = TrustedRead()
+    gate.entity["entityType"] = "database"
+    with pytest.raises(ContextureError) as failure:
+        await MyData(gate, user_context(), gate.scope).relation(TABLE)
+    assert failure.value.status_code == 404 and len(gate.params) == 1

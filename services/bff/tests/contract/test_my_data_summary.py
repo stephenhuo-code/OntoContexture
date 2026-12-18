@@ -14,6 +14,7 @@ def test_invalid_refs() -> None:
 
 
 def test_selection_requires_current_page_identity_and_permission() -> None:
+    from dataclasses import replace
     from typing import Any, cast
 
     from fastapi import FastAPI
@@ -36,6 +37,7 @@ def test_selection_requires_current_page_identity_and_permission() -> None:
 
     c = client()
     gate = Changing()
+    gate.evidence = replace(gate.evidence, follow_filter_limit=1)
     cast(FastAPI, c.app).state.services.my_data = gate
     query = {"tab": "following", "type": "table", "page": 1}
     asset = {"entityType": "table", "id": TABLE, "fqn": "svc.db.schema.item1"}
