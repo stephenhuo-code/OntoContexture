@@ -1,0 +1,212 @@
+openapi: 3.1.0
+info:
+  title: 049 自定义属性浏览器契约草案
+  version: 0.1.0
+  description: 仅本人会话。所有动作须重验授权。写能力未证实时拒绝。实施时合入 BFF 主契约。
+security:
+  - session: []
+paths:
+  /bff/v1/custom-properties/definitions/{category}:
+    parameters:
+      - $ref: '#/components/parameters/Category'
+    get:
+      operationId: listCustomPropertyDefinitions
+      summary: 取得所选类别的完整属性定义及可用操作
+      responses:
+        '200':
+          description: 成功空集返回 items 空数组
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PropertyCatalog' }
+        default: { $ref: '#/components/responses/Failure' }
+    post:
+      operationId: createCustomPropertyDefinition
+      summary: 只新增。需 Create 及获验证的原子新增能力
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PropertyCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/Write' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Failure' }
+        default: { $ref: '#/components/responses/Failure' }
+    patch:
+      operationId: editCustomPropertyDefinition
+      summary: 用原键定位，只改显示名和描述
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PropertyEdit' }
+      responses:
+        '200': { $ref: '#/components/responses/Write' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Failure' }
+        default: { $ref: '#/components/responses/Failure' }
+  /bff/v1/custom-properties/me/values:
+    get:
+      operationId: getMyCustomPropertyValues
+      summary: 本人获准的用户属性和扩展值
+      responses:
+        '200':
+          description: 已获权且读取完整，未填项仍返回定义
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPropertyValues' }
+        default: { $ref: '#/components/responses/Failure' }
+    patch:
+      operationId: updateMyCustomPropertyValue
+      summary: 保存或清空本人一项，value 必传
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyPropertyEdit' }
+      responses:
+        '200': { $ref: '#/components/responses/Write' }
+        '409': { $ref: '#/components/responses/Failure' }
+        '503': { $ref: '#/components/responses/Failure' }
+        default: { $ref: '#/components/responses/Failure' }
+  /bff/v1/custom-properties/creation/{target}:
+    get:
+      operationId: listCreationCustomProperties
+      summary: 向 033 提供定义，不读取表单
+      parameters:
+        - name: target
+          in: path
+          required: true
+          schema: { type: string, enum: [glossary, glossaryTerm] }
+      responses:
+        '200':
+          description: 成功空集与失败分开
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [target, items]
+                properties:
+                  target: { type: string, enum: [glossary, glossaryTerm] }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/PropertyDefinition' }
+        default: { $ref: '#/components/responses/Failure' }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: ctx_session }
+  parameters:
+    Category:
+      name: category
+      in: path
+      required: true
+      schema: { type: string, enum: [user, table, glossaryTerm] }
+  responses:
+    Failure:
+      description: 401 会话失效，403 拒绝，404 目标失效，409 冲突，422 校验错误，502/503/504 读取或安全写入不可用
+      content:
+        application/json:
+          schema: { $ref: '../../../contracts/schemas/error.json' }
+    Write:
+      description: 沿用 042 写结果。仅 completed 且无未决变更并读回确认后报告已保存
+      content:
+        application/json:
+          schema: { $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/WriteOutcome' }
+  schemas:
+    PropertyRevision:
+      type: string
+      minLength: 1
+      description: 编辑基线，不接受浏览器请求头或 OM 版本替代
+    PropertyDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, fieldType, supported]
+      properties:
+        name: { type: string, minLength: 1 }
+        displayName: { type: string }
+        description: { type: string }
+        fieldType: { type: string, minLength: 1 }
+        supported: { type: boolean, description: 仅 string 和 integer 为真，与授权独立 }
+    PropertyCatalog:
+      type: object
+      additionalProperties: false
+      required: [category, typeRef, items, canCreate, canEdit, createTypes]
+      properties:
+        category: { type: string, enum: [user, table, glossaryTerm] }
+        typeRef: { $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/Ref' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PropertyDefinition' }
+        revision: { $ref: '#/components/schemas/PropertyRevision' }
+        canCreate: { type: boolean }
+        canEdit: { type: boolean }
+        createTypes:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [string, integer] }
+        unavailable:
+          type: array
+          items: { type: string, enum: [configuration, fieldTypes, createProtection, editProtection, permissions] }
+    PropertyCreate:
+      type: object
+      additionalProperties: false
+      required: [revision, name, fieldType, description]
+      properties:
+        revision: { $ref: '#/components/schemas/PropertyRevision' }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: "^[A-Za-z0-9][A-Za-z0-9 _\\-.,;%#@!'(){}\\[\\]|=+?`]*$"
+        fieldType: { type: string, enum: [string, integer] }
+        displayName: { type: string }
+        description: { type: string, pattern: '\S' }
+    PropertyEdit:
+      type: object
+      additionalProperties: false
+      required: [revision, name]
+      anyOf:
+        - required: [displayName]
+        - required: [description]
+      properties:
+        revision: { $ref: '#/components/schemas/PropertyRevision' }
+        name: { type: string, minLength: 1, description: 现有属性原键 }
+        displayName: { type: [string, 'null'] }
+        description: { type: string, pattern: '\S' }
+    MyPropertyValues:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        revision: { $ref: '#/components/schemas/PropertyRevision' }
+        unavailable: { type: string, enum: [configuration, editProtection, permissions] }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MyPropertyRow' }
+    MyPropertyRow:
+      type: object
+      additionalProperties: false
+      required: [definition, state, editable]
+      properties:
+        definition: { $ref: '#/components/schemas/PropertyDefinition' }
+        state: { type: string, enum: [absent, present, unrepresentable] }
+        displayValue: { type: string, minLength: 1 }
+        editable: { type: boolean }
+      if:
+        properties:
+          state: { const: present }
+      then:
+        required: [displayValue]
+      else:
+        not: { required: [displayValue] }
+    MyPropertyEdit:
+      type: object
+      additionalProperties: false
+      required: [revision, name, value]
+      properties:
+        revision: { $ref: '#/components/schemas/PropertyRevision' }
+        name: { type: string, minLength: 1 }
+        value:
+          type: [string, 'null']
+          description: 输入原文。整数按 FR-015 校验。文本按 Q7 修剪。null 或修剪后为空仅清空本项。

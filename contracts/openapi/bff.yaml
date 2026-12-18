@@ -1582,6 +1582,99 @@ paths:
               schema: { $ref: "#/components/schemas/MyDataReceipt" }
         default:
           $ref: "#/components/responses/Error"
+  /bff/v1/custom-properties/definitions/{category}:
+    parameters:
+      - $ref: "#/components/parameters/CustomPropertyCategory"
+    get:
+      security: [{ session: [] }]
+      operationId: listCustomPropertyDefinitions
+      summary: 取得所选类别的完整属性定义及可用操作
+      responses:
+        "200":
+          description: 成功空集返回 items 空数组
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PropertyCatalog" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      security: [{ session: [] }]
+      operationId: createCustomPropertyDefinition
+      summary: 只新增。需 Create 及获验证的原子新增能力
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PropertyCreate" }
+      responses:
+        "200": { $ref: "#/components/responses/CustomPropertyWrite" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      security: [{ session: [] }]
+      operationId: editCustomPropertyDefinition
+      summary: 用原键定位，只改显示名和描述
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PropertyEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/CustomPropertyWrite" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/custom-properties/me/values:
+    get:
+      security: [{ session: [] }]
+      operationId: getMyCustomPropertyValues
+      summary: 本人获准的用户属性和扩展值
+      responses:
+        "200":
+          description: 已获权且读取完整，未填项仍返回定义
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyPropertyValues" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      security: [{ session: [] }]
+      operationId: updateMyCustomPropertyValue
+      summary: 保存或清空本人一项，value 必传
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MyPropertyEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/CustomPropertyWrite" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/custom-properties/creation/{target}:
+    get:
+      security: [{ session: [] }]
+      operationId: listCreationCustomProperties
+      summary: 向 033 提供定义，不读取表单
+      parameters:
+        - name: target
+          in: path
+          required: true
+          schema: { type: string, enum: [glossary, glossaryTerm] }
+      responses:
+        "200":
+          description: 成功空集与失败分开
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [target, items]
+                properties:
+                  target: { type: string, enum: [glossary, glossaryTerm] }
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/PropertyDefinition" }
+        default: { $ref: "#/components/responses/Error" }
 components:
   parameters:
     MemberQ:
@@ -1693,6 +1786,11 @@ components:
       in: path
       required: true
       schema: { type: string, enum: [metadata, lineage] }
+    CustomPropertyCategory:
+      name: category
+      in: path
+      required: true
+      schema: { type: string, enum: [user, table, glossaryTerm] }
   securitySchemes:
     session: { type: apiKey, in: cookie, name: ctx_session }
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -1795,6 +1893,11 @@ components:
       content:
         application/json:
           schema: { $ref: "../schemas/error.json" }
+    CustomPropertyWrite:
+      description: 沿用 042 写结果。仅 completed 且无未决变更并读回确认后报告已保存
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/WriteOutcome" }
   schemas:
     Visibility:
       type: string
@@ -2811,6 +2914,117 @@ components:
       properties:
         outcome: { $ref: "#/components/schemas/WriteOutcome" }
         relation: { $ref: "#/components/schemas/MyDataRelation" }
+    PropertyRevision:
+      type: string
+      minLength: 1
+      description: 编辑基线，不接受浏览器请求头或 OM 版本替代
+    PropertyDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, fieldType, supported]
+      properties:
+        name: { type: string, minLength: 1 }
+        displayName: { type: string }
+        description: { type: string }
+        fieldType: { type: string, minLength: 1 }
+        supported:
+          { type: boolean, description: 仅 string 和 integer 为真，与授权独立 }
+    PropertyCatalog:
+      type: object
+      additionalProperties: false
+      required: [category, typeRef, items, canCreate, canEdit, createTypes]
+      properties:
+        category: { type: string, enum: [user, table, glossaryTerm] }
+        typeRef: { $ref: "#/components/schemas/Ref" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PropertyDefinition" }
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        canCreate: { type: boolean }
+        canEdit: { type: boolean }
+        createTypes:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [string, integer] }
+        unavailable:
+          type: array
+          items:
+            {
+              type: string,
+              enum:
+                [
+                  configuration,
+                  fieldTypes,
+                  createProtection,
+                  editProtection,
+                  permissions,
+                ],
+            }
+    PropertyCreate:
+      type: object
+      additionalProperties: false
+      required: [revision, name, fieldType, description]
+      properties:
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: "^[A-Za-z0-9][A-Za-z0-9 _\\-.,;%#@!'(){}\\[\\]|=+?`]*$"
+        fieldType: { type: string, enum: [string, integer] }
+        displayName: { type: string }
+        description: { type: string, pattern: '\S' }
+    PropertyEdit:
+      anyOf:
+        - type: object
+          additionalProperties: false
+          required: [revision, name, displayName]
+          properties: &customPropertyEditFields
+            revision: { $ref: "#/components/schemas/PropertyRevision" }
+            name: { type: string, minLength: 1, description: 现有属性原键 }
+            displayName: { type: [string, "null"] }
+            description: { type: string, pattern: '\S' }
+        - type: object
+          additionalProperties: false
+          required: [revision, name, description]
+          properties: *customPropertyEditFields
+    MyPropertyValues:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        unavailable:
+          { type: string, enum: [configuration, editProtection, permissions] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyPropertyRow" }
+    MyPropertyRow:
+      type: object
+      additionalProperties: false
+      required: [definition, state, editable]
+      properties:
+        definition: { $ref: "#/components/schemas/PropertyDefinition" }
+        state: { type: string, enum: [absent, present, unrepresentable] }
+        displayValue: { type: string, minLength: 1 }
+        editable: { type: boolean }
+      if:
+        properties:
+          state: { const: present }
+      then:
+        required: [displayValue]
+      else:
+        not: { required: [displayValue] }
+    MyPropertyEdit:
+      type: object
+      additionalProperties: false
+      required: [revision, name, value]
+      properties:
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        name: { type: string, minLength: 1 }
+        value:
+          type: [string, "null"]
+          description: 输入原文。整数按 FR-015 校验。文本按 Q7 修剪。null 或修剪后为空仅清空本项。
     Me:
       type: object
       required: [tenant_id, user_id]

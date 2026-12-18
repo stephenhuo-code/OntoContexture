@@ -26,6 +26,7 @@ from contexture_bff.api import (
     assets,
     auth,
     catalog,
+    custom_properties,
     deps,
     me,
     my_data,
@@ -36,6 +37,7 @@ from contexture_bff.api import (
 )
 from contexture_bff.api import members as member_api
 from contexture_bff.api import settings as personal_settings
+from contexture_bff.app.custom_properties import CustomProperties
 from contexture_bff.app.my_data import TrustedReads
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_bff.settings import BffSettings
@@ -98,6 +100,8 @@ class Services:
 
     members: member_api.MemberRuntime | None = None
     my_data: TrustedReads | None = None
+    # 049 仅在 045 公共审计与权限接入后配置。
+    custom_properties: CustomProperties | None = None
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -217,6 +221,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(personal_settings.router)
     app.include_router(member_api.router)
     app.include_router(personas.router)
+    app.include_router(custom_properties.router)
     return app
 
 
