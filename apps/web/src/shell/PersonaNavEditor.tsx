@@ -390,7 +390,8 @@ function navRaw(nav: ShellNavigation): NavigationItem[] | undefined {
 }
 
 export function PersonaNavEditor({
-  close: onClose,
+  close,
+  back,
   target,
   signal,
 }: SectionContext) {
@@ -434,7 +435,9 @@ export function PersonaNavEditor({
           personas={personas}
           lifetime={signal}
           onPersona={setPicked}
-          onClose={onClose}
+          onClose={
+            target.section === "navigation" && target.personaId ? back : close
+          }
         />
       ) : (
         <div className="shell-modal-body">
