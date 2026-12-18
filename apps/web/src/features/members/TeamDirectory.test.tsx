@@ -111,3 +111,74 @@ it("replays loaded tree pages and the current member page on return without savi
   expect(await screen.findByText("乙用户")).toBeVisible();
   expect(screen.getByText("乙用户").closest("button")).toHaveFocus();
 });
+
+it("removes a stale team selection if the exact path is no longer accessible", async () => {
+  const save = vi.fn();
+  vi.stubGlobal("fetch", async (request: Request) =>
+    new URL(request.url).pathname.endsWith("/teams")
+      ? Response.json({ items: [node("c")] })
+      : Response.json(
+          { message: "gone", code: "upstream.not_found" },
+          { status: 404 },
+        ),
+  );
+  render(<TeamDirectory save={save} users={false} openMember={vi.fn()} />);
+  await click("团队c");
+  expect(await screen.findByRole("alert")).toHaveTextContent("不可用");
+  await waitFor(() =>
+    expect(save.mock.calls.at(-1)?.[0].selection).toBeUndefined(),
+  );
+  expect(screen.getByRole("button", { name: "团队c" })).not.toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});
+it("protects an open owner summary when membership access is withdrawn during pagination", async () => {
+  const g = { ...node("c"), teamType: "Group" };
+  const asset = { id: "t", name: "组资产一", fqn: "db.t", entityType: "table" };
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const u = new URL(request.url);
+    calls.push(u.pathname);
+    if (u.pathname.endsWith("/teams")) return Response.json({ items: [g] });
+    if (u.pathname.endsWith("/c"))
+      return Response.json({
+        node: g,
+        defaultRoles: { state: "unavailable" },
+        defaultPersona: {
+          state: "ready",
+          value: { name: "key", displayName: "相同", disambiguate: true },
+        },
+      });
+    if (u.pathname.endsWith("/users"))
+      return u.searchParams.has("after")
+        ? Response.json(
+            { code: "auth.om_forbidden", message: "restricted" },
+            { status: 403 },
+          )
+        : Response.json({
+            items: [{ user: { id: "u", name: "组内用户" } }],
+            next: "two",
+          });
+    if (u.pathname.endsWith("/assets"))
+      return Response.json({ state: "ready", items: [asset] });
+    return Response.json({
+      asset,
+      domains: { state: "denied" },
+      teams: { state: "ready", value: [] },
+      users: { state: "ready", value: [{ name: "个人负责人姓名" }] },
+    });
+  });
+  render(<TeamDirectory users openMember={vi.fn()} />);
+  await click("团队c");
+  expect(await screen.findByText("相同（key）")).toBeVisible();
+  expect(screen.getByText("加载失败，重试")).toBeVisible();
+  fireEvent.click(await screen.findByText("组资产一"));
+  expect(await screen.findByText("个人负责人姓名")).toBeVisible();
+  await click("下一页");
+  expect(await screen.findByRole("alert")).toHaveTextContent("访问受限");
+  await waitFor(() => expect(screen.queryByText("个人负责人姓名")).toBeNull());
+  expect(screen.queryByText("组内用户")).toBeNull();
+  expect(screen.getByText("相同（key）")).toBeVisible();
+  expect(calls.filter((p) => p.endsWith("/users"))).toHaveLength(2);
+});
