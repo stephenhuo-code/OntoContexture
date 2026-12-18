@@ -112,3 +112,66 @@ def test_same_visible_group_and_personal_union() -> None:
         )
         == EXPECTED_OWNED_IN_A
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "stats"), [("tag", False), (None, False), (None, True), ("table", True)]
+)
+def test_shared_domain_rule_preserves_relationships(kind: str | None, stats: bool) -> None:
+    from contexture_bff.adapters.om_client import apply_domain_rule
+
+    scope = md.Scope(ME, (GROUP,), None, "a")
+    params = md.search_params(scope, "owned", kind, "", 1, stats=stats)
+    original = json.loads(params["query_filter"])["query"]["bool"]["filter"]
+    actual, _ = apply_domain_rule("GET", "/search/query", params, None, "a", "auto")
+    assert actual
+    query = json.loads(actual["query_filter"])["query"]["bool"]
+    assert query["filter"] == original
+    if kind == "tag":
+        assert "must" not in query
+        return
+    choices = query["must"][-1]["bool"]["should"]
+    assert {"prefix": {"domains.fullyQualifiedName": "a."}} in choices
+    assert any("must_not" in value.get("bool", {}) for value in choices) == (kind is None)
+
+
+def test_metrics_bound_to_operations_not_subjects(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.app import my_data
+
+    latency, errors = Mock(), Mock()
+    monkeypatch.setattr(my_data, "duration", latency)
+    monkeypatch.setattr(my_data, "failures", errors)
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    c, _ = make_shell(Personal(), cookie=True)
+    svc: Services = cast(FastAPI, c.app).state.services
+    assert svc.shell
+    svc.my_data = md.build_my_data(svc.shell.om)
+    c.headers["Origin"] = "http://testserver"
+    assert (
+        c.post(
+            BASE + "/search", json={"keyword": "secret-query", "tab": "owned", "page": 1}
+        ).status_code
+        == 503
+    )
+    assert c.get(BASE + "/stats").status_code == 200
+    assert c.get(BASE + f"/tables/{TABLE}/follow").status_code == 503
+    assert c.delete(BASE + f"/tables/{TABLE}/follow").status_code == 503
+    calls = latency.record.call_args_list
+    assert {call.args[1]["operation"] for call in calls} == {
+        "authorize",
+        "searchMyData",
+        "getMyDataStats",
+        "getMyDataFollow",
+        "unfollowMyDataTable",
+    }
+    assert all(
+        call.args[0] >= 0 and set(call.args[1]) == {"operation", "outcome"} for call in calls
+    )
+    assert errors.add.call_count == 3
+    assert all(event["trace_id"] for event in events(caplog))
+    for secret in ("secret-query", ME):
+        assert secret not in caplog.text + str(calls) + str(errors.mock_calls)
