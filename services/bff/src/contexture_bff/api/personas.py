@@ -17,6 +17,7 @@ from pydantic import (
     model_validator,
 )
 from pydantic.alias_generators import to_camel
+from starlette.convertors import StringConvertor, register_url_convertor
 
 from contexture_bff import audit
 from contexture_bff.adapters.om_client import OmClient
@@ -27,6 +28,15 @@ from contexture_bff.api.shell import shell_service
 from contexture_bff.app.personas import default_row, detail, management_page, reference
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
+
+
+class PersonaSegment(StringConvertor):
+    """Reserve system-default for every method. FastAPI still validates UUIDs."""
+
+    regex = r"(?!system-default(?:/|$))[^/]+"
+
+
+register_url_convertor("persona_segment", PersonaSegment())
 
 # 045 owns the route wrapper. Without the shared gate and audit sink, fail closed.
 route_type = getattr(deps, "SettingsRoute", APIRoute)
@@ -88,7 +98,7 @@ async def authorized(
         }.get(exc.status_code, "failed")
         raise
     finally:
-        target = request.scope["route"].path
+        target = request.scope["route"].path_format
         if "personaId" in request.path_params:
             with suppress(ValueError):
                 target = target.replace("{personaId}", str(UUID(request.path_params["personaId"])))
@@ -130,7 +140,7 @@ async def system_default(om: Admin, ctx: WebContext) -> dict[str, Any]:
     }
 
 
-@router.get("/{personaId}", operation_id="getManagedPersona")
+@router.get("/{personaId:persona_segment}", operation_id="getManagedPersona")
 async def managed_detail(
     persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, ctx: WebContext
 ) -> dict[str, Any]:
@@ -225,12 +235,14 @@ async def change_default(om: Admin, body: ChangeDefault) -> None:
     unavailable()
 
 
-@router.patch("/{personaId}", operation_id="editManagedPersona")
+@router.patch("/{personaId:persona_segment}", operation_id="editManagedPersona")
 async def edit(persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, body: Edit) -> None:
     unavailable()
 
 
-@router.patch("/{personaId}/direct-members", operation_id="changePersonaDirectMembers")
+@router.patch(
+    "/{personaId:persona_segment}/direct-members", operation_id="changePersonaDirectMembers"
+)
 async def members(
     persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, body: Members
 ) -> None:
