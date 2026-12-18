@@ -100,6 +100,9 @@ class EntityTag:
     _context: RequestContext = field(repr=False)
     _issuer: object = field(repr=False)
 
+    def belongs_to(self, issuer: object, ctx: RequestContext) -> bool:
+        return self._issuer is issuer and self._context is ctx
+
     @property
     def if_match(self) -> str:
         return f'W/"{self.version}"'
@@ -371,8 +374,7 @@ class OmClient:
             or not patch
             or match is None
             or not isinstance(etag, EntityTag)
-            or etag._issuer is not self
-            or etag._context is not ctx
+            or not etag.belongs_to(self, ctx)
             or etag.entity_type != _ENTITY_TYPES[match[1]]
             or etag.entity_id != match[2]
             or _version_number(etag.version) is None

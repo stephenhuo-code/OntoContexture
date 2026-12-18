@@ -18,18 +18,18 @@
 
 - [X] T004 为主协调准备 045 合入增量，由主协调将 `specs/045-personal-settings/contracts/settings.yaml` 的四个操作逐项合入 `contracts/openapi/bff.yaml`，解析相对引用，复用 Ref、Error、WriteOutcome。逐操作显式限定 session，禁止继承根级 Bearer。为 042 PersonaRef 添加可选 fixedName、disambiguate，保留 id、fqn、name，回归 042/006 原路径、状态码和旧客户端。评审并单独提交契约。包含 personalDefault、按策略路径的操作数组。兼容增加 ShellSession.loginInstance 和 PUT /shell/domain 的 expectedLoginInstance，明确 401、409。各区仅提供本区增量，主协调合入正式契约。
 - [ ] T005 [P] 在 `services/bff/tests/contract/test_settings_contract.py` 写红测，逐操作比对 OpenAPI 与 FastAPI 的路径、operationId、请求和响应、错误、纯 Bearer 401、冲突主体与跨站写拒绝，校验旧 PersonaRef 仍合法。覆盖个人默认三态、操作来源、会话标记可选兼容与 409。
-- [ ] T006 [P] 在 `services/bff/tests/unit/test_settings_access.py` 写红测，覆盖登录主体与 OM 用户映射不符、本人 ViewAll、OM 管理员、织境管理员、未知或失权、047 分权注入及未注入时默认拒绝。
+- [X] T006 [P] 在 `services/bff/tests/unit/test_settings_access.py` 写红测，覆盖登录主体与 OM 用户映射不符、本人 ViewAll、OM 管理员、织境管理员、未知或失权、047 分权注入及未注入时默认拒绝。
 - [ ] T007 [P] 在 `services/bff/tests/unit/test_om_client_conditional.py` 写红测，验证 request、request_write 和 WriteOutcome 兼容。不同投影下版本 1、1.25 分别生成 `W/"1.0"`、`W/"1.25"`。拒绝缺失、负值、非有限、布尔、字符串、越主体或越实体版本、任意头、星号及无条件重试。
 - [ ] T008 [P] 在 `apps/web/src/shell/settings/registry.test.tsx` 写红测，验证八类 Target、互斥 initialTeamId 和 userId、重复注册与撤回、未注册不加载、个人值插槽无主体参数、epoch 与 AbortSignal 失效。
 - [ ] T009 [P] 在 `services/bff/tests/integration/test_om_conditional.py` 编写 V7 真实依赖测试，区分预检 412 与条件入库零命中，覆盖版本变化、同时写入、失败回滚及审批延后。仅使用授权测试设施与公开接口，实跑待预约。
-- [ ] T010 [P] 在 `services/bff/tests/unit/test_settings_audit.py` 先测每次读取、写入、拒绝、部分失败、异常和冲突的受信身份、调用方、令牌来源、授权依据、范围、结果及脱敏，含进入路由前的拒绝。
-- [ ] T011 [P] 在 `services/bff/tests/unit/test_settings_domain_scope.py` 先测成员目录及 049 权限和 field 目录不注域、其他列表不豁免。纳入 047/048 的混合索引反例，验证无域知识页、无域表、原 should、子域和前缀兄弟，覆盖 GET、POST、聚合、计数及不合法过滤。
+- [X] T010 [P] 在 `services/bff/tests/unit/test_settings_audit.py` 先测每次读取、写入、拒绝、部分失败、异常和冲突的受信身份、调用方、令牌来源、授权依据、范围、结果及脱敏，含进入路由前的拒绝。
+- [X] T011 [P] 在 `services/bff/tests/unit/test_settings_domain_scope.py` 先测成员目录及 049 权限和 field 目录不注域、其他列表不豁免。纳入 047/048 的混合索引反例，验证无域知识页、无域表、原 should、子域和前缀兄弟，覆盖 GET、POST、聚合、计数及不合法过滤。
 - [ ] T012 [P] 在 `services/bff/tests/unit/test_settings_login_instance.py` 先测同会话刷新稳定、同账号新登录变更、只持 Bearer 不签发、冲突不写、旧客户端兼容和日志脱敏。标记及 Cookie 不能证明 048 数据范围。
-- [ ] T013 基础红测全部提交后由主协调在 045 窗口运行 `pnpm --filter @contexture/ts-api generate` 和 `pnpm --filter @contexture/ts-api check`，验证 `packages/ts-api/src/bff.d.ts` 新类型和旧调用兼容。按需在 `packages/ts-api/src/index.ts` 导出，冲突时以合并后契约重生成。
-- [ ] T014 在 `services/bff/src/contexture_bff/audit.py`、`services/bff/src/contexture_bff/api/deps.py` 实现共享 audit_operation 和前置拒绝审计，复用既有受信上下文。按接入协议记录主体、租户、调用方、令牌来源类别、授权依据、目标与字段、结果、trace_id，不记凭据、会话摘要或正文。验证 T010 转绿，发布给 046–049 复用。
-- [ ] T015 在 `services/bff/src/contexture_bff/adapters/om_client.py` 实现 request_versioned 和 request_write_if_match，EntityTag 仅绑定当次本人 GET 的类型、UUID、版本、response_etag、if_match。仅从受信数值按 OM 格式生成 `W/"<version>"`，强标签只作元数据。限定获准单体 PATCH，保持委托及写结果语义，412 转 om.precondition_failed，缺保护返回 503 om.conditional_write_unavailable。
-- [ ] T016 在 `services/bff/src/contexture_bff/adapters/om_client.py` 按获批规则精确登记 047 目录、GET /permissions/type 及 GET /metadata/types?category=field 的 auto 行为，拒绝调用方绕过领域和授权。搜索对原查询整体取交集，仅知识页可保留无域结果，不完整时报告不可核实。复跑 T011 和 006/042 回归。
-- [ ] T017 在 `services/bff/src/contexture_bff/app/settings_access.py` 和 `services/bff/src/contexture_bff/adapters/om_settings.py` 实现 require_personal(ctx)、resolve_access(ctx) 与本人解析。沿用 `services/bff/src/contexture_bff/api/deps.py` 的会话和准入，每次核实本人委托，无个人权仍单算导航。047 规则经注入使用。身份请求不附加领域和 Persona，不建授权库。由 045 预留注入点，规则未到位返回 unknown。
+- [X] T013 基础红测全部提交后由主协调在 045 窗口运行 `pnpm --filter @contexture/ts-api generate` 和 `pnpm --filter @contexture/ts-api check`，验证 `packages/ts-api/src/bff.d.ts` 新类型和旧调用兼容。按需在 `packages/ts-api/src/index.ts` 导出，冲突时以合并后契约重生成。
+- [X] T014 在 `services/bff/src/contexture_bff/audit.py`、`services/bff/src/contexture_bff/api/deps.py` 实现共享 audit_operation 和前置拒绝审计，复用既有受信上下文。按接入协议记录主体、租户、调用方、令牌来源类别、授权依据、目标与字段、结果、trace_id，不记凭据、会话摘要或正文。验证 T010 转绿，发布给 046–049 复用。
+- [X] T015 在 `services/bff/src/contexture_bff/adapters/om_client.py` 实现 request_versioned 和 request_write_if_match，EntityTag 仅绑定当次本人 GET 的类型、UUID、版本、response_etag、if_match。仅从受信数值按 OM 格式生成 `W/"<version>"`，强标签只作元数据。限定获准单体 PATCH，保持委托及写结果语义，412 转 om.precondition_failed，缺保护返回 503 om.conditional_write_unavailable。
+- [X] T016 在 `services/bff/src/contexture_bff/adapters/om_client.py` 按获批规则精确登记 047 目录、GET /permissions/type 及 GET /metadata/types?category=field 的 auto 行为，拒绝调用方绕过领域和授权。搜索对原查询整体取交集，仅知识页可保留无域结果，不完整时报告不可核实。复跑 T011 和 006/042 回归。
+- [X] T017 在 `services/bff/src/contexture_bff/app/settings_access.py` 和 `services/bff/src/contexture_bff/adapters/om_settings.py` 实现 require_personal(ctx)、resolve_access(ctx) 与本人解析。沿用 `services/bff/src/contexture_bff/api/deps.py` 的会话和准入，每次核实本人委托，无个人权仍单算导航。047 规则经注入使用。身份请求不附加领域和 Persona，不建授权库。由 045 预留注入点，规则未到位返回 unknown。
 - [ ] T018 在 `apps/web/src/shell/settings/index.ts`、`apps/web/src/shell/settings/registry.ts` 导出 Section、Target、SectionContext、registerSettingsSection 和 registerProfileExtension，限定实体 type 与 OM UUID，列按 006 例外。实现撤回和按需加载，复测基础模块并发布接入约定。路由红测随对应故事转绿，全部通过前不得宣称接口已交付。使用新增生成客户端的测试按故事单独复验。T005 的接口断言逐故事转绿，T012 在 T027 转绿。基础阶段必须先验 T006–T008、T010–T011 通过。
 
 ## Phase 3 · US1 从当前工作进入设置并安全返回（P1，MVP）
@@ -38,7 +38,7 @@
 
 ### 先提交失败测试
 
-- [ ] T019 [P] [US1] 在 `services/bff/tests/contract/test_settings_access_contract.py` 验证 GET /bff/v1/settings/access（getSettingsAccess）无参数，personal、navigation、personas、members、memberUsers、memberTeams、properties、assets 必填且仅 visible、denied、unknown，禁止操作权、详情或名单。
+- [X] T019 [P] [US1] 在 `services/bff/tests/contract/test_settings_access_contract.py` 验证 GET /bff/v1/settings/access（getSettingsAccess）无参数，personal、navigation、personas、members、memberUsers、memberTeams、properties、assets 必填且仅 visible、denied、unknown，禁止操作权、详情或名单。
 - [ ] T020 [P] [US1] 在 `apps/web/src/shell/settings/SettingsHost.test.tsx` 覆盖八个锚点、未知目标、选择与编辑四种取消、Esc 顺序、遮罩不穿透、移动导航、直达换人、撤权重返、迟到响应及关闭恢复焦点。
 - [ ] T021 [P] [US1] 在 `apps/web/src/shell/settings/domainResume.test.ts` 验证两个资产标签各自切域成功、失败、失权，另测同账号重新登录、跨标签注销、存储失败、重放和普通菜单切域不恢复。补遗漏通知、同登录刷新、重载核权期间切换实例和恢复标记不能用于授权。
 - [ ] T022 [P] [US1] 在 `tests/e2e/settings-host.spec.ts` 写入口点击预算、四项背景恢复、键盘退出重试、双管理员预选、仅织境管理员无 ViewAll 直达其余七区受拒及导航读写分离用例，实跑待预约。由 046 提供专项反例，另在 `apps/web/src/shell/settings/NavigationSection.test.tsx` 本地先测 completed 后读回回退、超时、拒绝、不符及审批未生效。
