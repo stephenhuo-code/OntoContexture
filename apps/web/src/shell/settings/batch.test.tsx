@@ -234,3 +234,45 @@ it("扩展保存通知到达时保留编辑中的简介，取消后才重取最�
     calls.filter((c) => c.path.endsWith("/settings/profile")),
   ).toHaveLength(2);
 });
+for (const tab of ["owned", "following"] as const) {
+  it.each(["允许", "拒绝", "核权失败", "更换实例"])(
+    "切域恢复 " + tab + " 核权%s",
+    async (mode) => {
+      const identity = { loginInstance };
+      const filters = { tab, keyword: "保留关键字", type: "table" };
+      expect(rememberDomain(shellSession(identity), null, filters)).toBe(true);
+      const panel = vi.fn(({ restored }: AssetProps) => (
+        <p>{restored?.keyword}</p>
+      ));
+      stubLoaders({
+        assets: async () => ({
+          assetsSection: { section: "assets", component: panel },
+        }),
+      });
+      const calls = stubShellApi(identity, {
+        "GET /bff/v1/settings/access": () => {
+          if (mode === "更换实例") identity.loginInstance = "b".repeat(64);
+          if (mode === "核权失败")
+            return { status: 503, body: { code: "settings.access_unknown" } };
+          return {
+            body: { ...access, assets: mode === "拒绝" ? "denied" : "visible" },
+          };
+        },
+      });
+      await openShell();
+      await waitFor(() =>
+        expect(calls.some((c) => c.path.endsWith("/settings/access"))).toBe(
+          true,
+        ),
+      );
+      if (mode === "允许") {
+        await screen.findByText("保留关键字");
+        expect(panel.mock.calls[0][0].restored).toEqual(filters);
+      } else {
+        await waitFor(() => expect(location.hash).toBe(""));
+        expect(panel).not.toHaveBeenCalled();
+      }
+      expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
+    },
+  );
+}

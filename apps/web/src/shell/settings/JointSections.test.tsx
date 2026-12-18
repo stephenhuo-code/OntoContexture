@@ -269,3 +269,89 @@ it("简介读回确认后 049 插槽重读，未改简介不能提交", async ()
   await screen.findByText("已改");
   await screen.findByText("自定义属性尚未配置");
 });
+
+it.each(["确认保存", "仅切换", "切换失败"])(
+  "重名 Persona %s 后重读本人默认，恢复窗口再取系统回退",
+  async (mode) => {
+    history.replaceState(null, "", "#profile");
+    const first = {
+      ...QE,
+      name: "质量",
+      fixedName: QE.fqn,
+      disambiguate: true,
+    };
+    const second = {
+      ...SQE,
+      name: "质量",
+      fixedName: SQE.fqn,
+      disambiguate: true,
+    };
+    let personal: typeof first | null = first;
+    let reads = 0;
+    const calls = stubShellApi(
+      {
+        ...session,
+        personas: [first, second],
+        currentPersona: { state: "selected", persona: first },
+      },
+      {
+        "GET /bff/v1/settings/access": () => ({
+          body: { personal: "visible" },
+        }),
+        "GET /bff/v1/settings/profile": () => {
+          reads++;
+          return {
+            body: {
+              core: {
+                status: "ready",
+                description: "简介",
+                canEditDescription: false,
+              },
+              affiliations: { status: "ready", teams: [], domains: [] },
+              personalDefault: { status: "ready", persona: personal },
+            },
+          };
+        },
+        "PUT /bff/v1/shell/persona": () => {
+          if (mode === "切换失败")
+            return {
+              status: 503,
+              body: { code: "shell.failed", message: "切换未生效" },
+            };
+          if (mode === "确认保存") personal = second;
+          return {
+            body: {
+              currentPersona: { state: "selected", persona: second },
+              navigation: DEFAULT_NAV,
+              savedAsDefault: mode === "确认保存",
+            },
+          };
+        },
+      },
+    );
+    await openShell();
+    const label = (p: typeof first) => "质量（" + p.fixedName + "）";
+    expect(await screen.findByText("本人默认")).toHaveTextContent(label(first));
+    expect(screen.getByRole("button", { name: label(first) })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: label(second) }));
+    await waitFor(() => expect(reads).toBe(2));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+      action: "select",
+      personaId: second.id,
+    });
+    expect(await screen.findByText("本人默认")).toHaveTextContent(
+      label(mode === "确认保存" ? second : first),
+    );
+    expect(location.hash).toBe("#profile");
+    const toast = mode === "切换失败" ? /切换未生效/ : /已切换/;
+    const result = await screen.findByText(toast);
+    if (mode === "确认保存") expect(result).toHaveTextContent("默认");
+    else expect(result).not.toHaveTextContent("默认");
+    personal = null;
+    fireEvent.focus(window);
+    await waitFor(() =>
+      expect(screen.getByText("本人默认")).toHaveTextContent("未设置"),
+    );
+    expect(reads).toBe(3);
+  },
+);
