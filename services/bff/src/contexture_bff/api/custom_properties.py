@@ -40,6 +40,14 @@ class PropertyRoute(APIRoute):
                     error_body("properties.invalid_input", "属性参数不合法"), 422
                 )
             except ContextureError as exc:
+                if (
+                    request.method in ("PATCH", "POST")
+                    and exc.code == "om.precondition_failed"
+                    and exc.status_code in (409, 412)
+                ):
+                    exc = ContextureError(
+                        "properties.conflict", "属性已变化，请重新读取", status_code=409
+                    )
                 message = (
                     exc.message
                     if exc.code.startswith(("properties.", "om.conditional_write"))
