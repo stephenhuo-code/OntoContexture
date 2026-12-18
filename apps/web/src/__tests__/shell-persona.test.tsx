@@ -281,3 +281,26 @@ it("“更多”弹出层：展开与图标条都可打开，子模块为当前�
   await userEvent.click(railMore);
   expect(screen.getByRole("menu", { name: "更多" })).toBeVisible();
 });
+
+it("选择已生效但默认写失败时须明确提示", async () => {
+  stubShellApi(
+    { ...two, currentPersona: choose("selected", QE) },
+    {
+      "PUT /bff/v1/shell/persona": () => ({
+        body: {
+          currentPersona: choose("selected", SQE),
+          savedAsDefault: false,
+          notSavedReason: "write_failed",
+          navigation: DEFAULT_NAV,
+        },
+      }),
+    },
+  );
+  await openShell();
+  await openMenu();
+  await userEvent.click(screen.getByRole("menuitem", { name: /当前 Persona/ }));
+  await userEvent.click(
+    screen.getByRole("menuitemradio", { name: "供应商质量工程师" }),
+  );
+  expect(await screen.findByText(/默认 Persona 保存失败/)).toBeVisible();
+});

@@ -290,3 +290,11 @@ def test_bff_contract_version_is_0_5_0_after_044() -> None:
     """044 先合入占用 0.4.0，042 顺延到 0.5.0，并在说明里登记（主协调会话 2026-12-17）。"""
     assert SPEC["info"]["version"] == "0.5.0"
     assert "042（0.5.0）" in SPEC["info"]["description"]
+
+
+def test_persona_ref_legacy_and_disambiguated() -> None:
+    legacy = {"id": str(uuid.uuid4()), "fqn": "QE", "name": "质量"}
+    check(legacy, "PersonaRef")
+    check({**legacy, "fixedName": "QE", "disambiguate": True}, "PersonaRef")
+    with pytest.raises(jsonschema.ValidationError):
+        check({**legacy, "disambiguate": "yes"}, "PersonaRef")
