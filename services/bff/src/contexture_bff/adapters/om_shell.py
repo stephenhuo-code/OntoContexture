@@ -448,13 +448,14 @@ class ShellService:
             }
             audit_write(ctx, method="POST", path="openmetadata:/docStore")
             _, outcome = await self.om.request_write(ctx, "POST", "/docStore", json_body=body)
-        if outcome.status == "completed":
-            navigation: dict[str, Any] = {
-                "source": "persona",
-                "items": apply_navigation(merged),
-            }
-        else:  # 待审批或异步：未生效，返回当前生效的导航
-            navigation = await self.read_navigation(ctx, persona_ref(entity))
+        # 只返回本人读到的实际配置。等待审批和异步结果保留当时生效值。
+        navigation = await self.read_navigation(ctx, persona_ref(entity))
+        if outcome.status == "completed" and (
+            navigation.get("source") != "persona" or navigation.get("raw") != merged
+        ):
+            raise ContextureError(
+                "shell.navigation_unconfirmed", "未确认导航已保存，请重新读取配置", status_code=502
+            )
         return outcome, navigation
 
     async def open_task_count(self, ctx: RequestContext) -> int:

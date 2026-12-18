@@ -1,3 +1,4 @@
+import { scope } from "./settings/domainResume";
 import { personaLabel as label } from "./settings/PersonaLabel";
 // 设置 → Persona 导航（FR-043–FR-045，D7 乙）：仅管理员；以管理员本人身份写 OM
 import type {
@@ -229,41 +230,52 @@ function EditorBody({
   persona,
   personas,
   onPersona,
+  lifetime,
   onClose,
 }: {
   persona: PersonaRef;
   personas: PersonaRef[];
   onPersona: (id: string) => void;
+  lifetime: AbortSignal;
   onClose: () => void;
 }) {
   const { session, update, notify } = useShellSession();
   const nav = useQuery({
-    queryKey: ["session", "shell", "nav-editor", persona.id],
+    queryKey: ["session", "shell", "nav-editor", scope(session), persona.id],
     queryFn: ({ signal }) => loadNavigation(persona.id, signal),
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
   });
+  const [denied, deny] = useState(false);
+  const readable =
+    nav.data?.source === "default" ||
+    (nav.data?.source === "persona" && Array.isArray(nav.data.raw));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
-    if (nav.data) setDraft(draftFrom(navRaw(nav.data)));
-  }, [nav.data]);
+    if (nav.data && readable) setDraft(draftFrom(navRaw(nav.data)));
+  }, [nav.data, readable]);
 
   const save = async () => {
-    if (!draft) return;
+    if (!draft || denied || lifetime.aborted || !readable) return;
     setSaving(true);
     setFailure(null);
     try {
       const result = await saveNavigation(persona.id, itemsFrom(draft));
+      if (lifetime.aborted) return;
       const current =
         session.currentPersona.state === "selected" &&
         session.currentPersona.persona?.id === persona.id;
       if (result.outcome.status === "completed") {
-        const verified = await loadNavigation(persona.id).catch(
-          () => undefined,
+        const verified = await loadNavigation(persona.id, lifetime).catch(
+          (err: unknown) => {
+            if (err instanceof ApiFailure && err.status === 403) deny(true);
+            return undefined;
+          },
         );
+        if (lifetime.aborted) return;
         if (
           !verified ||
           verified.source !== "persona" ||
@@ -280,6 +292,8 @@ function EditorBody({
       notify(outcomeText(result.outcome, current));
       onClose();
     } catch (error) {
+      if (lifetime.aborted) return;
+      if (error instanceof ApiFailure && error.status === 403) deny(true);
       setFailure(failureText(error));
       setSaving(false);
     }
@@ -293,6 +307,7 @@ function EditorBody({
             <span>{t.persona}</span>
             <select
               className="ctx-input"
+              disabled={saving}
               value={persona.id}
               onChange={(e) => onPersona(e.target.value)}
             >
@@ -303,7 +318,7 @@ function EditorBody({
               ))}
             </select>
           </label>
-          {nav.data && (
+          {readable && nav.data && (
             <span className="shell-muted">
               {nav.data.source === "persona" ? t.customized : t.usingDefault}
             </span>
@@ -316,7 +331,20 @@ function EditorBody({
           </p>
         )}
         {nav.isError && <p role="alert">{failureText(nav.error)}</p>}
-        {draft && <Lists draft={draft} setDraft={setDraft} />}
+        {nav.data && !readable && (
+          <p role="alert">
+            无法读取导航配置{" "}
+            <button onClick={() => void nav.refetch()}>重试</button>
+          </p>
+        )}
+        {draft && readable && (
+          <fieldset
+            style={{ border: 0, padding: 0, margin: 0 }}
+            disabled={saving || denied}
+          >
+            <Lists draft={draft} setDraft={setDraft} />
+          </fieldset>
+        )}
         {draft && !visible && (
           <p className="shell-warn" role="status">
             {t.allHidden}
@@ -332,7 +360,7 @@ function EditorBody({
         <span className="shell-muted">{t.footHint}</span>
         <Button
           variant="secondary"
-          disabled={!draft}
+          disabled={!draft || saving || denied || !readable}
           onClick={() => setDraft(draftFrom(undefined))}
         >
           {t.reset}
@@ -340,30 +368,36 @@ function EditorBody({
         <Button variant="secondary" onClick={onClose} disabled={saving}>
           {zh.shell.cancel}
         </Button>
-        <Button
-          disabled={!draft || !visible}
-          busy={saving}
-          onClick={() => void save()}
-        >
-          {t.save}
-        </Button>
+        {readable && !denied && (
+          <Button
+            disabled={!draft || !visible}
+            busy={saving}
+            onClick={() => void save()}
+          >
+            {t.save}
+          </Button>
+        )}
       </div>
     </>
   );
 }
 
-/** 已定制时编辑器从原文（含隐藏项）恢复；未定制或读取失败时为默认 */
+/** 已定制时编辑器从原文（含隐藏项）恢复；未定制时为默认，读取失败不允许写入 */
 function navRaw(nav: ShellNavigation): NavigationItem[] | undefined {
   return nav.source === "persona"
     ? (nav.raw as NavigationItem[] | undefined)
     : undefined;
 }
 
-export function PersonaNavEditor({ close: onClose, target }: SectionContext) {
+export function PersonaNavEditor({
+  close: onClose,
+  target,
+  signal,
+}: SectionContext) {
   const { session } = useShellSession();
   // OM 中的全部 Persona（与 OM 设置 → Personas 一致）；管理员本人通常不持有 Persona
   const all = useQuery({
-    queryKey: ["session", "shell", "all-personas", session.user.user_id],
+    queryKey: ["session", "shell", "all-personas", scope(session)],
     queryFn: ({ signal }) => loadAllPersonas(signal),
     retry: false,
     gcTime: 0,
@@ -398,6 +432,7 @@ export function PersonaNavEditor({ close: onClose, target }: SectionContext) {
           key={persona.id}
           persona={persona}
           personas={personas}
+          lifetime={signal}
           onPersona={setPicked}
           onClose={onClose}
         />
