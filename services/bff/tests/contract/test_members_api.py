@@ -829,3 +829,26 @@ async def test_safe_read_metrics(
         )
     finally:
         provider.shutdown()
+
+
+async def test_members_and_adjacent_public_routes(local: LocalClient) -> None:
+    """核对联合装配，不请求其他分区的业务数据。"""
+    from pathlib import Path
+
+    generated = (Path(__file__).resolve().parents[4] / "packages/ts-api/src/bff.d.ts").read_text()
+    paths = local.app.openapi()["paths"]
+    assert {p for p in paths if p.startswith(PREFIX + "/")} == {PREFIX + p for p in CASES}
+    for path, operations in SPEC["paths"].items():
+        if not path.startswith((PREFIX + "/", "/bff/v1/shell/", "/bff/v1/assets/")):
+            continue
+        # 042 使用 Python 路径参数名，实际 URL 位置与公开契约一致。
+        mounted = path.replace("{personaId}", "{persona_id}")
+        assert mounted in paths
+        block = generated.split(f'    "{path}": {{', 1)[1].split("\n    };", 1)[0]
+        methods = set(operations).intersection({"get", "put", "patch", "post", "delete"})
+        assert set(paths[mounted]) == methods
+        for method in methods:
+            op = operations[method]["operationId"]
+            assert f'{method}: operations["{op}"]' in block
+            if path.startswith(PREFIX + "/"):
+                assert method == "get" and paths[path][method]["operationId"] == op
