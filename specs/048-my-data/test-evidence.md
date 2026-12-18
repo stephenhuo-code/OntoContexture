@@ -47,3 +47,7 @@ python -m pytest -q services/bff/tests/unit/test_my_data_identity.py 结果 10 f
 ## 输出约束绿灯
 
 bb101af 新增的五项均已通过。严格 Stats 在 app/my_data.py 定义并由 api/my_data.py 作为响应模型应用。公开引用按类型和 UUID 去重，额外角色或不可核字段标记 unavailable，实体类型不符拒绝。T013 的拒绝和超时场景分别位于 test_my_data_access.py 和 test_my_data_summary.py。
+
+## 组合边界红灯
+
+d90729d 提取投影后 3 个相关单测通过。新增身份组 2 failed、11 passed，缺少可供后续公共组合使用的 OmReads。AssetSummary.test.tsx 失败，部分不可核实时丢失已获准展示的领域和负责人。
