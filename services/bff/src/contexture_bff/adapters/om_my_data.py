@@ -2,16 +2,19 @@
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from contexture_bff.adapters.om_client import OmClient, current_om_scope
 from contexture_bff.adapters.om_search import (
     ENTITY_TYPES,
     RESULT_WINDOW,
     SORT_FIELDS,
     escape_keyword,
 )
+from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
 PAGE_SIZE = 25
@@ -56,6 +59,70 @@ class Scope:
 
 def unavailable() -> ContextureError:
     return ContextureError("mydata.unverified", "暂时无法核实资产范围", status_code=503)
+
+
+def _membership(raw: Any, team_types: Mapping[str, str] | None) -> tuple[str, ...] | None:
+    # team_types 必须来自同次、已证明完整的团队读取，不能由浏览器提供。
+    if team_types is None or not isinstance(raw, list):
+        return None
+    members: set[str] = set()
+    for ref in raw:
+        if not isinstance(ref, dict) or ref.get("type") != "team" or not _valid_uuid(ref.get("id")):
+            return None
+        team = ref["id"]
+        kind = team_types.get(team)
+        if not kind:
+            return None
+        if kind != "Organization" and not ref.get("deleted"):
+            members.add(team)
+    return tuple(sorted(members))
+
+
+def _table_ids(raw: Any) -> frozenset[str] | None:
+    if not isinstance(raw, list):
+        return None
+    tables: set[str] = set()
+    for ref in raw:
+        if not isinstance(ref, dict) or not ref.get("type") or not _valid_uuid(ref.get("id")):
+            return None
+        if ref["type"] == "table" and not ref.get("deleted"):
+            tables.add(ref["id"])
+    return frozenset(tables)
+
+
+async def read_scope(
+    om: OmClient,
+    ctx: RequestContext,
+    *,
+    user: str,
+    team_types: Mapping[str, str] | None,
+    complete_follows: bool,
+) -> Scope:
+    """由通过 045 准入和审计的组合点逐请求调用。user 是已核实的 OM UUID。"""
+    shell = current_om_scope.get()
+    if shell is None:
+        raise unavailable()
+    record = await om.request(
+        ctx,
+        "GET",
+        "/users/loggedInUser",
+        params={"fields": "teams,follows"},
+        persona=False,
+        domain_rule="none",
+    )
+    if (
+        not isinstance(record, dict)
+        or not _valid_uuid(user)
+        or record.get("id") != user
+        or record.get("deleted")
+    ):
+        raise unavailable()
+    return Scope(
+        user,
+        _membership(record.get("teams"), team_types),
+        _table_ids(record.get("follows")) if complete_follows else None,
+        shell.domain_fqn,
+    )
 
 
 def _any(clauses: list[dict[str, Any]]) -> dict[str, Any]:
@@ -195,12 +262,25 @@ def exact_stats(body: dict[str, Any], checks: dict[str, dict[str, Any]]) -> dict
     if total is not None and isinstance(agg, dict) and not agg.get("doc_count_error_upper_bound"):
         buckets = agg.get("buckets")
         if isinstance(buckets, list):
-            for name in ("table", "database"):
-                matched = [b for b in buckets if isinstance(b, dict) and b.get("key") == name]
-                if len(matched) == 1 and not matched[0].get("doc_count_error_upper_bound"):
-                    count = _count(matched[0].get("doc_count"))
-                    if count is not None and count <= total:
-                        counts[name] = count
+            seen: set[str] = set()
+            subtotal = 0
+            for bucket in buckets:
+                name = bucket.get("key") if isinstance(bucket, dict) else None
+                value = _count(bucket.get("doc_count")) if isinstance(bucket, dict) else None
+                if (
+                    name not in ENTITY_TYPES
+                    or name == COLUMN
+                    or name in seen
+                    or value is None
+                    or subtotal + value > total
+                ):
+                    counts = dict.fromkeys(counts)
+                    total = None
+                    break
+                seen.add(name)
+                subtotal += value
+                if name in ("table", "database") and not bucket.get("doc_count_error_upper_bound"):
+                    counts[name] = value
     for name in ("table", "database"):
         if counts[name] is None:
             counts[name] = _total(checks.get(name, {}))
@@ -227,6 +307,15 @@ def _uuid(value: Any) -> str:
         return str(UUID(value))
     except ValueError as exc:
         raise unavailable() from exc
+
+
+def _valid_uuid(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        return str(UUID(value)) == value
+    except ValueError:
+        return False
 
 
 def _in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
@@ -267,7 +356,7 @@ def _follow(src: dict[str, Any], scope: Scope) -> str:
             return "unknown"
         return "following" if src["id"] in scope.followed_tables else "absent"
     followers = src.get("followers")
-    if not isinstance(followers, list) or not all(isinstance(x, str) for x in followers):
+    if not isinstance(followers, list) or not all(_valid_uuid(x) for x in followers):
         return "unknown"
     return "following" if scope.user in followers else "absent"
 
@@ -403,7 +492,7 @@ def column_by_fqn(entity: dict[str, Any], fqn: str) -> dict[str, Any]:
 def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
     followers = entity.get("followers")
     if not isinstance(followers, list) or not all(
-        isinstance(x, dict) and x.get("id") for x in followers
+        isinstance(x, dict) and _valid_uuid(x.get("id")) for x in followers
     ):
         return None
     actual = any(x["id"] == scope.user for x in followers)
@@ -441,6 +530,6 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
         return None
     verify_entity(src, scope, "table", table_id)
     followers = src.get("followers")
-    if not isinstance(followers, list) or not all(isinstance(v, str) for v in followers):
+    if not isinstance(followers, list) or not all(_valid_uuid(v) for v in followers):
         return None
     return scope.user in followers

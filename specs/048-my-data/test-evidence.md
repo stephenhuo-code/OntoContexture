@@ -35,3 +35,7 @@ ccc260a 后提取共用约束和重置操作，BFF 61 项与 Web 7 项复跑通�
 ## 关系与聚合红灯
 
 python -m pytest -q services/bff/tests/unit/test_my_data_identity.py 结果 10 failed、1 passed。本人关系读取尚未接入，重复桶、列桶、超总数与负值仍会泄露不可信总数，残缺 followers 标识被判未关注。独立空页保护已通过。
+
+## 身份与统计局部绿灯
+
+6d9239e 先提交红测。随后 identity 和 owned 两组 18 项通过，Ruff 通过。read_scope 只接受受信端确认的本人 UUID、同次团队类型和完整关系证明，缺失时相关结果为未知。按类型识别 Organization，不按名字排除组。真实委托与 045 准入仍待验证，未将测试组合接入生产。
