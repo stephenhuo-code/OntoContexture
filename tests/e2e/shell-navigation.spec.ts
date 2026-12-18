@@ -340,6 +340,9 @@ test("管理员定制 Persona 侧栏，成员下次进入生效（US3，SC-008�
   await page.getByLabel(/当前账号：/).click();
   await page.getByRole("menuitem", { name: "设置", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "设置" });
+  await settings
+    .getByRole("button", { name: "Persona 导航", exact: true })
+    .click();
   const select = settings.getByRole("combobox", { name: "Persona" });
   await select.selectOption({ label: persona });
   await expect(settings.getByText("使用默认导航")).toBeVisible();
