@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 import pytest
-from persona_fixtures import PersonaOM, provide_test_audit
+from persona_fixtures import PersonaOM
 from shell_helpers import make_shell
 
 from contexture_bff import audit
@@ -14,15 +14,12 @@ from contexture_core.auth import RequestContext
 
 
 def test_audit_decisions(monkeypatch: pytest.MonkeyPatch) -> None:
-    provide_test_audit(monkeypatch)
     events: list[dict[str, Any]] = []
 
     def capture(ctx: RequestContext, **kwargs: Any) -> None:
         events.append({"subject": ctx.user_id, "trace": ctx.trace_id, **kwargs})
 
-    monkeypatch.setattr(audit, "audit_operation", capture, raising=False)
-    if hasattr(deps, "SettingsRoute"):
-        monkeypatch.setattr(deps, "audit_operation", capture)
+    monkeypatch.setattr(deps, "audit_operation", capture)
     om = PersonaOM(1)
     om.view_all = True
     client, _ = make_shell(om)
@@ -32,10 +29,7 @@ def test_audit_decisions(monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.post(url, json={"forbidden": "private-body"}).status_code == 422
     om.admin = False
     assert client.get(url).status_code == 403
-    if hasattr(deps, "SettingsRoute"):
-        assert [e["outcome"] for e in events] == ["success", "failed", "failed", "denied"]
-    else:
-        assert [e["outcome"] for e in events] == ["success", "unavailable", "invalid", "denied"]
+    assert [e["outcome"] for e in events] == ["success", "failed", "failed", "denied"]
     for event in events:
         assert event["subject"] == "user-1-id"
         assert event["trace"] and event["target"] and event["basis"]

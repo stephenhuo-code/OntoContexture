@@ -1,13 +1,10 @@
 """046 session-only management. Configuration writes stay closed at G1–G3."""
 
-from collections.abc import AsyncIterator
 from contextlib import suppress
-from typing import Annotated, Any, Literal, NoReturn, Protocol, Self, cast
+from typing import Annotated, Any, Literal, NoReturn, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Query, Request, Response
-from fastapi.exceptions import RequestValidationError
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, Depends, Path, Query, Request
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -19,15 +16,13 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 from starlette.convertors import StringConvertor, register_url_convertor
 
-from contexture_bff import audit
 from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_personas import collisions, directory
 from contexture_bff.api import deps
-from contexture_bff.api.deps import session_row
 from contexture_bff.api.shell import shell_service
 from contexture_bff.app.personas import default_row, detail, management_page, reference
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError, InvalidToken
+from contexture_core.errors import ContextureError
 
 
 class PersonaSegment(StringConvertor):
@@ -38,88 +33,28 @@ class PersonaSegment(StringConvertor):
 
 register_url_convertor("persona_segment", PersonaSegment())
 
-# 045 owns the route wrapper. Without the shared gate and audit sink, fail closed.
-route_type = getattr(deps, "SettingsRoute", APIRoute)
-router = APIRouter(prefix="/bff/v1/personas", route_class=route_type)
-WebContext = Annotated[
-    RequestContext, Depends(getattr(deps, "require_settings_context", deps.require_web_context))
-]
+router = APIRouter(prefix="/bff/v1/personas", route_class=deps.SettingsRoute)
+WebContext = Annotated[RequestContext, Depends(deps.require_settings_context)]
 
 
-class PersonalAccess(Protocol):
-    async def require_personal(self, ctx: RequestContext) -> dict[str, Any]: ...
-
-
-async def authorized(
-    request: Request, response: Response, ctx: WebContext
-) -> AsyncIterator[OmClient]:
-    row = await session_row(request)
-    if not row or not ctx.user_id or row[1].user_id != ctx.user_id:
-        raise InvalidToken("请重新登录")
-    if route_type is APIRoute and (
-        request.headers.get("authorization")
-        or ctx.tenant_id != deps.settings(request).tenant_id
-        or (
-            request.method != "GET"
-            and (
-                request.headers.get("sec-fetch-site") == "cross-site"
-                or request.headers.get("origin")
-                not in (None, str(deps.settings(request).public_url).rstrip("/"))
-            )
-        )
-    ):
-        raise ContextureError("authz.denied", "需要同源会话", status_code=403)
-    access = getattr(deps, "settings_access", None)
-    emit = getattr(audit, "audit_operation", None)
-    if not callable(emit) or not callable(access):
-        raise ContextureError("persona.audit_unavailable", "审计能力尚未就绪", status_code=503)
-    response.headers["Cache-Control"] = "no-store"
+async def authorized(request: Request, ctx: WebContext) -> OmClient:
+    # SettingsRoute records one route decision, including failures before this dependency.
     target = request.scope["route"].path_format
     if "personaId" in request.path_params:
         with suppress(ValueError):
             target = target.replace("{personaId}", str(UUID(request.path_params["personaId"])))
     request.state.audit_target = target
-    outcome = "failed"
-    try:
-        om = shell_service(request).om
-        request.state.audit_basis = "user.isAdmin"
-        user = await cast(PersonalAccess, access(request)).require_personal(ctx)
-        if not isinstance(user.get("isAdmin"), bool):
-            raise ContextureError("persona.access_unknown", "无法核实管理权限", status_code=503)
-        if user["isAdmin"] is not True:
-            raise ContextureError("auth.om_forbidden", "需要 OM 管理员权限", status_code=403)
-        # SettingsRoute reads this before dependency teardown, only on normal return.
-        # Exceptions are classified by the shared wrapper.
-        request.state.audit_outcome = "success"
-        yield om
-        outcome = "success"
-    except RequestValidationError:
-        outcome = "invalid"
-        raise
-    except ContextureError as exc:
-        outcome = {
-            401: "denied",
-            403: "denied",
-            404: "not_found",
-            409: "conflict",
-            503: "unavailable",
-        }.get(exc.status_code, "failed")
-        raise
-    finally:
-        request.state.audit_outcome = outcome
-        if route_type is APIRoute:
-            emit(
-                ctx,
-                caller="personas",
-                token_source="session",  # noqa: S106 - enum classification only
-                basis="web_session+om_admin",
-                target=target,
-                action="read" if request.method == "GET" else "write",
-                outcome=outcome,
-            )
+    request.state.audit_basis = "user.isAdmin"
+    user = await deps.settings_access(request).require_personal(ctx)
+    if not isinstance(user.get("isAdmin"), bool):
+        raise ContextureError("persona.access_unknown", "无法核实管理权限", status_code=503)
+    if user["isAdmin"] is not True:
+        raise ContextureError("auth.om_forbidden", "需要 OM 管理员权限", status_code=403)
+    request.state.audit_outcome = "success"
+    return shell_service(request).om
 
 
-Admin = Annotated[OmClient, Depends(authorized, scope="function")]
+Admin = Annotated[OmClient, Depends(authorized)]
 
 
 @router.get("", operation_id="listManagedPersonas")
