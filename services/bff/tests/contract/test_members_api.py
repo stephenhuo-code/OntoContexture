@@ -306,3 +306,67 @@ async def test_no_invalid_projection(session: tuple[LocalClient, Any]) -> None:
     rt.read.return_value = {"items": [{"user": dict(USER, displayName=None)}]}
     response = await client.get(url("/users"))
     assert response.status_code == 502 or "displayName" not in response.json()["items"][0]["user"]
+
+
+async def test_disconnect_cancels_read(
+    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from fastapi import Request
+
+    from contexture_bff.api import members
+
+    client, rt = session
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+    extra = Mock()
+    original = members.session_row
+
+    async def receive() -> dict[str, Any]:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def install(request: Request) -> Any:
+        request._receive = receive
+        return await original(request)
+
+    async def slow(*args: Any) -> Any:
+        started.set()
+        try:
+            await asyncio.sleep(0.15)
+            extra()
+            return {"items": []}
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(members, "session_row", install)
+    rt.read.side_effect = slow
+    response = await client.get(url("/users"))
+    assert stopped.is_set()
+    extra.assert_not_called()
+    assert response.status_code == 504
+    rt.audit.assert_awaited_once()
+
+
+async def test_expired_trusted_deadline_stops_before_personal(
+    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from fastapi import Request
+
+    from contexture_bff.api import members
+
+    client, rt = session
+    original = members.session_row
+
+    async def install(request: Request) -> Any:
+        request.state.member_deadline = asyncio.get_running_loop().time() - 1
+        return await original(request)
+
+    monkeypatch.setattr(members, "session_row", install)
+    rt.read.return_value = {"items": []}
+    r = await client.get(url("/users"), headers={"X-Deadline": "999999999"})
+    assert r.status_code == 504
+    rt.personal.assert_not_awaited()
