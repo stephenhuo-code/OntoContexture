@@ -8,7 +8,7 @@ from typing import Any
 from contract_helpers import SPEC
 
 KINDS = set(SPEC["components"]["schemas"]["EntityType"]["enum"])
-TABS = ("owned", "following")
+NO_DIRECT_FOLLOW = {"tableColumn", "tag", "glossaryTerm", "apiCollection"}
 SCOPES = ("all", "parent", "child")
 
 
@@ -17,13 +17,18 @@ def require(condition: bool, reason: str) -> None:
         raise ValueError(reason)
 
 
-def compare(data: dict[str, Any], tab: str) -> dict[str, int]:
+def compare(data: dict[str, Any], tab: str, matrix: dict[str, dict[str, str]]) -> dict[str, int]:
     expected = data["expected"]
     seen: set[str] = set()
     columns: set[str] = set()
     tables = databases = 0
+    relation = "ownership" if tab == "owned" else "following"
     for kind, key in expected:
-        require(kind in KINDS and isinstance(key, str) and bool(key), "清单引用无效")
+        require(kind in KINDS and isinstance(key, str) and bool(key.strip()), "清单引用无效")
+        require(
+            matrix[kind]["search"] == "verified" and matrix[kind][relation] == "verified",
+            "清单命中与检索或关系证据矛盾",
+        )
         if kind == "tableColumn":
             require(tab == "owned" and key not in columns, "列被重复计入或出现在关注")
             columns.add(key)
@@ -36,6 +41,11 @@ def compare(data: dict[str, Any], tab: str) -> dict[str, int]:
     pages = data["pages"]
     require(len(pages) == max(1, (len(window) + 24) // 25), "页数错误")
     for i, page in enumerate(pages):
+        state = "next" if i + 1 < len(pages) else "end"
+        require(
+            page.get("pageState", state) == state and not page.get("stopReason"),
+            "中断页不能用于对账",
+        )
         require(page["refs"] == window[i * 25 : (i + 1) * 25], "分页缺项、重复或顺序错误")
         require(page["overflow"] is (len(expected) > 10000), "窗口标记错误")
         require(page["more"] is (i + 1 < len(pages)), "翻页标记错误")
@@ -45,7 +55,9 @@ def compare(data: dict[str, Any], tab: str) -> dict[str, int]:
 def verify(data: dict[str, Any]) -> None:
     types = data["types"]
     require(set(types) == KINDS and len(types) == 24, "类型矩阵缺项")
-    for record in types.values():
+    for kind, record in types.items():
+        if kind in NO_DIRECT_FOLLOW:
+            require(record["following"] == "unsupported", "当前矩阵无独立关注依据")
         require(
             set(record) == {"search", "summary", "ownership", "following"}
             and set(record.values()) <= {"verified", "unsupported"},
@@ -62,8 +74,8 @@ def verify(data: dict[str, Any]) -> None:
         "主体和领域组合不完整",
     )
     for row in rows:
-        counts = compare(row["owned"], "owned")
-        compare(row["following"], "following")
+        counts = compare(row["owned"], "owned", types)
+        compare(row["following"], "following", types)
         snapshots = row["counts"]
         require(
             len(snapshots) >= 2
