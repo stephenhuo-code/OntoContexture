@@ -1,4 +1,4 @@
-"""049 浏览器会话边界。未装配 045 资格与审计能力前禁用。"""
+"""049 浏览器会话边界。复用 045 个人空间身份和审计。"""
 
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any
@@ -9,9 +9,9 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from contexture_bff import audit
+from contexture_bff.adapters.om_custom_properties import audit_target
 from contexture_bff.api import deps
-from contexture_bff.api.deps import services, session_row, settings
-from contexture_bff.api.sources import WebContext
+from contexture_bff.api.deps import services, settings
 from contexture_bff.app.custom_properties import (
     Category,
     CustomProperties,
@@ -21,7 +21,7 @@ from contexture_bff.app.custom_properties import (
     Target,
 )
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError, InvalidToken, error_body
+from contexture_core.errors import ContextureError, error_body
 
 
 class PropertyRoute(APIRoute):
@@ -54,6 +54,7 @@ class PropertyRoute(APIRoute):
             return response
 
         async def handle(request: Request) -> Response:
+            token = audit_target.set(None)
             outcome = "failed"
             try:
                 response = await respond(request)
@@ -65,6 +66,8 @@ class PropertyRoute(APIRoute):
                     outcome = "completed"
                 return response
             finally:
+                target = audit_target.get()
+                audit_target.reset(token)
                 record = getattr(audit, "audit_operation", None)
                 if record:
                     record(
@@ -74,7 +77,7 @@ class PropertyRoute(APIRoute):
                         if getattr(request.state, "session", None)
                         else "unknown",
                         basis=getattr(request.state, "audit_basis", "web.session"),
-                        target=getattr(request.state, "audit_target", self.path),
+                        target=target or getattr(request.state, "audit_target", self.path),
                         action="read" if request.method == "GET" else "write",
                         outcome=outcome,
                     )
@@ -85,17 +88,9 @@ class PropertyRoute(APIRoute):
 router = APIRouter(prefix="/bff/v1/custom-properties", route_class=PropertyRoute)
 
 
-async def guard(request: Request, ctx: WebContext) -> RequestContext:
-    session = await session_row(request)
-    request.state.settings_actor = ctx
-    if not session:
-        raise InvalidToken()
-    if (
-        request.headers.get("authorization")
-        or session[1].user_id != ctx.user_id
-        or ctx.tenant_id != settings(request).tenant_id
-    ):
-        raise ContextureError("authz.denied", "会话身份不一致", status_code=403)
+async def guard(
+    request: Request, ctx: Annotated[RequestContext, Depends(deps.require_settings_context)]
+) -> RequestContext:
     origin = request.headers.get("origin")
     if (
         origin is not None and origin != settings(request).public_url.rstrip("/")
@@ -115,28 +110,9 @@ def service(request: Request) -> CustomProperties:
         raise ContextureError("upstream.unavailable", "自定义属性尚未配置", status_code=503)
     if svc.custom_properties is not None:
         return svc.custom_properties
-    access_factory = getattr(deps, "settings_access", None)
     if svc.shell is None:
         raise ContextureError("upstream.unavailable", "自定义属性尚未配置", status_code=503)
-
-    async def personal(ctx: RequestContext, *, management: bool) -> str | None:
-        if access_factory is None:
-            raise ContextureError("upstream.unavailable", "个人空间尚未配置", status_code=503)
-        access = access_factory(request)
-        if management:
-            state = (await access.resolve_access(ctx)).get("properties")
-            if state == "denied":
-                raise ContextureError("auth.om_forbidden", "无权查看定义", status_code=403)
-            if state != "visible":
-                raise ContextureError(
-                    "settings.access_unknown", "无法确认访问权限", status_code=503
-                )
-            return None
-        user = await access.require_personal(ctx)
-        request.state.audit_target = f"user/{user['id']}/extension"
-        return user["id"]
-
-    return CustomProperties(svc.shell.om, personal)
+    return CustomProperties.from_access(svc.shell.om, deps.settings_access(request))
 
 
 @router.get("/definitions/{category}", operation_id="listCustomPropertyDefinitions")
