@@ -5,7 +5,7 @@ from bff_fakes import user_context
 from custom_properties_helpers import item
 
 from contexture_bff.adapters.om_client import OmClient
-from contexture_bff.app.custom_properties import CustomProperties
+from contexture_bff.app.custom_properties import CustomProperties, Target
 from contexture_core.errors import ContextureError
 
 
@@ -15,12 +15,13 @@ async def test_complete_key_and_independent_display() -> None:
     service = CustomProperties(om, personal)
     ctx = user_context()
     om.request.side_effect = [[{**item(), "displayName": name}] for name in ("A", "B", "C", "B")]
-    for target, label in [
+    cases: list[tuple[Target, str]] = [
         ("glossary", "A"),
         ("glossaryTerm", "B"),
         ("glossary", "C"),
         ("glossaryTerm", "B"),
-    ]:
+    ]
+    for target, label in cases:
         result = await service.creation(ctx, target)
         assert result["items"][0]["name"] == "a.b"
         assert result["items"][0]["displayName"] == label

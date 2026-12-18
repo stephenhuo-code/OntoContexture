@@ -26,7 +26,7 @@ async def test_shared_access_and_audit(monkeypatch: pytest.MonkeyPatch) -> None:
     access.require_personal.return_value = {"id": USER}
     access.resolve_access.return_value = {"properties": "visible"}
     monkeypatch.setattr(audit, "audit_operation", record, raising=False)
-    monkeypatch.setattr(deps, "settings_access", lambda request: access, raising=False)
+    monkeypatch.setattr(deps, "settings_access", Mock(return_value=access), raising=False)
     data = {"name": "user", "id": TYPE, "customProperties": [item()]}
     perm = permissions("user", ViewCustomFields="allow", EditCustomFields="allow")
     read = AsyncMock(

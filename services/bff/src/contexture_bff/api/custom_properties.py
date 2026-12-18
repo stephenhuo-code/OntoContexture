@@ -8,6 +8,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
+from contexture_bff import audit
+from contexture_bff.api import deps
 from contexture_bff.api.deps import services, session_row, settings
 from contexture_bff.api.sources import WebContext
 from contexture_bff.app.custom_properties import (
@@ -28,7 +30,7 @@ class PropertyRoute(APIRoute):
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
 
-        async def handle(request: Request) -> Response:
+        async def respond(request: Request) -> Response:
             try:
                 response = await handler(request)
             except RequestValidationError:
@@ -51,6 +53,32 @@ class PropertyRoute(APIRoute):
             response.headers["Cache-Control"] = "private, no-store"
             return response
 
+        async def handle(request: Request) -> Response:
+            outcome = "failed"
+            try:
+                response = await respond(request)
+                if response.status_code in (401, 403):
+                    outcome = "denied"
+                elif response.status_code == 409:
+                    outcome = "conflict"
+                elif response.status_code == 200:
+                    outcome = "completed"
+                return response
+            finally:
+                record = getattr(audit, "audit_operation", None)
+                if record:
+                    record(
+                        getattr(request.state, "settings_actor", None),
+                        caller=self.operation_id,
+                        token_source="session"
+                        if getattr(request.state, "session", None)
+                        else "unknown",
+                        basis=getattr(request.state, "audit_basis", "web.session"),
+                        target=getattr(request.state, "audit_target", self.path),
+                        action="read" if request.method == "GET" else "write",
+                        outcome=outcome,
+                    )
+
         return handle
 
 
@@ -59,8 +87,15 @@ router = APIRouter(prefix="/bff/v1/custom-properties", route_class=PropertyRoute
 
 async def guard(request: Request, ctx: WebContext) -> RequestContext:
     session = await session_row(request)
-    if not session or session[1].user_id != ctx.user_id:
+    request.state.settings_actor = ctx
+    if not session:
         raise InvalidToken()
+    if (
+        request.headers.get("authorization")
+        or session[1].user_id != ctx.user_id
+        or ctx.tenant_id != settings(request).tenant_id
+    ):
+        raise ContextureError("authz.denied", "会话身份不一致", status_code=403)
     origin = request.headers.get("origin")
     if (
         origin is not None and origin != settings(request).public_url.rstrip("/")
@@ -75,14 +110,37 @@ Subject = Annotated[RequestContext, Depends(guard)]
 
 
 def service(request: Request) -> CustomProperties:
-    props = services(request).custom_properties
-    if props is None:
+    svc = services(request)
+    if svc.custom_properties is not None:
+        return svc.custom_properties
+    access_factory = getattr(deps, "settings_access", None)
+    if svc.shell is None or not callable(getattr(audit, "audit_operation", None)):
         raise ContextureError("upstream.unavailable", "自定义属性尚未配置", status_code=503)
-    return props
+
+    async def personal(ctx: RequestContext, *, management: bool) -> str:
+        if access_factory is None:
+            raise ContextureError("upstream.unavailable", "个人空间尚未配置", status_code=503)
+        access = access_factory(request)
+        if management:
+            state = (await access.resolve_access(ctx)).get("properties")
+            if state == "denied":
+                raise ContextureError("auth.om_forbidden", "无权查看定义", status_code=403)
+            if state != "visible":
+                raise ContextureError(
+                    "settings.access_unknown", "无法确认访问权限", status_code=503
+                )
+            return ""
+        user = await access.require_personal(ctx)
+        request.state.audit_target = f"user/{user['id']}/extension"
+        return user["id"]
+
+    return CustomProperties(svc.shell.om, personal)
 
 
 @router.get("/definitions/{category}", operation_id="listCustomPropertyDefinitions")
 async def catalog(request: Request, ctx: Subject, category: Category) -> dict[str, Any]:
+    request.state.audit_basis = "type.ViewCustomFields"
+    request.state.audit_target = f"type/{category}/customProperties"
     return await service(request).catalog(ctx, category)
 
 
@@ -90,6 +148,8 @@ async def catalog(request: Request, ctx: Subject, category: Category) -> dict[st
 async def create(
     request: Request, ctx: Subject, category: Category, body: PropertyCreate
 ) -> dict[str, Any]:
+    request.state.audit_basis = "type.Create"
+    request.state.audit_target = f"type/{category}/customProperties"
     return await service(request).catalog(ctx, category, body)
 
 
@@ -97,19 +157,27 @@ async def create(
 async def edit(
     request: Request, ctx: Subject, category: Category, body: PropertyEdit
 ) -> dict[str, Any]:
+    request.state.audit_basis = "type.EditAll"
+    request.state.audit_target = f"type/{category}/customProperties"
     return await service(request).catalog(ctx, category, body)
 
 
 @router.get("/me/values", operation_id="getMyCustomPropertyValues")
 async def values(request: Request, ctx: Subject) -> dict[str, Any]:
+    request.state.audit_basis = "user.ViewCustomFields"
+    request.state.audit_target = "user/self/extension"
     return await service(request).values(ctx)
 
 
 @router.patch("/me/values", operation_id="updateMyCustomPropertyValue")
 async def value(request: Request, ctx: Subject, body: MyPropertyEdit) -> dict[str, Any]:
+    request.state.audit_basis = "user.EditCustomFields"
+    request.state.audit_target = "user/self/extension"
     return await service(request).values(ctx, body)
 
 
 @router.get("/creation/{target}", operation_id="listCreationCustomProperties")
 async def creation(request: Request, ctx: Subject, target: Target) -> dict[str, Any]:
+    request.state.audit_basis = "type.ViewBasic"
+    request.state.audit_target = f"type/{target}/customProperties"
     return await service(request).creation(ctx, target)

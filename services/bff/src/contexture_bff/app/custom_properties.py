@@ -219,6 +219,12 @@ class CustomProperties:
             create = isinstance(draft, PropertyCreate)
             if not permissions.get("Create" if create else "EditAll"):
                 forbidden()
+            if not create:
+                original = next((p for p in items if p["name"] == draft.name), None)
+                if original is None:
+                    raise ContextureError("upstream.not_found", "属性已不存在", status_code=404)
+                if not original["supported"]:
+                    forbidden()
             if create and any(x["name"].rstrip(" ").lower() == draft.name.lower() for x in items):
                 raise ContextureError("properties.name_conflict", "属性名已存在", status_code=409)
             blocked()
@@ -256,6 +262,18 @@ class CustomProperties:
             if not prop:
                 raise ContextureError("upstream.not_found", "属性已不存在", status_code=404)
             if not prop["supported"]:
+                forbidden()
+            current = user["extension"].get(draft.name)
+            if (
+                draft.name == "password"
+                or value_row(prop, user["extension"])["state"] == "unrepresentable"
+            ):
+                forbidden()
+            if (
+                prop["fieldType"] == "integer"
+                and current is not None
+                and (type(current) is not int or abs(current) > int(LIMIT))
+            ):
                 forbidden()
             parse_value(draft.value, prop["fieldType"])
             blocked()
