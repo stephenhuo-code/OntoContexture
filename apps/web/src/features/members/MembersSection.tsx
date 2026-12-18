@@ -53,6 +53,9 @@ function restore(data: unknown): Position | undefined {
         tab: "团队",
         value: {
           expanded: value.expanded,
+          loaded:
+            "loaded" in value && strings(value.loaded) ? value.loaded : [],
+          pages: "pages" in value && strings(value.pages) ? value.pages : [],
           selection: { teamId: selection.teamId, path: selection.path },
         },
       };

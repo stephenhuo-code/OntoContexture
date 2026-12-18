@@ -6,7 +6,12 @@ import { Failure, MemberLabel } from "./MemberDirectory";
 import { personaName } from "./MemberDetailDialog";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
-export type TreePosition = { selection?: Selection; expanded: string[] };
+export type TreePosition = {
+  selection?: Selection;
+  expanded: string[];
+  pages?: string[];
+  loaded?: string[];
+};
 type Props = {
   initial?: TreePosition;
   save?: (position: TreePosition) => void;
@@ -20,11 +25,13 @@ type TreeProps = {
   choose: (node: MemberTeamNode) => void;
   expanded: Set<string>;
   toggle: (key: string) => void;
+  loaded: Set<string>;
+  showPage: (cursor: string) => void;
   parent?: string[];
 };
 function Level({ after, ...props }: TreeProps & { after?: string }) {
   const { parent, choose, selected, expanded, toggle } = props;
-  const [more, showMore] = useState(false);
+
   const load = useCallback(
     (signal: AbortSignal) =>
       bff.GET("/bff/v1/members/teams", {
@@ -78,10 +85,10 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
       })}
       {value.next && (
         <li>
-          {more ? (
+          {props.loaded.has(value.next) ? (
             <Level {...props} after={value.next} />
           ) : (
-            <button type="button" onClick={() => showMore(true)}>
+            <button type="button" onClick={() => props.showPage(value.next!)}>
               加载更多团队
             </button>
           )}
@@ -91,14 +98,16 @@ function Level({ after, ...props }: TreeProps & { after?: string }) {
   );
 }
 
+type Paging = { pages: string[]; setPages: (pages: string[]) => void };
 function Users({
+  pages,
+  setPages,
   node,
   openMember,
 }: {
   node: MemberTeamNode;
   openMember: Props["openMember"];
-}) {
-  const [pages, setPages] = useState<string[]>([]);
+} & Paging) {
   const after = pages.at(-1);
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -142,7 +151,7 @@ function Users({
       ))}
       {!value.items.length && <p>暂无可见成员</p>}
       {after && (
-        <button type="button" onClick={() => setPages((p) => p.slice(0, -1))}>
+        <button type="button" onClick={() => setPages(pages.slice(0, -1))}>
           上一页
         </button>
       )}
@@ -161,12 +170,14 @@ const types = {
   Group: "组",
 };
 function TeamInfo({
+  pages,
+  setPages,
   domainFqn,
   data,
   users,
   openMember,
   retry,
-}: { data: MemberTeamDetail; retry: () => void } & Props) {
+}: { data: MemberTeamDetail; retry: () => void } & Props & Paging) {
   const { node, defaultRoles: roles, defaultPersona: persona } = data;
   const block = (state: string) =>
     state === "denied" ? (
@@ -203,7 +214,13 @@ function TeamInfo({
         )}
       </dl>
       {users && (
-        <Users key={node.path.join(",")} node={node} openMember={openMember} />
+        <Users
+          pages={pages}
+          setPages={setPages}
+          key={node.path.join(",")}
+          node={node}
+          openMember={openMember}
+        />
       )}
       <TeamAssets node={node} domainFqn={domainFqn} users={users} />
     </article>
@@ -214,7 +231,8 @@ function SelectionPanel({
   selection,
   located,
   ...props
-}: Props & { selection: Selection; located: (path: string[]) => void }) {
+}: Props &
+  Paging & { selection: Selection; located: (path: string[]) => void }) {
   const { teamId, path } = selection;
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -242,10 +260,20 @@ export function TeamDirectory(props: Props) {
       (props.initialTeamId ? { teamId: props.initialTeamId } : undefined),
   );
   const [expanded, expand] = useState(new Set<string>(props.initial?.expanded));
+  const [pages, setPages] = useState(
+    props.users ? (props.initial?.pages ?? []) : [],
+  );
+  const [loaded, setLoaded] = useState(new Set(props.initial?.loaded));
   const { save } = props;
   useEffect(
-    () => save?.({ selection, expanded: [...expanded] }),
-    [selection, expanded, save],
+    () =>
+      save?.({
+        selection,
+        expanded: [...expanded],
+        pages,
+        loaded: [...loaded],
+      }),
+    [selection, expanded, pages, loaded, save],
   );
   const locate = useCallback((path: string[]) => {
     expand(
@@ -259,7 +287,12 @@ export function TeamDirectory(props: Props) {
         <h2 className="font-semibold">组织</h2>
         <Level
           selected={selection?.path?.join(",")}
-          choose={(n) => setSelection({ teamId: n.team.id, path: n.path })}
+          loaded={loaded}
+          showPage={(cursor) => setLoaded((old) => new Set(old).add(cursor))}
+          choose={(n) => {
+            setPages([]);
+            setSelection({ teamId: n.team.id, path: n.path });
+          }}
           expanded={expanded}
           toggle={(key) =>
             expand((old) => {
@@ -272,7 +305,13 @@ export function TeamDirectory(props: Props) {
         />
       </nav>
       {selection ? (
-        <SelectionPanel {...props} selection={selection} located={locate} />
+        <SelectionPanel
+          {...props}
+          pages={pages}
+          setPages={setPages}
+          selection={selection}
+          located={locate}
+        />
       ) : (
         <p>请选择团队</p>
       )}
