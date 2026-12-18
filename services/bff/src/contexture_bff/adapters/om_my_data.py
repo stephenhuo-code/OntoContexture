@@ -518,7 +518,10 @@ def column_by_fqn(entity: dict[str, Any], fqn: str) -> dict[str, Any]:
 def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
     followers = entity.get("followers")
     if not isinstance(followers, list) or not all(
-        isinstance(x, dict) and valid_uuid(x.get("id")) for x in followers
+        isinstance(x, dict)
+        and x.get("type", "user") == "user"
+        and x.get("deleted", False) is False
+        and valid_uuid(x.get("id")) for x in followers
     ):
         return None
     actual = any(x["id"] == scope.user for x in followers)
