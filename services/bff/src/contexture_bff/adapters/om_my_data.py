@@ -637,6 +637,17 @@ def _allowed_read(path: str) -> bool:
 
 
 @dataclass(frozen=True)
+class Evidence:
+    """逐项核实的服务端能力。单一检索命中不能证明其他字段或跨索引正确性。"""
+
+    ownership: frozenset[str] = frozenset()
+    following: frozenset[str] = frozenset()
+    summary: frozenset[str] = frozenset()
+    counts: frozenset[str] = frozenset()
+    mixed: bool = False
+
+
+@dataclass(frozen=True)
 class OmReads:
     """供公共装配使用。需注入经过公共审计的本人门禁，返回核实过的 OM UUID。
 
@@ -648,6 +659,7 @@ class OmReads:
     require_personal: Callable[[RequestContext], Awaitable[str]]
     verified: frozenset[str] = frozenset()
     complete_follows: bool = False
+    evidence: Evidence = Evidence()
 
     async def authorize(self, ctx: RequestContext) -> Scope:
         user = await self.require_personal(ctx)

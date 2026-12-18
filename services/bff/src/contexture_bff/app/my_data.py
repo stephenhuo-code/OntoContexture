@@ -98,6 +98,8 @@ class TrustedReads(Protocol):
     """仅由服务端组合。前提为 045 本人门禁、公共审计、字段授权及 G1–G3 完整性证据。"""
 
     @property
+    def evidence(self) -> om.Evidence: ...
+    @property
     def verified(self) -> frozenset[str]: ...
     async def authorize(self, ctx: RequestContext) -> om.Scope: ...
     async def read(
@@ -151,19 +153,30 @@ class MyData:
                 }
             if "table" in targets and self.scope.followed_tables is None:
                 return om.interrupted("syncing")
-        if not targets.issubset(self.access.verified):
+        evidence = self.access.evidence
+        allowed = evidence.ownership if q.tab == "owned" else evidence.following
+        if not targets.issubset(self.access.verified & allowed) or (
+            q.type is None and not evidence.mixed
+        ):
             raise om.unavailable()
         params = om.search_params(self.scope, q.tab, q.type, q.keyword, q.page)
         data = await self._read("/search/query", params)
         result = om.page_result(
             data, self.scope, tab=q.tab, kind=q.type, page=q.page, prior=q.prior_prefix
         )
+        for item in result["items"]:
+            kind = item["asset"]["entityType"]
+            if kind not in evidence.following and kind not in om.NO_FOLLOW:
+                item["follow"] = "unknown"
         result["issues"] = issues
         return result
 
     async def _counts(self, kind: str | None) -> dict[str, Any]:
         targets = {kind} if kind else set(ENTITY_TYPES) - {om.COLUMN}
-        if not targets.issubset(self.access.verified):
+        evidence = self.access.evidence
+        if not targets.issubset(self.access.verified & evidence.ownership & evidence.counts) or (
+            kind is None and not evidence.mixed
+        ):
             return {}
         try:
             params = om.search_params(self.scope, "owned", kind, "", 1, stats=True)
@@ -186,6 +199,8 @@ class MyData:
 
     async def summary(self, selection: Selection) -> dict[str, Any]:
         asset = selection.asset
+        if asset.entity_type not in self.access.evidence.summary:
+            raise om.unavailable()
         ref = asset.model_dump(by_alias=True, exclude_none=True)
         page = await self.search(selection.search)
         item = next((i for i in page["items"] if i["asset"] == ref), None)
@@ -239,14 +254,17 @@ class MyData:
         return result
 
     async def relation(self, table_id: str) -> dict[str, Any]:
-        if "table" not in self.access.verified:
+        evidence = self.access.evidence
+        if "table" not in self.access.verified & evidence.following:
             raise om.unavailable()
         entity = await self._read("/tables/" + table_id, {"fields": "followers,owners,domains"})
         entity = {**entity, "entityType": "table"}
         try:
             om.verify_entity(entity, self.scope, "table", table_id)
             actual = om.direct_follow(entity, self.scope)
-            if actual is not True and not om.owned_by_scope(entity, self.scope):
+            if actual is not True and (
+                "table" not in evidence.ownership or not om.owned_by_scope(entity, self.scope)
+            ):
                 raise om.unavailable()
         except ContextureError as exc:
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404) from exc

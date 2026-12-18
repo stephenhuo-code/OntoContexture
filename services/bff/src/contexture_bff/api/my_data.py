@@ -3,19 +3,45 @@
 from collections.abc import Callable, Coroutine
 from dataclasses import replace
 from time import perf_counter
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.routing import APIRoute
+from pydantic import model_validator
 
+from contexture_bff.adapters.om_client import WriteOutcome
 from contexture_bff.api.deps import require_settings_context, services, session_row, settings
-from contexture_bff.app.my_data import MyData, Search, Selection, Stats, observe, unconfigured
+from contexture_bff.app.my_data import (
+    ClosedModel,
+    MyData,
+    Search,
+    Selection,
+    Stats,
+    observe,
+    unconfigured,
+)
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, InvalidToken
 
 WebContext = Annotated[RequestContext, Depends(require_settings_context)]
+
+
+class Relation(ClosedModel):
+    following: bool | None
+    index_status: Literal["synced", "lagging", "unknown"]
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if self.following is None and self.index_status != "unknown":
+            raise ValueError("本人关系未知，无法确认索引同步状态")
+        return self
+
+
+class Receipt(ClosedModel):
+    outcome: WriteOutcome
+    relation: Relation
 
 
 class MyDataRoute(APIRoute):
@@ -154,7 +180,12 @@ async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[st
     return data
 
 
-@router.get("/tables/{tableId}/follow", operation_id="getMyDataFollow")
+@router.get(
+    "/tables/{tableId}/follow",
+    operation_id="getMyDataFollow",
+    response_model=Relation,
+    response_model_exclude_unset=True,
+)
 async def follow_state(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:
@@ -166,8 +197,18 @@ async def follow_state(
     return relation
 
 
-@router.put("/tables/{tableId}/follow", operation_id="followMyDataTable")
-@router.delete("/tables/{tableId}/follow", operation_id="unfollowMyDataTable")
+@router.put(
+    "/tables/{tableId}/follow",
+    operation_id="followMyDataTable",
+    response_model=Receipt,
+    response_model_exclude_unset=True,
+)
+@router.delete(
+    "/tables/{tableId}/follow",
+    operation_id="unfollowMyDataTable",
+    response_model=Receipt,
+    response_model_exclude_unset=True,
+)
 async def change_follow(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:
