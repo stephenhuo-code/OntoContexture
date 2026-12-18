@@ -1,7 +1,9 @@
 # Specification Quality Checklist: 个人中心与设置
 
-**Purpose** 在安排计划前核对已确认范围、可验证性及规格完整性。  
-**Created** 2026-12-18  
+**Purpose** 在安排计划前核对已确认范围、可验证性及规格完整性。
+
+**Created** 2026-12-18
+
 **Feature** [045 规格](../spec.md)
 
 ## Content Quality

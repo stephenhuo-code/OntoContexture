@@ -1,8 +1,11 @@
 # Feature Specification: 个人中心与设置
 
-**Feature Branch**: `045-personal-settings`  
-**Created**: 2026-12-18  
-**Status**: Draft（产品负责人已确认原型与范围，规格待评审）  
+**Feature Branch**: `045-personal-settings`
+
+**Created**: 2026-12-18
+
+**Status**: Draft（产品负责人已确认原型与范围，规格待评审）
+
 **Input**: 从织境头像菜单进入个人资料、本人权限和偏好，在不丢失工作现场的情况下查看身份、更新简介、选择 Persona，并按权限进入工作空间分区。
 
 ## 设计输入与实现约束
