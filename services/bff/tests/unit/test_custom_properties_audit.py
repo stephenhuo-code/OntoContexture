@@ -190,3 +190,74 @@ async def test_request_scoped_real_access_rechecks_identity(
         e["action"] for e in events if e["result_summary"]["caller"] == "getMyCustomPropertyValues"
     ] == ["read", "authz_deny", "authz_deny"]
     assert "privateBody" not in caplog.text
+
+
+@pytest.mark.parametrize("category", ["user", "table", "glossaryTerm"])
+async def test_catalog_audits_actual_category_permission(
+    category: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    import logging
+
+    from contexture_bff.app.custom_properties import CustomProperties
+
+    caplog.set_level(logging.INFO, logger="contexture_bff")
+    om = AsyncMock(spec=OmClient)
+    om.request.side_effect = [
+        {"name": category, "id": TYPE, "customProperties": [item()]},
+        permissions("type", Create="allow"),
+    ]
+    async with property_client(service=CustomProperties(om, AsyncMock())) as client:
+        assert (await client.get(ROOT + "/definitions/" + category)).status_code == 200
+    (event,) = [json.loads(r.message) for r in caplog.records if r.name == "contexture_bff.audit"]
+    assert event["policy_refs"] == [category + ".ViewCustomFields"]
+    assert event["resource"]["ref"] == f"type/{TYPE}/customProperties"
+
+
+async def test_field_directory_pages_recorded_without_cursor(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import json
+    import logging
+
+    from contexture_bff.adapters.om_custom_properties import PropertyReader
+    from contexture_core.auth import RequestContext
+
+    caplog.set_level(logging.INFO, logger="contexture_bff")
+    om = AsyncMock(spec=OmClient)
+    om.request.side_effect = [
+        {
+            "data": [{"id": USER, "name": "string", "category": "field"}],
+            "paging": {"after": "privateCursor"},
+        },
+        {"data": [{"id": TYPE, "name": "integer", "category": "field"}], "paging": {}},
+    ]
+
+    async def probe(ctx: RequestContext, *args: object) -> None:
+        await PropertyReader(om, ctx).field_types()
+        raise ContextureError("om.conditional_write_unavailable", "不可写", status_code=503)
+
+    service = AsyncMock()
+    service.catalog.side_effect = probe
+    async with property_client(service=service) as client:
+        response = await client.post(
+            ROOT + "/definitions/user",
+            json={
+                "name": "privateKey",
+                "description": "privateDraft",
+                "fieldType": "integer",
+                "revision": "privateRev",
+            },
+        )
+    assert response.status_code == 503
+    (metric,) = [
+        json.loads(r.message)
+        for r in caplog.records
+        if r.name == "contexture_bff.custom_properties"
+    ]
+    assert metric["pages"] == metric["calls"] == 2
+    assert metric["upstream_ms"] >= 0 and metric["outcome"] == "failed"
+    assert all(
+        word not in caplog.text
+        for word in ("privateCursor", "privateKey", "privateDraft", "privateRev")
+    )
