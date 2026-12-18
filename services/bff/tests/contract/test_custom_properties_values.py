@@ -108,3 +108,26 @@ async def test_incomplete_user_is_not_empty(user: dict[str, object]) -> None:
         user,
     )
     assert (await client.get(URL)).status_code in {403, 502}
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "expected"),
+    [
+        ("n", "1e3", 422),
+        ("n", "0", 503),
+        ("huge", None, 403),
+        ("password", "other", 403),
+        ("other", None, 403),
+        ("missing", "s", 404),
+    ],
+)
+async def test_never_write(name: str, value: str | None, expected: int) -> None:
+    props = [item("n", "integer"), item("huge", "integer"), item("password"), item("other", "enum")]
+    client, req, _ = configured(
+        permissions("user", ViewAll="allow", EditAll="allow"),
+        {"id": TYPE, "name": "user", "customProperties": props},
+        {"id": USER, "extension": {"n": 0, "huge": 9007199254740993, "password": "*********"}},
+    )
+    resp = await client.patch(URL, json={"revision": "r", "name": name, "value": value})
+    assert resp.status_code == expected
+    assert all(call.args[1] == "GET" for call in req.await_args_list)

@@ -90,7 +90,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 ### 先提交红测
 
-- [ ] T048 [P] [US3] 在 services/bff/tests/unit/test_custom_properties_creation.py 测目标白名单、同名跨类、含点完整键、未知类型、错误数组、空数组、拒绝与 404 不降级为空，以两份预置快照改变一类显示名后重读，断言完整引用键、原类型与另一类不变，不要求测试主体写权，不读表单和管理接口。
+- [X] T048 [P] [US3] 在 services/bff/tests/unit/test_custom_properties_creation.py 测目标白名单、同名跨类、含点完整键、未知类型、错误数组、空数组、拒绝与 404 不降级为空，以两份预置快照改变一类显示名后重读，断言完整引用键、原类型与另一类不变，不要求测试主体写权，不读表单和管理接口。
 - [ ] T049 [P] [US3] 在 services/bff/tests/integration/test_custom_properties_creation.py 编写两类别四结果真实契约测试，验证仅持 Type.ViewBasic 且无管理、创建写权和表单权仍能读取，无会话 401、仅有表单权但定义拒绝 403、权限未确认不返回数据，失权无泄露，未调用写路径。待 T048–T049 汇合后确认预期失败并提交红测。
 
 ### 实现与验证

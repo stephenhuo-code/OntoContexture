@@ -70,3 +70,22 @@ async def test_denied_before_fetch_and_no_upsert() -> None:
         )
         assert resp.status_code == expected
         assert all(call.args[1] == "GET" for call in req.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("method", "body", "expected"),
+    [
+        ("post", {"name": "A.B  ", "fieldType": "integer", "description": "d"}, 409),
+        ("patch", {"name": "a.b", "description": "d"}, 403),
+        ("patch", {"name": "missing", "description": "d"}, 404),
+        ("patch", {"name": "a.b", "fieldType": "integer", "description": "d"}, 422),
+    ],
+)
+async def test_definitions_protected(method: str, body: dict[str, str], expected: int) -> None:
+    client, req, _ = configured(
+        {"id": TYPE, "name": "user", "customProperties": [item("a.b", "enum")]},
+        permissions("type", Create="allow", EditAll="allow"),
+    )
+    resp = await client.request(method, ROOT + "user", json={"revision": "r", **body})
+    assert resp.status_code == expected
+    assert all(call.args[1] == "GET" for call in req.await_args_list)
