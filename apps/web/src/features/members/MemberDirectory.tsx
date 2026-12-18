@@ -190,6 +190,28 @@ export type RestoreFocus = (
   id: string,
   button: HTMLButtonElement | null,
 ) => void;
+export function MemberButton({
+  row,
+  openMember,
+  restoreFocus,
+  className,
+}: {
+  row: MemberRow;
+  openMember: (id: string) => void;
+  restoreFocus?: RestoreFocus;
+  className: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={className}
+      ref={(button) => restoreFocus?.(row.user.id, button)}
+      onClick={() => openMember(row.user.id)}
+    >
+      <MemberLabel row={row} />
+    </button>
+  );
+}
 export function MemberDirectory({
   restoreFocus,
   openMember,
@@ -202,14 +224,12 @@ export function MemberDirectory({
     <UserList
       {...position}
       renderRow={(row) => (
-        <button
-          type="button"
+        <MemberButton
+          row={row}
+          openMember={openMember}
+          restoreFocus={restoreFocus}
           className="flex w-full items-center gap-3 p-3 hover:bg-slate-50"
-          ref={(button) => restoreFocus?.(row.user.id, button)}
-          onClick={() => openMember(row.user.id)}
-        >
-          <MemberLabel row={row} />
-        </button>
+        />
       )}
     />
   );

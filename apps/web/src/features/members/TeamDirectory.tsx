@@ -2,7 +2,7 @@ import { TeamAssets } from "./TeamAssets";
 import { useState, useCallback, useEffect } from "react";
 import type { MemberTeamNode, MemberTeamDetail } from "@contexture/ts-api";
 import { bff } from "../../api";
-import { Failure, MemberLabel, type RestoreFocus } from "./MemberDirectory";
+import { Failure, MemberButton, type RestoreFocus } from "./MemberDirectory";
 import { personaName } from "./MemberDetailDialog";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
@@ -143,15 +143,13 @@ function Users({
     <>
       <h3>{node.teamType === "Group" ? "成员" : "成员（含下级团队）"}</h3>
       {value.items.map((row) => (
-        <button
+        <MemberButton
           key={row.user.id}
-          type="button"
+          row={row}
+          openMember={openMember}
+          restoreFocus={restoreFocus}
           className="flex w-full items-center gap-2 py-2"
-          ref={(button) => restoreFocus?.(row.user.id, button)}
-          onClick={() => openMember(row.user.id)}
-        >
-          <MemberLabel row={row} />
-        </button>
+        />
       ))}
       {!value.items.length && <p>暂无可见成员</p>}
       {after && (
