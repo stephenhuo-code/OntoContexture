@@ -1,0 +1,240 @@
+openapi: 3.1.0
+info: {title: 048 我的数据与关注, version: 0.1.0}
+security: [{session: []}]
+paths:
+  /bff/v1/my-data/search:
+    post:
+      security: [{session: []}]
+      operationId: searchMyData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyDataSearch'}
+      responses:
+        '200':
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDataPage'}
+        default:
+          $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
+  /bff/v1/my-data/stats:
+    get:
+      security: [{session: []}]
+      operationId: getMyDataStats
+      responses:
+        '200':
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDataStats'}
+        default:
+          $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
+  /bff/v1/my-data/summary:
+    post:
+      security: [{session: []}]
+      operationId: getMyDataSummary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MyDataSelection'}
+      responses:
+        '200':
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDataSummary'}
+        default:
+          $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
+  /bff/v1/my-data/tables/{tableId}/follow:
+    parameters:
+      - name: tableId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      security: [{session: []}]
+      operationId: getMyDataFollow
+      parameters:
+        - name: X-My-Data-Recheck
+          in: header
+          required: false
+          description: 仅供非拥有者取消后只读核对，不替代权限
+          schema: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDataRelation'}
+        default:
+          $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
+    put:
+      security: [{session: []}]
+      operationId: followMyDataTable
+      responses:
+        '200':
+          description: 写入回执，按 outcome 与直接关系判断是否生效
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDataReceipt'}
+        default:
+          $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
+    delete:
+      security: [{session: []}]
+      operationId: unfollowMyDataTable
+      responses:
+        '200':
+          description: 写入回执，按 outcome 与直接关系判断是否生效
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyDataReceipt'}
+        default:
+          $ref: '../../../contracts/openapi/bff.yaml#/components/responses/Error'
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: ctx_session}
+  schemas:
+    MyDataSearch:
+      type: object
+      additionalProperties: false
+      required: [tab, page]
+      properties:
+        tab: {enum: [owned, following]}
+        page: {type: integer, minimum: 1, maximum: 400}
+        priorPrefix: {type: string, pattern: '^[a-f0-9]{64}$'}
+        keyword: {type: string, maxLength: 200, description: 前后端先去除首尾空白再校验}
+        type: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/EntityType'}
+      if:
+        properties:
+          page: {minimum: 2}
+      then:
+        required: [priorPrefix]
+      else:
+        not: {required: [priorPrefix]}
+    MyDataRef:
+      allOf:
+        - $ref: '../../../contracts/openapi/bff.yaml#/components/schemas/AssetRef'
+        - type: object
+          properties:
+            entityType: {}
+            id: {minLength: 1}
+            fqn: {minLength: 1}
+            parentTableId: {type: string, format: uuid}
+          additionalProperties: false
+          if:
+            properties:
+              entityType: {const: tableColumn}
+          then:
+            required: [parentTableId]
+          else:
+            not: {required: [parentTableId]}
+            properties:
+              id: {format: uuid}
+    MyDataSelection:
+      type: object
+      required: [search, asset]
+      additionalProperties: false
+      properties:
+        search: {$ref: '#/components/schemas/MyDataSearch'}
+        asset: {$ref: '#/components/schemas/MyDataRef'}
+    MyDataItem:
+      type: object
+      required: [asset, name, follow]
+      additionalProperties: false
+      properties:
+        asset: {$ref: '#/components/schemas/MyDataRef'}
+        name: {type: string, minLength: 1}
+        displayName: {type: string}
+        follow: {enum: [following, absent, unknown, unsupported]}
+    MyDataPage:
+      type: object
+      additionalProperties: false
+      required: [items, more, overflow, issues, pageState]
+      oneOf:
+        - properties:
+            pageState: {const: next}
+            more: {const: true}
+            items: {minItems: 25}
+          required: [prefix]
+          not: {required: [stopReason]}
+        - properties:
+            pageState: {const: end}
+            more: {const: false}
+            overflow: {type: boolean}
+          not:
+            anyOf: [{required: [prefix]}, {required: [stopReason]}]
+        - properties:
+            pageState: {const: interrupted}
+            more: {const: false}
+            items: {maxItems: 0}
+          required: [stopReason]
+          not: {required: [prefix]}
+      properties:
+        items:
+          type: array
+          maxItems: 25
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/MyDataItem'}
+        pageState: {type: string, enum: [next, end, interrupted]}
+        prefix: {type: string, pattern: '^[a-f0-9]{64}$'}
+        stopReason: {type: string, enum: [duplicate, drift, incomplete, syncing]}
+        more: {type: boolean, description: 已证实窗口内有下一页}
+        overflow: {type: [boolean, 'null'], description: null 表示不能证实是否超限}
+        issues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, reason]
+            properties:
+              type: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/EntityType'}
+              reason: {enum: [unsupported, unavailable, syncing]}
+    MyDataCount:
+      type: [integer, 'null']
+      minimum: 0
+    MyDataStats:
+      type: object
+      additionalProperties: false
+      required: [total, table, database]
+      properties:
+        total: {$ref: '#/components/schemas/MyDataCount'}
+        table: {$ref: '#/components/schemas/MyDataCount'}
+        database: {$ref: '#/components/schemas/MyDataCount'}
+    MyDataSummary:
+      type: object
+      additionalProperties: false
+      required: [item, owners, domains, canChangeFollow, unavailable]
+      properties:
+        item: {$ref: '#/components/schemas/MyDataItem'}
+        description: {type: string}
+        owners:
+          type: array
+          items: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/Ref'}
+        domains:
+          type: array
+          items: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/Ref'}
+        canChangeFollow: {type: boolean}
+        recheckProof:
+          type: string
+          minLength: 1
+          description: 仅在已核实可取消的非拥有表摘要中提供，禁止进入日志、URL 或持久缓存
+        unavailable:
+          type: array
+          items: {enum: [owners, domains, description, follow]}
+    MyDataRelation:
+      type: object
+      additionalProperties: false
+      required: [following, indexStatus]
+      properties:
+        following: {type: [boolean, 'null'], description: 本人直接关系，null 为未核实}
+        indexStatus: {enum: [synced, lagging, unknown]}
+    MyDataReceipt:
+      type: object
+      additionalProperties: false
+      required: [outcome, relation]
+      properties:
+        outcome: {$ref: '../../../contracts/openapi/bff.yaml#/components/schemas/WriteOutcome'}
+        relation: {$ref: '#/components/schemas/MyDataRelation'}
