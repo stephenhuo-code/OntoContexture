@@ -236,3 +236,27 @@ async def test_readback_contract(result: str, caplog: pytest.LogCaptureFixture) 
         )
     )
     assert "secretBody" not in response.text + caplog.text and "A.b~/0" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "expected"),
+    [
+        (409, "om.precondition_failed", "properties.conflict"),
+        (412, "om.precondition_failed", "properties.conflict"),
+        (409, "upstream.rejected", "upstream.rejected"),
+    ],
+)
+async def test_only_verified_precondition_is_stale(status: int, code: str, expected: str) -> None:
+    from unittest.mock import AsyncMock
+
+    from contexture_core.errors import ContextureError
+
+    service = AsyncMock()
+    service.values.side_effect = ContextureError(code, "privateBody", status_code=status)
+    async with property_client(service=service) as client:
+        response = await client.patch(
+            URL, json={"name": "b.c", "revision": "privateRev", "value": None}
+        )
+    assert response.status_code == 409 and response.json()["code"] == expected
+    assert "privateBody" not in response.text
+    service.values.assert_awaited_once()
