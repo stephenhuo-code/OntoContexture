@@ -135,3 +135,38 @@ it("removes only the selected identity and preserves the other page", async () =
   fireEvent.click(await screen.findByRole("checkbox"));
   expect(onChange).toHaveBeenCalledWith([b]);
 });
+
+it("signals candidate readiness to the editor only for the current verified page", async () => {
+  let resolve!: (response: Response) => void;
+  const pending = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(page(a, "next"))
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(Response.json({ items: [] }));
+  vi.stubGlobal("fetch", fetch);
+  const ready = vi.fn();
+  const change = vi.fn();
+  const view = render(
+    <MemberCandidateList
+      selected={[a]}
+      onChange={change}
+      onReadyChange={ready}
+    />,
+  );
+  await screen.findByRole("checkbox");
+  expect(ready.mock.calls).toEqual([[false], [true]]);
+  fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+  expect(ready).toHaveBeenLastCalledWith(false);
+  await act(async () => resolve(fail()));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(ready).toHaveBeenLastCalledWith(false);
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await screen.findByText("暂无可见成员");
+  expect(ready).toHaveBeenLastCalledWith(true);
+  expect(change).not.toHaveBeenCalled();
+  view.unmount();
+  expect(ready).toHaveBeenLastCalledWith(false);
+});
