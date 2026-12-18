@@ -1,6 +1,7 @@
 """048 浏览器边界。仅接受本人的 Web 会话与固定结构的检索条件。"""
 
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from time import perf_counter
 from typing import Annotated, Any
 from uuid import UUID
@@ -12,7 +13,7 @@ from contexture_bff.api.deps import require_settings_context, services, session_
 from contexture_bff.app.my_data import MyData, Search, Selection, Stats, observe, unconfigured
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError
+from contexture_core.errors import ContextureError, InvalidToken
 
 WebContext = Annotated[RequestContext, Depends(require_settings_context)]
 
@@ -27,6 +28,14 @@ class MyDataRoute(APIRoute):
             outcome = "failed"
             try:
                 result = await handle(request)
+                # session_row 命中请求内缓存。返回前再向会话存储核实身份与范围。
+                current = await services(request).sessions.get_session(state.session_id)
+                if current is None:
+                    raise InvalidToken()
+                if current != state.my_data_session:
+                    raise ContextureError(
+                        "mydata.denied", "会话已变化，请重新进入", status_code=403
+                    )
                 outcome = getattr(state, "audit_outcome", "completed")
                 return result
             except ContextureError as exc:
@@ -57,6 +66,7 @@ async def require_session(request: Request, ctx: WebContext) -> None:
     # 045 已验证受信主体、租户和会话。048 的 POST 与变更还必须明确给出同源 Origin。
     if not ctx.user_id:
         raise ContextureError("mydata.denied", "无权访问", status_code=403)
+    request.state.my_data_session = replace(request.state.session)
     cfg = settings(request)
     origin = request.headers.get("origin")
     if (

@@ -242,11 +242,18 @@ def _healthy(body: dict[str, Any]) -> bool:
         not isinstance(shards, dict)
         or body.get("timed_out") is not False
         or body.get("terminated_early")
+        or body.get("error")
+        or shards.get("failures")
     ):
         return False
     total = _count(shards.get("total"))
+    skipped = _count(shards.get("skipped", 0))
     return bool(
-        total and _count(shards.get("successful")) == total and _count(shards.get("failed")) == 0
+        total
+        and skipped is not None
+        and skipped <= total
+        and _count(shards.get("successful")) == total
+        and _count(shards.get("failed")) == 0
     )
 
 
@@ -362,7 +369,7 @@ def owned_by_scope(src: dict[str, Any], scope: Scope) -> bool:
         return False
     return any(
         isinstance(o, dict)
-        and not o.get("deleted")
+        and o.get("deleted", False) is False
         and (
             (o.get("type") == "user" and o.get("id") == scope.user)
             or (o.get("type") == "team" and o.get("id") in scope.teams)
