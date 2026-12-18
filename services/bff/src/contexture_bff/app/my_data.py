@@ -11,7 +11,7 @@ from pydantic.alias_generators import to_camel
 
 from contexture_bff.adapters import om_my_data as om
 from contexture_bff.adapters.om_assets import COLLECTIONS, SUMMARY_FIELDS
-from contexture_bff.adapters.om_search import ENTITY_TYPES, MAX_KEYWORD, governance, plain
+from contexture_bff.adapters.om_search import ENTITY_TYPES, MAX_KEYWORD, plain
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -204,27 +204,7 @@ class MyData:
             ):
                 raise om.changed()
             description_src = om.column_by_fqn(entity, asset.fqn)
-        refs = governance(
-            {k: entity[k] for k in ("owners", "domains") if isinstance(entity.get(k), list)}
-        )
-        missing: list[str] = []
-        for field, allowed in (("owners", {"user", "team"}), ("domains", {"domain"})):
-            public: dict[tuple[str, str], dict[str, Any]] = {}
-            raw = entity.get(field)
-            if not isinstance(raw, list) or len(raw) != len(refs[field]):
-                missing.append(field)
-            for r in refs[field]:
-                if (
-                    not isinstance(r["type"], str)
-                    or r["type"] not in allowed
-                    or not om.valid_uuid(r["id"])
-                    or not all(isinstance(v, str) for v in r.values())
-                ):
-                    if field not in missing:
-                        missing.append(field)
-                    continue
-                public.setdefault((r["type"], r["id"]), r)
-            refs[field] = list(public.values())
+        refs, missing = om.public_references(entity)
         if item["follow"] == "unknown":
             missing.append("follow")
         result: dict[str, Any] = {

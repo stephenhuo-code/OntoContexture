@@ -13,6 +13,7 @@ from contexture_bff.adapters.om_search import (
     RESULT_WINDOW,
     SORT_FIELDS,
     escape_keyword,
+    governance,
 )
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -551,3 +552,28 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
     if not isinstance(followers, list) or not all(valid_uuid(v) for v in followers):
         return None
     return scope.user in followers
+
+
+def public_references(entity: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    refs = governance(
+        {k: entity[k] for k in ("owners", "domains") if isinstance(entity.get(k), list)}
+    )
+    missing: list[str] = []
+    for field, allowed in (("owners", {"user", "team"}), ("domains", {"domain"})):
+        public: dict[tuple[str, str], dict[str, Any]] = {}
+        raw = entity.get(field)
+        if not isinstance(raw, list) or len(raw) != len(refs[field]):
+            missing.append(field)
+        for r in refs[field]:
+            if (
+                not isinstance(r["type"], str)
+                or r["type"] not in allowed
+                or not valid_uuid(r["id"])
+                or not all(isinstance(v, str) for v in r.values())
+            ):
+                if field not in missing:
+                    missing.append(field)
+                continue
+            public.setdefault((r["type"], r["id"]), r)
+        refs[field] = list(public.values())
+    return refs, missing
