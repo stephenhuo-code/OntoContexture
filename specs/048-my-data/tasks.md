@@ -9,7 +9,7 @@
 ## Phase 1 · Setup 准备
 
 - [X] T001 在 `specs/048-my-data/test-evidence.md` 建立 G1–G5 证据表，记录方案、规格、公共基线 741ff97、锁定 OM 69b4f421 及角色分工，对照 `specs/045-personal-settings/contracts/integration.md` 和 `specs/047-members/contracts/integration.md` 确认 045 基础接入点就绪及 047 共用夹具口径。缺接入点先阻断装配。 确认 045 公共审计、会话比较及混合域规则可用。按 R9 登记全局唯一、关系完整性与受信证明三项未证实能力，默认关闭受影响路径。
-- [ ] T002 [P] 在 `services/bff/tests/my_data_samples.py` 准备独立期望清单生成器，按 R1–R4、R7 覆盖 24 类、本人和团队同名异 ID、共同拥有、无组占位、撤权、删除、列继承、纯标签、无域页及 9,999/10,000/10,001 边界。与 047 共用同一 Group 的输入，不调用被测算法计算期望。
+- [X] T002 [P] 在 `services/bff/tests/my_data_samples.py` 准备独立期望清单生成器，按 R1–R4、R7 覆盖 24 类、本人和团队同名异 ID、共同拥有、无组占位、撤权、删除、列继承、纯标签、无域页及 9,999/10,000/10,001 边界。与 047 共用同一 Group 的输入，不调用被测算法计算期望。
 - [X] T003 [P] 在 `tests/e2e/helpers/my-data.ts` 定义用例引用、桌面与窄屏检查点及隔离数据清理约定，按 `specs/048-my-data/prototype/index.html` 和 `specs/phase2-prototypes/batch-1/review.html` 的 #assets 对照入口、两标签、统计、摘要、写反馈和切域。凭证和原型示例不得入库。
 
 ## Phase 2 · Foundational 共用门禁
@@ -59,8 +59,8 @@
 
 ### 测试先行
 
-- [ ] T028 [P] [US2] 在 `services/bff/tests/contract/test_my_data_summary.py` 写 POST /bff/v1/my-data/summary（getMyDataSummary）失败测试，覆盖 search 与 asset 必填、UUID/FQN 错配、列父引用、权限、不可用字段、可写标志与上游异常。 验证非拥有表证明不可用时 canChangeFollow=false 及摘要前缀重验。
-- [ ] T029 [P] [US2] 在 `services/bff/tests/unit/test_my_data_summary.py` 写 24 类投影、截断与无能力、引号和同末段嵌套列、父改名、继承关注排除、纯 tag 和混合域失败测试。
+- [X] T028 [P] [US2] 在 `services/bff/tests/contract/test_my_data_summary.py` 写 POST /bff/v1/my-data/summary（getMyDataSummary）失败测试，覆盖 search 与 asset 必填、UUID/FQN 错配、列父引用、权限、不可用字段、可写标志与上游异常。 验证非拥有表证明不可用时 canChangeFollow=false 及摘要前缀重验。
+- [X] T029 [P] [US2] 在 `services/bff/tests/unit/test_my_data_summary.py` 写 24 类投影、截断与无能力、引号和同末段嵌套列、父改名、继承关注排除、纯 tag 和混合域失败测试。
 - [X] T030 [P] [US2] 在 `apps/web/src/features/my-data/AssetBrowser.test.tsx` 写空白、200/201 码点、组合筛选、切标签、乱序、清除、摘要重试及超窗提示失败测试。
 - [ ] T031 [P] [US2] 在 `services/bff/tests/integration/test_my_data_types.py` 逐 R7 行编写真实映射、检索、摘要、归属、关注读取正反例及领域测试，分别验证 047 同组结果与多列父表，执行待预约。
 - [ ] T032 [P] [US2] 在 `tests/e2e/my-data-filter.spec.ts` 编写双标签窗口、同末段列、筛选与统计独立及部分失败场景，执行待预约。
@@ -70,11 +70,11 @@
 ### 最小实现与复测
 
 - [X] T033 [US2] 在 `services/bff/src/contexture_bff/api/my_data.py` 约束资产“entityType、id、fqn、name、可选 displayName”，name、id、fqn 非空，列为“tableColumn、完整列 FQN 作 id、父 table UUID”，非列仅用 OM UUID 且禁止 parentTableId。摘要含“一项资产、0..n 个领域、0..n 个可见 owner、可选 description”。
-- [ ] T034 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 R7 区分 24 类检索、归属和关注证据。实现 following 的本人直接 UUID 过滤，按每次完整重读的 F 过滤表，非表按本人 followers，禁止使用会话待核列表替代，排除列与无依据类型，不要求拥有。区分 unsupported、unavailable 与真实空集，沿用同一窗口和域规则。
+- [X] T034 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 R7 区分 24 类检索、归属和关注证据。实现 following 的本人直接 UUID 过滤，按每次完整重读的 F 过滤表，非表按本人 followers，禁止使用会话待核列表替代，排除列与无依据类型，不要求拥有。区分 unsupported、unavailable 与真实空集，沿用同一窗口和域规则。
 - [X] T035 [US2] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 复用 006 按名摘要，校验类型、UUID、全名与父表完整路径。只投影可见字段，多 owner 按 type+id 保留，缺权限标 unavailable，不返回原始 HTML、联系方式或 followers。
 - [X] T036 [US2] 在 `services/bff/src/contexture_bff/app/my_data.py` 重新核对 search 范围和选中引用，阻止旧页、越域与任意引用绕过。于 `services/bff/src/contexture_bff/api/my_data.py` 接通 getMyDataSummary，未核实写资格保持只读。 对照 priorPrefix 重新核验目标仍在该页。
 - [X] T037 [US2] 在 `apps/web/src/features/my-data/AssetBrowser.tsx` 实现两标签、搜索资产、单类型、清除、页重置及全范围重新检索。切标签清条件和选择，超长清旧结果，纯 tag 提示统计口径，关注隐藏三卡。区分暂无记录、无匹配和能力不足。
-- [ ] T038 [US2] 在 `apps/web/src/features/my-data/AssetSummary.tsx` 展示名称、显示名、类型、领域、团队、个人负责人和描述，缺描述显示“暂无描述”。保留有效选择或选首项，空时清摘要，失败独立重试。通过 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入列表与摘要，切域恢复两标签条件并丢弃过期响应。
+- [X] T038 [US2] 在 `apps/web/src/features/my-data/AssetSummary.tsx` 展示名称、显示名、类型、领域、团队、个人负责人和描述，缺描述显示“暂无描述”。保留有效选择或选首项，空时清摘要，失败独立重试。通过 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入列表与摘要，切域恢复两标签条件并丢弃过期响应。
 - [ ] T039 [US2] 对照 `specs/048-my-data/prototype/index.html` 的筛选、列摘要、只读及局部失败，复跑 T005 owned/summary、T012、T028–T030，提交绿灯。在 `apps/web/src/features/my-data/AssetBrowser.tsx` 提取统一重置逻辑，回归并独立提交重构，在 `specs/048-my-data/test-evidence.md` 记录差异。
 
 ## Phase 5 · User Story 3 管理我本人关注的表（P1）
@@ -95,7 +95,7 @@
 
 ### 最小实现与复测
 
-- [ ] T047 [US3] 在 `services/bff/src/contexture_bff/api/my_data.py` 定义表 UUID、关系和回执模型。“本人和非列资产之间至多一条关系”，列表 follow 限 following/absent/unknown/unsupported，following 为布尔或 null，indexStatus 限 synced/lagging/unknown，回执必含 outcome、relation。 声明可选 recheckProof 及仅 GET 的 X-My-Data-Recheck，不允许写路径接受证明。
+- [X] T047 [US3] 在 `services/bff/src/contexture_bff/api/my_data.py` 定义表 UUID、关系和回执模型。“本人和非列资产之间至多一条关系”，列表 follow 限 following/absent/unknown/unsupported，following 为布尔或 null，indexStatus 限 synced/lagging/unknown，回执必含 outcome、relation。 声明可选 recheckProof 及仅 GET 的 X-My-Data-Recheck，不允许写路径接受证明。
 - [ ] T048 [US3] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 读取表 followers、owners、domains 并按 ID 独立查索引，必要时对照本人 follows。确证字段完整才认定未关注。用 042 委托 PUT followers 发送本人 UUID 的 JSON 字符串，DELETE 路径只带本人 UUID，禁止自动重发。
 - [ ] T049 [US3] 在 `services/bff/src/contexture_bff/app/my_data.py` 重新验证范围、未删除、ViewBasic 与直接关系。仅表且资格明确开放 canChangeFollow。已满足目标且仍有范围依据时只读确认，写后仅 completed 且关系一致判生效。结果不明时只读复核，取消后按剩余查看权核对，禁止泄露摘要。 GET 仅当前拥有或直接关注，例外仅限按契约验证会话、租户、主体、域、表、用途和期限的受信只读证明，失败统一隐藏范围外对象。045 不代签，禁用 loginInstance、session_id、Cookie 或令牌签发。未证明受信能力时禁止非拥有者取消及超范围核对，保留 G4 阻塞。
 - [ ] T050 [US3] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 对 T034 的直接表集合 F 实施写后交叉核对。按表 ID 查未修正索引和本人实际关系，不能从 F 修正后的结果证明同步。F 缺失、被裁剪、过滤超限或证据冲突时中止相关分页，不伪造空集或补行。

@@ -97,3 +97,22 @@ python services/bff/tests/my_data_reconcile.py < "$REDACTED_EVIDENCE"
 - 对账器输入结构见 unit/test_my_data_reconcile.py。预期清单须独立获取，按相同脱敏映射提供两个主体、全部域、父域、子域及两标签的有序标识、逐页结果、窗口标志和前后计数。列标识须含完整路径。类型矩阵 verified 表示独立核实，unsupported 须另附缺能力依据。脚本仅检查记录间一致性，无法验证来源、实际身份与支持声明，不能单独用作门禁证据。
 - Ruff、Web tsc、ESLint 和 Prettier 通过。Pyright 局部检查 0 errors、113 warnings。两个新增 E2E 文件格式及 ESLint 通过，单独 tsc 因本树及离线缓存缺少 @types/node 而报 TS2580，影响现有 login.ts、settings.ts 和新增预约标记。未修改依赖。E2E 仅供专用夹具获准后使用，要求两个可见主体、可核实统计及多列样本。
 - 006 仅在内存用 FakeOM 对照。GET 建议接口对空格、制表符和全角空格返回 422 search.invalid_criteria，带首尾空格的 x 返回 200。contracts/openapi/bff.yaml:727 只有长度限制，api/assets.py:185 同样只限长度，adapters/om_search.py:215、731–733 去空白后拒绝空串。建议主协调仅在该参数现有 schema 加单引号正则 pattern: '\S'，保留 test_contract.py:91 之后的正向检查，另补确定性样例并重新生成。未修改 006，未把已知全仓差异计作通过。
+
+## B1-R3-048 · 2026-12-18
+
+基线 214d645，分支与指针均为 048-my-data，清单 22/22。对照第二轮审核和已确认原型。仅使用离线夹具和内存 ASGI。以下先列红测提交，再列对应修复。
+
+|提交顺序|核对内容|
+|---|---|
+|a6313f3 → 71e28b1|请求结束前重读会话，退出、换人、Persona、切域或令牌变化时拒绝旧结果。拒绝分片异常、失真删除标志。|
+|bbc684d → 878a22f|将搜索、拥有、关注、摘要、统计和混合能力分别核验。关系及回执拒绝无效状态组合。|
+|4e0287c → 221915f|筛选后仅保留结果内同一引用，列同时匹配父表和完整路径。清除错配摘要。区分不支持与失败。未知回执和不完整核对结果保持互斥，不重发。|
+|51df698 → 764a6f3|摘要重验搜索前缀、权限和引用，按需读取字段，标明失效引用。正式契约已有可选 recheckProof，核对头仅在 GET 声明，不能凭头扩大范围。|
+|217afee → 86f94e9|离线对账拒绝能力声明与命中矛盾、列继承关注、空标识和中断页。|
+|50dd0d8 → b70fc83|本人直接表集合缺失、失真或非空集合容量未证实时中断相关查询。覆盖带引号嵌套列、同末段列和父表改名。|
+|82a2bf2 → 7edb776|按契约类型顺序独立生成 24 项拥有键和 20 项可模拟直接关注键，检查无实际组占位隔离。配合既有共同拥有、撤权、删除、域和窗口样本。数量仅适用于夹具。|
+
+- BFF 定向 pytest 包括 tests/contract/test_my_data*.py、tests/unit/test_my_data*.py 以及 unit 下的 test_settings_batch、test_settings_audit、test_members_asset_pages、test_members_paging。228 passed。048 三个生产模块 668/710 行，94.08%。Web 的 src/features/my-data 单 worker 覆盖测试 28 passed，213/219 行，97.26%。重型检查经统一 flock 串行。按 git diff -U0 214d645..7edb776 的新增行与 coverage JSON 和 LCOV 可执行行交集，BFF 63/63、Web 25/25。未运行全仓检查。
+- Ruff、Web tsc、ESLint、Prettier 通过，定向 Pyright 0 errors、123 warnings。沙箱内 TestClient 阻塞的运行已中止，采用本地内存测试重跑。没有连接真实服务。
+- 本轮勾选 T002、T028、T029、T034、T038、T047。T034 的证据判断由 app/my_data.py 与 adapters/om_my_data.py 分担。T047 只确认模型及契约边界，未签发证明。T009、T010 仍需授权代次与审计全路径核对。令牌轮换可能使在途读取被拒绝，需重读。无域页面须有明确空领域证据，缺失或 null 不按无域放行。
+- 045 继续使用 build_my_data(om)，生产默认无已验证类型。须协调同权样本、混合搜索、统计时限、完整关注集合与过滤容量，不能从测试矩阵推定可用。G4 未放行，写端口关闭，不接受证明代替本人关系。刷新后仅凭真实可见归属或当前关注重读，取消后非自有表的核对仍受阻。现场验证、E2E 和手验待预约，保留第二轮 E2E 类型依赖限制。
