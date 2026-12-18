@@ -7,3 +7,5 @@ export {
 } from "./defaults";
 export { navigationTarget } from "./navigation";
 export { directChanges, refreshMembers } from "./directMembers";
+export { createPersonasAdapter } from "./PersonasSection";
+export type { PersonaActions } from "./PersonaForm";

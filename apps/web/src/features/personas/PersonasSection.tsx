@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiFailure } from "../../api";
 import { useShellSession } from "../../shell/ShellSessionProvider";
 import { loadPage, loadPersona } from "./api";
+import { useCapabilities } from "../../shell/settings/SettingsHost";
+import { PersonaForm, type PersonaActions } from "./PersonaForm";
 import "./personas.css";
 
 type Host = {
   target: { section: string; personaId?: string };
   signal: AbortSignal;
   epoch: number;
+  pushLayer?: (dismiss: () => void) => () => void;
   open: (target: {
     section: "personas" | "navigation";
     personaId: string;
@@ -52,15 +55,22 @@ function restore(value: unknown): Position {
   return { q: "", cursors: [] };
 }
 
-export function PersonasAdapter(host: Host) {
-  const id = host.target.personaId;
-  if (host.signal.aborted || host.target.section !== "personas") return null;
-  return (
-    <div className="ctx-personas" key={host.epoch + ":" + (id ?? "list")}>
-      {id ? <PersonaDetail host={host} id={id} /> : <Directory host={host} />}
-    </div>
-  );
+type Runtime = Host & { actions?: PersonaActions; visible: boolean };
+export function createPersonasAdapter(actions?: PersonaActions) {
+  return function Section(props: Host) {
+    const visible = useCapabilities()?.memberUsers === "visible";
+    const host = { ...props, visible, actions };
+    const id = host.target.personaId;
+    if (host.signal.aborted || host.target.section !== "personas") return null;
+    return (
+      <div className="ctx-personas" key={host.epoch + ":" + (id ?? "list")}>
+        {id ? <PersonaDetail host={host} id={id} /> : <Directory host={host} />}
+      </div>
+    );
+  };
 }
+// No production mutation transport until the corresponding gates are approved.
+export const PersonasAdapter = createPersonasAdapter();
 
 function useRead<T>(
   signal: AbortSignal,
@@ -112,20 +122,43 @@ function Failure({ status, retry }: { status: number; retry: () => void }) {
     </div>
   );
 }
-function Directory({ host }: { host: Host }) {
+function Directory({ host }: { host: Runtime }) {
   const [view, setView] = useState(() => restore(host.restored));
   const { q, cursors } = view;
   const [revision, refresh] = useState(0);
+  const [creating, setCreating] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const query = useCallback(
     (signal: AbortSignal) => loadPage(q.trim(), cursors.at(-1), signal),
-    [q, cursors],
+    [q, cursors, revision],
   );
+  const page = useRead(host.signal, query);
+  if (creating && page.data?.canCreate && host.actions) {
+    return (
+      <PersonaForm
+        kind="create"
+        actions={host.actions}
+        signal={host.signal}
+        epoch={host.epoch}
+        pushLayer={host.pushLayer}
+        canChoose={page.data.canCreateWithMembers && host.visible}
+        cancel={() => setCreating(false)}
+        reload={() => {
+          setCreating(false);
+          refresh(revision + 1);
+        }}
+        done={(id) => host.open({ section: "personas", personaId: id })}
+      />
+    );
+  }
   return (
     <>
       <header>
         <h1>Persona 管理</h1>
-        <button disabled title="创建能力尚未核实">
+        <button
+          disabled={!host.actions || !page.data?.canCreate}
+          onClick={() => setCreating(true)}
+        >
           新建 Persona
         </button>
       </header>
@@ -146,8 +179,7 @@ function Directory({ host }: { host: Host }) {
       <div className="cp-scroll" ref={list}>
         <Rows
           key={JSON.stringify([q, cursors.at(-1), revision])}
-          signal={host.signal}
-          load={query}
+          page={page}
           view={view}
           retry={(status) => {
             if (status === 409) setView({ q, cursors: [] });
@@ -170,23 +202,21 @@ function Directory({ host }: { host: Host }) {
   );
 }
 function Rows({
-  signal,
-  load,
+  page,
   view,
   retry,
   select,
   previous,
   next,
 }: {
-  signal: AbortSignal;
-  load: (signal: AbortSignal) => Promise<Page>;
+  page: { data?: Page; error?: number };
   view: Position;
   retry: (status: number) => void;
   select: (id: string) => void;
   previous: () => void;
   next: (cursor: string) => void;
 }) {
-  const { data, error } = useRead(signal, load);
+  const { data, error } = page;
   const rows = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!rows.current || !data) return;
@@ -244,7 +274,7 @@ function Rows({
   );
 }
 
-function PersonaDetail({ host, id }: { host: Host; id: string }) {
+function PersonaDetail({ host, id }: { host: Runtime; id: string }) {
   const { session } = useShellSession();
   const [revision, refresh] = useState(0);
   return (
@@ -267,7 +297,7 @@ function DetailBody({
   admin,
   retry,
 }: {
-  host: Host;
+  host: Runtime;
   id: string;
   admin: boolean;
   retry: () => void;
@@ -276,15 +306,42 @@ function DetailBody({
     (signal: AbortSignal) => loadPersona(id, signal),
     [id],
   );
+  const [mode, setMode] = useState<"edit" | "members">();
   const { data: p, error } = useRead<Detail>(host.signal, load);
   if (error !== undefined) return <Failure status={error} retry={retry} />;
   if (!p) return <p role="status">正在加载…</p>;
   if (p.id !== id) return <Failure status={502} retry={retry} />;
+  const edit = !!host.actions && p.canEdit && !!p.baseline;
+  const manage =
+    !!host.actions &&
+    host.visible &&
+    p.canManageMembers &&
+    !!p.baseline &&
+    p.directMembers !== null &&
+    p.directCount === p.directMembers.length;
+  if (mode && host.actions && (mode === "edit" ? edit : manage)) {
+    return (
+      <PersonaForm
+        kind={mode}
+        persona={p}
+        signal={host.signal}
+        epoch={host.epoch}
+        pushLayer={host.pushLayer}
+        canChoose={manage}
+        actions={host.actions}
+        cancel={() => setMode(undefined)}
+        done={retry}
+        reload={retry}
+      />
+    );
+  }
   return (
     <>
       <header>
         <h1>{p.displayName || p.name}</h1>
-        <button disabled>编辑</button>
+        <button disabled={!edit} onClick={() => setMode("edit")}>
+          编辑
+        </button>
       </header>
       {p.displayName && p.displayName !== p.name && <p>名称 · {p.name}</p>}
       {p.description && <p>{p.description}</p>}
@@ -310,10 +367,14 @@ function DetailBody({
       </div>
       <header>
         <h2>直接成员（{p.directCount ?? "暂不可用"}）</h2>
-        <button disabled>管理成员</button>
+        <button disabled={!manage} onClick={() => setMode("members")}>
+          管理成员
+        </button>
       </header>
       <div className="cp-list">
-        {p.directMembers === null ? (
+        {!host.visible ? (
+          <p>成员名单暂不可用</p>
+        ) : p.directMembers === null ? (
           <p role="alert">
             成员名单暂不可用 <button onClick={retry}>重试</button>
           </p>
@@ -324,7 +385,13 @@ function DetailBody({
             <button
               className="cp-row"
               key={user.id}
-              onClick={() => host.openMember(user.id)}
+              ref={(button) => {
+                if (button && host.restored === user.id) button.focus();
+              }}
+              onClick={() => {
+                host.remember(user.id);
+                host.openMember(user.id);
+              }}
             >
               <strong>{user.displayName || user.name}</strong>
               {user.displayName && user.displayName !== user.name && (
@@ -336,7 +403,7 @@ function DetailBody({
         )}
       </div>
       <p>这里只列出直接分配的成员。通过团队继承该 Persona 的用户仍可使用。</p>
-      <p>管理写入尚未通过安全验证，暂不可用。</p>
+      {!edit && !manage && <p>管理写入尚未通过安全验证，暂不可用。</p>}
     </>
   );
 }
