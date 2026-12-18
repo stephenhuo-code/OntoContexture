@@ -44,3 +44,95 @@ it("never reinterprets stale cancellation as setting the original target", () =>
   expect(refreshConfirmation(a, undefined)).toEqual({ kind: "retry" });
   expect(refreshConfirmation(null, undefined)).toEqual({ kind: "retry" });
 });
+
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, vi } from "vitest";
+import { SystemDefault } from "./SystemDefault";
+import { ApiFailure } from "../../api";
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+function openDefault(
+  removing: boolean,
+  ...versions: (typeof a | null | number)[]
+) {
+  const fetch = vi.fn(async (req: Request) => {
+    expect(new URL(req.url).pathname).toBe("/bff/v1/personas/system-default");
+    expect(req.method).toBe("GET");
+    const current = versions.shift();
+    return typeof current === "number"
+      ? Response.json({}, { status: current })
+      : Response.json({
+          current,
+          baseline: "v" + versions.length,
+          canChange: true,
+        });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const change = vi.fn().mockRejectedValue(new ApiFailure(409));
+  const close = vi.fn();
+  render(
+    <SystemDefault
+      persona={{ ...a, type: "persona" }}
+      removing={removing}
+      signal={new AbortController().signal}
+      change={change}
+      close={close}
+    />,
+  );
+  return { change, close, fetch };
+}
+it.each([null, b])(
+  "never converts stale cancellation to a new setting",
+  async (latest) => {
+    const { change, close } = openDefault(true, a, latest);
+    fireEvent.click(await screen.findByText("确认"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      latest ? "同名（build）" : "未设置",
+    );
+    expect(change.mock.calls[0][0]).toEqual({
+      baseline: "v1",
+      expectedId: "A",
+      targetId: null,
+    });
+    expect(screen.queryByText("确认")).toBeNull();
+    fireEvent.click(screen.getByText("返回详情"));
+    expect(close).toHaveBeenCalledOnce();
+    expect(change).toHaveBeenCalledOnce();
+  },
+);
+it("requires a fresh confirmation after each change including none to set and lost read", async () => {
+  const { change } = openDefault(false, null, b, 503, null, a);
+  fireEvent.click(await screen.findByText("确认"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("同名（build）");
+  expect(screen.getByText(/将替换/)).toHaveTextContent("同名（audit）");
+  expect(change).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText("确认"));
+  await screen.findByText("重试");
+  expect(screen.queryByText("确认")).toBeNull();
+  fireEvent.click(screen.getByText("重试"));
+  await screen.findByText("确认");
+  expect(change).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("确认"));
+  await screen.findByText("返回详情");
+  expect(change.mock.calls.map(([body]) => body.baseline)).toEqual([
+    "v4",
+    "v3",
+    "v1",
+  ]);
+});
+it("does not ask for confirmation with a changed initial cancellation target", async () => {
+  const { change } = openDefault(true, b);
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent("同名（build）"),
+  );
+  expect(change).not.toHaveBeenCalled();
+  expect(screen.queryByText("确认")).toBeNull();
+});

@@ -205,3 +205,58 @@ it("cancels the active layer without a mutation", async () => {
   expect(screen.queryByLabelText("描述")).toBeNull();
   expect(write).not.toHaveBeenCalled();
 });
+
+it("retains selected create users when eligibility is lost and restores on recheck", async () => {
+  const { Adapter, host, write } = setup();
+  respond(
+    { ...page, canCreateWithMembers: true },
+    { items: [{ user: a }] },
+    { items: [{ user: a }] },
+  );
+  const view = render(<Adapter {...host} />);
+  await screen.findByText("暂无 Persona");
+  fireEvent.click(screen.getByText("新建 Persona"));
+  fireEvent.change(screen.getByLabelText("名称（必填）"), {
+    target: { value: "A" },
+  });
+  fireEvent.click(await screen.findByRole("checkbox"));
+  access.memberUsers = "denied";
+  view.rerender(<Adapter {...host} />);
+  expect(screen.getByText("创建")).toBeDisabled();
+  expect(screen.queryByText("alice")).toBeNull();
+  access.memberUsers = "visible";
+  view.rerender(<Adapter {...host} />);
+  expect(await screen.findByRole("checkbox")).toBeChecked();
+  fireEvent.click(screen.getByText("创建"));
+  await waitFor(() => expect(host.open).toHaveBeenCalledOnce());
+  expect(write.mock.calls[0][0].body.directMembers).toEqual([
+    { id: "a", type: "user" },
+  ]);
+});
+it("discards a late verified result after changing identity", async () => {
+  const { Adapter, host, ctrl, write, refresh } = setup("p");
+  let resolve!: (value: typeof ok) => void;
+  write.mockReturnValueOnce(
+    new Promise((r) => {
+      resolve = r;
+    }),
+  );
+  respond(detail);
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("编辑"));
+  fireEvent.change(screen.getByLabelText("显示名称"), {
+    target: { value: "new" },
+  });
+  fireEvent.click(screen.getByText("保存"));
+  act(() => ctrl.abort());
+  await act(async () => resolve(ok));
+  expect(refresh).not.toHaveBeenCalled();
+  expect(screen.queryByText("编辑 Persona")).toBeNull();
+});
+it("rejects duplicate member IDs as an incomplete baseline", async () => {
+  const { Adapter, host } = setup("p");
+  respond({ ...detail, directMembers: [a, a], directCount: 2 });
+  render(<Adapter {...host} restored="a" />);
+  await screen.findAllByText("alice");
+  expect(screen.getByText("管理成员")).toBeDisabled();
+});
