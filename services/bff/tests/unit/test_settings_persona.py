@@ -70,3 +70,23 @@ def test_lost_current_and_target_clears_session() -> None:
     assert choose(client, other).status_code == 409
     assert sessions.sessions[SESSION_ID].persona_id is None
     assert not any(req.method == "PATCH" for req in om.requests)
+
+
+@pytest.mark.parametrize("phase", ["before", "reread"])
+def test_mismatched_subject_never_commits_session(phase: str) -> None:
+    class WrongSubject(FakeOM):
+        def _logged_in_user(self, fields: str) -> dict[str, Any]:
+            user = super()._logged_in_user(fields)
+            if phase == "before" or self.me["defaultPersona"]:
+                user["identityProviderSubject"] = "another-login"
+            return user
+
+    om = WrongSubject()
+    first = om.add_persona("first")
+    om.assign(first)
+    client, sessions = make_shell(om)
+    if phase == "before":
+        assert client.get("/bff/v1/shell/session").status_code == 403
+    assert choose(client, first).status_code == 403
+    assert sessions.sessions[SESSION_ID].persona_id is None
+    assert sum(req.method == "PATCH" for req in om.requests) == int(phase == "reread")

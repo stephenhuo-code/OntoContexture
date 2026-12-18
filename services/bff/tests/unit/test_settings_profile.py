@@ -72,3 +72,35 @@ async def test_single_field(mode: str) -> None:
         if mode in ("stale", "off", "deny")
         else [[{"path": "/description", "op": "replace", "value": text}]]
     )
+
+
+@pytest.mark.parametrize("mode", ["subject", "unknown", "reread"])
+async def test_bio_checks_latest_subject_and_original_before_writing(mode: str) -> None:
+    uid = str(uuid4())
+    calls: list[str] = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        if "permissions" in req.url.path:
+            return httpx.Response(
+                200,
+                json={
+                    "resource": "user",
+                    "permissions": [{"operation": "EditAll", "access": "allow"}],
+                },
+            )
+        calls.append(req.method)
+        if mode == "reread" and req.url.path.endswith("/loggedInUser"):
+            return httpx.Response(503)
+        entity: dict[str, Any] = {"id": uid, "name": "user1", "version": 1.2}
+        if mode != "unknown":
+            entity["description"] = None
+        if mode == "subject":
+            entity["identityProviderSubject"] = "other"
+        return httpx.Response(200, json=entity)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        om = OmClient(om_url="http://om", exchanger=FakeExchanger(), http=http)
+        with pytest.raises(ContextureError) as exc:
+            await save_bio(om, user_context(), uid, None, "new", verified=True)
+    assert exc.value.status_code == {"subject": 403, "unknown": 503, "reread": 502}[mode]
+    assert calls == (["GET", "PATCH", "GET"] if mode == "reread" else ["GET"])
