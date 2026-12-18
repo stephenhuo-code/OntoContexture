@@ -16,6 +16,7 @@ type Props = {
   removing: boolean;
   change: ChangeDefault;
   signal: AbortSignal;
+  refresh?: (signal: AbortSignal) => Promise<void>;
   close: () => void;
   pushLayer?: (dismiss: () => void) => () => void;
 };
@@ -26,10 +27,12 @@ export function SystemDefault({
   signal,
   change,
   close,
+  refresh,
   pushLayer,
 }: Props) {
   const [attempt, reload] = useState(0);
   const [state, setState] = useState<Schema["PersonaDefaultState"]>();
+  const [stale, setStale] = useState(false);
   const [failed, setFailed] = useState(false);
   const [failedWrite, setFailedWrite] = useState(false);
   const [result, setResult] = useState<Schema["PersonaMutation"]>();
@@ -44,7 +47,14 @@ export function SystemDefault({
     setFailed(false);
     void loadSystemDefault(c.signal).then(
       (data) => {
-        if (!c.signal.aborted) setState(data);
+        if (c.signal.aborted) return;
+        const { current } = data;
+        if (
+          typeof data.canChange !== "boolean" ||
+          (current !== null && (!current?.id || !current.name))
+        )
+          setFailed(true);
+        else setState(data);
       },
       () => {
         if (!c.signal.aborted) setFailed(true);
@@ -71,9 +81,9 @@ export function SystemDefault({
     );
   if (!state) return <p role="status">正在加载…</p>;
   const { current, canChange, baseline } = state;
-  const label = personaLabel(persona);
+  const label = personaLabel(removing && current ? current : persona);
   const old = current ? personaLabel(current) : "未设置";
-  const changed = attempt > 0 || (current?.id === persona.id) !== removing;
+  const changed = stale || (current?.id === persona.id) !== removing;
   const obsolete =
     changed &&
     refreshConfirmation(removing ? null : persona, current).kind !== "confirm";
@@ -81,6 +91,7 @@ export function SystemDefault({
   async function confirm() {
     const c = ctrl.current;
     if (closed || busy || !c || c.signal.aborted || !baseline) return;
+    let accepted = false;
     setBusy(true);
     try {
       const reply = await change(
@@ -92,15 +103,18 @@ export function SystemDefault({
         c.signal,
       );
       if (c.signal.aborted) return;
+      accepted = true;
       if (
         reply.outcome.status === "completed" &&
         reply.verification === "verified"
-      )
-        close();
-      else setResult(reply);
+      ) {
+        await refresh?.(c.signal);
+        if (!c.signal.aborted) close();
+      } else setResult(reply);
     } catch (e) {
       if (c.signal.aborted) return;
-      if (e instanceof ApiFailure && e.status === 409) {
+      if (!accepted && e instanceof ApiFailure && e.status === 409) {
+        setStale(true);
         setState(undefined);
         reload((n) => n + 1);
       } else setFailedWrite(true);

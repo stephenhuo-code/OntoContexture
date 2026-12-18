@@ -67,6 +67,7 @@ export function PersonaForm({
     kind === "members" ? (persona.directMembers ?? []) : [],
   );
   const [issue, setIssue] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [result, setResult] = useState<Result>();
@@ -163,7 +164,14 @@ export function PersonaForm({
         setConflict(true);
         return;
       }
-      if (changes && kind !== "edit")
+      setRefreshing(true);
+      // A label change can affect disambiguation even outside the direct roster.
+      if (
+        command.kind === "create" ||
+        (command.kind === "edit" && "displayName" in command.body)
+      )
+        await invalidateMemberDetails(epoch);
+      else if (changes && kind === "members")
         await refreshMembers(
           invalidateMemberDetails,
           epoch,
@@ -175,6 +183,7 @@ export function PersonaForm({
       if (!ctrl.signal.aborted) done(id);
     } catch (error) {
       if (ctrl.signal.aborted) return;
+      setRefreshing(false);
       if (!accepted && error instanceof ApiFailure && error.status === 409) {
         if (kind === "create") setIssue("名称已被占用，请更换名称");
         else {
@@ -202,6 +211,7 @@ export function PersonaForm({
       }
     }
   }
+  if (refreshing) return <p role="status">正在重新读取…</p>;
   return (
     <form
       className="cp-form"
