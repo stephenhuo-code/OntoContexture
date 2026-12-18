@@ -14,10 +14,10 @@
 
 - [X] T004 评审 specs/046-personas/contracts/personas.yaml 四路径七操作的增量，逐操作限定 session，复用 PersonaFailure、WriteOutcome 与统一错误，检查路径及命名冲突。045 负责 042 可选 fixedName、disambiguate，本区不直接修改公共文件。
 - [X] T005 [P] 在 services/bff/tests/contract/test_personas_contract.py 先提交针对正式契约缺失增量的失败测试，覆盖七操作结构、operationId、UUID、必填、额外字段、session、错误及响应形状。运行时行为断言留到各故事先红后绿。
-- [ ] T006 [P] 在 services/bff/tests/unit/test_persona_access.py 提交 WebContext、本人委托、管理员交叉、权限未知、操作越权、审计脱敏、条件不可用和伪造请求头的失败测试。
-- [ ] T007 [P] 在 apps/web/src/features/personas/api.test.ts 先提交客户端失败测试，覆盖换人、迟到响应、失效、审批、异步、读回不确定、拒绝及仅核实后提示成功。
-- [ ] T008 [P] 在 services/bff/tests/unit/test_persona_audit.py 先提交读、写、拒绝、校验失败及未知结果的 045 审计接入红测，断言主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id 完整且无凭据。
-- [ ] T009 本分支只将本区增量汇入 contracts/openapi/bff.yaml，在结构红测提交后按合并稿运行 pnpm --filter @contexture/ts-api generate 和 check，核对 packages/ts-api/src/bff.d.ts、兼容字段和结构测试转绿。分区可依草案隔离并行开发。
+- [X] T006 [P] 在 services/bff/tests/unit/test_persona_access.py 提交 WebContext、本人委托、管理员交叉、权限未知、操作越权、审计脱敏、条件不可用和伪造请求头的失败测试。
+- [X] T007 [P] 在 apps/web/src/features/personas/api.test.ts 先提交客户端失败测试，覆盖换人、迟到响应、失效、审批、异步、读回不确定、拒绝及仅核实后提示成功。
+- [X] T008 [P] 在 services/bff/tests/unit/test_persona_audit.py 先提交读、写、拒绝、校验失败及未知结果的 045 审计接入红测，断言主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id 完整且无凭据。
+- [X] T009 本分支只将本区增量汇入 contracts/openapi/bff.yaml，在结构红测提交后按合并稿运行 pnpm --filter @contexture/ts-api generate 和 check，核对 packages/ts-api/src/bff.d.ts、兼容字段和结构测试转绿。分区可依草案隔离并行开发。
 - [ ] T010 045 公共审计就绪后在 services/bff/src/contexture_bff/app/personas.py 实现本区授权、审计和结果处理。复用 require_personal(ctx)，每次核实 OM 管理员及目标动作，未知拒绝。读、写、前置拒绝均记录受信主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id，禁记凭据、标签、正文及名单。结果仅 completed、pending_approval、in_progress，核实状态仅 verified、unverified、deferred。
 - [ ] T011 在 services/bff/src/contexture_bff/api/personas.py 导出会话路由与严格校验依赖，保留静态 system-default 优先顺序，接入前置拒绝审计。本分支在 services/bff/src/contexture_bff/main.py 仅追加本区依赖与路由，主协调后续串行集成，047 可见性由 045 注入。未经核实的写能力返回 503 om.conditional_write_unavailable，禁止代理任意头或补丁。
 - [ ] T012 在 apps/web/src/features/personas/api.ts 实现已提交红测对应的客户端封装、身份与代次隔离、失效及 042 WriteOutcomeNotice，只有 completed 且 verified 才显示生效。复跑基础组转绿，再重构错误映射。
