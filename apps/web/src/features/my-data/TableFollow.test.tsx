@@ -140,3 +140,28 @@ it.each([
   await screen.findByText("资产信息");
   expect(screen.queryByRole("button", { name: "取消关注" })).toBeNull();
 });
+
+it("在途回执不能跨身份恢复旧资产或成功提示", async () => {
+  const { changeOwned, replace } = view();
+  let finish: (x: typeof saved) => void = () => {};
+  changeOwned.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  fireEvent.click(await button("关注"));
+  replace("next", false);
+  finish(saved);
+  await screen.findByText("资产信息");
+  expect(screen.queryByText(/列表同步中/)).toBeNull();
+  expect(screen.queryByLabelText("已关注")).toBeNull();
+});
+it("没有写端口时，刷新只按真实摘要重读", async () => {
+  const { replace, read, query } = view(true);
+  await button("取消关注");
+  replace("next", false);
+  await screen.findByText("资产信息");
+  expect(screen.queryByRole("button", { name: "取消关注" })).toBeNull();
+  expect(query).toHaveBeenCalledTimes(2);
+  expect(read).not.toHaveBeenCalled();
+});
