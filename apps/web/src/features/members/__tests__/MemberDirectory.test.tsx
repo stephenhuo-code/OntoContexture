@@ -170,3 +170,58 @@ it("signals candidate readiness to the editor only for the current verified page
   view.unmount();
   expect(ready).toHaveBeenLastCalledWith(false);
 });
+
+it("does not enable old candidates while reauthorizing a previous search", async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((done) => {
+    finish = done;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(page(a)).mockReturnValue(pending),
+  );
+  const ready = vi.fn();
+  render(
+    <MemberCandidateList
+      selected={[]}
+      onChange={vi.fn()}
+      onReadyChange={ready}
+    />,
+  );
+  await screen.findByRole("checkbox");
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "x" } });
+  fireEvent.change(search, { target: { value: "" } });
+  expect(ready).toHaveBeenLastCalledWith(false);
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  await act(async () => finish(fail()));
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+});
+
+it("an older detail reload cannot undo a subsequent denial", async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((done) => {
+    finish = done;
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(detail(true))
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(fail());
+  vi.stubGlobal("fetch", fetch);
+  render(<MemberDetailDialog epoch={8} userId={a.id} onClose={vi.fn()} />);
+  await screen.findAllByText(/fixed/);
+  let first!: Promise<void>;
+  act(() => {
+    first = invalidateMemberDetails(8, [a.id]);
+  });
+  expect(screen.queryByText(/fixed/)).not.toBeInTheDocument();
+  await act(() => invalidateMemberDetails(8));
+  await act(async () => {
+    finish(detail(true));
+    await first;
+  });
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByText(/fixed/)).not.toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
