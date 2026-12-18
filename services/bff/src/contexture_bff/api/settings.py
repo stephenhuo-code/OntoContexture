@@ -50,44 +50,26 @@ def _contact(user: dict[str, Any]) -> str | None:
 
 
 async def _default(request: Request, ctx: RequestContext, user: dict[str, Any]) -> dict[str, Any]:
-    held = {r["id"]: r for k in ("personas", "inheritedPersonas") for r in refs(user, k, "persona")}
-    default = user.get("defaultPersona")
+    shell = shell_service(request)
+    checked = shell.checked_personas(ctx, user)
     unset = {"status": "ready", "persona": None}
-    if default is None:
+    default = checked.get("defaultPersona")
+    if not default:
         return unset
-    if not isinstance(default, dict) or not isinstance(default.get("id"), str):
-        raise ValueError("defaultPersona")
-    target = held.get(default["id"])
-    if target is None:
+    held = [*checked["personas"], *checked["inheritedPersonas"]]
+    target = next((p for p in held if p["id"] == default["id"]), None)
+    if not target or await shell.is_system_default(ctx, target["id"]):
         return unset
-    entity = await shell_service(request).om.request(
-        ctx, "GET", "/personas/" + target["id"], persona=False, domain_rule="none"
-    )
-    if (
-        not isinstance(entity, dict)
-        or entity.get("id") != target["id"]
-        or not isinstance(entity.get("default"), bool)
-    ):
-        raise ValueError("default")
-    if entity["default"]:
-        return unset
-    if not all(item.get("name") for item in held.values()):
-        raise ValueError("name")
-    label = target.get("displayName") or target["name"]
-    collisions = shell_service(request).collisions
-    repeated = (
-        target["id"] in collisions(list(held.values()))
-        if collisions
-        else sum((item.get("displayName") or item["name"]) == label for item in held.values()) > 1
-    )
+    if "_held_duplicate" not in target:
+        raise ValueError("无法确认同名 Persona")
     return {
         "status": "ready",
         "persona": {
             "id": target["id"],
             "type": "persona",
-            "name": label,
+            "name": target.get("displayName") or target["name"],
             "fixedName": target["name"],
-            "disambiguate": repeated,
+            "disambiguate": target["_held_duplicate"],
         },
     }
 

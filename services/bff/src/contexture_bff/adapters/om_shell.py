@@ -210,6 +210,10 @@ class ShellService:
         )
         if not isinstance(user, dict):
             raise ContextureError("upstream.rejected", "本人信息不完整", status_code=502)
+        return self.checked_personas(ctx, user)
+
+    def checked_personas(self, ctx: RequestContext, user: dict[str, Any]) -> dict[str, Any]:
+        """个人资料与外壳使用相同的完整性、直接分配优先和判重规则。"""
         verify_subject(ctx, user)
         try:
             user = user.copy()
