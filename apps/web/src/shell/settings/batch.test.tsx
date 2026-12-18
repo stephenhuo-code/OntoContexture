@@ -186,3 +186,51 @@ it("同一实例切域后严格模式只恢复一次筛选，不丢失也不重�
     renderPanel.mock.calls.every(([p]) => p.restored?.tab === "following"),
   ).toBe(true);
 });
+it("扩展保存通知到达时保留编辑中的简介，取消后才重取最新资料", async () => {
+  let invalidate: (() => void) | undefined;
+  stubLoaders({
+    properties: async () => ({
+      CustomPropertiesSection: () => null,
+      MyCustomPropertyValuesSection: ({ invalidateSelf }) => {
+        invalidate ??= invalidateSelf;
+        return <p>扩展已就绪</p>;
+      },
+    }),
+  });
+  history.replaceState(null, "", "#profile");
+  let version = "原文";
+  const calls = stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            description: version,
+            canEditDescription: true,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "failed" },
+        },
+      }),
+    },
+  );
+  await openShell();
+  await screen.findByText("扩展已就绪");
+  await userEvent.click(screen.getByText("编辑简介"));
+  await userEvent.type(screen.getByRole("textbox"), "草稿");
+  version = "新资料";
+  expect(invalidate).toBeDefined();
+  invalidate!();
+  await userEvent.tab();
+  expect(screen.getByRole("textbox")).toHaveValue("原文草稿");
+  expect(
+    calls.filter((c) => c.path.endsWith("/settings/profile")),
+  ).toHaveLength(1);
+  await userEvent.keyboard("{Escape}");
+  expect(await screen.findByText("新资料")).toBeVisible();
+  expect(
+    calls.filter((c) => c.path.endsWith("/settings/profile")),
+  ).toHaveLength(2);
+});
