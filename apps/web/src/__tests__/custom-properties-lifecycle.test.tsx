@@ -43,3 +43,32 @@ it("退出清空，失效信号不加载，旧响应不能污染新身份", asyn
   expect(screen.queryByText("本人值")).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
 });
+it("045 装配及撤销均不预取，自定义属性模块按需加载", async () => {
+  const { registerBatch } = await import("../shell/settings/batch");
+  const { settingsRegistry } = await import("../shell/settings/registry");
+  const load = vi.fn(() => import("../features/custom-properties"));
+  const get = vi.fn();
+  vi.stubGlobal("fetch", get);
+  const dispose = registerBatch({ properties: load });
+  try {
+    expect(settingsRegistry.section("properties")).toBeDefined();
+    const Values = settingsRegistry.extension()!;
+    expect(load).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    get.mockResolvedValueOnce(values("只读"));
+    render(
+      <Values
+        epoch={1}
+        signal={new AbortController().signal}
+        invalidateSelf={vi.fn()}
+        pushLayer={() => () => {}}
+      />,
+    );
+    await screen.findAllByText("只读");
+    expect(get).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+  expect(settingsRegistry.section("properties")).toBeUndefined();
+  expect(settingsRegistry.extension()).toBeUndefined();
+});

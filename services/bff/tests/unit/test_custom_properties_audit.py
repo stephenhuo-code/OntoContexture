@@ -101,3 +101,58 @@ async def test_no_injection_can_skip_audit(monkeypatch: pytest.MonkeyPatch) -> N
     response = await client.get(ROOT + "/creation/glossary")
     assert response.status_code == 503
     read.assert_not_awaited()
+
+
+@pytest.mark.parametrize("case", ["read", "deny", "conflict", "unavailable"])
+async def test_schema_and_measurements(case: str, caplog: pytest.LogCaptureFixture) -> None:
+    import json
+    import logging
+    from pathlib import Path
+
+    from jsonschema import Draft202012Validator
+
+    from contexture_bff.app.custom_properties import CustomProperties
+
+    caplog.set_level(logging.INFO, logger="contexture_bff")
+    om = AsyncMock(spec=OmClient)
+    om.request.side_effect = [
+        {"name": "user", "id": TYPE, "customProperties": [item()]},
+        permissions("type", Create="deny" if case == "deny" else "allow"),
+    ]
+    async with property_client(service=CustomProperties(om, AsyncMock())) as client:
+        path = ROOT + "/definitions/user"
+        response = (
+            await client.get(path)
+            if case == "read"
+            else await client.post(
+                path,
+                json={
+                    "name": "a.b" if case == "conflict" else "new",
+                    "fieldType": "string",
+                    "description": "sensitive",
+                    "revision": "privateRev",
+                },
+            )
+        )
+    assert (
+        response.status_code
+        == {"read": 200, "deny": 403, "conflict": 409, "unavailable": 503}[case]
+    )
+    (event,) = [
+        json.loads(r.getMessage()) for r in caplog.records if r.name == "contexture_bff.audit"
+    ]
+    schema = Path(__file__).resolve().parents[4] / "contracts/schemas/audit-event.json"
+    Draft202012Validator(json.loads(schema.read_text())).validate(event)
+    assert event["action"] == {"read": "read", "deny": "authz_deny"}.get(case, "write")
+    summary = event["result_summary"]
+    assert summary["token_source"] == "session" and event["policy_refs"]
+    (metric,) = [
+        json.loads(r.getMessage())
+        for r in caplog.records
+        if r.name == "contexture_bff.custom_properties"
+    ]
+    assert metric["operation"] == summary["caller"] and metric["outcome"] == summary["outcome"]
+    assert metric["trace_id"] == event["trace_id"]
+    assert metric["upstream_ms"] >= 0 and metric["calls"] == 2 and metric["pages"] == 0
+    assert metric["readback_ms"] is None
+    assert not any(s in caplog.text for s in ("sensitive", "privateRev", "access-token", "a.b"))

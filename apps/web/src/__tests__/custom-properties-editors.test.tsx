@@ -252,3 +252,49 @@ it("提交锁与身份失效拦截迟到成功", async () => {
   expect(invalidateSelf).not.toHaveBeenCalled();
   expect(write.mock.calls[0][1].aborted).toBe(true);
 });
+it("宿主重绘提供新的层注册函数，不丢失在途结果", async () => {
+  const signal = new AbortController().signal;
+  const write = vi.fn(),
+    invalidateSelf = vi.fn();
+  let resolve!: (v: unknown) => void;
+  write.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+  const profile = () => (
+    <MyCustomPropertyValuesSection
+      epoch={1}
+      signal={signal}
+      write={write}
+      invalidateSelf={invalidateSelf}
+      pushLayer={() => () => {}}
+    />
+  );
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      revision: "base",
+      items: [{ definition, editable: true, state: "absent" }],
+    }),
+  );
+  const view = render(profile());
+  await edit();
+  change(screen.getByRole("textbox"), "草稿");
+  save();
+  view.rerender(profile());
+  await act(async () => resolve(done));
+  expect(invalidateSelf).toHaveBeenCalledOnce();
+});
+it("读取 401 通知设置宿主撤销旧身份", async () => {
+  const expired = vi.fn();
+  window.addEventListener("settings-expired", expired);
+  try {
+    vi.stubGlobal("fetch", async () => Response.json({}, { status: 401 }));
+    render(
+      <MyCustomPropertyValuesSection
+        epoch={1}
+        signal={new AbortController().signal}
+      />,
+    );
+    await screen.findByRole("alert");
+    expect(expired).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener("settings-expired", expired);
+  }
+});

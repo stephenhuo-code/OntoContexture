@@ -188,3 +188,47 @@ async def test_repeated_cursor() -> None:
     om.request.side_effect = [{"data": [STRING, INTEGER], "paging": {"after": "next"}}] * 2
     with pytest.raises(ContextureError):
         await PropertyReader(om, user_context()).field_types()
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        (1, 'W/"1.0"'),
+        (1.25, 'W/"1.25"'),
+        (True, None),
+        ("1", None),
+        ("*", None),
+        (-1, None),
+        (float("inf"), None),
+    ],
+)
+async def test_045_read_version_owned_by_same_subject(
+    version: object, expected: str | None
+) -> None:
+    """仅 MockTransport 验 045 适配契约，无生产写入开关。"""
+    path = f"/metadata/types/{TYPE}"
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        headers = {"etag": '"different-projection"'} if version == 1.25 else {}
+        return httpx.Response(
+            200, content=json.dumps({"id": TYPE, "version": version}), headers=headers
+        )
+
+    om = transport(respond)
+    ctx = user_context()
+    _, tag = await om.request_versioned(ctx, path)
+    if expected:
+        assert tag and tag.if_match == expected and tag.belongs_to(om, ctx)
+        assert not tag.belongs_to(om, user_context())
+    else:
+        assert tag is None
+    for wrong in (f"/metadata/types/{USER}", f"/users/{TYPE}"):
+        with pytest.raises(ContextureError):
+            await om.request_write_if_match(
+                ctx,
+                "PATCH",
+                wrong,
+                etag=tag,
+                patch=[{"op": "test", "path": "/name", "value": "user"}],
+            )
