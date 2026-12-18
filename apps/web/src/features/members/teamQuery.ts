@@ -9,6 +9,7 @@ type State<T> = { value?: T; error?: ApiError; key: string };
 export function useTeamRead<T>(
   identity: string,
   load: (signal: AbortSignal) => Promise<ResponseData<T>>,
+  invalidate?: (error: ApiError) => void,
 ) {
   const [result, setResult] = useState<State<T>>();
   const [attempt, setAttempt] = useState(0);
@@ -18,6 +19,17 @@ export function useTeamRead<T>(
     load(control.signal)
       .then(({ data, error, response }) => {
         if (control.signal.aborted) return;
+        if (!data && invalidate) {
+          const failure = toApiError(error, response.status);
+          if (
+            [401, 403, 404, 409].includes(response.status) ||
+            failure.code === "members.access_unknown" ||
+            failure.code === "members.not_configured"
+          ) {
+            invalidate(failure);
+            return;
+          }
+        }
         setResult(
           data
             ? { value: data, key }
@@ -29,7 +41,7 @@ export function useTeamRead<T>(
           setResult({ key, error: toApiError(null, 0) });
       });
     return () => control.abort();
-  }, [key, load]);
+  }, [key, load, invalidate]);
   return {
     ...(result?.key === key ? result : {}),
     retry: () => setAttempt((n) => n + 1),

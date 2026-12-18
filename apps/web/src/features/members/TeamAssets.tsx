@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type {
   MemberTeamNode,
+  ApiError,
   MemberTeamAssetSummary,
 } from "@contexture/ts-api";
 import { bff } from "../../api";
@@ -12,12 +13,14 @@ type Props = {
   users: boolean;
   domainFqn?: string | null;
 };
+type PanelProps = Props & { invalidate: (error: ApiError) => void };
 function Info({
+  invalidate,
   node,
   assetId,
   users,
   close,
-}: Props & { assetId: string; close: () => void }) {
+}: PanelProps & { assetId: string; close: () => void }) {
   const load = useCallback(
     (signal: AbortSignal) =>
       bff.GET("/bff/v1/members/teams/{teamId}/assets/{assetId}", {
@@ -30,7 +33,7 @@ function Info({
       }),
     [node, assetId],
   );
-  const { value, error, retry } = useTeamRead(assetId, load);
+  const { value, error, retry } = useTeamRead(assetId, load, invalidate);
   function labels(
     block:
       | MemberTeamAssetSummary["domains"]
@@ -84,12 +87,10 @@ function Info({
 function AssetPage({
   after,
   choose,
-  reset,
   ...props
-}: Props & {
+}: PanelProps & {
   after?: string;
   choose: (id: string) => void;
-  reset: () => void;
 }) {
   const [more, setMore] = useState(false);
   const { node } = props;
@@ -108,14 +109,9 @@ function AssetPage({
   const { value, error, retry } = useTeamRead(
     JSON.stringify([node.path, after]),
     load,
+    props.invalidate,
   );
-  if (error)
-    return (
-      <Failure
-        error={error}
-        retry={error.code === "members.changed" ? reset : retry}
-      />
-    );
+  if (error) return <Failure error={error} retry={retry} />;
   if (!value) return <p role="status">加载中…</p>;
   if (value.state === "unverified")
     return (
@@ -149,12 +145,7 @@ function AssetPage({
       </ul>
       {value.next &&
         (more ? (
-          <AssetPage
-            {...props}
-            after={value.next}
-            choose={choose}
-            reset={reset}
-          />
+          <AssetPage {...props} after={value.next} choose={choose} />
         ) : (
           <button type="button" onClick={() => setMore(true)}>
             加载更多资产
@@ -165,27 +156,30 @@ function AssetPage({
 }
 function Panel(props: Props) {
   const [assetId, choose] = useState<string>();
-  const [generation, bump] = useState(0);
+  const [failure, invalidate] = useState<ApiError>();
+  if (failure)
+    return (
+      <Failure
+        error={failure}
+        retry={() => {
+          choose(undefined);
+          invalidate(undefined);
+        }}
+      />
+    );
   return (
     <section className="space-y-2">
       <h3>团队资产</h3>
       {assetId && (
         <Info
           {...props}
+          invalidate={invalidate}
           key={assetId}
           assetId={assetId}
           close={() => choose(undefined)}
         />
       )}
-      <AssetPage
-        {...props}
-        key={generation}
-        choose={choose}
-        reset={() => {
-          choose(undefined);
-          bump((n) => n + 1);
-        }}
-      />
+      <AssetPage {...props} invalidate={invalidate} choose={choose} />
     </section>
   );
 }
