@@ -726,3 +726,57 @@ async def test_only_confirmed_empty_is_audited_as_zero(
     span = next(s for s in spans.get_finished_spans() if s.name == "members.read")
     assert span.attributes.get("rows") == (0 if verified else None)
     assert span.attributes["unverified"] is (not verified)
+
+
+async def test_budget_includes_stalled_session(
+    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from contexture_bff.api import members
+
+    client, rt = session
+    rt.timeout = 0.1
+
+    async def stuck(request: Any) -> None:
+        await asyncio.sleep(0.5)
+
+    monkeypatch.setattr(members, "session_row", stuck)
+    response = await client.get(url("/users"))
+    assert response.status_code == 504
+    assert response.json()["code"] == "members.timeout"
+    rt.personal.assert_not_awaited()
+    rt.admission_audit.assert_called_once()
+
+
+async def test_elapsed_budget_stops_synchronous_replay(
+    session: tuple[LocalClient, Any], spans: Any
+) -> None:
+    import time
+
+    from contexture_bff.api.members import build_runtime
+
+    client, _ = session
+    calls: list[str] = []
+
+    async def get(ctx: RequestContext, path: str, params: dict[str, Any]) -> Any:
+        calls.append(path)
+        if len(calls) == 1:
+            # 模拟解析已到达的响应占满时限，事件循环还未执行取消回调。
+            time.sleep(0.15)
+            return {"data": [], "paging": {"after": "last"}}
+        return {"data": [], "paging": {}}
+
+    client.app.state.services.members = build_runtime(
+        personal=AsyncMock(return_value={"isAdmin": True}),
+        get=get,
+        audit_operation=Mock(),
+        timeout=0.1,
+    )
+    response = await client.get(url("/users"))
+    assert calls == ["/users"]
+    assert response.status_code == 504
+    span = next(s for s in spans.get_finished_spans() if s.name == "members.read")
+    assert span.attributes["status"] == 504
+    assert span.attributes["budget.source"] == "runtime"
+    assert span.attributes["upstream.calls"] == 1
