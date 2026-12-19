@@ -278,6 +278,8 @@ class MemberRoute(APIRoute):
                     raise error("members.timeout", 504) from exc
                 except ContextureError as exc:
                     status = exc.status_code
+                    if status == 503 or getattr(request.state, "member_started", False):
+                        raise error(exc.code, status) from None
                     raise
                 except RequestValidationError:
                     status = 422
@@ -320,6 +322,12 @@ router = APIRouter(
 
 
 def error(code: str, status: int) -> ContextureError:
+    if status == 503 and code not in {
+        "members.access_unknown",
+        "members.not_configured",
+        "members.unavailable",
+    }:
+        code = "members.access_unknown"
     return ContextureError(code, "成员与团队读取失败", status_code=status)
 
 
@@ -449,14 +457,7 @@ async def execute(
         raise error("upstream.unavailable", 502) from exc
     except ContextureError as exc:
         status = exc.status_code
-        code = exc.code
-        if status == 503 and code not in {
-            "members.access_unknown",
-            "members.not_configured",
-            "members.unavailable",
-        }:
-            code = "members.access_unknown"
-        raise error(code, status) from exc
+        raise
     finally:
         span = trace.get_current_span()
         span.set_attributes({"status": status, "unverified": unverified})
