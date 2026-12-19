@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { assetsSection } from "./section";
-import type { Search } from "./api";
+import { assetsSection } from "../section";
+import type { Search } from "../api";
 
 const Panel = assetsSection.component;
 function mount() {

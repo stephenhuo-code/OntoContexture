@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, it, vi, expect } from "vitest";
-import { MyDataPanel } from "./MyDataPanel";
-import type { Summary } from "./api";
+import { MyDataPanel } from "../MyDataPanel";
+import type { Summary } from "../api";
 
 afterEach(() => vi.unstubAllGlobals());
 const id = "988ced25-0491-4a72-a952-85bce49f7410";

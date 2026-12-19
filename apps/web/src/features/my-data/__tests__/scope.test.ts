@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { scopeKey, requestSlot } from "./scope";
+import { scopeKey, requestSlot } from "../scope";
 it("isolates scope changes and drops superseded responses", () => {
   const fields = [
     "session",

@@ -1,8 +1,8 @@
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { browser } from "../../shell/browser";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
+import { browser } from "../../../shell/browser";
 
 afterEach(() => {
   vi.restoreAllMocks();
