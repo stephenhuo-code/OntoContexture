@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header, Path, Request, Response
 from fastapi.routing import APIRoute
 from pydantic import model_validator
 
-from contexture_bff.adapters.om_client import WriteOutcome
+from contexture_bff.adapters.om_client import OmScope, WriteOutcome, current_om_scope
 from contexture_bff.api.deps import require_settings_context, services, session_row, settings
 from contexture_bff.app.my_data import (
     ClosedModel,
@@ -58,7 +58,10 @@ class MyDataRoute(APIRoute):
                 current = await services(request).sessions.get_session(state.session_id)
                 if current is None:
                     raise InvalidToken()
-                if current != state.my_data_session:
+                if (
+                    current != state.my_data_session
+                    or current_om_scope.get() != state.my_data_shell
+                ):
                     raise ContextureError(
                         "mydata.denied", "会话已变化，请重新进入", status_code=403
                     )
@@ -93,6 +96,10 @@ async def require_session(request: Request, ctx: WebContext) -> None:
     if not ctx.user_id:
         raise ContextureError("mydata.denied", "无权访问", status_code=403)
     request.state.my_data_session = replace(request.state.session)
+    session = request.state.my_data_session
+    request.state.my_data_shell = OmScope(
+        persona_id=session.persona_id, domain_fqn=session.domain_fqn
+    )
     cfg = settings(request)
     origin = request.headers.get("origin")
     if (
@@ -131,11 +138,16 @@ async def _resolve(request: Request, ctx: RequestContext) -> MyData:
     access = services(request).my_data
     if access is None:
         raise unconfigured()
-    scope = await access.authorize(ctx)
+    request.state.audit_basis = "user.personal"
+    try:
+        scope = await access.authorize(ctx)
+    except TimeoutError as exc:
+        raise ContextureError("mydata.timeout", "资产授权超时", status_code=504) from exc
+    if current_om_scope.get() != request.state.my_data_shell:
+        raise ContextureError("mydata.denied", "会话已变化，请重新进入", status_code=403)
     row = await session_row(request)
     if row is None or scope.domain != row[1].domain_fqn:
         raise unconfigured()
-    request.state.audit_basis = "user.personal"
     return MyData(access, ctx, scope)
 
 
@@ -146,10 +158,10 @@ router = APIRouter(
 
 @router.post("/search", operation_id="searchMyData")
 async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, Any]:
-    reader = await authorized(request, ctx)
     request.state.audit_target = (
-        f"{body.tab}.{body.type or 'all'}.page.{body.page}.asset.name.follow"
+        f"{body.tab}.{body.type or 'all'}.page.{body.page}.asset.name.displayName.follow"
     )
+    reader = await authorized(request, ctx)
     data = await reader.search(body)
     if data["pageState"] == "interrupted" or data["issues"]:
         request.state.audit_outcome = "partial"
@@ -158,8 +170,8 @@ async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, A
 
 @router.get("/stats", operation_id="getMyDataStats", response_model=Stats)
 async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
-    reader = await authorized(request, ctx)
     request.state.audit_target = "owned.stats.total.table.database"
+    reader = await authorized(request, ctx)
     counts = await reader.stats()
     if None in counts.values():
         request.state.audit_outcome = "partial"
@@ -168,12 +180,11 @@ async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
 
 @router.post("/summary", operation_id="getMyDataSummary")
 async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[str, Any]:
-    reader = await authorized(request, ctx)
     ref = body.asset
     target = ref.parent_table_id or ref.id
-    request.state.audit_target = (
-        f"{body.search.tab}.{ref.entity_type}.{target}.owners.domains.description.follow"
-    )
+    fields = "owners.domains.description.follow" + (".columns" if ref.parent_table_id else "")
+    request.state.audit_target = f"{body.search.tab}.{ref.entity_type}.{target}.{fields}"
+    reader = await authorized(request, ctx)
     data = await reader.summary(body)
     if data["unavailable"]:
         request.state.audit_outcome = "partial"
@@ -193,8 +204,8 @@ async def follow_state(
     # 未具备签发和校验能力。此头不作授权依据，只按当前关系核实。
     _recheck: Annotated[str | None, Header(alias="X-My-Data-Recheck", min_length=1)] = None,
 ) -> dict[str, Any]:
-    reader = await authorized(request, ctx)
     request.state.audit_target = f"table.{table_id}.following.indexStatus"
+    reader = await authorized(request, ctx)
     relation = await reader.relation(str(table_id))
     if relation["indexStatus"] == "unknown":
         request.state.audit_outcome = "partial"
@@ -216,8 +227,8 @@ async def follow_state(
 async def change_follow(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:
-    await authorized(request, ctx)
     request.state.audit_target = f"table.{table_id}.follow"
+    await authorized(request, ctx)
     request.state.audit_basis = "mydata.G4"
     # G4 尚未证实。不调用 OM 写接口。
     raise unconfigured()

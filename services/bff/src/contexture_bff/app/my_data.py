@@ -122,6 +122,13 @@ class DescriptionText(HTMLParser):
 
 class MyData:
     def __init__(self, access: TrustedReads, ctx: RequestContext, scope: om.Scope) -> None:
+        # 每次请求通过本人资格后重新构造，授权与会话快照均不跨请求复用。
+        if not ctx.tenant_id or not ctx.user_id or not om.valid_uuid(scope.user):
+            raise om.unavailable()
+        if scope.teams is not None and not all(map(om.valid_uuid, scope.teams)):
+            raise om.unavailable()
+        if scope.followed_tables is not None and not all(map(om.valid_uuid, scope.followed_tables)):
+            raise om.unavailable()
         self.access = access
         self.ctx = ctx
         self.scope = scope
