@@ -433,3 +433,54 @@ it("同一登录收回织境管理员后再次授权立即恢复独立导航，�
   );
   expect(calls.some((c) => c.path.includes("/settings/profile"))).toBe(false);
 });
+
+it("外壳复核 401 退出设置并重新核实身份，不把过期当普通失败", async () => {
+  history.replaceState(null, "", "#preferences");
+  let expired = false;
+  const calls = stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+    "GET /bff/v1/shell/session": () =>
+      expired
+        ? { status: 401, body: { code: "auth.invalid_token" } }
+        : { body: shellSession(session) },
+  });
+  await openShell();
+  await screen.findByRole("switch");
+  expired = true;
+  fireEvent.focus(window);
+  await waitFor(() => expect(location.hash).toBe(""));
+  expect(screen.queryByRole("switch")).toBeNull();
+  await waitFor(() =>
+    expect(calls.filter((c) => c.path === "/bff/v1/me").length).toBeGreaterThan(
+      1,
+    ),
+  );
+});
+
+it("重取持有后要求首次选择时先销毁旧设置层，稍后再进入原分区", async () => {
+  history.replaceState(null, "", "#preferences");
+  const identity = shellSession(session);
+  stubShellApi(identity, {
+    "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+    "PUT /bff/v1/shell/persona": () => {
+      identity.currentPersona = { state: "unselected", needsChoice: false };
+      return {
+        body: {
+          currentPersona: identity.currentPersona,
+          navigation: DEFAULT_NAV,
+          savedAsDefault: false,
+        },
+      };
+    },
+  });
+  await openShell();
+  await screen.findByRole("switch");
+  identity.personas = [QE, SQE];
+  identity.currentPersona = { state: "unselected", needsChoice: true };
+  fireEvent.focus(window);
+  await screen.findByRole("dialog", { name: "选择你的 Persona" });
+  expect(screen.queryByRole("dialog", { name: "设置" })).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByRole("button", { name: "稍后" }));
+  expect(await screen.findByRole("switch")).toBeEnabled();
+});

@@ -137,7 +137,10 @@ it("资产以现有选择器切域，取消不写，成功只保存标签与筛�
   const trigger = await screen.findByText("选择领域 subject-1");
   await userEvent.click(trigger);
   await screen.findByText("新域");
+  expect(trigger.closest("[inert]")).not.toBeNull();
   await userEvent.keyboard("{Escape}");
+  expect(trigger.closest("[inert]")).toBeNull();
+  await waitFor(() => expect(trigger).toHaveFocus());
   expect(calls.some((c) => c.method === "PUT")).toBe(false);
   await userEvent.click(trigger);
   await userEvent.click(await screen.findByText("新域"));
