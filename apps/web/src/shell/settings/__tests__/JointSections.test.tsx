@@ -355,3 +355,81 @@ it.each(["确认保存", "仅切换", "切换失败"])(
     expect(reads).toBe(3);
   },
 );
+
+it.each(["打开", "重新聚焦"])(
+  "%s 核权期间撤回持有后只显示最新名单与本人默认",
+  async (when) => {
+    history.replaceState(null, "", "#profile");
+    const identity = {
+      ...session,
+      personas: [QE, SQE],
+      currentPersona: { state: "selected" as const, persona: QE },
+    };
+    let revoked = when === "打开";
+    const calls = stubShellApi(identity, {
+      "GET /bff/v1/settings/access": () => {
+        if (revoked) {
+          identity.personas = [SQE];
+          identity.currentPersona.persona = SQE;
+        }
+        return { body: { personal: "visible" } };
+      },
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            description: "资料",
+            canEditDescription: false,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "ready", persona: revoked ? null : QE },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: { items: [] },
+      }),
+    });
+    await openShell();
+    if (!revoked) {
+      expect(await screen.findByText("本人默认")).toHaveTextContent(QE.name);
+      revoked = true;
+      fireEvent.focus(window);
+    }
+    await waitFor(() =>
+      expect(screen.getByText("本人默认")).toHaveTextContent("未设置"),
+    );
+    expect(screen.queryByRole("button", { name: QE.name })).toBeNull();
+    expect(screen.getByRole("button", { name: SQE.name })).toBeEnabled();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  },
+);
+
+it("同一登录收回织境管理员后再次授权立即恢复独立导航，仍无个人空间", async () => {
+  history.replaceState(null, "", "#navigation");
+  const identity = { ...session, isAdmin: false };
+  const calls = stubShellApi(identity, {
+    "GET /bff/v1/settings/access": () => ({
+      body: {
+        personal: "denied",
+        navigation: identity.isAdmin ? "visible" : "denied",
+      },
+    }),
+    "GET /bff/v1/shell/personas": () => ({ body: { personas: [QE] } }),
+    ["GET /bff/v1/shell/navigation/" + QE.id]: () => ({
+      body: { ...DEFAULT_NAV, raw: [] },
+    }),
+  });
+  await openShell();
+  await screen.findByText("无权访问此分区");
+  identity.isAdmin = true;
+  fireEvent.focus(window);
+  await screen.findByText("使用默认导航");
+  identity.isAdmin = false;
+  fireEvent.focus(window);
+  await screen.findByText("无权访问此分区");
+  expect(screen.queryByRole("combobox", { name: "Persona" })).toBeNull();
+  expect(calls.filter((c) => c.path.endsWith("/shell/personas"))).toHaveLength(
+    1,
+  );
+  expect(calls.some((c) => c.path.includes("/settings/profile"))).toBe(false);
+});
