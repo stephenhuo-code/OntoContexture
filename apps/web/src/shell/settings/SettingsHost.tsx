@@ -469,7 +469,7 @@ function Container({ children }: { children: ReactNode }) {
                 ) : allowed(target) === "denied" ? (
                   <p role="alert">无权访问此分区</p>
                 ) : allowed(target) !== "visible" ? (
-                  <p role="alert">
+                  <p className="account-message" role="alert">
                     无法核实权限{" "}
                     <button onClick={() => show({ target })}>重试</button>
                   </p>
