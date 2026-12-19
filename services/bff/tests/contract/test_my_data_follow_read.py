@@ -107,3 +107,41 @@ def test_authoritative_relationship_and_independent_index_after_reentry() -> Non
     hidden = other.get(path, headers={"X-My-Data-Recheck": "old-session"})
     assert hidden.status_code == 404 and "following" not in hidden.text
     assert len(gate.params) == 1
+
+
+def test_each_operation_rechecks_personal_authority_without_retry_or_disclosure() -> None:
+    from typing import cast
+
+    from fastapi import FastAPI
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.adapters.om_my_data import Scope
+    from contexture_core.auth import RequestContext
+
+    class SlowAuthority(TrustedRead):
+        calls = 0
+
+        async def authorize(self, ctx: RequestContext) -> Scope:
+            self.calls += 1
+            raise TimeoutError
+
+    path = f"{BASE}/tables/{TABLE}/follow"
+    for method in ("GET", "PUT", "DELETE"):
+        c = client()
+        app = cast(FastAPI, c.app)
+        gate = TrustedRead()
+        app.state.services.my_data = gate
+        assert c.get(path).status_code == 200
+        gate.params.clear()
+        gate.denied = True
+        denied = c.request(method, path)
+        assert denied.status_code == 403 and not gate.params
+        timeout = SlowAuthority()
+        app.state.services.my_data = timeout
+        failed = c.request(method, path)
+        assert timeout.calls == 1 and not timeout.params
+        assert failed.status_code == 504
+        for response in (denied, failed):
+            assert response.headers["cache-control"] == "private, no-store"
+            assert response.json()["trace_id"]
+            assert not {"relation", "following", "outcome", "indexStatus"} & response.json().keys()

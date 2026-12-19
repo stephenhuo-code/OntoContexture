@@ -217,19 +217,32 @@ def _scope_filters(scope: Scope, tab: str, kinds: list[str]) -> list[dict[str, A
     return filters
 
 
-def search_params(
-    scope: Scope, tab: str, kind: str | None, keyword: str, page: int, *, stats: bool = False
-) -> dict[str, Any]:
-    """只构建查询约束。042 统一追加实际域，混合索引再限制无域例外。"""
+def target_types(tab: str, kind: str | None, *, stats: bool = False) -> list[str]:
     if tab not in ("owned", "following") or (kind is not None and kind not in ENTITY_TYPES):
         raise unavailable()
     kinds = [kind] if kind else list(ENTITY_TYPES)
     if stats:
-        if tab != "owned" or keyword or kind not in (None, "table", "database"):
+        if tab != "owned" or kind not in (None, "table", "database"):
             raise unavailable()
         kinds = [k for k in kinds if k != COLUMN]
     if tab == "following":
         kinds = [k for k in kinds if k not in NO_FOLLOW]
+    return kinds
+
+
+def covers_scope(
+    scope: Scope, targets: set[str], allowed: frozenset[str], evidence: "Evidence", *, mixed: bool
+) -> bool:
+    return targets.issubset(allowed) and (not mixed or evidence.allows_mixed(scope))
+
+
+def search_params(
+    scope: Scope, tab: str, kind: str | None, keyword: str, page: int, *, stats: bool = False
+) -> dict[str, Any]:
+    """只构建查询约束。042 统一追加实际域，混合索引再限制无域例外。"""
+    if stats and keyword:
+        raise unavailable()
+    kinds = target_types(tab, kind, stats=stats)
     if not kinds:
         raise unavailable()
     filters = _scope_filters(scope, tab, kinds)
@@ -549,7 +562,10 @@ def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
         for x in followers
     ):
         return None
-    actual = any(x["id"] == scope.user for x in followers)
+    ids = {x["id"] for x in followers}
+    if len(ids) != len(followers):
+        return None
+    actual = scope.user in ids
     if scope.followed_tables is None or (entity["id"] in scope.followed_tables) != actual:
         return None
     return actual
@@ -582,9 +598,14 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
     src = rows[0].get("_source")
     if not isinstance(src, dict) or src.get("entityType") != "table":
         return None
+    # 被替换的索引行不能说明已核实表的同步状态，不提取其他表的关系。
+    if src.get("id") != table_id:
+        return None
     verify_entity(src, scope, "table", table_id)
     followers = src.get("followers")
     if not isinstance(followers, list) or not all(valid_uuid(v) for v in followers):
+        return None
+    if len(set(followers)) != len(followers):
         return None
     return scope.user in followers
 

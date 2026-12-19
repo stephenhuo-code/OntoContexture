@@ -1,6 +1,6 @@
 import { type FollowState, TableFollow } from "./TableFollow";
 import { Button } from "@contexture/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiFailure } from "../../api";
 import { AssetSummary } from "./AssetSummary";
 import {
@@ -73,13 +73,16 @@ export function AssetBrowser({
     loaded.query.page > 1 &&
     loaded.result.items.length > 0 &&
     !items.length;
-  useEffect(() => {
-    if (!restart) return;
-    preferred.current = undefined;
+  const resetResults = useCallback(() => {
     setLoaded(undefined);
     setDetail(undefined);
     setHistory([]);
-  }, [restart, preferred]);
+  }, []);
+  useEffect(() => {
+    if (!restart) return;
+    preferred.current = undefined;
+    resetResults();
+  }, [restart, preferred, resetResults]);
   const chosen = items.find(({ i }) => i === selected) ?? items[0];
   const item = chosen?.row;
   useEffect(() => {
@@ -152,14 +155,7 @@ export function AssetBrowser({
           <Button variant="ghost" onClick={() => setRetry((x) => x + 1)}>
             重试
           </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setHistory([]);
-              setLoaded(undefined);
-              setDetail(undefined);
-            }}
-          >
+          <Button variant="ghost" onClick={resetResults}>
             重新检索
           </Button>
         </div>

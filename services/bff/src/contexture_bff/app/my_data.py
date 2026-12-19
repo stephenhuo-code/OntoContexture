@@ -143,13 +143,12 @@ class MyData:
             raise ContextureError("mydata.timeout", "资产读取超时", status_code=504) from exc
 
     async def search(self, q: Search) -> dict[str, Any]:
-        targets = {q.type} if q.type else set(ENTITY_TYPES)
+        targets = set(om.target_types(q.tab, q.type))
         issues: list[dict[str, str]] = []
         if q.tab == "following":
-            for kind in sorted(targets & om.NO_FOLLOW):
+            for kind in sorted(om.NO_FOLLOW if q.type is None else om.NO_FOLLOW & {q.type}):
                 if kind != om.COLUMN:
                     issues.append({"type": kind, "reason": "unsupported"})
-            targets -= om.NO_FOLLOW
             if not targets:
                 return {
                     "items": [],
@@ -166,8 +165,8 @@ class MyData:
                     return om.interrupted("syncing")
         evidence = self.access.evidence
         allowed = evidence.ownership if q.tab == "owned" else evidence.following
-        if not targets.issubset(self.access.verified & allowed) or (
-            q.type is None and not evidence.allows_mixed(self.scope)
+        if not om.covers_scope(
+            self.scope, targets, self.access.verified & allowed, evidence, mixed=q.type is None
         ):
             raise om.unavailable()
         if not targets.issubset(evidence.stable):
@@ -185,10 +184,14 @@ class MyData:
         return result
 
     async def _counts(self, kind: str | None) -> dict[str, Any]:
-        targets = {kind} if kind else set(ENTITY_TYPES) - {om.COLUMN}
+        targets = set(om.target_types("owned", kind, stats=True))
         evidence = self.access.evidence
-        if not targets.issubset(self.access.verified & evidence.ownership & evidence.counts) or (
-            kind is None and not evidence.allows_mixed(self.scope)
+        if not om.covers_scope(
+            self.scope,
+            targets,
+            self.access.verified & evidence.ownership & evidence.counts,
+            evidence,
+            mixed=kind is None,
         ):
             return {}
         try:
@@ -270,6 +273,11 @@ class MyData:
         evidence = self.access.evidence
         if "table" not in self.access.verified & evidence.following:
             raise om.unavailable()
+        # 缺少可验证的拥有路径时，完整本人集合是发起单表读取的必要条件。
+        if ("table" not in evidence.ownership or self.scope.teams is None) and (
+            self.scope.followed_tables is None or table_id not in self.scope.followed_tables
+        ):
+            raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
         entity = await self._read("/tables/" + table_id, {"fields": "followers,owners,domains"})
         if entity.get("entityType", "table") != "table":
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
