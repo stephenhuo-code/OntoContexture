@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import type { ChangeDefault } from "./SystemDefault";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { components } from "@contexture/ts-api/src/bff";
@@ -169,7 +170,8 @@ export function PersonaForm({
         setConflict(true);
         return;
       }
-      setRefreshing(true);
+      // Unregister this closing picker before notifying the other active 047 views.
+      flushSync(() => setRefreshing(true));
       // A label change can affect disambiguation even outside the direct roster.
       if (
         command.kind === "create" ||
@@ -265,6 +267,8 @@ export function PersonaForm({
         )}
         {canChoose && !refreshFailed && kind !== "edit" && (
           <DirectMembers
+            epoch={epoch}
+            signal={signal}
             selected={users}
             onReadyChange={setCandidateReady}
             onChange={setUsers}
