@@ -15,9 +15,11 @@
 | T009、T035、T067 | 43bb46a → bf68d21，settings_lab 拒绝证据单测 12 例。三个真实依赖文件收集 17 例，未执行。跨区另有 registry、batch、分权和 settings-integration 用例。 |
 | T022、T036、T047、T055、T063 | e9e71f1、ddeb56c，六个浏览器文件合计收集 17 例，独立严格类型检查通过。T022 的本地导航矩阵见 NavigationEntrances 及保留的 NavigationSection 七例。 |
 | T027、T031 | 8ca7ac5 → 9f3f1b8，拦截旧请求的反馈、401 和回填。复验登录实例、真实分区注册与注销、团队进入成员逐层返回、失权、切域和 042/006 相关回归。 |
-| T054、T058 | 8b37f9a → cc7168d、b1d438b → b80db87，复用 046 本人持有判定、重名、默认与切换反馈。选择完成或失败、重新进入、登录、聚焦和页面恢复核对最新状态。菜单、重名及选择覆盖分布在 persona、外壳和断网检查。042 保留带目标名的反馈，现依赖 046 的两条中文反馈字符串，文案调整须联测。 |
+| T054、T058 | 8b37f9a → cc7168d、b1d438b → b80db87，复用 046 本人持有判定、重名、默认与切换反馈。选择完成或失败、重新进入、登录、聚焦和页面恢复核对最新状态。菜单、重名及选择覆盖分布在 persona、外壳和断网检查。联审后按下文统一首次、菜单及资料提示。 |
 | T069 | 4bea9e8，断网 Chromium 的 1280×840 和 390×840 各通过联合稿、分项稿和静态构建检查。 |
 | T070 | cc7168d、3b80a09、bd8aec7，四条设置操作所在契约文件 18 例、出站 5 例及分区审计通过，含内存指标正对照。真实导出链路待 T073。 |
+
+联审补测 T054、T058（045 FR-016、US4 场景 7，关联 046 FR-011、T052）。a4d7ad7 先复现 7 例失败，3b2b532 修正资料重开时的会话夹具，83f2566 依据保存结果选择提示，不再按 signal 或中文字符串判定。首次和主动均逐字验证“已切换并保存为默认 Persona”“已切换”“已切换，默认 Persona 保存失败”。通过真实 UserMenu 与资料分别从本人默认 A 切到系统默认 B，验证仅报“已切换”、同名当前项 B、本人默认“未设置”。在 apps/web 运行 `node_modules/.bin/vitest run --maxWorkers=1 --testTimeout=15000 src/__tests__/shell-persona.test.tsx src/shell/settings/__tests__/JointSections.test.tsx src/features/personas/__tests__/SystemDefault.test.tsx`，59/59 通过。Web 类型、变更文件 ESLint 及格式通过。shell-navigation.spec.ts 改为分别核对新提示与当前目标，独立类型检查通过，真实 E2E 未运行。
 
 本轮 BFF 定向 353 通过（10 条警告），Web 38 文件 366 通过。以本轮基线、BFF api.shell 和 Web 变更生产文件的覆盖数据计算 40/43 行（93.02%）。生成客户端校验、Web 构建、变更代码的静态检查、组件清单与主题副本检查通过。此数据不代替 T073 的全基线门禁。
 
