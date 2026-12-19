@@ -94,10 +94,11 @@ def audit_operation(
     target: str,
     action: str,
     outcome: str,
+    row_count: int | None = None,
 ) -> None:
     """设置域公共审计。调用者只传服务端常量及已核实的目标标识，不传原始路径或参数。"""
     denied = outcome == "denied"
-    event = {
+    event: dict[str, Any] = {
         "event_id": str(uuid.uuid4()),
         "occurred_at": datetime.now(UTC).isoformat(),
         "tenant_id": ctx.tenant_id if ctx else "unknown",
@@ -116,6 +117,8 @@ def audit_operation(
         "trace_id": ctx.trace_id if ctx else current_trace_id(),
         "source_service": "bff",
     }
+    if outcome in ("completed", "partial") and type(row_count) is int and row_count >= 0:
+        event["result_summary"]["row_count"] = row_count
     if denied:
         event["decision"] = "deny"
     _logger.info(json.dumps(event, ensure_ascii=False))
