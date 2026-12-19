@@ -537,3 +537,17 @@ it("blocks real 047 loading and denial after a selection and rechecks the next o
   expect(fetch).toHaveBeenCalledTimes(6);
   expect(write).toHaveBeenCalledOnce();
 });
+
+it("never reopens an incomplete roster as empty or renders an unverified total", async () => {
+  const { Adapter, host, write } = setup("p");
+  respond({ ...detail, directMembers: [a], directCount: 2 }, detail);
+  render(<Adapter {...host} />);
+  await screen.findByText("管理成员");
+  expect(screen.queryByText("alice")).toBeNull();
+  expect(screen.getByText("直接成员（暂不可用）")).toBeVisible();
+  expect(screen.getByText("管理成员")).toBeDisabled();
+  fireEvent.click(screen.getByText("重试"));
+  await screen.findByText("alice");
+  expect(screen.getByText("直接成员（1）")).toBeVisible();
+  expect(write).not.toHaveBeenCalled();
+});

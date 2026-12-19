@@ -49,3 +49,70 @@ it("never reports verification when the server returns an unknown status", () =>
   const { status } = JSON.parse('{"status":"other"}');
   expect(verificationMessage(status, "verified")).toContain("未核实");
 });
+
+it.each([
+  { items: null },
+  {
+    items: [
+      { id: "p", name: "A" },
+      { id: "p", name: "A" },
+    ],
+  },
+  { items: [], next: "stuck" },
+  { items: [], next: "" },
+])(
+  "rejects incomplete management pages and a non-advancing cursor",
+  async (partial) => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        canCreate: false,
+        canCreateWithMembers: false,
+        ...partial,
+      }),
+    );
+    await expect(
+      loadPage("", "stuck", new AbortController().signal),
+    ).rejects.toMatchObject({ status: 502 });
+  },
+);
+
+it("fails closed for non-boolean grants without discarding readable metadata", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ items: [], canCreate: "false", canCreateWithMembers: 1 }),
+  );
+  expect(await loadPage("", undefined, new AbortController().signal)).toEqual({
+    items: [],
+    canCreate: false,
+    canCreateWithMembers: false,
+  });
+});
+
+it.each([
+  undefined,
+  {},
+  [{ type: "team", id: "a", name: "wrong" }],
+  [{ type: "user", id: "a", name: "alice" }],
+])(
+  "does not expose a partial or invalid member list",
+  async (directMembers) => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        id: "p",
+        name: "fixed",
+        directCount: 2,
+        directMembers,
+        canEdit: "false",
+        canManageMembers: true,
+        baseline: "old",
+      }),
+    );
+    expect(await loadPersona("p", new AbortController().signal)).toMatchObject({
+      id: "p",
+      name: "fixed",
+      canEdit: false,
+      canManageMembers: false,
+      directMembers: null,
+      directCount: null,
+    });
+  },
+);
