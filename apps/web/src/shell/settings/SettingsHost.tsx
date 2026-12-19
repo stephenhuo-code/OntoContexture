@@ -16,7 +16,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { SettingsAccess } from "@contexture/ts-api";
+import type { SettingsAccess, ShellSession } from "@contexture/ts-api";
 import { useShellSession } from "../ShellSessionProvider";
 import { ApiFailure } from "../../api";
 import { useSession } from "../../auth/SessionProvider";
@@ -43,6 +43,27 @@ type View = Frame & {
   access?: SettingsAccess;
   loaded?: boolean;
 };
+// 仅缓存入口显隐，不缓存分区数据或任何操作授权。读取不延长有效期。
+type Admission = { access: SettingsAccess; scope: string; until: number };
+function admissionScope(s: ShellSession) {
+  return JSON.stringify([
+    scope(s),
+    s.currentDomain?.fqn,
+    s.currentPersona,
+    s.personas,
+    s.isAdmin,
+    s.user.roles,
+    s.permissions,
+  ]);
+}
+function CheckingAccess() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 200);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? <p role="status">正在核实权限…</p> : null;
+}
 const Capabilities = createContext<SettingsAccess | undefined>(undefined);
 export const useCapabilities = () => useContext(Capabilities);
 export function SettingsHost({ children }: { children: ReactNode }) {
@@ -66,7 +87,8 @@ function Container({ children }: { children: ReactNode }) {
       document.querySelector<HTMLElement>(".user-trigger")?.focus();
     }
   }, [view]);
-  const checks = useRef(0);
+  const admission = useRef<Admission | undefined>(undefined);
+  const checking = useRef<AbortController | undefined>(undefined);
   const serial = useRef(0);
   const active = useRef<AbortController | undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
@@ -78,6 +100,8 @@ function Container({ children }: { children: ReactNode }) {
       el?.toggleAttribute("inert", layers.current.length > 0);
   }
   function clear() {
+    admission.current = undefined;
+    checking.current?.abort();
     active.current?.abort();
     layers.current = [];
     syncLayer();
@@ -120,40 +144,58 @@ function Container({ children }: { children: ReactNode }) {
       update(latest);
     return false;
   }
-  function show(frame: Frame, resume?: AssetResume) {
+  async function verify(signal: AbortSignal, prior?: Admission) {
+    if (!session.loginInstance) return readAccess(signal);
+    const before = await sameLogin(signal);
+    if (!before || signal.aborted) return;
+    const key = admissionScope(before);
+    if (prior && prior.scope === key && prior.until > performance.now()) {
+      update(before);
+      admission.current = prior;
+      return prior.access;
+    }
+    const result = await readAccess(signal);
+    if (signal.aborted) return;
+    // 完整核权期间 Cookie 或权限范围可能改变。旧结果不能授权新会话。
+    const after = await sameLogin(signal);
+    if (!after || signal.aborted) return;
+    update(after);
+    if (key !== admissionScope(after)) return;
+    if (
+      result?.personal === "visible" &&
+      /^[0-9a-f]{64}$/.test(after.loginInstance ?? "") &&
+      Object.values(result).every((v) => v === "visible" || v === "denied")
+    ) {
+      admission.current = {
+        access: result,
+        scope: key,
+        until: performance.now() + 5000,
+      };
+    }
+    return result;
+  }
+  function begin(frame: Frame) {
     clear();
     const controller = new AbortController();
     active.current = controller;
-    const signal = controller.signal;
-    const next = { ...frame, signal, epoch: ++serial.current };
     remembered.current = frame.restored;
+    return { ...frame, signal: controller.signal, epoch: ++serial.current };
+  }
+  function show(frame: Frame, resume?: AssetResume, prior?: Admission) {
+    const next = begin(frame);
+    const { signal } = next;
     set(next);
     replace("#" + frame.target.section);
     void (async () => {
-      let access: SettingsAccess | undefined;
-      try {
-        if (session.loginInstance && !(await sameLogin(signal))) return;
-        const result = await readAccess(signal);
-        if (signal.aborted) return;
-        // 权限请求期间 Cookie 可能被另一标签替换，确认连续性后才挂载分区。
-        if (session.loginInstance) {
-          const verified = await sameLogin(signal);
-          if (!verified || signal.aborted) return;
-          update(verified);
-        }
-        if (
-          resume &&
-          (result?.assets !== "visible" || result.personal !== "visible")
-        )
-          throw Error();
-        access = result;
-      } catch {
-        if (resume) {
-          if (!signal.aborted) close();
-          return;
-        }
-      }
+      const access = await verify(signal, prior).catch(() => undefined);
       if (signal.aborted) return;
+      if (
+        resume &&
+        (access?.assets !== "visible" || access.personal !== "visible")
+      ) {
+        close();
+        return;
+      }
       if (access?.personal !== "visible") historyStack.current = [];
       set({
         ...next,
@@ -180,7 +222,14 @@ function Container({ children }: { children: ReactNode }) {
       scroll: body.current?.scrollTop,
       focus: focusKey(document.activeElement),
     });
-    show({ target });
+    // 仅允许面板内无详情参数的正向跳转。返回、重试、恢复与直达都走完整核权。
+    const prior =
+      Object.keys(target).length === 1 &&
+      allowed(target) === "visible" &&
+      allowed(view.target) === "visible"
+        ? admission.current
+        : undefined;
+    show({ target }, undefined, prior);
   }
   function back() {
     if (layers.current.length) return;
@@ -276,27 +325,36 @@ function Container({ children }: { children: ReactNode }) {
     };
   }, [view, mobile]);
   // 047 已由 046 按 epoch 通知。宿主只重核会话、本人持有与分区准入。
-  async function revalidate(current: View, signal: AbortSignal) {
-    if (signal.aborted || current.signal.aborted) throw Error("视图已过期");
-    const request = ++checks.current;
-    const valid = () =>
-      request === checks.current && !signal.aborted && !current.signal.aborted;
+  async function revalidate(
+    current: View,
+    source: AbortSignal,
+    refresh = false,
+  ) {
+    if (source.aborted || current.signal.aborted) throw Error("视图已过期");
+    admission.current = undefined;
+    checking.current?.abort();
+    const controller = new AbortController();
+    checking.current = controller;
+    const signal = AbortSignal.any([controller.signal, source, current.signal]);
     try {
-      if (!(await sameLogin(signal, valid)) || !valid())
-        throw Error("会话已变化");
-      const next = await readAccess(signal);
-      if (!valid()) throw Error("视图已过期");
-      if (session.loginInstance) {
-        const verified = await sameLogin(signal, valid);
-        if (!verified || !valid()) throw Error("会话已变化");
-        update(verified);
+      const next = await verify(signal);
+      if (signal.aborted) throw Error("视图已过期");
+      if (!next) throw Error("权限未确认");
+      const changed = JSON.stringify(next) !== JSON.stringify(current.access);
+      if (changed || (refresh && !layers.current.length)) {
+        const saved = admission.current;
+        const frame = begin({
+          target: current.target,
+          restored: changed ? undefined : remembered.current,
+          scroll: body.current?.scrollTop,
+        });
+        if (next.personal !== "visible") historyStack.current = [];
+        admission.current = saved;
+        set({ ...frame, access: next, loaded: true });
       }
-      if (!next || JSON.stringify(next) !== JSON.stringify(current.access)) {
-        show({ target: current.target });
-        throw Error("权限已变化");
-      }
+      if (changed) throw Error("权限已变化");
     } catch (error) {
-      if (valid()) {
+      if (!signal.aborted) {
         layers.current = [];
         close();
       }
@@ -306,26 +364,29 @@ function Container({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!view?.loaded) return;
     const current = view;
+    let timer: number | undefined;
     function refresh() {
       if (current.signal.aborted) return;
-      if (!layers.current.length) {
-        show({
-          target: current.target,
-          restored: remembered.current,
-          scroll: body.current?.scrollTop,
-        });
+      admission.current = undefined;
+      // 权限摘要必须同步清旧。其余页面复核后再刷新业务数据，保留活动编辑层。
+      if (current.target.section === "permissions") {
+        show({ target: current.target, scroll: body.current?.scrollTop });
         return;
       }
-      void revalidate(current, current.signal).catch(() => {});
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void revalidate(current, current.signal, true).catch(() => {});
+      }, 50);
     }
     function visible() {
+      admission.current = undefined;
       if (document.visibilityState === "visible") refresh();
     }
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", refresh);
     document.addEventListener("visibilitychange", visible);
     return () => {
-      checks.current++;
+      window.clearTimeout(timer);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       document.removeEventListener("visibilitychange", visible);
@@ -465,7 +526,7 @@ function Container({ children }: { children: ReactNode }) {
               <div className="account-body" key={view.epoch} ref={body}>
                 <h2>{titles[page]}</h2>
                 {!view.loaded ? (
-                  <p role="status">正在核实权限…</p>
+                  <CheckingAccess />
                 ) : allowed(target) === "denied" ? (
                   <p role="alert">无权访问此分区</p>
                 ) : allowed(target) !== "visible" ? (
