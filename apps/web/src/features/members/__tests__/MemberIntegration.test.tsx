@@ -319,3 +319,63 @@ it("prevents an old identity's reply and invalidation from updating the new epoc
   expect(screen.getAllByText("同名（base）")).toHaveLength(1);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it("046 editor waits for real 047 page reauthorization and keeps its draft", async () => {
+  const { PersonaForm } = await import("../../personas/PersonaForm");
+  const page = () => Response.json({ items: [{ user }], next: "second" });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(page())
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "members.access_unknown", message: "hidden" },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(page());
+  vi.stubGlobal("fetch", fetch);
+  const write = vi.fn();
+  render(
+    <PersonaForm
+      kind="members"
+      persona={{
+        id: persona.id,
+        type: "persona",
+        name: "base",
+        displayName: null,
+        nameCollision: false,
+        description: null,
+        systemDefault: false,
+        baseline: "v",
+        canManageMembers: true,
+        canEdit: false,
+        directMembers: [],
+        directCount: 0,
+      }}
+      actions={{ write, refresh: vi.fn() }}
+      canChoose
+      signal={new AbortController().signal}
+      epoch={1}
+      cancel={vi.fn()}
+      reload={vi.fn()}
+      done={vi.fn()}
+    />,
+  );
+  const save = screen.getByRole("button", { name: "保存" });
+  expect(save).toBeDisabled();
+  fireEvent.click(await screen.findByRole("checkbox", { name: /demo-member/ }));
+  expect(save).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "下一页" }));
+  expect(save).toBeDisabled();
+  await screen.findByRole("alert");
+  fireEvent.submit(screen.getByRole("dialog"));
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(
+    await screen.findByRole("checkbox", { name: /demo-member/ }),
+  ).toBeChecked();
+  expect(save).toBeEnabled();
+  expect(
+    fetch.mock.calls.map(([r]) => new URL(r.url).searchParams.get("after")),
+  ).toEqual([null, "second", null]);
+});
