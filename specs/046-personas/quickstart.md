@@ -105,3 +105,37 @@ LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu node tests/e2e/persona
 - Python 运行器须提供 persona_access_lab（见 test_persona_context_access.py），同一非管理员非 Bot 的本人会话和委托 OM 客户端，不带活动 Persona 标头。仅目标或无默认。预置个人关系后再设置系统项并独立留证，OM UserRepository.getDefaultPersona 会合并回退，不能靠合并结果区分来源。leave 执行获准离组并等待生效，relogin 执行 044 新登录和同步。若某组合无法独立构造或残留资格仍放行，阻塞该组合。没有用于离组控制或代替 OM 上下文验证的浏览器契约。
 - persona_navigation_lab 以两个可丢弃的真实 docStore 文档作为目标和对照。目标侧栏按 reordered 所列的未知首项、home、未知项、explore、未知项、more 排列，more 内有 govern 和未知项，data 另有无关字段。待批、异步用例需保持未完成直至读取完毕。denied 对应本人可读、拒写。
 - persona_lab 另需 lost-authorization 和 deleted-candidate 两种 stage，在取得有效基线后分别撤权、移除未持有任何关系的候选。V7 的 persona_observation.begin 仅在授权窗口启动一次实时采集与对应故障注入。denied 在写前拒绝，failure 和 timeout 在 OM 收到一次尝试后、提交前失败，unverified 在提交后干扰本人读回，审批和异步冻结到核对结束。finish 返回本次原始审计事件和实际 OM 写方法、路径序列，不接收预录结果、请求头或业务正文。G3 无核准传输，不能用单目标 PATCH 推断安全。控制器、独立观测与恢复机制由预约窗口提供，缺少则禁止运行。
+
+## 第七轮分配窗口
+
+未获分配前只做以下离线检查。check_window.py 仅用 --list 检查默认关闭、单独写标记无效、只读选择唯一、本人偏好变更受写标记保护。浏览器只收集 chromium。不要直接执行上文全量命令。
+
+```bash
+PY=/root/src/OntoContexture/.venv/bin/python
+node --experimental-strip-types tests/e2e/persona-preflight.test.mjs
+"$PY" specs/046-personas/check_window.py
+node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --project=chromium --list 'persona-.*\.spec\.ts'
+"$PY" -m pytest --collect-only --no-cov -q -m cluster services/bff/tests/integration/test_persona_*.py services/bff/tests/contract/test_persona_outcomes.py
+```
+
+### A 本批版本的准入与禁写检查
+
+协调侧确认 Web 和 BFF 均包含本批代码、Keycloak 回调正常、专用账号登录不会触发未获准的建档或同步。运行器为每次独立进程注入 CTX_E2E_BASE_URL（受信 HTTPS 源，无尾斜线）、CTX_E2E_046_USER、CTX_E2E_046_PASSWORD、CTX_E2E_046_ROLE。不得在命令行或日志填口令。单次只选一个预期角色，按可用身份分别执行。dual 有织境及 OM 两种管理员资格，om 只有 OM 管理员，platform 与 platform-limited 只有织境管理员，后者无本人 ViewAll。member 和 revoked 均须能通过织境登录、无两种管理员资格，revoked 在窗口前完成撤权。后两者检查当前拒绝，不能证明撤权过程。
+
+```bash
+CTX_E2E_046_READ=1 node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 persona-preflight.spec.ts
+```
+
+不要求预置 Persona，允许已核实空集。测试使用新上下文，关闭 trace、截图、录像和 Service Worker，禁止浏览器发出 Persona 管理写。仅按 20、100 两种页长交叉核对 UUID、默认及禁写，列出总条数，非管理员核对两条 GET 的 403。通过不代表四档边界、完整权限或实际写入通过。测试会登录、可能选择本次会话“稍后”、退出，结束后销毁上下文。异常中断由协调侧确认专用会话已失效，撤销临时身份并清除注入变量。不运行建档、清库或部署操作。
+
+### B 隔离用例与恢复
+
+原五文件使用 t046 专用夹具和共享登录助手的测试账号约定，不沿用窗口 A 的凭证。CTX_E2E_046=1 才选基础组，另加 CTX_E2E_046_WRITE=1 才可选写组，须限定单条已批准场景。领域切换和 SC-004 可能写入本人偏好，也要求写窗口。示例仅在上述四档集合、双管理员及独立恢复准备好后，每档分别注入 CTX_E2E_046_COUNT 并执行。不得在普通共享租户执行。
+
+```bash
+CTX_E2E_046=1 CTX_E2E_046_WRITE=1 node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 persona-directory.spec.ts -g '全目录、跨页重名、领域隔离和搜索'
+```
+
+每例使用独立可丢弃的数据副本。运行器先记录租户与双主体边界、用户持有、团队、个人默认、领域、系统默认、导航和版本快照，核对回收责任人。无快照、无法恢复、审批未隔离或无操作授权时停止。成功和异常均在 finally 终止注入并排空待处理作业，回收副本、撤销专用会话，独立读回并核对对照数据。恢复失败暂停后续窗口，禁止直接删改共享记录或补偿覆盖。
+
+Python 默认排除 cluster。四种外部夹具及预置见上一节。参数 -m cluster 只改变选择，不提供夹具。尤其 persona_probe.change 和 default_change 要求已获可写能力，不能作为 G2/G3 初次验证。现有 BFF 会拒绝写入。需协调侧提供与生产隔离、获准的 OM 公开能力验证及并发、事务、审批、故障与独立读回证据，之后才能按路径实现和验证 BFF 写服务。无受保护跨记录默认能力时 SC-005 保持阻塞。

@@ -276,3 +276,7 @@ node_modules/.bin/playwright test --list tests/e2e/persona-*.spec.ts
 ```
 
 Web `tsc --noEmit -p apps/web` 与 5 份 Persona 浏览器脚本的严格类型检查按共享锁串行通过，参数沿用 quickstart。未运行本批全量、真实 CI 或任何实际环境验收。
+
+## B1-R7-046 窗口前准备
+
+基线 9155e31，2026-12-19。ec6a4a2 → 52c765f 添加无需固定数据的单账号只读测试。Node 离线判断 3/3 通过。8fcb60b → d008c4c 用 Playwright --list 复现并修复本人领域切换和 SC-004 缺少写窗口约束。五组选择规则离线通过，Chromium 共收集 6 文件 42 项。现场角色、命令、恢复、能力与夹具依赖见 [第七轮分配窗口](quickstart.md#第七轮分配窗口)。未访问集群或执行现场用例，T023、T028、T039、T053、T063、T067 等保持未完成。T068 仍须在全部自动化验证完成后单独编写。
