@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { login, logout } from "./helpers/login";
-import { account, fixture, scheduled } from "./helpers/settings";
+import { account, fixture, scheduled, changeDomain } from "./helpers/settings";
 test.skip(!scheduled, "045 偏好跨账号复验待预约");
 test("同一浏览器两个主体刷新与断点隔离", async ({ page }) => {
   test.setTimeout(180000);
@@ -39,5 +39,25 @@ test("存储拒绝时开关仍即时生效并明确告知", async ({ page }) => 
     await toggle.click();
     await expect(toggle).toBeChecked({ checked: !initial });
     await expect(page.getByText(/本次设置仅在当前页面生效/)).toBeVisible();
+  }
+});
+
+test("紧凑偏好跨领域重载，主栏与二级栏不同时展开", async ({ page }) => {
+  await login(page, fixture("PREF_DOMAIN"), "/assets");
+  const toggle = page.getByRole("switch", { name: "紧凑侧栏" });
+  await account(page, "设置");
+  if (!(await toggle.isChecked())) await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.keyboard.press("Escape");
+  await changeDomain(page);
+  await account(page, "设置");
+  await expect(toggle).toBeChecked();
+  await page.keyboard.press("Escape");
+  const panels = page.locator(
+    ".shell-sidebar .main-panel,.shell-sidebar .sub-panel",
+  );
+  for (const width of [850, 851, 1280, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => panels.count()).toBeLessThanOrEqual(1);
   }
 });

@@ -16,3 +16,55 @@ export function fixture(key: string) {
   return username;
 }
 export const scheduled = process.env.CTX_E2E_045 === "1";
+
+// 仅供获批隔离窗口中的外部操作员/夹具监听。每一步均由真实只读请求判定，不接收人工结果。
+export async function waitForTransition(
+  page: Page,
+  stage: string,
+  check: () => Promise<boolean>,
+) {
+  console.info("045 隔离夹具步骤", stage);
+  await expect
+    .poll(check, { timeout: 60000, intervals: [1000, 2000] })
+    .toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+}
+
+export async function waitForAccess(
+  page: Page,
+  stage: string,
+  expected: "visible" | "denied",
+) {
+  await waitForTransition(page, stage, async () => {
+    const result = await page.request.get("/bff/v1/settings/access", {
+      maxRedirects: 0,
+    });
+    return (
+      result.status() === 200 && (await result.json()).personal === expected
+    );
+  });
+}
+
+export async function changeDomain(page: Page) {
+  await page.getByLabel(/当前账号：/).click();
+  await page.getByRole("menuitem", { name: /当前领域/ }).click();
+  const modal = page.getByRole("dialog", { name: "选择当前领域" });
+  const name = fixture("DOMAIN");
+  const option = modal.getByRole("treeitem", { name, exact: true });
+  await expect(option).toHaveAttribute("aria-selected", "false");
+  await option.click();
+  const reload = page.waitForEvent("domcontentloaded");
+  const session = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/bff/v1/shell/session") &&
+      r.request().method() === "GET",
+  );
+  await modal.getByRole("button", { name: "应用" }).click();
+  await reload;
+  const response = await session;
+  expect(response.status()).toBe(200);
+  const body = await response.json();
+  expect(body.currentDomain.name).toBe(name);
+  await expect(page.getByLabel(/当前账号：/)).toBeVisible();
+  return body.currentPersona;
+}
