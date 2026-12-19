@@ -11,7 +11,7 @@ from contexture_core.errors import ContextureError
 
 
 def finite_time(value: object) -> float | None:
-    if type(value) not in (int, float):
+    if type(value) is not int and type(value) is not float:
         return None
     try:
         return float(value) if math.isfinite(value) else None
