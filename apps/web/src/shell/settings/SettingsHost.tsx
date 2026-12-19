@@ -18,6 +18,7 @@ import {
 } from "react";
 import type { SettingsAccess } from "@contexture/ts-api";
 import { useShellSession } from "../ShellSessionProvider";
+import { ApiFailure } from "../../api";
 import { useSession } from "../../auth/SessionProvider";
 import { applyDomain, loadShellSession } from "../api";
 import { reloadWithoutPaging } from "../browser";
@@ -91,7 +92,16 @@ function Container({ children }: { children: ReactNode }) {
     restoreFocus.current = true;
   }
   async function sameLogin(signal: AbortSignal, current = () => true) {
-    const latest = await loadShellSession(signal);
+    const latest = await loadShellSession(signal).catch((error: unknown) => {
+      if (
+        !signal.aborted &&
+        current() &&
+        error instanceof ApiFailure &&
+        error.status === 401
+      )
+        window.dispatchEvent(new Event("settings-expired"));
+      throw error;
+    });
     if (signal.aborted || !current()) return false;
     if (
       session.loginInstance
@@ -181,7 +191,13 @@ function Container({ children }: { children: ReactNode }) {
     session.currentPersona.needsChoice &&
     session.currentPersona.state === "unselected";
   useEffect(() => {
-    if (first) return;
+    if (first) {
+      // 会话重核后可能重新要求首次选择。只保留锚点，选择完成后再核权。
+      clear();
+      historyStack.current = [];
+      set(undefined);
+      return;
+    }
     // 等待挂载稳定后再消费一次性意图，避免 StrictMode 首次清理吞掉筛选。
     let disposed = false;
     queueMicrotask(() => {
@@ -361,7 +377,7 @@ function Container({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {view && page && target && (
+      {!first && view && page && target && (
         <div
           className="account-shade"
           onClick={(e) => {
