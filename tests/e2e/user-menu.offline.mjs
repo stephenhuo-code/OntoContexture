@@ -20,7 +20,7 @@ async function fit(card) {
         r.top >= 0 &&
         r.bottom <= globalThis.innerHeight &&
         el.scrollWidth <= el.clientWidth &&
-        [r.left + 12, r.right - 12].every((x) =>
+        [r.left + 12, r.right - 2].every((x) =>
           el.contains(
             el.ownerDocument.elementFromPoint(x, r.top + r.height / 2),
           ),
@@ -44,7 +44,7 @@ try {
     const session = shellSession({
       loginInstance: "c".repeat(64),
       personas: [QE, SQE],
-      currentPersona: { state: "selected", persona: QE },
+      currentPersona: { state: "selected", persona: { ...QE } },
     });
     const access = {
       personal: "visible",
