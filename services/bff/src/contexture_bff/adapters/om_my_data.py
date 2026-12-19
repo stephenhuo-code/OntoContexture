@@ -217,19 +217,32 @@ def _scope_filters(scope: Scope, tab: str, kinds: list[str]) -> list[dict[str, A
     return filters
 
 
-def search_params(
-    scope: Scope, tab: str, kind: str | None, keyword: str, page: int, *, stats: bool = False
-) -> dict[str, Any]:
-    """只构建查询约束。042 统一追加实际域，混合索引再限制无域例外。"""
+def target_types(tab: str, kind: str | None, *, stats: bool = False) -> list[str]:
     if tab not in ("owned", "following") or (kind is not None and kind not in ENTITY_TYPES):
         raise unavailable()
     kinds = [kind] if kind else list(ENTITY_TYPES)
     if stats:
-        if tab != "owned" or keyword or kind not in (None, "table", "database"):
+        if tab != "owned" or kind not in (None, "table", "database"):
             raise unavailable()
         kinds = [k for k in kinds if k != COLUMN]
     if tab == "following":
         kinds = [k for k in kinds if k not in NO_FOLLOW]
+    return kinds
+
+
+def covers_scope(
+    scope: Scope, targets: set[str], allowed: frozenset[str], evidence: "Evidence", *, mixed: bool
+) -> bool:
+    return targets.issubset(allowed) and (not mixed or evidence.allows_mixed(scope))
+
+
+def search_params(
+    scope: Scope, tab: str, kind: str | None, keyword: str, page: int, *, stats: bool = False
+) -> dict[str, Any]:
+    """只构建查询约束。042 统一追加实际域，混合索引再限制无域例外。"""
+    if stats and keyword:
+        raise unavailable()
+    kinds = target_types(tab, kind, stats=stats)
     if not kinds:
         raise unavailable()
     filters = _scope_filters(scope, tab, kinds)
