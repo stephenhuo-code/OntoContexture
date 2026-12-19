@@ -4,7 +4,26 @@
 
 **输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[七个 GET](contracts/members.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。本轮以联合基线 fead068 的 `specs/Phase2-第一批技术方案联审.md` 为准。
 
-## B1-R5-047 第五轮离线交接
+## T062 第五轮联合复核
+
+生产基线 `f2b0e8f` 已含 047 的 `31422dd`。复核时 HEAD `bcbe651` 仅多出 046 文档。本次补齐 T062，累计 **61/68**。复核主协调提供的 `/tmp/b1r5.MbGTCk/results` 与下列同名日志，未重复运行全量。临时目录只作本机定位，脱敏结果如下。
+
+| 离线范围 | 证据与判定 |
+| --- | --- |
+| 单元与契约 | bfffinal 1770 通过、28 未选、10 警告。pycore 初次退出 4，采用 pycorefinal 重跑 56 通过。web6 共 75 文件 651 项通过，ui5 共 4 文件 24 项通过。未选项不计入通过数。 |
+| 类型、静态与构建 | tscheck、tsc6、ruff6、fmt6、lint6、build6、uibuild 退出 0，pyright6 为 0 错误、1119 警告。components 日志通过，补丁检查采用主协调在相同工具、登记与锁定版本主树的通过记录。 |
+| 浏览器 | settings、personas、members、my-data、custom-properties 五份 -final 均退出 0。members-final 在 390 与 1280 各通过两份原型及四组权限的断网对照。 |
+
+使用 tools.coverage_gate 的 read_python、read_lcov、changed_lines、check_diff 在内存复算。以 web6cov/lcov.info 对应 apps/web，snapcov.json 中仅替换 delta.json 包含的 adapters/om_my_data.py 与 app/my_data.py。以各基线到 f2b0e8f 的零上下文 Git 差异统计可执行变更行。047 范围为 features/members 与 BFF 八个成员模块。
+
+| 对照基线 | Web | BFF | 联合覆盖 | 其中 047 Web 与 BFF |
+| --- | ---: | ---: | ---: | ---: |
+| main 合并基线 cc488f1 | 1691/1765 | 3053/3230 | 4744/4995（94.97%） | 303/316 与 907/965 |
+| 第五轮起点 9f492f5 | 124/127 | 143/147 | 267/274（97.45%） | 40/40 与 1/1 |
+
+两组均达到 80%。本次仅核对 CI 配置及交付入口。`.github/workflows/ci.yml` 第 102–105 行合并 Python、Web、UI 和 Bash 报告，第 147–182 行构建 BFF、Web 和前端依赖镜像，Syft 生成 CycloneDX 清单，按 tools/license-allowlist.yaml 检查许可，Grype 和 Trivy 对可修复的严重漏洞设失败门禁。该工作流未调用离线打包。独立入口为 Makefile 第 90–91 行 offline-package、tools/offline_package.py 和 deploy/offline/install.sh。镜像、SBOM、许可及漏洞扫描、真实依赖、实际 CI 和离线交付均未在本次执行，G5 全套放行及产物核验保留至 T066。
+
+## B1-R5-047 第五轮离线交接（联合前记录）
 
 基线 9f492f5。新增 11 项，累计 60/68。本轮仅按完成的编写和离线验证勾选，真实执行集中在 T063–T065。见 [第五轮选择器与任务映射](quickstart.md#第五轮复验基线-9f492f5)。
 
@@ -13,12 +32,11 @@
 - 跨区回归。59049f6 → 9db0889。两个失败用例先提交，修复同代活动名单、候选与详情的重读和迟到隔离。046 需经 DirectMembers 透传 epoch、signal，045 保持宿主与装配权。未放开管理写。
 - T015、T025、T038、T051。a503a4f 四份 BFF 预约脚本离线收集 20 项，游标与审计辅助逻辑内存自测 3 项通过。T016、T026、T039、T052。453ce4b、79c1c26 统一复用 tests/e2e/members.spec.ts，收集 32 项。两类均未实跑，需独立观察人、获准的账号、故障夹具与窗口，逐项前置见 quickstart。
 - T060。tests/e2e/members.offline.mjs 断网 Chromium 对照两份原型与本树构建版，宽 390、1280 各四组权限，标题、文案、禁读、键盘、焦点和面板宽度通过。未复用原型代码或示例数据。
-- T062 部分。Web 定向 59 通过，行覆盖 302/316。路由专项 31 项行覆盖 89.86%。共享锁串行复测 BFF 定向 235 项通过，047 模块行覆盖 904/965（93.68%）。以 9f492f5 为基线，tools.coverage_gate 41/41。早期含装配的覆盖组完成 232 项后受限沙箱的同步 TestClient 等待被中止，另在允许进程间通信的本地内存客户端复跑 test_settings_composition.py 两项通过。各组有重叠，不合计为整仓通过。Web 构建、类型、预约 TS 严格检查、客户端生成一致性、ESLint、Prettier、Ruff 通过。定向 Pyright 0 错误、15 警告。未改 CI。
+- 联合前 T062 部分。Web 定向 59 通过，行覆盖 302/316。路由专项 31 项行覆盖 89.86%。共享锁串行复测 BFF 定向 235 项通过，047 模块行覆盖 904/965（93.68%）。以 9f492f5 为基线，tools.coverage_gate 41/41。早期含装配的覆盖组完成 232 项后受限沙箱的同步 TestClient 等待被中止，另在允许进程间通信的本地内存客户端复跑 test_settings_composition.py 两项通过。各组有重叠，不合计为整仓通过。Web 构建、类型、预约 TS 严格检查、客户端生成一致性、ESLint、Prettier、Ruff 通过。定向 Pyright 0 错误、15 警告。未改 CI。
 
 ### 未完成任务与证据要求
 
 - T054 依赖受信上限和真实混合搜索证据。main.py 仍为 timeout=None、mixed_verified=False，未找到 member_deadline 生产提供端。单次网络等待值或请求头不能替代。D5 内存通过不等于本人权限下的真实命中、分片、精确总数和稳定排序已证实。
-- T062 仍需整仓离线全量和最终差异报告。已核对 .github/workflows/ci.yml 的覆盖作业及 Syft、许可、Grype、Trivy 步骤，尚无构建产物、供应链检查及离线交付报告。
 - T063 待预约核对真实委托、撤权、审计、目录及字段。T064 待预算、混合读取和真实路径、分页、索引故障及 048 范围核实。T065 待 046 授权变化、048 联验和浏览器窗口，须覆盖 22 个场景及关系快照，收集数不能替代执行数。
 - T066 需最终集成提交、完整自动化和 CI 证据。T067 仅在上述完成后编写 acceptance.md。T068 待独立评审、构建版本与产品负责人手验。
 
@@ -175,7 +193,7 @@
 
 - [X] T060 [P] 在 specs/047-members/quickstart.md 补齐具体测试选择器及复验步骤，按 specs/phase2-prototypes/batch-1/review.html 和分项原型核对桌面、窄屏、键盘、文案与权限。评审栏仅用于对照，示例数据和原型代码不得进入产品
 - [X] T061 [P] 在 services/bff/tests/contract/test_members_api.py 复核 G1 七个操作的正式契约与 FastAPI、生成类型、现有 042 和 006 路由兼容性及无新增写入口。缺陷先补失败用例并独立提交
-- [ ] T062 按 specs/047-members/quickstart.md 和 G5 保存脱敏自动化证据，运行类型、构建、静态检查、单元、契约和离线全量测试及基于合并基线的变更行覆盖率 ≥80% 检查，核对 CI 的 SBOM、许可、漏洞和离线交付，本步未含待预约的真实依赖，全套通过另在 T066 判定
+- [X] T062 按 specs/047-members/quickstart.md 和 G5 保存脱敏自动化证据，运行类型、构建、静态检查、单元、契约和离线全量测试及基于合并基线的变更行覆盖率 ≥80% 检查，核对 CI 的 SBOM、许可、漏洞和离线交付，本步未含待预约的真实依赖，全套通过另在 T066 判定
 - [ ] T063 待预约串行执行 services/bff/tests/integration/test_members_access.py 和 services/bff/tests/integration/test_members_users.py，联同 045、046 核对真实委托、撤权、无主动建档、角色来源及 G2 审计链，保存脱敏测试证据，不记录凭据
 - [ ] T064 待预约串行执行 services/bff/tests/integration/test_members_teams.py 和 services/bff/tests/integration/test_members_assets.py，按 G3、G4 核对路径、跨页、索引与 048 归属一致性，在测试证据中记录批准时限来源、有效截止点、取消后新增调用为零及首末页、无匹配、多父与深层定位 p50/p95、调用数、峰值内存、取消及超时差距
 - [ ] T065 待预约串行通过 make e2e 运行 T016、T026、T039、T052，逐项核对 V1–V6 和 22 个场景，按 tests/e2e/members.spec.ts 等测试输出保留 046 移除后的继承、048 同域对账、切身份缓存清理及查看前后零写入证据
