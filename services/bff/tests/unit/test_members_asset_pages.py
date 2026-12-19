@@ -474,7 +474,7 @@ async def test_unscoped_requires_complete_batch_even_for_first_detail(case: str)
 
     from contexture_bff.api.members import create_runtime
 
-    items = [dict(ASSET, id=str(UUID(int=i))) for i in (2, 3, 4)]
+    items: list[dict[str, Any]] = [dict(ASSET, id=str(UUID(int=i))) for i in (2, 3, 4)]
     body = response(*items)
     if case == "partial":
         body["hits"]["total"]["value"] = 4

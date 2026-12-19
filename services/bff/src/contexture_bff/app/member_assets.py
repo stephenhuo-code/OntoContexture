@@ -166,6 +166,8 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
         ):
             raise Incomplete
         expected = total
+        # 先验证整批原始证据，避免首页或摘要提前返回而错过尾部异常。
+        checked: list[tuple[str, str, Row]] = []
         for hit in hits:
             if not isinstance(hit, dict) or not isinstance(hit.get("_source"), dict):
                 raise Incomplete
@@ -185,6 +187,8 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
                 raise Incomplete
             if not owned(item.get("owners"), group) or not in_scope(item, domain):
                 continue
+            checked.append((kind, key, item))
+        for kind, key, item in checked:
             try:
                 if not await directory.visible(kind, key):
                     continue

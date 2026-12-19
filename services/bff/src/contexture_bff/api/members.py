@@ -17,11 +17,11 @@ from pydantic import TypeAdapter, ValidationError
 
 from contexture_bff.adapters import om_personas
 from contexture_bff.adapters.om_assets import AssetReader
-from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_client import OmClient, current_om_scope
 from contexture_bff.adapters.om_members import Directory, DirectoryGet, Row, entity_id
 from contexture_bff.api.deps import require_settings_context, services, session_row
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
-from contexture_bff.app.member_assets import Summary, verified_source
+from contexture_bff.app.member_assets import Incomplete, Summary, batch, verified_source
 from contexture_bff.app.member_models import (
     Assets,
     MemberDetail,
@@ -100,14 +100,26 @@ def build_runtime(
     labels: Labels | None = None,
     summary: Summary | None = None,
     mixed_verified: bool = False,
+    unscoped_verified: bool = False,
 ) -> MemberRuntime:
     """由组合层显式绑定 045 本人资格、公共 GET、审计与已核准预算。"""
 
     async def read(ctx: RequestContext, path: str, params: Row) -> Any:
-        if path == "/search/query" and not mixed_verified:
-            raise error("members.not_configured", 503)
+        limited = path == "/search/query" and not mixed_verified
+        if limited:
+            scope = current_om_scope.get()
+            if not unscoped_verified or scope is None or scope.domain_fqn is not None:
+                raise error("members.not_configured", 503)
+            if "search_after" in params:
+                raise Incomplete
         before_call()
-        return await get(ctx, path, params)
+        result = await get(ctx, path, params)
+        if limited:
+            # 当前只核实了全部领域、一次可取全的检索。不得用局部命中提供摘要。
+            total, hits = batch(result)
+            if total != len(hits) or total > params["size"]:
+                raise Incomplete
+        return result
 
     async def access(ctx: RequestContext, identity: Row) -> dict[str, Visibility]:
         async def permissions(actor: RequestContext, path: str) -> object:
@@ -154,6 +166,7 @@ def bind_runtime(
     directory: Callable[[OmClient, RequestContext], Awaitable[list[Row]]] | None = None,
     collisions: Callable[[list[Row]], set[str]] | None = None,
     mixed_verified: bool = False,
+    unscoped_verified: bool = False,
 ) -> MemberRuntime:
     """供主协调装配。沿用公共客户端的目录、单体和混合域规则，不覆盖委托。"""
 
@@ -177,6 +190,7 @@ def bind_runtime(
         labels=labels if directory and collisions else None,
         summary=AssetReader(scoped).summary,
         mixed_verified=mixed_verified,
+        unscoped_verified=unscoped_verified,
     )
 
 
@@ -184,7 +198,11 @@ MemberContext = Annotated[RequestContext, Depends(require_settings_context)]
 
 
 def create_runtime(
-    om: OmClient, *, timeout: float | None = None, mixed_verified: bool = False
+    om: OmClient,
+    *,
+    timeout: float | None = None,
+    mixed_verified: bool = False,
+    unscoped_verified: bool = False,
 ) -> MemberRuntime:
     """组合层仅传公共 OM 客户端和已批准的预算、检索能力。"""
 
@@ -210,6 +228,7 @@ def create_runtime(
         directory=authorized,
         collisions=om_personas.collisions,
         mixed_verified=mixed_verified,
+        unscoped_verified=unscoped_verified,
     )
 
 
