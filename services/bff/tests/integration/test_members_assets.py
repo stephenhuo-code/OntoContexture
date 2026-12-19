@@ -52,9 +52,16 @@ def test_incomplete_index_never_ready(role: str) -> None:
     path = ids("PATH_A")
     with actor(role) as client:
         route = "teams/" + path[-1] + "/assets"
-        result = read(client, route, path=",".join(path))
-        assert result == {"state": "unverified"}
-        read(client, route + "/" + ids("BOTH_ASSETS")[0], 502, path=",".join(path))
+        status, code = (
+            (504, "members.timeout") if role == "SEARCH_TIMEOUT" else (502, "upstream.unavailable")
+        )
+        joined = ",".join(path)
+        if role == "MISSING_SHARDS":
+            assert read(client, route, path=joined) == {"state": "unverified"}
+        else:
+            assert read(client, route, status, path=joined)["code"] == code
+        detail = read(client, route + "/" + ids("BOTH_ASSETS")[0], status, path=joined)
+        assert detail["code"] == code
 
 
 def test_authorized_empty_group() -> None:

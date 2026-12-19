@@ -338,3 +338,69 @@ async def test_summary_checks_raw_page_before_projection(
             assert exc.value.status_code == status
     finally:
         current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("domain", [None, "D"])
+async def test_mixed_wire_scope_and_continuation(domain: str | None) -> None:
+    import json
+    from unittest.mock import Mock
+
+    import httpx
+
+    from contexture_bff.adapters.om_client import OmClient
+    from contexture_bff.api.members import create_runtime
+    from contexture_bff.app.member_assets import KINDS
+
+    second = dict(ASSET, id=str(UUID(int=3)), entityType="page")
+    pages = [response(dict(ASSET, domains=[{"fullyQualifiedName": "D.child"}])), response(second)]
+    for batch in pages:
+        batch["hits"]["total"]["value"] = 2
+    search = Search(*pages)
+
+    async def reply(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET" and request.headers["authorization"] == "Bearer delegated"
+        path = request.url.path.removeprefix("/api/v1")
+        params = request.url.params
+        assert "domain" not in params
+        if path == "/search/query":
+            assert params["index"] == "dataAsset" and params["deleted"] == "false"
+            assert params["track_total_hits"] == "true" and params["from"] == "0"
+            assert params["sort_field"] == "id.keyword" and params["sort_order"] == "asc"
+            assert params.get_list("search_after") == ([A] if search.queries else [])
+            clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
+            assert clauses.count({"term": {"owners.id": G}}) == 1
+            assert clauses.count({"terms": {"entityType": sorted(KINDS)}}) == 1
+            filters = [
+                c["bool"]["should"]
+                for c in clauses
+                if "bool" in c and "domains.fullyQualifiedName" in str(c)
+            ]
+            if domain:
+                assert len(filters) == 1
+                assert {"term": {"domains.fullyQualifiedName": "D"}} in filters[0]
+                assert {"prefix": {"domains.fullyQualifiedName": "D."}} in filters[0]
+                assert any("page" in str(c) and "must_not" in str(c) for c in filters[0])
+            else:
+                assert not filters
+        return httpx.Response(200, json=await search.get(None, path, dict(params)))
+
+    token = current_om_scope.set(OmScope(domain_fqn=domain))
+    try:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+            om = OmClient(
+                om_url="https://om.invalid",
+                exchanger=Mock(exchange=AsyncMock(return_value="delegated")),
+                http=http,
+            )
+            args = (user_context(), "listMemberTeamAssets", {"teamId": G, "path": [G]}, ACCESS)
+            with pytest.raises(ContextureError) as exc:
+                await create_runtime(om).read(*args)
+            assert exc.value.status_code == 503 and not search.queries
+            result = await create_runtime(om, mixed_verified=True).read(*args)
+            assert isinstance(result, dict) and [item["id"] for item in result["items"]] == [
+                A,
+                second["id"],
+            ]
+            assert len(search.queries) == 2
+    finally:
+        current_om_scope.reset(token)

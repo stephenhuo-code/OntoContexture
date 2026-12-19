@@ -68,3 +68,106 @@ def test_union_beyond_invisible_page() -> None:
         assert {u["user"]["id"] for u in rows} == union and len(rows) == len(union)
         assert not set(ids("HIDDEN_ID")) & union
         read(client, route + "/assets", 422, path=joined)
+
+
+def test_observed_replay_costs() -> None:
+    import os
+    import time
+    from typing import Any
+    from uuid import uuid4
+
+    from members_measure import Sample, report
+
+    with actor("BOTH") as client:
+        repeats = int(os.environ["CTX_E2E_047_SAMPLES"])
+        assert repeats > 0
+        samples: dict[str, list[Sample]] = {}
+
+        def measure(label: str, route: str, **params: Any) -> dict[str, Any]:
+            trace = uuid4().hex
+            start = time.monotonic()
+            reply = client.get(
+                "members/" + route,
+                params=params,
+                headers={"traceparent": f"00-{trace}-{uuid4().hex[:16]}-01"},
+            )
+            elapsed = time.monotonic() - start
+            assert reply.status_code == 200 and "no-store" in reply.headers["cache-control"]
+            values = input(
+                f"{label} {trace} 核对本次 members.read，输入来源、有效秒数、BFF耗秒、上游调用数、同期进程峰值字节（空格分隔）："
+            ).split()
+            source, budget, duration, calls, peak = values
+            sample = Sample(elapsed, source, float(budget), float(duration), int(calls), int(peak))
+            samples.setdefault(label, []).append(sample)
+            print(label, trace, sample)
+            body: dict[str, Any] = reply.json()
+            return body
+
+        a, b, deep = ids("PATH_A"), ids("PATH_B"), ids("DEEP_PATH")
+        assert a != b and a[-1] == b[-1] and len(deep) > len(a)
+        expected = ids("DIRECTORY")
+        assert len(expected) > 1
+        for _ in range(repeats):
+            first = measure("first", "users", limit=1)
+            assert len(first["items"]) == 1
+            cursor = first["next"]
+            seen: set[str] = set()
+            while True:
+                assert cursor and cursor not in seen
+                seen.add(cursor)
+                page = read(client, "users", limit=1, after=cursor)
+                if "next" not in page:
+                    break
+                cursor = page["next"]
+            last = measure("last", "users", limit=1, after=cursor)
+            assert last == page and len(last["items"]) == 1 and len(seen) + 1 == len(expected)
+            assert measure("miss", "users", q=uuid4().hex) == {"items": []}
+            for name, path in (("parent_a", a), ("parent_b", b), ("deep", deep)):
+                detail = measure(name, "teams/" + path[-1], path=",".join(path))
+                assert detail["node"]["path"] == path
+        for name, rows in samples.items():
+            assert len(rows) == repeats
+            print(name, report(rows))
+
+
+@pytest.mark.parametrize("disconnect", [True, False])
+def test_observed_stop(disconnect: bool) -> None:
+    import math
+    import os
+    from uuid import uuid4
+
+    import httpx
+
+    with actor("SLOW") as client:
+        trace = uuid4().hex
+        headers = {"traceparent": f"00-{trace}-{uuid4().hex[:16]}-01"}
+        stop = float(os.environ["CTX_E2E_047_DISCONNECT_SECONDS"])
+        assert math.isfinite(stop) and stop > 0
+        if disconnect:
+            with pytest.raises(httpx.ReadTimeout):
+                client.get(
+                    "members/users",
+                    headers=headers,
+                    timeout=httpx.Timeout(**{**client.timeout.as_dict(), "read": stop}),
+                )
+        else:
+            reply = client.get("members/users", headers=headers)
+            assert reply.status_code == 504 and reply.json()["code"] == "members.timeout"
+            assert reply.json()["trace_id"] == trace and "items" not in reply.json()
+        source, seconds, elapsed, before, after = input(
+            f"{trace} 核对本次入口与上游记录，输入来源、有效秒数、停止耗秒、停止前与停止后新增调用数："
+        ).split()
+        budget, duration = float(seconds), float(elapsed)
+        assert source in {"runtime", "ingress"}
+        assert all(math.isfinite(v) and v > 0 for v in (budget, duration))
+        assert stop < budget and (duration < budget) == disconnect
+        assert int(before) > 0 and int(after) == 0
+        print(
+            trace,
+            source,
+            "disconnect" if disconnect else "timeout",
+            budget,
+            duration - budget,
+            int(before),
+            int(after),
+        )
