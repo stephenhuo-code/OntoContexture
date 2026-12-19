@@ -194,6 +194,19 @@ class Evidence:
     bio_intact: bool = False
 
 
+class Panel(Protocol):
+    """现场 Playwright 异步 Locator 的最小子集。"""
+
+    def get_by_role(self, role: str, *, name: str) -> "Panel": ...
+    def locator(self, selector: str) -> "Panel": ...
+    @property
+    def first(self) -> "Panel": ...
+    async def fill(self, text: str) -> None: ...
+    async def wait_for(self, *, state: str) -> None: ...
+    async def click(self) -> None: ...
+    async def all_inner_texts(self) -> list[str]: ...
+
+
 class Isolation(Protocol):
     browser: httpx.AsyncClient
     primary: Probe
@@ -202,7 +215,8 @@ class Isolation(Protocol):
 
     async def evidence(self) -> Evidence: ...
     async def transition(self, event: str) -> None: ...
-    async def search_table(self, text: str) -> list[str]: ...
+
+    table_panel: Panel
 
 
 class ReadTraffic:
@@ -237,9 +251,17 @@ async def verify_filtering(env: Isolation, traffic: ReadTraffic, keys: list[str]
     """页面预先打开表类别且已加载。操作真实搜索框后读取实际可见原键。"""
     assert keys and ("/metadata/types/name/table", "customProperties") in traffic.reads
     count = len(traffic.reads)
-    assert await env.search_table("t049-no-match-fixture") == []
+    panel = env.table_panel
+    labels = panel.locator("li strong")
+    assert sorted(await labels.all_inner_texts()) == sorted(keys)
+    await panel.get_by_role("searchbox", name="搜索属性名称").fill("t049-no-match-fixture")
+    clear = panel.get_by_role("button", name="清除筛选")
+    await clear.wait_for(state="visible")
+    assert await labels.all_inner_texts() == []
     assert len(traffic.reads) == count
-    assert sorted(await env.search_table("")) == sorted(keys)
+    await clear.click()
+    await labels.first.wait_for(state="visible")
+    assert sorted(await labels.all_inner_texts()) == sorted(keys)
     assert len(traffic.reads) == count
 
 
