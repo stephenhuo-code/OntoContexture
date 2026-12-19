@@ -1,5 +1,5 @@
 .md-panel {
-  color: var(--ctx-ink);
+  color: var(--b1-ink, #172338);
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -27,30 +27,85 @@
 .md-panel button {
   cursor: pointer;
 }
-.md-panel button:disabled {
+.md-panel button.ctx-button--primary {
+  color: var(--b1-surface, #fff);
+  background: var(--b1-blue, #245edc);
+  border-color: var(--b1-blue, #245edc);
+}
+.md-panel button.ctx-button--primary:hover:not(:disabled) {
+  color: var(--b1-surface, #fff);
+  background: var(--b1-primary-hover, #194bb7);
+}
+.md-panel button.ctx-button--secondary {
+  background: var(--b1-surface, #fff);
+  border-color: var(--b1-plain, #d9e0eb);
+  color: var(--b1-ink, #172338);
+}
+.md-panel button.ctx-button--ghost {
+  color: var(--b1-blue, #245edc);
+  background: transparent;
+}
+.md-panel button.ctx-button--secondary:hover:not(:disabled),
+.md-panel button.ctx-button--ghost:hover:not(:disabled) {
+  background: var(--b1-hover, #edf1f7);
+}
+.md-panel button.ctx-button--secondary:hover:not(:disabled) {
+  color: var(--b1-ink, #172338);
+}
+.md-panel button.ctx-button--ghost:hover:not(:disabled) {
+  color: var(--b1-blue, #245edc);
+}
+.md-panel button.ctx-button:disabled {
   cursor: default;
+  background: transparent;
+  color: var(--b1-muted, #627087);
+  opacity: 0.56;
 }
 .md-panel [role="tablist"] {
-  border-bottom: 1px solid var(--ctx-border);
+  border-bottom: 1px solid var(--b1-line, #e4e9f1);
 }
-.md-panel [role="tab"] {
-  padding: 8px 4px;
+.md-panel [role="tablist"] button[role="tab"] {
+  padding: 9px 3px;
+  background: transparent;
+  color: var(--b1-muted, #627087);
+  font: inherit;
+  font-weight: 400;
+  border: 0;
+  border-radius: 0;
   border-bottom: 2px solid transparent;
 }
-.md-panel [aria-selected="true"] {
-  color: var(--ctx-primary);
+.md-panel [role="tablist"] button[aria-selected="false"]:hover {
+  background: var(--b1-hover, #edf1f7);
+}
+.md-panel [role="tablist"] button[aria-selected="true"] {
+  color: var(--b1-blue, #245edc);
   border-bottom-color: currentColor;
+  font-weight: 600;
+}
+.md-panel button:focus-visible,
+.md-panel input:focus,
+.md-panel select:focus {
+  outline: 2px solid var(--b1-focus, #6292ef);
+  outline-offset: 2px;
 }
 .md-panel input,
 .md-panel select,
 .md-counts > div,
 .md-split > div,
 .md-asset {
-  background: var(--ctx-surface);
-  border: 1px solid var(--ctx-border);
+  background: var(--b1-surface, #fff);
+  border: 1px solid var(--b1-line, #e4e9f1);
   border-radius: var(--ctx-radius);
   padding: 10px 14px;
   min-width: 0;
+}
+.md-panel input,
+.md-panel select {
+  color: var(--b1-ink, #172338);
+  border-color: var(--b1-field, #d9e0e9);
+}
+.md-panel input::placeholder {
+  color: var(--b1-muted, #627087);
 }
 .md-panel input {
   flex: 1 1 180px;
@@ -62,12 +117,12 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .md-counts > div {
-  color: var(--ctx-muted);
+  color: var(--b1-muted, #627087);
   font-size: 13px;
 }
 .md-counts strong {
   display: block;
-  color: var(--ctx-ink);
+  color: var(--b1-ink, #172338);
   font-size: 22px;
   font-variant-numeric: tabular-nums;
 }
@@ -81,22 +136,36 @@
   max-height: 52vh;
   overflow: auto;
 }
-.md-split [aria-pressed] {
+.md-panel .md-split button[aria-pressed] {
   display: block;
   width: 100%;
   text-align: left;
   padding: 10px 12px;
-  border-radius: var(--ctx-radius);
+  font: inherit;
+  background: transparent;
+  color: var(--b1-ink, #172338);
+  border: 0;
+  border-radius: 0;
 }
-.md-split [aria-pressed="true"],
-.md-split [aria-pressed]:hover {
-  background: color-mix(in srgb, var(--ctx-primary) 9%, var(--ctx-surface));
-  color: var(--ctx-primary);
+.md-panel .md-split button[aria-pressed]:hover {
+  background: var(--b1-hover, #edf1f7);
 }
-.md-panel small,
-.md-asset dt {
-  color: var(--ctx-muted);
+.md-panel .md-split button[aria-pressed="true"] {
+  background: #f1f6ff;
+  box-shadow: inset 3px 0 #2563eb;
+}
+.md-split [aria-pressed="true"] > span {
+  color: #2056ca;
+}
+.md-split [aria-label="已关注"] {
+  color: #df9313;
+}
+.md-panel small {
+  color: var(--b1-muted, #627087);
   display: block;
+}
+.md-asset dt {
+  color: #5a6980;
 }
 .md-asset {
   padding: 18px;
@@ -114,7 +183,8 @@
 .md-panel [role="alert"],
 .md-panel [role="status"] {
   margin: 0;
-  background: var(--ctx-background);
+  background: var(--b1-bg, #f5f7fb);
+  color: var(--b1-tip, #53627a);
   padding: 10px;
   border-radius: var(--ctx-radius);
 }
