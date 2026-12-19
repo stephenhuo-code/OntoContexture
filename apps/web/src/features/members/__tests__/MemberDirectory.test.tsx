@@ -1,3 +1,4 @@
+import { directChanges, refreshMembers } from "../../personas";
 import {
   act,
   fireEvent,
@@ -224,4 +225,52 @@ it("an older detail reload cannot undo a subsequent denial", async () => {
   expect(screen.getByRole("alert")).toBeInTheDocument();
   expect(screen.queryByText(/fixed/)).not.toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("refreshes active lists for verified 046 changes and isolates late pages and epochs", async () => {
+  let release!: (response: Response) => void;
+  const fetch = vi
+    .fn()
+    .mockReturnValueOnce(new Promise<Response>((r) => (release = r)))
+    .mockResolvedValueOnce(page(a))
+    .mockResolvedValueOnce(page(a))
+    .mockImplementation(async () => page(b));
+  vi.stubGlobal("fetch", fetch);
+  const ready = vi.fn();
+  const host = new AbortController();
+  render(
+    <>
+      <MemberDirectory
+        epoch={8}
+        initial={{ input: "alice", pages: ["cursor"] }}
+        openMember={vi.fn()}
+      />
+      <MemberCandidateList
+        epoch={8}
+        signal={host.signal}
+        selected={[b]}
+        onChange={vi.fn()}
+        onReadyChange={ready}
+      />
+      <MemberDirectory epoch={9} openMember={vi.fn()} />
+    </>,
+  );
+  await waitFor(() => expect(ready).toHaveBeenLastCalledWith(true));
+  const diff = directChanges([b], []);
+  await act(() =>
+    refreshMembers(invalidateMemberDetails, 8, diff, "unverified"),
+  );
+  expect(fetch).toHaveBeenCalledTimes(3);
+  await act(() => refreshMembers(invalidateMemberDetails, 8, diff, "verified"));
+  expect(fetch).toHaveBeenCalledTimes(5);
+  expect(fetch.mock.calls[0][0].signal.aborted).toBe(true);
+  expect(fetch.mock.calls[3][0].url).toEqual(fetch.mock.calls[0][0].url);
+  await act(async () => release(page(a)));
+  expect(screen.getAllByText("bob")).toHaveLength(2);
+  expect(screen.getByRole("checkbox")).toBeChecked();
+  act(() => host.abort());
+  expect(ready).toHaveBeenLastCalledWith(false);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await act(() => invalidateMemberDetails(8));
+  expect(fetch).toHaveBeenCalledTimes(6);
 });

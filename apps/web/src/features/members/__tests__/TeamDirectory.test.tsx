@@ -1,6 +1,13 @@
+import { invalidateMemberDetails } from "../index";
 import { MembersAdapter } from "../MembersSection";
 import { afterEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { TeamDirectory } from "../TeamDirectory";
 afterEach(() => vi.unstubAllGlobals());
 function node(...path: string[]) {
@@ -219,4 +226,17 @@ it("locates a team behind the first page without reading unrelated siblings", as
       .filter((u) => u.searchParams.has("parentPath"))
       .map((u) => u.searchParams.get("parentPath")),
   ).toEqual(["b"]);
+});
+
+it("refreshes only the active team roster preserving path and cursor", async () => {
+  const calls = fixture();
+  render(<TeamDirectory epoch={8} users openMember={vi.fn()} />);
+  await click("展开团队a");
+  await click("团队c");
+  await click("下一页");
+  await screen.findByText("乙用户");
+  const previous = calls.slice();
+  await act(() => invalidateMemberDetails(8, ["1"]));
+  expect(calls.map(String)).toEqual([...previous, previous.at(-1)].map(String));
+  expect(screen.getByText("乙用户")).toBeVisible();
 });
