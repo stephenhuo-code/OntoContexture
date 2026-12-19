@@ -65,7 +65,7 @@ def owned(values: Any, group: str) -> bool:
         if (
             not isinstance(owner, dict)
             or not isinstance(owner.get("type"), str)
-            or not owner["type"]
+            or owner["type"] not in ("user", "team")
             or type(owner.get("deleted", False)) is not bool
         ):
             raise Incomplete
