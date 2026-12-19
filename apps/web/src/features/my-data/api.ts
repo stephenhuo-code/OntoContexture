@@ -46,3 +46,22 @@ export function failure(reason: unknown) {
     return "资产已变更，请重新检索";
   return "加载失败，请重试";
 }
+
+// 仅使用当前会话和摘要明确授权的表，调用者不能指定主体或传入证明。
+const followPath = "/bff/v1/my-data/tables/{tableId}/follow";
+function followRequest(tableId: string, signal: AbortSignal) {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(tableId))
+    throw new ApiFailure(422);
+  return { params: { path: { tableId } }, signal };
+}
+export const followApi = {
+  async changeOwned(id: string, target: boolean, signal: AbortSignal) {
+    const options = followRequest(id, signal);
+    return target
+      ? unwrap(bff.PUT(followPath, options))
+      : unwrap(bff.DELETE(followPath, options));
+  },
+  async read(id: string, signal: AbortSignal) {
+    return unwrap(bff.GET(followPath, followRequest(id, signal)));
+  },
+};
