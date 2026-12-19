@@ -865,3 +865,107 @@ async def test_gate_rejects_unapproved_target_before_io(action: str, category: A
     with pytest.raises(ContextureError) as exc:
         await exercise(env, action, "race")
     assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "case", ["case_race", "neighbor_drift", "wrong_winner", "both_success", "display"]
+)
+async def test_management_race(case: str, caplog: pytest.LogCaptureFixture) -> None:
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    from custom_properties_gate import NEW, TEXT, Evidence, Probe, exercise
+
+    caplog.set_level(logging.INFO, logger="contexture_bff.audit")
+    ctx = replace(user_context(), session_id="isolated")
+    field = {"name": "string", "id": TYPE, "type": "type"}
+    rows: list[dict[str, Any]] = [item(TEXT) | {"propertyType": field, "config": {"n": 0}}]
+    writes: list[str] = []
+    version = 1
+    action = "edit" if case == "display" else "append"
+    scenario = "display" if action == "edit" else "case_race"
+
+    def respond(req: httpx.Request) -> httpx.Response:
+        nonlocal version
+        path = req.url.path.removeprefix("/api/v1")
+        if req.method != "GET":
+            assert req.method == "PATCH" and path == f"/metadata/types/{TYPE}"
+            assert req.headers["if-match"] == 'W/"1.0"'
+            patch = json.loads(req.content)
+            if action == "edit":
+                assert patch == [
+                    {"op": "test", "path": "/customProperties/0/name", "value": TEXT},
+                    {
+                        "op": "add",
+                        "path": "/customProperties/0/displayName",
+                        "value": "t049 display",
+                    },
+                ]
+                rows[0]["displayName"] = "t049 display"
+                writes.append(TEXT)
+            else:
+                assert (
+                    len(patch) == 1
+                    and patch[0]["path"] == "/customProperties/-"
+                    and patch[0]["op"] == "add"
+                )
+                entry = patch[0]["value"]
+                assert entry["propertyType"] == {"id": TYPE, "type": "type"}
+                writes.append(entry["name"])
+                if version > 1 and case != "both_success":
+                    return httpx.Response(412)
+                if case == "wrong_winner":
+                    entry["name"] = entry["name"].swapcase()
+                rows.append(entry | {"propertyType": field})
+                if case == "neighbor_drift":
+                    rows[0]["config"]["n"] = False
+            version += 1
+            return httpx.Response(200, json={"id": TYPE})
+        if path == "/metadata/types/name/table":
+            path = f"/metadata/types/{TYPE}"
+        return httpx.Response(
+            200,
+            json={
+                "/users/loggedInUser": {"id": USER, "name": "user1"},
+                f"/permissions/user/{USER}": permissions("user", ViewAll="allow"),
+                "/permissions/type": permissions("type", ViewBasic="allow"),
+                f"/permissions/type/{TYPE}": permissions("type", Create="allow", EditAll="allow"),
+                "/metadata/types": {
+                    "data": [
+                        {"name": n, "id": i, "category": "field"}
+                        for n, i in [("string", TYPE), ("integer", USER)]
+                    ],
+                    "paging": {},
+                },
+                f"/metadata/types/{TYPE}": {
+                    "id": TYPE,
+                    "version": version,
+                    "name": "table",
+                    "customProperties": rows,
+                },
+            }[path],
+        )
+
+    def actor() -> Probe:
+        return Probe(transport(respond), ctx, UUID(TYPE), UUID(USER), "table")
+
+    async def evidence() -> Evidence:
+        return Evidence(
+            True,
+            frozenset(),
+            len(writes),
+            commits=version - 1,
+            relations_intact=True,
+            bio_intact=True,
+        )
+
+    env: Any = SimpleNamespace(
+        primary=actor(), replica=actor(), authorized={action + "_" + scenario}, evidence=evidence
+    )
+    if case in ("case_race", "display"):
+        await exercise(env, action, scenario)
+    else:
+        with pytest.raises((ContextureError, AssertionError)):
+            await exercise(env, action, scenario)
+    assert sorted(writes) == ([TEXT] if case == "display" else sorted([NEW, NEW.upper()]))
