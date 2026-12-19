@@ -320,7 +320,9 @@ async def test_member_budget_lifespan(
     async with app.router.lifespan_context(app):
         services: Services = app.state.services
         assert services.shell is not None
-        factory.assert_called_once_with(services.shell.om, timeout=budget, mixed_verified=False)
+        factory.assert_called_once_with(
+            services.shell.om, timeout=budget, mixed_verified=False, unscoped_verified=True
+        )
         assert services.members is not None and services.members.timeout == budget
 
 

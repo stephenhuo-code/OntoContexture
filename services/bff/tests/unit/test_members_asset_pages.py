@@ -51,7 +51,7 @@ def response(*assets: dict[str, Any]) -> dict[str, Any]:
         "_shards": {"total": 2, "successful": 2, "failed": 0},
         "hits": {
             "total": {"value": len(assets), "relation": "eq"},
-            "hits": [{"sort": [a["id"]], "_source": a} for a in assets],
+            "hits": [{"sort": [a["id"], a["name"]], "_source": a} for a in assets],
         },
     }
 
@@ -128,7 +128,7 @@ async def test_advance_after_filtered_batches() -> None:
     search = Search(first, second)
     result = await search.run()
     assert len(result["items"]) == 1
-    assert search.queries[1]["search_after"] == [A]
+    assert search.queries[1]["search_after"] == [A, "a"]
     assert search.queries[1]["from"] == 0
     assert (await Search(first, first).run()) == {"state": "unverified"}
 
@@ -288,7 +288,7 @@ async def test_data_asset_replays_group_pages_before_claiming_end(fault: str) ->
         assert_group_filter(clauses)
         assert "domains.fullyQualifiedName" not in params["query_filter"]
         assert params["sort_field"] == "id.keyword"
-    assert search.queries[1]["search_after"] == [A]
+    assert search.queries[1]["search_after"] == [A, "a"]
     if fault != "good":
         assert result == {"state": "unverified"}
         return
@@ -387,7 +387,7 @@ async def test_mixed_wire_scope_and_continuation(domain: str | None) -> None:
             assert params["index"] == "dataAsset" and params["deleted"] == "false"
             assert params["track_total_hits"] == "true" and params["from"] == "0"
             assert params["sort_field"] == "id.keyword" and params["sort_order"] == "asc"
-            assert params.get_list("search_after") == ([A] if search.queries else [])
+            assert params.get_list("search_after") == ([A, "a"] if search.queries else [])
             clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
             assert_group_filter(clauses)
             assert clauses.count({"terms": {"entityType": sorted(KINDS)}}) == 1
@@ -468,7 +468,19 @@ async def test_unscoped_needs_explicit_all_domains(scope: OmScope | None) -> Non
         current_om_scope.reset(token)
 
 
-@pytest.mark.parametrize("case", ["good", "partial", "duplicate", "late_invalid", "missing_shards"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "good",
+        "partial",
+        "duplicate",
+        "late_invalid",
+        "missing_shards",
+        "short_sort",
+        "wrong_name",
+        "reverse",
+    ],
+)
 async def test_unscoped_requires_complete_batch_even_for_first_detail(case: str) -> None:
     from unittest.mock import Mock
 
@@ -482,6 +494,12 @@ async def test_unscoped_requires_complete_batch_even_for_first_detail(case: str)
         body["hits"]["hits"][-1] = body["hits"]["hits"][1]
     elif case == "late_invalid":
         items[-1]["owners"] = None
+    elif case == "short_sort":
+        body["hits"]["hits"][-1]["sort"] = [items[-1]["id"]]
+    elif case == "wrong_name":
+        body["hits"]["hits"][-1]["sort"] = [items[-1]["id"], "different"]
+    elif case == "reverse":
+        body["hits"]["hits"].reverse()
     elif case == "missing_shards":
         del body["_shards"]
     search = Search(body, body, body)
@@ -517,5 +535,72 @@ async def test_unscoped_requires_complete_batch_even_for_first_detail(case: str)
         )
         assert isinstance(page2, dict) and page2["items"][0]["id"] == items[1]["id"]
         assert len(search.queries) == 3 and not any("search_after" in q for q in search.queries)
+    finally:
+        current_om_scope.reset(token)
+
+
+async def test_production_group_pages_recheck_permissions_and_domain() -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.main import Services
+    from contexture_bff.settings import BffSettings
+
+    items = [
+        dict(ASSET, id=str(UUID(int=i)), name=f"n{i}", fullyQualifiedName=f"s.n{i}")
+        for i in range(2, 9)
+    ]
+    search = Search(*(response(*items) for _ in range(4)))
+    checks: list[str] = []
+
+    async def get(ctx: Any, method: str, path: str, **kwargs: Any) -> Any:
+        assert method == "GET"
+        if path.startswith("/permissions/table/"):
+            checks.append(path.rsplit("/", 1)[1])
+            if path.endswith(str(UUID(int=3))):
+                raise ContextureError("auth.om_forbidden", "denied", status_code=403)
+        if "/name/" in path:
+            assert path == "/tables/name/s.n8"
+            return items[-1]
+        return await search.get(ctx, path, kwargs["params"])
+
+    svc = Services(
+        sessions=Mock(),
+        oidc=Mock(),
+        object_types=Mock(),
+        object_data=Mock(),
+        authenticator=None,
+        shell=Mock(om=Mock(request=get)),
+    )
+    svc.bind_settings_reads(
+        BffSettings(
+            tenant_id="local", keycloak_organization="offline", member_aggregate_timeout_seconds=30
+        )
+    )
+    runtime = svc.members
+    assert runtime and runtime.timeout == 30
+    params: dict[str, Any] = {"teamId": G, "path": [G], "limit": 2}
+    token = current_om_scope.set(OmScope())
+    try:
+        result: list[str] = []
+        for _ in range(3):
+            part = await runtime.read(user_context(), "listMemberTeamAssets", params, ACCESS)
+            assert isinstance(part, dict) and part["state"] == "ready"
+            result.extend(x["id"] for x in part["items"])
+            params["after"] = part.get("next")
+        assert params["after"] is None
+        assert set(checks) == {item["id"] for item in items}
+        assert result == [item["id"] for i, item in enumerate(items) if i != 1]
+        summary = await runtime.read(
+            user_context(),
+            "getMemberTeamAsset",
+            {"teamId": G, "path": [G], "assetId": result[-1]},
+            ACCESS,
+        )
+        assert isinstance(summary, dict) and summary["asset"]["id"] == result[-1]
+        assert checks.count(result[-1]) >= 2
+        current_om_scope.set(OmScope(domain_fqn="D"))
+        with pytest.raises(ContextureError) as ex:
+            await runtime.read(user_context(), "listMemberTeamAssets", params, ACCESS)
+        assert ex.value.code == "members.not_configured" and len(search.queries) == 4
     finally:
         current_om_scope.reset(token)
