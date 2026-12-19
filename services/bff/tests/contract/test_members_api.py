@@ -308,8 +308,9 @@ async def test_no_invalid_projection(session: tuple[LocalClient, Any]) -> None:
     assert response.status_code == 502 or "displayName" not in response.json()["items"][0]["user"]
 
 
+@pytest.mark.parametrize("path", CASES)
 async def test_disconnect_cancels_read(
-    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch
+    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
     import asyncio
 
@@ -342,7 +343,7 @@ async def test_disconnect_cancels_read(
 
     monkeypatch.setattr(members, "session_row", install)
     rt.read.side_effect = slow
-    response = await client.get(url("/users"))
+    response = await client.get(url(path))
     assert stopped.is_set()
     extra.assert_not_called()
     assert response.status_code == 504
@@ -852,3 +853,52 @@ async def test_members_and_adjacent_public_routes(local: LocalClient) -> None:
             assert f'{method}: operations["{op}"]' in block
             if path.startswith(PREFIX + "/"):
                 assert method == "get" and paths[path][method]["operationId"] == op
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_route_deadline_and_revocation(
+    session: tuple[LocalClient, Any], path: str, spans: Any
+) -> None:
+    import asyncio
+
+    client, rt = session
+    rt.timeout = None
+    rt.read.return_value = CASES[path]
+    req = url(path)
+    spoof = {"X-Deadline": "999999999", "X-Request-Timeout": "60"}
+    absent = await client.get(req, headers=spoof)
+    assert absent.status_code == 503 and absent.json()["code"] == "members.not_configured"
+    rt.personal.assert_not_awaited()
+    state = client.app.state
+    state.member_deadline = asyncio.get_running_loop().time() + 15
+
+    # ASGITransport does not copy lifespan state. Inject as trusted ASGI middleware.
+    async def ingress(scope: Any, receive: Any, send: Any) -> None:
+        scope.setdefault("state", {})["member_deadline"] = state.member_deadline
+        await client.app(scope, receive, send)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=ingress), base_url=client.base_url, cookies=client.cookies
+    ) as incoming:
+        assert (await incoming.get(req)).status_code == 200
+        span = [s for s in spans.get_finished_spans() if s.name == "members.read"][-1]
+        assert span.attributes["budget.source"] == "ingress"
+        rt.access.return_value = {"memberUsers": "denied", "memberTeams": "denied"}
+        assert (await incoming.get(req)).status_code == 403
+        state.member_deadline = asyncio.get_running_loop().time() - 1
+        assert (await incoming.get(req, headers=spoof)).status_code == 504
+        rt.read.assert_awaited_once()
+        assert rt.audit.await_count + rt.admission_audit.call_count == 4
+
+
+@pytest.mark.parametrize("bad", [True, "30", float("inf"), float("nan")])
+async def test_invalid_runtime_budget_is_not_authority(
+    session: tuple[LocalClient, Any], bad: Any
+) -> None:
+    client, rt = session
+    rt.timeout = bad
+    rt.read.return_value = CASES["/users"]
+    response = await client.get(url("/users"))
+    assert response.status_code == 503 and response.json()["code"] == "members.not_configured"
+    rt.personal.assert_not_awaited()
+    rt.audit.assert_awaited_once()
