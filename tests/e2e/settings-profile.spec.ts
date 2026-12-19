@@ -9,7 +9,7 @@ for (const clear of [false, true]) {
   test(
     "双窗口拒绝过期" + (clear ? "清空" : "更新") + "，重读须主动丢稿",
     async ({ page, context }) => {
-      await login(page, fixture("BIO"));
+      await login(page, fixture("BIO_USER"));
       const other = await context.newPage();
       await other.goto(page.url());
       for (const tab of [page, other]) {

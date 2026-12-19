@@ -15,7 +15,7 @@ test("分别选同名本人默认 A 和系统默认 B，重登不得按 B 自动
   page,
 }) => {
   test.setTimeout(120000);
-  const username = fixture("PERSONA");
+  const username = fixture("PERSONA_USER");
   await login(page, username);
   const dialog = await account(page, "个人资料");
   for (const fixed of ["t045-a", "t045-b"]) {
