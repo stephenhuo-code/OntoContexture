@@ -1,9 +1,9 @@
 """049 预约隔离验证。固定对象与操作，不接受 URL、请求头或补丁输入。"""
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -21,11 +21,14 @@ from contexture_bff.app.custom_properties import (
     check_revision,
     checked_value,
     confirm_result,
+    conflict,
     definitions,
+    edit_revision,
     editable_definition,
     matches_definitions,
     matches_extension,
     parse_value,
+    unconfirmed,
 )
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
@@ -94,6 +97,12 @@ class Probe:
             "edit" if action == "edit" else "append" if action == "append" else "value",
         )
         refs = await reader.field_types()
+        # 追加引用来自独立 field 目录，Type 版本无法覆盖目录更换。
+        if action == "append":
+            bound = edit_revision(
+                reader, base.tag, self.category, {"revision": base.revision, "fields": refs}
+            )
+            base = replace(base, revision=bound)
         return base, refs
 
     async def _plan(
@@ -107,6 +116,11 @@ class Probe:
         if action == "append":
             if any(r["name"].rstrip(" ").lower() == NEW for r in rows):
                 raise ContextureError("properties.name_conflict", "同名", status_code=409)
+            for row in rows:
+                field = row["propertyType"]
+                ref = refs.get(field["name"])
+                if ref and field.get("id") != ref["id"]:
+                    conflict()
             return base, [
                 {
                     "op": "add",
@@ -158,11 +172,18 @@ class Probe:
         ]
 
     async def attempt(
-        self, action: str, revision: str, barrier: asyncio.Barrier | None = None
+        self,
+        action: str,
+        revision: str,
+        barrier: asyncio.Barrier | None = None,
+        *,
+        before_send: Callable[[str], Awaitable[None]] | None = None,
     ) -> tuple[Any, WriteOutcome]:
         outcome = "failed"
         try:
             base, patch = await self._plan(action, revision)
+            if before_send:
+                await before_send("ordinary")
             if barrier:
                 await asyncio.wait_for(barrier.wait(), timeout=15)
             path = (
@@ -173,7 +194,18 @@ class Probe:
             body, result = await self.om.request_write_if_match(
                 self.ctx, "PATCH", path, etag=base.tag, patch=patch
             )
-            outcome = result.status
+            if result.status == "completed":
+                if (
+                    not isinstance(body, dict)
+                    or body.get("id") != base.tag.entity_id
+                    or body.get("deleted")
+                ):
+                    unconfirmed()
+                outcome = "in_progress" if result.pendingChangeCount else "submitted"
+            elif result.status == "pending_approval" and not (result.changeRequestId or "").strip():
+                unconfirmed()
+            else:
+                outcome = result.status
             return body, result
         except ContextureError as e:
             outcome = (
@@ -326,6 +358,7 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
         or a.category != ("table" if action in MANAGEMENT else "user")
         or not a.ctx.session_id
         or a.om is b.om
+        or a.om.http is b.om.http
         or a.user_id != b.user_id
         or a.type_id != b.type_id
         or a.category != b.category
@@ -346,6 +379,37 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
     pre = await env.evidence()
     if not pre.audited or pre.writes or pre.commits:
         blocked()
+    if case in ("ordinary", "pending", "unknown"):
+        if action != "clear":
+            blocked()
+        assert base.extension is not None and base.extension[NUMBER] != 73
+        try:
+            _, pending = await a.attempt(
+                action, base.revision, before_send=env.transition if case == "ordinary" else None
+            )
+        except ContextureError as exc:
+            assert (exc.status_code, exc.code) == {
+                "ordinary": (409, "om.precondition_failed"),
+                "unknown": (502, "properties.unconfirmed"),
+            }[case]
+        else:
+            assert (
+                case == "pending"
+                and pending.status == "pending_approval"
+                and pending.changeRequestId
+            )
+        for replica in (a, b):
+            current, directory = await replica.snapshot(action)
+            assert directory == refs and current.properties == base.properties
+            if case == "ordinary":
+                assert current.tag.version > base.tag.version
+                assert matches_extension(base.extension, current.extension, NUMBER, 73)
+            else:
+                check_revision(current.revision, base.revision)
+        evidence = await env.evidence()
+        assert evidence.audited and evidence.writes == 1 and evidence.commits == 0
+        assert evidence.bio_intact and evidence.relations_intact
+        return
     if case in ("revoked", "bio", "rollback"):
         await env.transition(case)
     if case in ("revoked", "bio"):

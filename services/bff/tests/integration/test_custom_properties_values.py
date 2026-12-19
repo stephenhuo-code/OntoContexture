@@ -51,3 +51,9 @@ async def test_personal(cp049: Window, case: str, status: int) -> None:
 async def test_upstream_gate_user(cp049: Window, action: str, case: str) -> None:
     async with cp049.open(action + "_" + case, "user") as env:
         await exercise(env, action, case)
+
+
+@pytest.mark.parametrize("case", ["ordinary", "pending", "unknown"])
+async def test_upstream_gate_user_clear_outcome(cp049: Window, case: str) -> None:
+    async with cp049.open("clear_" + case, "user") as env:
+        await exercise(env, "clear", case)
