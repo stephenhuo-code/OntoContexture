@@ -107,7 +107,7 @@ uv run pytest -m cluster services/bff/tests/integration/test_custom_properties_d
 uv run pytest -m cluster services/bff/tests/integration/test_custom_properties_values.py -k upstream_gate
 ```
 
-### 第四轮脚本与隔离窗口交接
+### 第五轮脚本与隔离窗口交接
 
 只收集用例时，在工作树根目录执行以下命令。pytest 默认排除 cluster，必须显式指定标记。浏览器列表按文件名核对，不能以整个工程收集数代替专项数量。
 
@@ -119,11 +119,21 @@ env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test --list -
 **预约前置** 现场负责方需通过专用 pytest 插件提供名为 cp049 的函数级夹具，接口见 services/bff/tests/custom_properties_gate.py 的 Window、Isolation 和 Evidence。仓内没有真实登录、撤权、故障注入或审计汇聚插件。未提供夹具不得执行，缺失即报错。收集和内存自检只证明脚本结构与判定逻辑。禁止将单测替身用于现场。每个 case 独立恢复可丢弃快照，不能在共享实例运行或用删除定义清理。
 
 - open(case, target) 提供同源 browser 客户端，匿名组无会话。创建组按 glossary 和 glossaryTerm 分别准备 basic、empty、form_only、unknown、anonymous、revoked。basic 和 empty 仅拥有 Type.ViewBasic，前者只有对应的 target.key，后者无定义。form_only 仅有表单查看，unknown 为无法确认授权。revoked 首次可见，transition("revoke") 后同会话必须被拒绝。rights 为夹具核对的相关授权集合，不能从被测响应倒推。接口样例中的 intakeForm.ViewBasic 仅是验证侧的表单查看标识。
-- table 管理组按 hidden、restricted、read、create_only、edit_only、both 准备。仅 Create 身份预置 t049.key，不存在 t049.new。仅在禁写版本核验 POST 拒绝，OM 写计数必须为零。只读浏览器用例独立核对搜索、清筛选不多发 BFF 请求，现场按 trace 再对账 OM。user 组按 missing_field（无字段条目且 ViewAll 允许）、field_deny、deleted、masked、roles 准备。first_extension_reads 只计首次本人 GET 的完整 extension 请求数。
+- table 管理组按 hidden、restricted、read、create_only、edit_only、both 准备。四组可见身份预置 t049.key，不存在 t049.new。仅在禁写版本核验 POST 拒绝，OM 写计数必须为零。只读浏览器用例独立核对搜索、清筛选不多发 BFF 请求，现场按 trace 再对账 OM。user 组按 missing_field（无字段条目且 ViewAll 允许）、field_deny、deleted、masked、roles 准备。first_extension_reads 只计首次本人 GET 的完整 extension 请求数。
 - 独立门禁的 authorized 仅含本次已单独批准的 action_case。primary 和 replica 为同一隔离登录经 045 require_settings_context 验证的委托上下文与两个独立 OmClient，分别指向预审副本，限定同一类别、Type UUID、本人 UUID。管理使用 table，edit 要求 EditAll，append 同时要求 Create 与 EditAll。只允许编辑已有 t049.key 的非空描述或向已存在的数组追加唯一 t049.new。缺根、仅 Create、重复键和类型目录未能核实均不得发送写请求。任何门禁失败即停止该路径，不能将脚本挂到运行时。
 - 本人组预置文本 t049.key、整数 t049.a~/0、超限邻项 t049.huge = 9007199254740993。zero 初值非零，clear 必须已填写，text 初值与保存内容不同。last 使用单键快照，clear 后必须独立读回空对象。race 两个请求均完成重读后放行，必须一条成功、一条 412，审计确认一次有效变更。rollback 要求 transition 在事务写入后、提交前触发真实失败，确认回滚且两端快照未变。revoked 在首次读取后撤销相应编辑权。bio 由已另行核准的 045 操作更新简介，旧属性稿不得提交。不得仅模拟 HTTP 错误。
 - evidence 只返回核准的脱敏计数和核查结果。audited 表示读、写和拒绝事件所需字段均已核对。writes 和 commits 只统计本用例 049 发往 OM 的写请求与生效次数，排除 045 简介和夹具控制。rollback、relations_intact、bio_intact 需有独立事务证据、缓存与关系读回、简介核验。无法取得时不得标真。测试失败禁止上传响应内容、凭证和版本摘要。
 - 浏览器写回归独立放在 tests/e2e/custom-properties-edit.spec.ts。每次只选一个用例和视口，CTX_E2E_045=1，且对应能力 CTX_E2E_049_EDIT、CTX_E2E_049_APPEND 或 CTX_E2E_049_VALUE 已单独获准为 1，简介另需 CTX_E2E_045_BIO=1。沿用 CP_ 前缀身份，编辑组无显示别名，预置 t049.key、t049.neighbor、t049.a~/0，末项组仅有非零整数值。EDIT_RETRY 和 VALUE_RETRY 在隔离依赖中首次保存返回可修正的 422，REORDER 和 REMOVED 在读后切换预置快照，禁止真实删除。BOTH 的初始快照没有 t049.new。使用同一浏览器上下文开双窗，按提交次序验证旧稿，双权同名追加并行点击并检查一条 200、一条 409。真正抵达 OM 时的交错另由 race 验证。047 用例另需 CTX_E2E_047=1、CP_VALUE_EDIT 可查成员、不同的 CP_VALUE_OTHER 可查看本人值。前者的文本非空且整数可见，另一账号使用独立浏览器上下文。不得复用管理员凭据。
+
+#### 预约驱动与断言（B1-R5）
+
+- 先单独选择禁写快照或已放行的路径。禁写版用例要求可见组无编辑器、遇到权限不足为 403，仅 Create 的有效新名为 503，已存在及大小写同名为 409，委托写入为零。若已开放部分路径，应保留禁写版单独回归，不能把该组预期改成成功。上述批量命令只示意套件范围，每次按批准的场景与快照筛选。
+- cp049 的 browser 必须把真实浏览器会话请求交给与 primary.om 共用专用 HTTP 客户端的同提交 BFF。只读场景用 measure_reads 在该客户端内直接观测 GET 路径及 fields，拒绝任何写尝试，结束恢复钩子。禁止另配一个不经该客户端的远程实例或用预录请求列表替代。table 可见组把真实 Playwright 异步 Locator 作为 table_panel，定位已进入表分类、搜索为空、列表已就绪的自定义属性区域。使用无显示别名、无 t049-no-match-fixture 匹配项的独立快照。脚本自行填搜索、点击清除、核对可见原键恢复和各步 OM 增量为零。冻结并发背景流量，按同一次的审计复核。创建组分别核对一次对应目标读取，匿名零次，撤权前后分开计数。本人组直接核对 extension 的 UUID 和读取次数。
+- T028 的 append_missing_root、append_empty_array、append_duplicate 三个独立 table 快照分别缺少 customProperties、值为 []、存在 T049.NEW，双权、目录完整、版本可用。只读预检直接检查类别响应，依次要求拒绝不完整数据、确认空数组可构造追加计划、拒绝重名，三者均禁止发写。空数组真实并发另用 append_race 切换至空集合再验一轮。缺根无安全写路径，保持关闭。T042 的本人动作仅用 user，遮罩原值禁止进入补丁。只有独立批准的 action_case 能参与现场验证。
+- 只读 Web 的每个可见组预置 t049.enum 枚举。写入 Web 的 CP_BOTH 在用户、表和术语分别预置无别名的 t049.enum、t049.neighbor，均无 t049.new。六组新增再编辑要求同时批准 EDIT 和 APPEND，每组换全新快照。CP_BOTH_RETRY 同样准备，首次新增真实拒绝 422，重试成功。CP_EDIT_RETRY、CP_VALUE_RETRY 也必须观测到 422 后 200。每次独立核对写次数、有效变更、引用及其他实体值。浏览器收到 200 不足以证明事务提交次数。
+- CP_EDIT_REVOKED、CP_APPEND_REVOKED、CP_VALUE_REVOKED 由现场在读后、保存核权前撤销相应写权，仍可读。CP_EDIT 和 CP_VALUE 各加 _PENDING、_PROGRESS、_UNKNOWN 三套独立快照，分别通过审批策略、后台处理和已获批的结果不明故障触发，核对 200 待审批、200 处理中、502 未确认，禁止自动重放。只在真实可构造的条件下运行，不可用时记阻断，不拦截改写响应。
+- CP_VALUE_EDIT 在写窗口使用独立初值，整数为 4，文本非空，另有 t049.huge 精确值 9007199254740993 和 t049.enum 只读项。不要复用只读窗口的零初值。双窗先在甲保留整数草稿再由乙写 0、文本或简介，冲突后重读再主动编辑。九组输入在取消非法草稿后独立重开核对原值，每个合法值再开核对。SC-007 的交错与事务证据仍按 §3 版本验证执行。
+- 写浏览器脚本在核准后按用例标题选择，例如同时满足 CP_BOTH_RETRY 和对应准入条件后使用 `pnpm exec playwright test -c tests/e2e/playwright.config.ts --project=chromium custom-properties-edit.spec.ts -g '1280 .*新增取消'`。不得整批打开写权限。只收集时沿用上方 --list，不提供任何现场变量。每个实际窗口记录提交、快照标识、授权范围、用例通过与阻断数，禁记凭据和生产原值。
 
 ### 版本验证先于写能力放行
 
