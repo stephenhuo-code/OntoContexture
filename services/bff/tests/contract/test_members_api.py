@@ -1004,22 +1004,36 @@ async def test_admission_limit_survives_session_refresh(
     client, rt = session
     rt.read.return_value = CASES[path]
 
+    loop = asyncio.get_running_loop()
+    start = float(int(loop.time()))
+    now = start
+    cutoff = start + 2
+
     async def ingress(scope: Any, receive: Any, send: Any) -> None:
-        scope.setdefault("state", {})["member_deadline"] = asyncio.get_running_loop().time() + 2
+        scope.setdefault("state", {})["member_deadline"] = cutoff
         await client.app(scope, receive, send)
 
     async def refresh(request: Request) -> Any:
-        request.state.member_deadline = asyncio.get_running_loop().time() + 10
+        nonlocal now
+        assert request.state.member_admission.when() == cutoff
+        now = start + 0.5
+        request.state.member_deadline = now + 10
         return await session_row(request)
 
-    monkeypatch.setattr(members, "session_row", refresh)
+    # 只测会话刷新前后是否沿用同一个绝对截止点，不把调度耗时算进夹具。
     async with AsyncClient(
         transport=ASGITransport(app=ingress), base_url=client.base_url, cookies=client.cookies
     ) as incoming:
-        assert (await incoming.get(url(path))).status_code == 200
+        with monkeypatch.context() as patch:
+            patch.setattr(loop, "time", lambda: now)
+            patch.setattr(members, "session_row", refresh)
+            response = await incoming.get(url(path))
+    assert now == start + 0.5
+    assert response.status_code == 200
+    rt.read.assert_awaited_once()
     span = [s for s in spans.get_finished_spans() if s.name == "members.read"][-1]
     assert span.attributes["budget.source"] == "ingress"
-    assert 0 < span.attributes["budget.seconds"] <= 2
+    assert span.attributes["budget.seconds"] == cutoff - start
 
 
 async def test_services_default_requires_trusted_budget(session: tuple[LocalClient, Any]) -> None:
