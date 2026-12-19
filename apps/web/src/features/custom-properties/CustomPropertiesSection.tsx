@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "../../shell/feedback/ErrorNotice";
 import { PropertyRow } from "./PropertyRow";
 import {
+  browserWriter,
   catalog,
   categories,
   type Category,
@@ -68,18 +69,22 @@ function Catalog({
     remember(next);
   }
   if (signal.aborted) return null;
-  const unavailable = data?.unavailable ?? [];
+  const unavailable = data?.unavailable === undefined ? [] : data.unavailable;
+  const writer = browserWriter();
+  const write = editing.write ?? writer;
   const revision =
-    editing.write &&
+    write &&
     Array.isArray(unavailable) &&
-    !unavailable.includes("permissions") &&
-    !unavailable.includes("configuration") &&
+    unavailable.every((reason) =>
+      ["fieldTypes", "editProtection", "createProtection"].includes(reason),
+    ) &&
     typeof data?.revision === "string" &&
     data.revision.trim()
       ? data.revision
       : undefined;
   const create =
     revision &&
+    (editing.write || writer?.permits("create")) &&
     !unavailable.includes("fieldTypes") &&
     !unavailable.includes("createProtection") &&
     data?.canCreate === true &&
@@ -88,6 +93,7 @@ function Catalog({
     data.createTypes.every((t) => t === "string" || t === "integer");
   const edit =
     revision &&
+    (editing.write || writer?.permits("edit")) &&
     !unavailable.includes("editProtection") &&
     data?.canEdit === true;
   const item = data?.items.find((x) => x.name === selected);
@@ -117,6 +123,7 @@ function Catalog({
         (selected === null ? create : edit && item?.supported) && (
           <DefinitionEditor
             {...editing}
+            write={write}
             signal={signal}
             revision={revision}
             data={data}

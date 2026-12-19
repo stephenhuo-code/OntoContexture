@@ -3,7 +3,7 @@ import { ValueEditor, editable } from "./ValueEditor";
 import type { Editing } from "./usePropertyEditor";
 import { ErrorNotice } from "../../shell/feedback/ErrorNotice";
 import { PropertyRow } from "./PropertyRow";
-import { type Scope, useRead, values } from "./read";
+import { browserWriter, type Scope, useRead, values } from "./read";
 
 export function MyCustomPropertyValuesSection(props: Scope & Editing) {
   return <Values key={props.epoch} {...props} />;
@@ -13,8 +13,10 @@ function Values(props: Scope & Editing) {
   const close = useCallback(() => select(undefined), []);
   const { data, failure, retry } = useRead(props, values);
   if (props.signal.aborted) return null;
+  const writer = browserWriter();
+  const write = props.write ?? (writer?.permits("value") ? writer : undefined);
   const revision =
-    props.write &&
+    write &&
     data?.unavailable === undefined &&
     typeof data?.revision === "string" &&
     data.revision.trim()
@@ -26,6 +28,7 @@ function Values(props: Scope & Editing) {
       {row && revision && editable(row) && (
         <ValueEditor
           {...props}
+          write={write}
           row={row}
           revision={revision}
           reload={retry}
