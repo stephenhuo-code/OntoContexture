@@ -24,6 +24,42 @@ const user = {
   id: "00000000-0000-4000-8000-000000000047",
   name: "offline-user",
 };
+// Render the real editor in isolation. No production capability flags or write handlers.
+import { createRequire } from "node:module";
+const web = createRequire(
+  new URL("../../apps/web/package.json", import.meta.url),
+);
+const { build } = await import(new URL("file://" + web.resolve("vite")));
+const bundle = await build({
+  root: "apps/web",
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  logLevel: "error",
+  build: {
+    write: false,
+    lib: { entry: "offline-editor", formats: ["es"], fileName: "editor" },
+    rollupOptions: { output: { codeSplitting: false } },
+  },
+  plugins: [
+    {
+      name: "offline-persona-form",
+      resolveId(id) {
+        if (id.endsWith("/offline-editor")) return "\0offline-editor";
+      },
+      load(id) {
+        if (id === "\0offline-editor")
+          return `
+ import {createElement} from 'react';
+ import {createRoot} from 'react-dom/client';
+ import {PersonaForm} from '/src/features/personas/PersonaForm';
+ const target=document.querySelector('.ctx-personas').appendChild(document.createElement('div'));
+ createRoot(target).render(createElement(PersonaForm,{kind:'edit',persona:{name:'offline'},signal:new AbortController().signal,canChoose:false}));
+ `;
+      },
+    },
+  ],
+});
+const editor = [bundle].flat()[0].output.find((x) => x.isEntry).code;
+const failures = [];
 const browser = await chromium.launch();
 try {
   for (const width of [1280, 390]) {
@@ -38,6 +74,42 @@ try {
       blocked = [],
       reads = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const palette = {};
+    async function compare(name, locator, properties, reference = false) {
+      await expect(locator).toBeVisible();
+      const values = await locator.evaluate(
+        (el, props) => props.map((key) => globalThis.getComputedStyle(el)[key]),
+        properties.split(" "),
+      );
+      if (reference) palette[name] = values;
+      else if (JSON.stringify(palette[name]) !== JSON.stringify(values))
+        failures.push({ width, name, expected: palette[name], actual: values });
+    }
+    const pair = "color backgroundColor";
+    async function formColors(form, reference) {
+      await compare(
+        "field",
+        form.locator("textarea"),
+        "color backgroundColor borderTopColor",
+        reference,
+      );
+      await form.locator("textarea").focus();
+      await compare(
+        "focus",
+        form.locator("textarea"),
+        "outlineColor",
+        reference,
+      );
+      const cancel = form.getByRole("button", { name: "取消" });
+      const save = form.getByRole("button", { name: "保存" });
+      await page.mouse.move(0, 0);
+      await compare("plain", cancel, pair + " borderTopColor", reference);
+      await cancel.hover();
+      await compare("plain-hover", cancel, pair, reference);
+      await compare("primary", save, pair + " borderTopColor", reference);
+      await save.hover();
+      await compare("primary-hover", save, pair, reference);
+    }
     let mode = "";
     await context.route("**/*", (route) => {
       const r = route.request(),
@@ -81,7 +153,20 @@ try {
         "/bff/v1/shell/session": session,
         "/bff/v1/settings/access": access,
         [root]: {
-          items: mode === "empty" ? [] : [row],
+          items:
+            mode === "empty"
+              ? []
+              : mode === "dual"
+                ? [
+                    row,
+                    {
+                      ...row,
+                      id: user.id,
+                      name: "second",
+                      systemDefault: true,
+                    },
+                  ]
+                : [row],
           canCreate: false,
           canCreateWithMembers: false,
           ...(mode === "partial" ? { next: "" } : {}),
@@ -108,12 +193,50 @@ try {
       await expect(heading).toBeVisible();
       await expect(page.getByPlaceholder("搜索 Persona")).toBeVisible();
       await expect(button("新建 Persona")).toBeVisible();
+      if (key === "review") {
+        const first = page.getByRole("button", { name: /位直接成员/ }).first();
+        await page.mouse.move(0, 0);
+        const search = page
+          .locator(".search")
+          .filter({ has: page.getByPlaceholder("搜索 Persona") });
+        await compare("search", search, "borderTopColor backgroundColor", true);
+        await page.getByPlaceholder("搜索 Persona").focus();
+        await compare("search-focus", search, "borderTopColor", true);
+        await compare(
+          "list",
+          first.locator("xpath=ancestor::*[contains(@class,'box')][1]"),
+          "borderTopColor backgroundColor",
+          true,
+        );
+        await compare("row", first, pair, true);
+        await compare("icon", first.locator(".tile"), pair, true);
+        await compare(
+          "alternate",
+          page
+            .getByRole("button", { name: /位直接成员/ })
+            .nth(1)
+            .locator(".tile"),
+          pair,
+          true,
+        );
+        await compare("count", first.locator(".neutral"), pair, true);
+        await compare("subtitle", first.locator(".muted"), "color", true);
+        await first.hover();
+        await compare("row-hover", first, pair, true);
+        palette.disabled = ["rgb(98, 112, 135)", "rgba(0, 0, 0, 0)", "0.56"];
+        palette.link = ["rgb(36, 94, 220)", "rgb(237, 241, 247)"];
+      }
       await page
         .getByRole("button", { name: /位直接成员/ })
         .first()
         .click();
       await expect(button("管理成员")).toBeVisible();
       await expect(page.getByText("偏好与定制", { exact: true })).toBeVisible();
+      if (key === "review") {
+        await compare("tip", page.getByText(/这里只列出直接分配/), pair, true);
+        await button("编辑").click();
+        await formColors(page.locator("#form"), true);
+      }
     }
     console.log(width, "两份原型通过");
     if (!existsSync("apps/web/dist/index.html")) throw Error("先构建 Web");
@@ -153,6 +276,30 @@ try {
         } else {
           const entry = panel.getByRole("button", { name: /offline-046/ });
           await expect(entry).toContainText(row.displayName);
+          if (mode === "dual") {
+            await page.mouse.move(0, 0);
+            const search = page.getByPlaceholder("搜索 Persona");
+            await compare("search", search, "borderTopColor backgroundColor");
+            await search.focus();
+            await compare("search-focus", search, "borderTopColor");
+            await compare(
+              "disabled",
+              button("新建 Persona"),
+              pair + " opacity",
+            );
+            await compare(
+              "list",
+              panel.locator(".cp-list"),
+              "borderTopColor backgroundColor",
+            );
+            await compare("row", entry, pair);
+            await compare("icon", entry.locator(".cp-icon"), pair);
+            await compare("alternate", panel.locator(".cp-icon").nth(1), pair);
+            await compare("count", entry.getByText(/直接成员/), pair);
+            await compare("subtitle", entry.locator("small"), "color");
+            await entry.hover();
+            await compare("row-hover", entry, pair);
+          }
           await entry.focus();
           await page.keyboard.press("Enter");
           await expect(button("管理成员")).toBeDisabled();
@@ -163,6 +310,14 @@ try {
             await expect(panel.getByText(/成员名单暂不可用/)).toBeVisible();
             await expect(panel.getByText(user.name)).toHaveCount(0);
           } else await expect(panel.getByText(user.name)).toBeVisible();
+          if (mode === "dual") {
+            await compare("tip", panel.getByText(/这里只列出直接分配/), pair);
+            await compare("disabled", button("编辑"), pair + " opacity");
+            await button("定制导航").hover();
+            await compare("link", button("定制导航"), pair);
+            await page.addScriptTag({ type: "module", content: editor });
+            await formColors(panel.locator(".cp-form"), false);
+          }
           await page.keyboard.press("Escape");
           await expect(entry).toBeFocused();
         }
@@ -216,3 +371,5 @@ try {
 } finally {
   await browser.close();
 }
+
+expect(failures).toEqual([]);
