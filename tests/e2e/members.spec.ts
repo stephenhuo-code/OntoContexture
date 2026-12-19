@@ -10,7 +10,19 @@ import type {
   MemberTeamAsset,
   MemberTeamAssetSummary,
 } from "../../packages/ts-api/src/index";
-test.skip(process.env.CTX_E2E_047 !== "1", "047 隔离联验待预约");
+const scheduled = process.env.CTX_E2E_047 === "1";
+test.skip(!scheduled, "047 隔离联验待预约");
+if (scheduled) {
+  const approved = process.env.CTX_E2E_047_ORIGIN;
+  if (
+    !approved ||
+    approved !== APP_ORIGIN ||
+    !approved.startsWith("https://") ||
+    !URL.canParse(approved) ||
+    new URL(approved).origin !== approved
+  )
+    throw Error("047 预约源不匹配，请核对两个 HTTPS 入口");
+}
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
 function fixture(role: string) {

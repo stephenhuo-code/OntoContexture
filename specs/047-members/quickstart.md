@@ -284,3 +284,47 @@ node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --list --pro
 - test_observed_replay_costs 使用 BOTH、DIRECTORY、PATH_A、PATH_B，新增 CTX_E2E_047_DEEP_PATH 为比 A 更深的完整可见路径，CTX_E2E_047_SAMPLES 为批准的正整数重复数。保持目录稳定，确保独立清单有多页。按本次 traceparent 关联 members.read、BFF 入口耗时与同一进程峰值。输入来源、有效预算秒、BFF 耗秒、调用数、峰值字节。保留同一时基的入口时间加有效预算所得截止点、上游实数与脱敏样本，分别汇总首末页、无匹配、双路径和深层定位的客户端秒数最近秩 p50/p95、最大调用数、峰值和最小 BFF 余量。采集不到任一原始证据则阻断。
 - test_observed_stop 使用 CTX_E2E_047_SESSION_SLOW 对应的隔离慢读夹具。CTX_E2E_047_DISCONNECT_SECONDS 为已批准的客户端断读间隔，须晚于上游首次调用且早于有效时限。正常 CLIENT_SECONDS 应足够观察 BFF 的 504。分别核对客户端断读及聚合超时的同 trace 入口、停止点与后续上游记录，停止前须有调用，停止后新增为零。核对 504 来源及差距。此故障演练独立于正常规模测量，后者任何超时均阻断。
 - PARTIAL_SHARDS 需明确 failed 分片，列表及摘要均为 502 upstream.unavailable。MISSING_SHARDS 列表 unverified、摘要同一 502。SEARCH_TIMEOUT 需证实搜索返回 timed_out，列表及摘要均为 504 members.timeout。禁止用入口超时替代。手动核对同一 trace 的底座证据，保留脱敏结果。
+
+## 第七轮分窗执行单（9155e31）
+
+先由主协调确认窗口、同一部署版本的 Web 与 BFF、核准入口和恢复责任人。开关、账号及独立清单沿用第五轮准备规则，计量沿用第六轮。每个窗口单独注入所需值。不要在共享 shell 导出、回显会话或启用调试追踪。以下命令从仓库根目录运行，Python 采用已激活的锁定依赖环境。
+
+**未预约**。仅运行下列离线检查。Python 默认排除 cluster，显式选择但未启用 CTX_E2E_047=1 时 23 项均应跳过。开关开启后缺少本项输入必须失败。浏览器默认跳过，独立检查使用虚构地址和 --list 验证预约源，既不启动浏览器也不读取现场会话。
+
+```bash
+python -m pytest -q --no-cov services/bff/tests/unit/test_members_window.py
+python -m pytest -q --no-cov --collect-only -m cluster services/bff/tests/integration/test_members*.py
+node --test tests/e2e/members.window.mjs
+```
+
+**现场命令**。仅在明确分配的窗口内定义下列两个函数并单独选择对应行。Python 需独立交互终端，浏览器要求 CTX_E2E_BASE_URL 与 CTX_E2E_047_ORIGIN 均为同一规范 HTTPS 源，无末尾斜杠。勿用裸 members.spec.ts 匹配，会带上 persona-members.spec.ts。不要在本区独立窗口运行 make e2e，其后续项目会停 OM，且不会执行这四份 BFF 脚本。联合全量须由主协调另行安排。
+
+```bash
+members047_bff() {
+  python -m pytest -s -m cluster --no-cov --tb=short "services/bff/tests/integration/test_members_$1.py" -k "$2"
+}
+members047_web() {
+  pnpm exec playwright test -c tests/e2e/playwright.config.ts --project=chromium --workers=1 '/members\.spec\.ts$' -g "$1"
+}
+```
+
+| 分窗及用途 | 单独执行 | 额外前置 |
+| --- | --- | --- |
+| T063 会话 | `members047_bff access session_loss` | 无会话和 EXPIRED，预期两目录均 401。无需资产能力。 |
+| T063 四权 | `members047_bff access entry_and_request_permissions` | BOTH、USERS、TEAMS、NEITHER 均有个人空间资格。先核准实际入口与聚合时限，缺省 503 不得当成拒绝成功。 |
+| T063 目录 | `members047_bff users 'user_set or no_new_profiles'` | BOTH、OTHER_DOMAIN、USERS、FIELD_LIMITED，先冻结写入，按 T025 提供对象、角色和 Persona 快照。 |
+| T063 撤权 | `members047_bff access revoked` | REVOKE、同 trace 审计追加流、另一个授权操作者及独立恢复权限。 |
+| T064 树 | `members047_bff teams 'multi_parent or complete_paths or union_beyond'` | BOTH、ONE_PARENT、NO_PARENT，完整路径和部门跨组独立清单。 |
+| T064 正常计量 | `members047_bff teams observed_replay_costs` | BOTH、深层路径、稳定多页目录、获批采样及实时观测。 |
+| T064 停止计量 | `members047_bff teams observed_stop` | SLOW 和专门隔离慢读窗口，不能影响正常计量。 |
+| T064 资产 | `members047_bff assets 'not incomplete_index'` | 先过下述 G4 前提，BOTH、TEAMS、空组和过万清单。 |
+| T064 索引故障 | `members047_bff assets 'incomplete_index and PARTIAL_SHARDS'` | 分别替换末项为 MISSING_SHARDS、SEARCH_TIMEOUT，三个单独隔离场景。 |
+| T065 四权与重登 | `members047_web '设置入口与成员独立资格|直达无来源与键盘关闭|重登后|独立管理资格'` | 四权账号、SUBJECT、SHELL_ADMIN、OM_ADMIN，首次可仅选设置入口与成员独立资格。 |
+| T065 团队 | `members047_web '团队树的完整路径|不提升|部门名单'` | T039 正常多父、隐藏与空组夹具。 |
+| T065 资产 | `members047_web '两条完整路径、跨页名单|只读组资产摘要'` | G4 与 048 同域查询已放行，T052 前后快照。 |
+| T065 关联变更 | `members047_web '046 直接成员'` | T026 两阶段另批，CHANGE_ADMIN、OVERLAP、CHANGE_MS 及 046 写入和恢复均已核准。 |
+| T065 树故障 | `members047_web 'TEAM_CYCLE 授权树异常'` | 另窗替换为 STALLED_CURSOR，须有独立故障夹具。 |
+
+**G4 前提**。9155e31 的 main.py 传 mixed_verified=False。仅恢复集群或配置预算都不能打开混合检索。先由获准核验方提供同主体的原始 dataAsset 条件、权限与实际执行证据，核对同组、类型、域和无域页、精确总数、分片、排序及过万续页。交主协调和 045 核准装配后再通过七路由中的两个资产操作复验。禁止通过预约开关绕过。故障若无独立隔离来源，标记阻塞，禁止在共享环境制造故障。
+
+**结束与异常恢复**。每窗先保存独立脱敏基线，核对主体、领域、可见用户、团队边、角色、Persona 直接与继承、组资产及关注。只读窗口结束复查相同快照。预约撤权或变更中途失败也须停止下一窗，由原授权操作者从独立管理会话按变更逆序恢复权限与直接关系，再核对继承未变、入口重新可见、详情和审计一致。故障由隔离夹具负责人撤销并验证正常请求。任何差异保留脱敏证据并阻断后续窗口。最后关闭专用会话，清除临时注入并释放冻结。不得以重建数据、重启服务或追加权限替代恢复。
