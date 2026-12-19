@@ -100,3 +100,64 @@ async def test_index_failure_cannot_erase_verified_relation_or_mask_denial() -> 
     with pytest.raises(ContextureError) as exc:
         await reader.relation(TABLE)
     assert exc.value.status_code == 403
+
+
+@pytest.mark.parametrize("following", [True, False])
+async def test_raw_index_cannot_confirm_duplicate_or_substituted_rows(following: bool) -> None:
+    from bff_fakes import user_context
+    from my_data_samples import OTHER, TrustedRead
+
+    from contexture_bff.app.my_data import MyData
+
+    gate = TrustedRead()
+    gate.entity["followers"] = [{"id": ME}] if following else []
+    gate.scope = Scope(ME, (), frozenset({TABLE} if following else set()), None)
+    gate.row = hit(1, followers=[ME, ME] if following else [OTHER, OTHER])
+    reader = MyData(gate, user_context(), gate.scope)
+    expected = {"following": following, "indexStatus": "unknown"}
+    assert await reader.relation(TABLE) == expected
+    gate.row = hit(2, followers=[ME] if following else [])
+    assert await reader.relation(TABLE) == expected
+    assert len(gate.params) == 4
+    for query in gate.params[1::2]:
+        assert TABLE in query["query_filter"] and "followers" not in query["query_filter"]
+        assert ME not in query["query_filter"] and "terms" not in query["query_filter"]
+
+
+async def test_unproven_ownership_and_absent_relationship_cannot_probe_table() -> None:
+    from dataclasses import replace
+
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData
+    from contexture_core.errors import ContextureError
+
+    gate = TrustedRead()
+    gate.evidence = replace(gate.evidence, ownership=frozenset())
+    for tables in (None, frozenset()):
+        scope = Scope(ME, (), tables, None)
+        with pytest.raises(ContextureError) as error:
+            await MyData(gate, user_context(), scope).relation(TABLE)
+        assert error.value.status_code == 404 and not gate.params
+
+
+async def test_direct_evidence_conflict_blocks_index_and_never_implies_absence() -> None:
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData
+    from contexture_core.errors import ContextureError
+
+    gate = TrustedRead()
+    gate.scope = Scope(ME, (), frozenset({TABLE}), None)
+    reader = MyData(gate, user_context(), gate.scope)
+    for followers in ([], None, [{"id": ME}, {"id": ME}]):
+        gate.entity["followers"] = followers
+        gate.params.clear()
+        assert await reader.relation(TABLE) == {"following": None, "indexStatus": "unknown"}
+        assert gate.params == [{"fields": "followers,owners,domains"}]
+    gate.entity["owners"] = []
+    with pytest.raises(ContextureError) as failure:
+        await reader.relation(TABLE)
+    assert failure.value.status_code == 404
