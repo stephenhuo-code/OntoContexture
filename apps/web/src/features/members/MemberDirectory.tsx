@@ -1,5 +1,13 @@
 import { MemberAccessLoss } from "./memberAccess";
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { ApiError, MemberRow } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
 
@@ -65,7 +73,7 @@ export function MemberLabel({ row }: { row: MemberRow }) {
   );
 }
 type Result = {
-  key: string;
+  key: object;
   rows: MemberRow[];
   next?: string;
   error?: ApiError;
@@ -80,9 +88,11 @@ export function UserList({
   save,
   renderRow,
   disabled = false,
+  onReadyChange,
 }: {
   renderRow: (row: MemberRow) => ReactNode;
   disabled?: boolean;
+  onReadyChange?: (ready: boolean) => void;
 } & PositionProps) {
   const [input, setInput] = useState(initial?.input ?? "");
   const composing = useRef(false);
@@ -92,7 +102,7 @@ export function UserList({
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<Result>();
   const after = pages.at(-1);
-  const key = JSON.stringify([q, after, attempt]);
+  const key = useMemo(() => ({ q, after, attempt }), [q, after, attempt]);
   function search(value: string) {
     setQuery(value.trim());
     setPages([]);
@@ -122,6 +132,11 @@ export function UserList({
     return () => controller.abort();
   }, [q, after, key]);
   const current = result?.key === key ? result : undefined;
+  const ready = !!current && !current.error;
+  useLayoutEffect(() => {
+    onReadyChange?.(ready);
+  }, [ready, onReadyChange]);
+  useLayoutEffect(() => () => onReadyChange?.(false), [onReadyChange]);
   return (
     <div className="space-y-3">
       <input

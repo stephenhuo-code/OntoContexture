@@ -1,15 +1,19 @@
 """047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
 
 import asyncio
+import logging
+import math
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from pydantic import TypeAdapter, ValidationError
 
 from contexture_bff.adapters import om_personas
@@ -34,7 +38,40 @@ from contexture_bff.app.members import Labels, MemberReader
 from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError, InvalidToken
+from contexture_core.errors import ContextureError, InvalidToken, current_trace_id
+
+
+@dataclass
+class ReadBudget:
+    end: float
+    calls: int = 0
+
+    def check(self) -> None:
+        if asyncio.get_running_loop().time() >= self.end:
+            raise TimeoutError
+
+
+_active_budget: ContextVar[ReadBudget | None] = ContextVar("member_budget", default=None)
+
+
+def before_call() -> None:
+    budget = _active_budget.get()
+    if budget is not None:
+        budget.check()
+        budget.calls += 1
+
+
+class _MemberReads:
+    """给跨区读取函数的只读视图，不改变共享客户端或其他请求的时限。"""
+
+    def __init__(self, om: OmClient):
+        self.om = om
+
+    async def request(self, ctx: RequestContext, method: str, path: str, **kwargs: Any) -> Any:
+        if method != "GET":
+            raise error("authz.denied", 403)
+        before_call()
+        return await self.om.request(ctx, method, path, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -62,11 +99,12 @@ def build_runtime(
     async def read(ctx: RequestContext, path: str, params: Row) -> Any:
         if path == "/search/query" and not mixed_verified:
             raise error("members.not_configured", 503)
+        before_call()
         return await get(ctx, path, params)
 
     async def access(ctx: RequestContext, identity: Row) -> dict[str, Visibility]:
         async def permissions(actor: RequestContext, path: str) -> object:
-            return await get(actor, path, {})
+            return await read(actor, path, {})
 
         return await resolve_member_access(
             ctx, permissions, om_admin=identity.get("isAdmin") is True
@@ -112,6 +150,8 @@ def bind_runtime(
     async def get(ctx: RequestContext, path: str, params: Row) -> Any:
         return await om.request(ctx, "GET", path, params=params)
 
+    scoped = cast(OmClient, _MemberReads(om))
+
     async def labels(ctx: RequestContext) -> dict[str, Row]:
         if directory is None or collisions is None:
             raise error("members.not_configured", 503)
@@ -125,7 +165,7 @@ def bind_runtime(
         audit_operation=audit_operation,
         timeout=timeout,
         labels=labels if directory and collisions else None,
-        summary=AssetReader(om).summary,
+        summary=AssetReader(scoped).summary,
         mixed_verified=mixed_verified,
     )
 
@@ -139,6 +179,8 @@ def create_runtime(
     """组合层仅传公共 OM 客户端和已批准的预算、检索能力。"""
 
     async def authorized(client: OmClient, ctx: RequestContext) -> list[Row]:
+        client = cast(OmClient, _MemberReads(client))
+
         async def get(actor: RequestContext, path: str, params: Row) -> Any:
             return await client.request(actor, "GET", path, params=params)
 
@@ -152,7 +194,7 @@ def create_runtime(
 
     return bind_runtime(
         om,
-        personal=SettingsAccessService(om).require_personal,
+        personal=SettingsAccessService(cast(OmClient, _MemberReads(om))).require_personal,
         audit_operation=audit_operation,
         timeout=timeout,
         directory=authorized,
@@ -162,9 +204,31 @@ def create_runtime(
 
 
 async def session(request: Request) -> None:
-    request.state.member_start = asyncio.get_running_loop().time()
     if await session_row(request) is None:
         raise InvalidToken()
+
+
+def observe(request: Request, operation: str, status: int) -> None:
+    elapsed = asyncio.get_running_loop().time() - request.state.member_start
+    calls = getattr(request.state, "member_calls", 0)
+    tags = {
+        "operation": operation,
+        "status": status,
+        "unverified": getattr(request.state, "member_unverified", False),
+    }
+    meter = metrics.get_meter(__name__)
+    meter.create_histogram("members.duration", unit="s").record(elapsed, tags)
+    meter.create_histogram("members.upstream.calls").record(calls, tags)
+    logging.getLogger(__name__).info(
+        "members.read",
+        extra={
+            **tags,
+            "trace_id": current_trace_id(),
+            "duration": elapsed,
+            "calls": calls,
+            "rows": getattr(request.state, "member_rows", None),
+        },
+    )
 
 
 class MemberRoute(APIRoute):
@@ -188,11 +252,35 @@ class MemberRoute(APIRoute):
                 "members.read", record_exception=False, set_status_on_exception=False
             ) as span:
                 span.set_attribute("operation", self.operation_id or "members")
+                status = 500
                 try:
-                    return await audited(request)
+                    start = asyncio.get_running_loop().time()
+                    request.state.member_start = start
+                    runtime = services(request).members
+                    timeout = runtime.timeout if runtime else None
+                    upstream = getattr(request.state, "member_deadline", None)
+                    ends = [
+                        v
+                        for v in (upstream, start + timeout if timeout else None)
+                        if v is not None and math.isfinite(v)
+                    ]
+                    async with asyncio.timeout_at(min(ends, default=None)) as admission:
+                        request.state.member_admission = admission
+                        response = await audited(request)
+                        status = response.status_code
+                        return response
+                except TimeoutError as exc:
+                    status = 504
+                    raise error("members.timeout", 504) from exc
                 except ContextureError as exc:
-                    span.set_attribute("status", exc.status_code)
+                    status = exc.status_code
                     raise
+                except RequestValidationError:
+                    status = 422
+                    raise
+                finally:
+                    span.set_attribute("status", status)
+                    observe(request, self.operation_id or "members", status)
 
         async def audited(request: Request) -> Response:
             outcome = "failed"
@@ -264,8 +352,9 @@ def redact(body: dict[str, Any], access: dict[str, Visibility], operation: str) 
 
 
 @asynccontextmanager
-async def read_window(request: Request, budget: float | None) -> AsyncIterator[None]:
+async def read_window(request: Request, budget: float | None) -> AsyncIterator[ReadBudget]:
     """受信入口只可通过 ASGI state 传单调绝对期限，不采用浏览器请求头。"""
+    request.state.member_admission.reschedule(None)
     start = request.state.member_start
     upstream = getattr(request.state, "member_deadline", None)
     end = deadline(start, budget, upstream - start if upstream is not None else None)
@@ -281,11 +370,19 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[N
                     window.reschedule(loop.time())
                 return
 
+    span = trace.get_current_span()
+    source = "ingress" if upstream is not None and end == upstream else "runtime"
+    span.set_attributes({"budget.source": source, "budget.seconds": end - start})
+    state = ReadBudget(end)
     async with asyncio.timeout_at(end) as window:
         watcher = asyncio.create_task(disconnect(window))
+        token = _active_budget.set(state)
         try:
-            yield
+            yield state
         finally:
+            _active_budget.reset(token)
+            request.state.member_calls = state.calls
+            span.set_attribute("upstream.calls", state.calls)
             watcher.cancel()
             await asyncio.gather(watcher, return_exceptions=True)
 
@@ -307,9 +404,11 @@ async def execute(
     count: int | None = None
     unverified = False
     try:
-        async with read_window(request, rt.timeout):
+        async with read_window(request, rt.timeout) as budget:
             identity = await rt.personal(ctx)
+            budget.check()
             access = await rt.access(ctx, identity)
+            budget.check()
             need = (
                 ["memberUsers"]
                 if operation in ("listMemberUsers", "getMemberUser")
@@ -333,10 +432,13 @@ async def execute(
             unverified = body.get("state") == "unverified"
             if not unverified:
                 count = len(body["items"]) if "items" in body else 1
+            budget.check()
             status = 200
             return body
     except TimeoutError as exc:
         status = 504
+        count = None
+        unverified = False
         raise error("members.timeout", 504) from exc
     except ValidationError as exc:
         status = 502
@@ -356,6 +458,8 @@ async def execute(
         span.set_attributes({"status": status, "unverified": unverified})
         if count is not None:
             span.set_attribute("rows", count)
+        request.state.member_rows = count
+        request.state.member_unverified = unverified
         event = audit_scope(ctx, operation, params, basis, status, count)
         event["unverified"] = unverified
         await rt.audit(ctx, event)

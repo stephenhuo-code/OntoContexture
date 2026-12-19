@@ -726,3 +726,129 @@ async def test_only_confirmed_empty_is_audited_as_zero(
     span = next(s for s in spans.get_finished_spans() if s.name == "members.read")
     assert span.attributes.get("rows") == (0 if verified else None)
     assert span.attributes["unverified"] is (not verified)
+
+
+async def test_budget_includes_stalled_session(
+    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from contexture_bff.api import members
+
+    client, rt = session
+    rt.timeout = 0.1
+
+    async def stuck(request: Any) -> None:
+        await asyncio.sleep(0.5)
+
+    monkeypatch.setattr(members, "session_row", stuck)
+    response = await client.get(url("/users"))
+    assert response.status_code == 504
+    assert response.json()["code"] == "members.timeout"
+    rt.personal.assert_not_awaited()
+    rt.admission_audit.assert_called_once()
+
+
+async def test_elapsed_budget_stops_synchronous_replay(
+    session: tuple[LocalClient, Any], spans: Any
+) -> None:
+    import time
+
+    from contexture_bff.api.members import build_runtime
+
+    client, _ = session
+    calls: list[str] = []
+
+    async def get(ctx: RequestContext, path: str, params: dict[str, Any]) -> Any:
+        calls.append(path)
+        if len(calls) == 1:
+            # 模拟解析已到达的响应占满时限，事件循环还未执行取消回调。
+            time.sleep(0.15)
+            return {"data": [], "paging": {"after": "last"}}
+        return {"data": [], "paging": {}}
+
+    client.app.state.services.members = build_runtime(
+        personal=AsyncMock(return_value={"isAdmin": True}),
+        get=get,
+        audit_operation=Mock(),
+        timeout=0.1,
+    )
+    response = await client.get(url("/users"))
+    assert calls == ["/users"]
+    assert response.status_code == 504
+    span = next(s for s in spans.get_finished_spans() if s.name == "members.read")
+    assert span.attributes["status"] == 504
+    assert span.attributes["budget.source"] == "runtime"
+    assert span.attributes["upstream.calls"] == 1
+
+
+@pytest.mark.parametrize("status", [200, 403, 503])
+async def test_safe_read_metrics(
+    session: tuple[LocalClient, Any],
+    status: int,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import logging
+
+    from opentelemetry import metrics
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+
+    client, rt = session
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(metric_readers=[reader], shutdown_on_exit=False)
+    monkeypatch.setattr(metrics, "get_meter", provider.get_meter)
+    caplog.set_level(logging.INFO, logger="contexture_bff.api.members")
+    rt.read.return_value = CASES["/users"]
+    if status != 200:
+        rt.access.return_value = {"memberUsers": "denied" if status == 403 else "unknown"}
+    try:
+        response = await client.get(url("/users") + "?q=private-text")
+        assert response.status_code == status
+        data = reader.get_metrics_data()
+        assert data
+        values: dict[str, list[Any]] = {
+            m.name: list(m.data.data_points)
+            for resource in data.resource_metrics
+            for scope in resource.scope_metrics
+            for m in scope.metrics
+            if m.name.startswith("members.")
+        }
+        expected = {"operation": "listMemberUsers", "status": status, "unverified": False}
+        for name in ("members.duration", "members.upstream.calls"):
+            assert len(values[name]) == 1 and values[name][0].attributes == expected
+        assert values["members.duration"][0].sum >= 0
+        logs = [r for r in caplog.records if r.name == "contexture_bff.api.members"]
+        assert len(logs) == 1 and vars(logs[0])["status"] == status
+        assert vars(logs[0])["rows"] == (1 if status == 200 else None)
+        assert vars(logs[0])["trace_id"] == rt.audit.await_args.args[1]["trace_id"]
+        assert all(
+            word not in str([vars(logs[0]), values])
+            for word in ("private-text", "甲", user_context().token)
+        )
+    finally:
+        provider.shutdown()
+
+
+async def test_members_and_adjacent_public_routes(local: LocalClient) -> None:
+    """核对联合装配，不请求其他分区的业务数据。"""
+    from pathlib import Path
+
+    generated = (Path(__file__).resolve().parents[4] / "packages/ts-api/src/bff.d.ts").read_text()
+    paths = local.app.openapi()["paths"]
+    assert {p for p in paths if p.startswith(PREFIX + "/")} == {PREFIX + p for p in CASES}
+    for path, operations in SPEC["paths"].items():
+        if not path.startswith((PREFIX + "/", "/bff/v1/shell/", "/bff/v1/assets/")):
+            continue
+        # 042 使用 Python 路径参数名，实际 URL 位置与公开契约一致。
+        mounted = path.replace("{personaId}", "{persona_id}")
+        assert mounted in paths
+        block = generated.split(f'    "{path}": {{', 1)[1].split("\n    };", 1)[0]
+        methods = set(operations).intersection({"get", "put", "patch", "post", "delete"})
+        assert set(paths[mounted]) == methods
+        for method in methods:
+            op = operations[method]["operationId"]
+            assert f'{method}: operations["{op}"]' in block
+            if path.startswith(PREFIX + "/"):
+                assert method == "get" and paths[path][method]["operationId"] == op

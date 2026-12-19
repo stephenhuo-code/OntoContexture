@@ -90,6 +90,8 @@ def in_scope(item: Row, domain: str | None) -> bool:
         if not isinstance(value, dict) or not isinstance(value.get("fullyQualifiedName"), str):
             raise Incomplete
         fqn = value["fullyQualifiedName"]
+        if not fqn.strip() or fqn.endswith("."):
+            raise Incomplete
         if fqn == domain or fqn.startswith(domain + "."):
             return True
     return False
