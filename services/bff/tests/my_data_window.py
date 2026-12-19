@@ -3,11 +3,13 @@
 import json
 import os
 import re
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 import pytest
@@ -84,6 +86,13 @@ def pages(c: httpx.Client, filters: Row, *, overflow: bool = False) -> Iterator[
         result = request(c, "search", query)
         assert result["pageState"] in ("next", "end") and not result.get("stopReason")
         assert result["overflow"] is overflow
+        if filters["tab"] == "following":
+            kinds = {"tag", "apiCollection", "glossaryTerm"}
+            if "type" in filters:
+                kinds &= {filters["type"]}
+            assert result["issues"] == [
+                {"type": kind, "reason": "unsupported"} for kind in sorted(kinds)
+            ]
         for issue in result["issues"]:
             assert filters["tab"] == "following" and issue["reason"] == "unsupported"
             assert issue["type"] in {"tag", "apiCollection", "glossaryTerm"}
@@ -109,3 +118,46 @@ def summary(c: httpx.Client, query: Row, item: Row) -> Row:
     result = request(c, "summary", {"search": query, "asset": item["asset"]})
     assert result["item"]["asset"] == item["asset"]
     return result
+
+
+def matches(row: Row, who: Row, domain: str | None, tab: str) -> bool:
+    if row["deleted"] or who["subject"] not in row["visible"]:
+        return False
+    kind = row["asset"]["entityType"]
+    domains = row["domains"]
+    if (
+        domain
+        and not (kind == "page" and domains == [])
+        and not any(d == domain or d.startswith(domain + ".") for d in domains)
+    ):
+        return False
+    if tab == "following":
+        return (
+            kind not in {"tableColumn", "tag", "apiCollection", "glossaryTerm"}
+            and who["om"] in row["followers"]
+        )
+    return ["user", who["om"]] in row["owners"] or any(
+        ["team", group] in row["owners"] for group in who["groups"]
+    )
+
+
+def change_once(c: httpx.Client, table: str, target: bool, timeout: float, interval: float) -> bool:
+    """仅供已授权隔离表测试。返回是否实际观测到延迟。未知结果由窗口负责人核实。"""
+    assert 0 < interval < timeout < float("inf")
+    route = f"tables/{UUID(table)}/follow"
+    response = c.request("PUT" if target else "DELETE", "my-data/" + route)
+    assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+    body = response.json()
+    assert body["outcome"]["status"] == "completed", "停止写入，人工核对"
+    relation = body["relation"]
+    assert relation["following"] is target and relation["indexStatus"] in ("lagging", "synced")
+    delayed = relation["indexStatus"] == "lagging"
+    end = time.monotonic() + timeout
+    while True:
+        current = request(c, route)
+        assert current["following"] is target
+        if current["indexStatus"] == "synced":
+            return delayed
+        assert current["indexStatus"] == "lagging" and time.monotonic() < end, "人工核实，禁止重发"
+        delayed = True
+        time.sleep(interval)
