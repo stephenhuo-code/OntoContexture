@@ -114,5 +114,6 @@ def test_invalid_domain_cannot_confirm_empty_or_match(fqn: str) -> None:
 def test_personal_follow_is_not_group_ownership() -> None:
     scope = Scope(user=U, teams=(G,), followed_tables=frozenset({H}), domain="D")
     item = {"id": H, "entityType": "table", "followers": [{"id": U, "type": "user"}], "owners": []}
+    assert scope.followed_tables is not None
     assert H in scope.followed_tables
     assert not owned(item["owners"], G) and not owned_by_scope(item, scope)

@@ -128,7 +128,7 @@ pnpm --filter @contexture/web build
 
 ```bash
 python -m pytest -q services/bff/tests/contract/test_members_api.py services/bff/tests/unit/test_members*.py --cov=contexture_bff.app.{member_access,member_assets,member_models,member_paging,member_tree,members} --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing --cov-report=json:.venv/047-coverage.json
-pnpm --filter @contexture/web exec vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
+pnpm --filter @contexture/web exec vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx src/shell/settings/__tests__/batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
 cp apps/web/coverage/members/lcov.info apps/web/coverage/047-lcov.info
 python -m tools.coverage_gate --base c4f4f2a --python .venv/047-coverage.json --lcov apps/web/coverage/047-lcov.info
 pnpm --filter @contexture/ts-api check
@@ -146,7 +146,7 @@ flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/tsc -p apps/web/tsconfig.
 
 ### 混合检索规则的离线诊断
 
-以下命令只调用本树纯函数。当前基线输出 BLOCKED，不能据此启用混合检索。公共规则改变后再复跑并对照 tests/unit/test_members_asset_scope.py 的纯标签及显式页面反例。规则满足也不代表真实搜索能力通过。
+以下命令只调用本树纯函数。c4f4f2a 输出 BLOCKED，f502391 已合入无域页面条件，不能据此启用混合检索。公共规则改变后再复跑并对照 tests/unit/test_members_asset_scope.py 的纯标签及显式页面反例。规则满足也不代表真实搜索能力通过。
 
 ```bash
 python - <<'PY'
@@ -180,7 +180,7 @@ python -m pytest --no-cov -m cluster --collect-only services/bff/tests/integrati
 pnpm exec playwright test -c tests/e2e/playwright.config.ts --list --project=chromium members.spec.ts
 ```
 
-第三条是必须显式运行的联合门禁。合入 045 前 c4f4f2a 的预期观察为 5 失败、3 通过。不得据此放行。使用 045 的 2ca07bd 增量离线复验 8 项通过，合并后必须在真实合并版本直接复跑。另联跑 test_joint_runtime 与 test_group_domain_not_pure_tag。既有测试和 CI 范围不变。
+第三条是必须显式运行的联合门禁。合入 045 前 c4f4f2a 的预期观察为 5 失败、3 通过。不得据此放行。使用 045 的 2ca07bd 增量离线复验 8 项通过，在 f502391 直接复跑 8 项全部通过，含此前失败的 5 项。test_joint_runtime 同时核对公共审计 row_count，已确认空集为 0、单条为 1，失败及拒绝时省略。另联跑 test_joint_runtime 与 test_group_domain_not_pure_tag。既有测试和 CI 范围不变。
 
 ### 原型与操作核对
 
