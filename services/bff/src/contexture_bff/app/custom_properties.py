@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from contexture_bff.adapters.om_client import MASK, EntityTag, OmClient, WriteOutcome
-from contexture_bff.adapters.om_custom_properties import PropertyReader, identify, stats
+from contexture_bff.adapters.om_custom_properties import Operation, PropertyReader, identify, stats
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -144,9 +144,13 @@ def edit_revision(
     return sha256(encoded.encode()).hexdigest()
 
 
+def conflict() -> NoReturn:
+    raise ContextureError("properties.conflict", "属性已变化，请重新读取", status_code=409)
+
+
 def check_revision(submitted: str, current: str) -> None:
     if not current or submitted != current:
-        raise ContextureError("properties.conflict", "属性已变化，请重新读取", status_code=409)
+        conflict()
 
 
 def matches_extension(
@@ -368,6 +372,112 @@ def matches_definitions(before: list[dict[str, Any]], after: object, draft: Prop
         return False
 
 
+def checked_value(
+    prop: dict[str, Any], extension: dict[str, Any], draft: MyPropertyEdit
+) -> int | str | None:
+    current = extension.get(draft.name)
+    if (
+        draft.name == "password"
+        or draft.name.startswith("roles")
+        or (prop["fieldType"] == "string" and current is not None and not isinstance(current, str))
+        or value_row(prop, extension)["state"] == "unrepresentable"
+    ):
+        forbidden()
+    if (
+        prop["fieldType"] == "integer"
+        and current is not None
+        and (type(current) is not int or abs(current) > int(LIMIT))
+    ):
+        forbidden()
+    return parse_value(draft.value, prop["fieldType"])
+
+
+async def authorized_baseline(
+    reader: PropertyReader, category: Category, type_id: UUID, user_id: UUID, operation: Operation
+) -> EditBaseline:
+    """按当前委托重新核对主体与操作。不能沿用上次读取时的权限。"""
+    access = SettingsAccessService(reader.om)
+    user = await access.require_personal(reader.ctx)
+    if user["id"] != str(user_id):
+        forbidden()
+    if operation == "value":
+        rules = grants(await reader.permissions("user", user_id), "user")
+        for op, fallback in (("ViewCustomFields", "ViewAll"), ("EditCustomFields", "EditAll")):
+            if not rules.get(op, rules.get(fallback, False)):
+                forbidden()
+    else:
+        if (await access.resolve_access(reader.ctx))["properties"] != "visible":
+            forbidden()
+        rules = grants(await reader.permissions("type", type_id), "type")
+        if not rules.get("EditAll") or (operation == "append" and not rules.get("Create")):
+            forbidden()
+    # 按类别的 GET 执行 ViewCustomFields 检查，不能拿 UUID 版本读取替代。
+    category_view = await reader.definitions(category)
+    if entity_id(category_view) != type_id or category_view.get("name") != category:
+        conflict()
+    rows = category_view.get("customProperties")
+    definitions(rows)
+    base = await edit_baseline(reader, category, type_id, user_id if operation == "value" else None)
+    if json.dumps(rows, sort_keys=True) != json.dumps(base.properties, sort_keys=True):
+        conflict()
+    return base
+
+
+async def check_and_submit(
+    reader: PropertyReader,
+    category: Category,
+    type_id: UUID,
+    user_id: UUID,
+    draft: PropertyEdit | MyPropertyEdit,
+    build: Callable[[EditBaseline], list[dict[str, Any]]],
+) -> dict[str, Any] | None:
+    """已有项的内部提交流程。无变更返回 None。生产尚未接入任何补丁构造器。"""
+    operation: Operation = "value" if isinstance(draft, MyPropertyEdit) else "edit"
+    reader.require_verified(operation)
+
+    async def refresh() -> EditBaseline:
+        return await authorized_baseline(reader, category, type_id, user_id, operation)
+
+    before = await refresh()
+    prop = editable_definition(definitions(before.properties), draft.name)
+    check_revision(draft.revision, before.revision)
+    desired = None
+    if isinstance(draft, MyPropertyEdit):
+        if before.extension is None:
+            blocked()
+        desired = checked_value(prop, before.extension, draft)
+        if before.extension.get(draft.name) == desired:
+            return None
+    elif matches_definitions(before.properties, before.properties, draft):
+        return None
+
+    uid = user_id if operation == "value" else type_id
+    patch = build(before)
+    try:
+        body, outcome = await reader.conditional(operation, uid, before.tag, patch)
+    except ContextureError as exc:
+        if exc.code == "om.precondition_failed" and exc.status_code in (409, 412):
+            conflict()
+        if exc.status_code >= 500 and exc.code != "om.conditional_write_unavailable":
+            unconfirmed()
+        raise
+
+    async def readback() -> bool:
+        after = await refresh()
+        if after.tag.version <= before.tag.version:
+            return False
+        if isinstance(draft, PropertyEdit):
+            return matches_definitions(before.properties, after.properties, draft)
+        return (
+            before.extension is not None
+            and json.dumps(before.properties, sort_keys=True)
+            == json.dumps(after.properties, sort_keys=True)
+            and matches_extension(before.extension, after.extension, draft.name, desired)
+        )
+
+    return await confirm_result(body, outcome, readback, expected_id=uid)
+
+
 class PersonalAccess(Protocol):
     """045 管理入口仅核权。本人资料另需返回已核实的 OM 用户 UUID。"""
 
@@ -447,25 +557,7 @@ class CustomProperties:
             malformed()
         if draft:
             prop = editable_definition(items, draft.name)
-            current = user["extension"].get(draft.name)
-            if (
-                draft.name == "password"
-                or draft.name.startswith("roles")
-                or (
-                    prop["fieldType"] == "string"
-                    and current is not None
-                    and not isinstance(current, str)
-                )
-                or value_row(prop, user["extension"])["state"] == "unrepresentable"
-            ):
-                forbidden()
-            if (
-                prop["fieldType"] == "integer"
-                and current is not None
-                and (type(current) is not int or abs(current) > int(LIMIT))
-            ):
-                forbidden()
-            parse_value(draft.value, prop["fieldType"])
+            checked_value(prop, user["extension"], draft)
             blocked()
         return {
             "items": [value_row(item, user["extension"]) for item in items],

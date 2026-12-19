@@ -469,6 +469,9 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         "create_only",
         "stale",
         "same_after_change",
+        "masked_text",
+        "missing_root",
+        "empty_array",
     ],
 )
 async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> None:
@@ -476,17 +479,25 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
 
     from custom_properties_gate import Probe
 
+    from contexture_bff.adapters.om_client import MASK
+
     caplog.set_level(logging.INFO, logger="contexture_bff.audit")
     calls = []
     allowed = True
     version = 1
     key = "t049.a~/0"
     action = "append" if case in ("append", "duplicate", "create_only") else case
+    if case == "masked_text":
+        action = "text"
+    if case in ("missing_root", "empty_array"):
+        action = "append"
     if action in ("revoked", "stale", "same_after_change"):
         action = "zero"
 
     def respond(r: httpx.Request) -> httpx.Response:
         path = r.url.path.removeprefix("/api/v1")
+        if path == "/metadata/types/name/user":
+            path = f"/metadata/types/{TYPE}"
         if r.method != "GET":
             calls.append(json.loads(r.content))
             assert r.method == "PATCH" and r.headers["if-match"] == 'W/"1.0"'
@@ -504,6 +515,8 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         ]
         if case == "duplicate":
             rows.append(item("T049.NEW"))
+        if case == "empty_array":
+            rows.clear()
         return httpx.Response(
             200,
             json={
@@ -524,21 +537,29 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
                     "id": TYPE,
                     "version": 1,
                     "name": "user",
-                    "customProperties": rows,
+                    **({} if case == "missing_root" else {"customProperties": rows}),
                 },
                 f"/users/{USER}": {
                     "id": USER,
                     "version": version,
-                    "extension": {key: 0 if case == "same_after_change" and version == 2 else 5},
+                    "extension": {"t049.key": MASK}
+                    if case == "masked_text"
+                    else {key: 0 if case == "same_after_change" and version == 2 else 5},
                 },
             }[path],
         )
 
     probe = Probe(transport(respond), user_context(), UUID(TYPE), UUID(USER))
-    if case in ("create_only", "duplicate"):
+    if case in ("duplicate", "missing_root", "empty_array"):
+        from custom_properties_gate import check_collection
+
+        await check_collection(probe, case)
+        assert not calls
+        return
+    if case in ("create_only", "masked_text"):
         with pytest.raises(ContextureError) as rejected:
             await probe.prepare(action)
-        assert rejected.value.status_code == (403 if case == "create_only" else 409)
+        assert rejected.value.status_code == 403
         assert not calls
         return
     start = await probe.prepare(action)
@@ -609,6 +630,8 @@ async def test_gate_driver_in_memory(case: str) -> None:
             commits += 1
             return httpx.Response(200, json={"id": USER})
         path = r.url.path.removeprefix("/api/v1")
+        if path == "/metadata/types/name/user":
+            path = f"/metadata/types/{TYPE}"
         return httpx.Response(
             200,
             json={
@@ -690,3 +713,105 @@ async def test_baseline_disallows_other_type_and_missing_user_version(category: 
             PropertyReader(transport(respond), user_context()), category, UUID(TYPE), UUID(USER)
         )
     assert refusal.value.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "case", ["ok", "extra_search", "extra_clear", "wrong_category", "empty", "write"]
+)
+async def test_live_measurement_fixture(case: str) -> None:
+    from types import SimpleNamespace
+
+    from custom_properties_gate import measure_reads, verify_filtering
+
+    forwarded = []
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        forwarded.append(r.method)
+        return httpx.Response(200, json=[])
+
+    om = transport(respond)
+
+    class Panel:
+        filtered = False
+
+        def get_by_role(self, role: str, *, name: str) -> Any:
+            assert (role, name) in (("searchbox", "搜索属性名称"), ("button", "清除筛选"))
+            return self
+
+        async def fill(self, text: str) -> None:
+            assert text and not self.filtered
+            self.filtered = True
+            if case == "extra_search":
+                await om.http.get(om.base + "/metadata/types/name/table")
+
+        async def click(self) -> None:
+            assert self.filtered
+            self.filtered = False
+            if case == "extra_clear":
+                await om.http.get(om.base + "/metadata/types/name/table")
+
+        def locator(self, selector: str) -> Any:
+            assert selector == "li strong"
+            return self
+
+        @property
+        def first(self) -> Any:
+            return self
+
+        async def wait_for(self, *, state: str) -> None:
+            assert state == "visible"
+
+        async def all_inner_texts(self) -> list[str]:
+            return [] if self.filtered else ["t049.key", "t049.other"]
+
+    def feed() -> Any:
+        return SimpleNamespace(table_panel=Panel())
+
+    async with om.http:
+        original = list(om.http.event_hooks["request"])
+        with measure_reads(om) as calls:
+            if case == "write":
+                with pytest.raises(AssertionError):
+                    await om.http.post(om.base + "/metadata/types")
+                assert not forwarded
+            elif case in ("wrong_category", "empty"):
+                if case != "empty":
+                    await om.http.get(om.base + "/metadata/types/name/glossary/customProperties")
+                with pytest.raises(AssertionError):
+                    calls.assert_creation("glossaryTerm")
+            else:
+                await om.http.get(om.base + "/metadata/types/name/glossaryTerm/customProperties")
+                calls.assert_creation("glossaryTerm")
+                await om.http.get(
+                    om.base + "/metadata/types/name/table", params={"fields": "customProperties"}
+                )
+                if case == "ok":
+                    await verify_filtering(feed(), calls, ["t049.key", "t049.other"])
+                else:
+                    with pytest.raises(AssertionError):
+                        await verify_filtering(feed(), calls, ["t049.key", "t049.other"])
+        assert om.http.event_hooks["request"] == original
+
+
+@pytest.mark.parametrize(
+    "action,category", [("edit", "user"), ("append", "glossaryTerm"), ("clear", "table")]
+)
+async def test_gate_rejects_unapproved_target_before_io(action: str, category: Any) -> None:
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    from custom_properties_gate import Probe, exercise
+
+    ctx = replace(user_context(), session_id="isolated")
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("预约范围不符，禁止访问任何对象")
+
+    def actor() -> Probe:
+        return Probe(transport(unexpected), ctx, UUID(TYPE), UUID(USER), category)
+
+    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_race"})
+    with pytest.raises(ContextureError) as exc:
+        await exercise(env, action, "race")
+    assert exc.value.status_code == 503

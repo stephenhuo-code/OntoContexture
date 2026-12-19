@@ -2,7 +2,7 @@
 
 import pytest
 from contract_helpers import check
-from custom_properties_gate import ROOT, Window
+from custom_properties_gate import ROOT, Window, measure_reads
 
 pytestmark = pytest.mark.cluster
 
@@ -23,11 +23,18 @@ async def test_creation(cp049: Window, target: str, case: str, status: int) -> N
     path = ROOT + "creation/" + target
     async with cp049.open(case, target) as env:
         if case == "revoked":
-            before = await env.browser.get(path)
+            with measure_reads(env.primary.om) as calls:
+                before = await env.browser.get(path)
+                calls.assert_creation(target)
             assert before.status_code == 200
             assert any(i["name"] == target + ".key" for i in before.json()["items"])
             await env.transition("revoke")
-        res = await env.browser.get(path)
+        with measure_reads(env.primary.om) as calls:
+            res = await env.browser.get(path)
+            if case == "anonymous":
+                assert not calls.reads
+            else:
+                calls.assert_creation(target)
         assert res.status_code == status and "no-store" in res.headers["cache-control"]
         body = res.json()
         if status == 200:

@@ -1,7 +1,8 @@
 """049 预约隔离验证。固定对象与操作，不接受 URL、请求头或补丁输入。"""
 
 import asyncio
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
@@ -13,20 +14,19 @@ from contexture_bff.adapters.om_custom_properties import PropertyReader
 from contexture_bff.app.custom_properties import (
     Category,
     EditBaseline,
+    MyPropertyEdit,
     PropertyEdit,
+    authorized_baseline,
     blocked,
     check_revision,
+    checked_value,
     confirm_result,
     definitions,
-    edit_baseline,
     editable_definition,
-    forbidden,
-    grants,
     matches_definitions,
     matches_extension,
     parse_value,
 )
-from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -86,24 +86,12 @@ class Probe:
         ):
             blocked()
         reader = PropertyReader(self.om, self.ctx)
-        access = SettingsAccessService(self.om)
-        user = await access.require_personal(self.ctx)
-        if user["id"] != str(self.user_id):
-            forbidden()
-        management = action in MANAGEMENT
-        if management:
-            if (await access.resolve_access(self.ctx))["properties"] != "visible":
-                forbidden()
-            rules = grants(await reader.permissions("type", self.type_id), "type")
-            if not rules.get("EditAll") or (action == "append" and not rules.get("Create")):
-                forbidden()
-        else:
-            rules = grants(await reader.permissions("user", self.user_id), "user")
-            for op, fallback in (("ViewCustomFields", "ViewAll"), ("EditCustomFields", "EditAll")):
-                if not rules.get(op, rules.get(fallback, False)):
-                    forbidden()
-        base = await edit_baseline(
-            reader, self.category, self.type_id, None if management else self.user_id
+        base = await authorized_baseline(
+            reader,
+            self.category,
+            self.type_id,
+            self.user_id,
+            "edit" if action == "edit" else "append" if action == "append" else "value",
         )
         refs = await reader.field_types()
         return base, refs
@@ -143,6 +131,15 @@ class Probe:
         values = base.extension
         if values is None:
             blocked()
+        desired = checked_value(
+            prop,
+            values,
+            MyPropertyEdit(
+                name=name,
+                revision=base.revision,
+                value={"text": "  t049  text  ", "zero": "0", "clear": None}[action],
+            ),
+        )
         old = values.get(name)
         if name in values and (
             type(old) is not (str if kind == "string" else int)
@@ -154,10 +151,11 @@ class Probe:
             if name not in values:
                 blocked()
             return base, [{"op": "remove", "path": path}]
-        value = parse_value("  t049  text  " if action == "text" else "0", kind)
-        if old == value:
+        if old == desired:
             blocked()
-        return base, [{"op": "replace" if name in values else "add", "path": path, "value": value}]
+        return base, [
+            {"op": "replace" if name in values else "add", "path": path, "value": desired}
+        ]
 
     async def attempt(
         self, action: str, revision: str, barrier: asyncio.Barrier | None = None
@@ -183,6 +181,8 @@ class Probe:
                 if e.status_code == 403
                 else "conflict"
                 if e.status_code == 409
+                and e.code
+                in ("om.precondition_failed", "properties.conflict", "properties.name_conflict")
                 else "failed"
             )
             raise
@@ -206,6 +206,19 @@ class Evidence:
     bio_intact: bool = False
 
 
+class Panel(Protocol):
+    """现场 Playwright 异步 Locator 的最小子集。"""
+
+    def get_by_role(self, role: str, *, name: str) -> "Panel": ...
+    def locator(self, selector: str) -> "Panel": ...
+    @property
+    def first(self) -> "Panel": ...
+    async def fill(self, text: str) -> None: ...
+    async def wait_for(self, *, state: str) -> None: ...
+    async def click(self) -> None: ...
+    async def all_inner_texts(self) -> list[str]: ...
+
+
 class Isolation(Protocol):
     browser: httpx.AsyncClient
     primary: Probe
@@ -214,6 +227,91 @@ class Isolation(Protocol):
 
     async def evidence(self) -> Evidence: ...
     async def transition(self, event: str) -> None: ...
+
+    table_panel: Panel
+
+
+class ReadTraffic:
+    """在专用测试客户端发出请求前观测，不保留请求对象、头或正文。"""
+
+    def __init__(self, om: OmClient) -> None:
+        self.prefix = httpx.URL(om.base).path
+        self.reads: list[tuple[str, str | None]] = []
+
+    async def observe(self, request: httpx.Request) -> None:
+        if request.method != "GET":
+            raise AssertionError("只读场景尝试向 OM 写入")
+        path = request.url.path.removeprefix(self.prefix)
+        self.reads.append((path, request.url.params.get("fields")))
+
+    def assert_creation(self, target: str) -> None:
+        assert self.reads == [(f"/metadata/types/name/{target}/customProperties", None)]
+
+
+@contextmanager
+def measure_reads(om: OmClient) -> Iterator[ReadTraffic]:
+    traffic = ReadTraffic(om)
+    hooks = om.http.event_hooks["request"]
+    hooks.append(traffic.observe)
+    try:
+        yield traffic
+    finally:
+        hooks.remove(traffic.observe)
+
+
+async def check_collection(probe: Probe, case: str) -> None:
+    """只观测已授权类别读取，确认是预期快照，不能凭 502 认定缺根。"""
+    expected_path = httpx.URL(probe.om.base + "/metadata/types/name/" + probe.category).path
+    observed = False
+
+    async def inspect(response: httpx.Response) -> None:
+        nonlocal observed
+        if response.request.url.path != expected_path or response.status_code != 200:
+            return
+        await response.aread()
+        data = response.json()
+        assert data.get("id") == str(probe.type_id) and data.get("name") == probe.category
+        if case == "missing_root":
+            assert "customProperties" not in data
+        elif case == "duplicate":
+            assert any(row["name"] == NEW.upper() for row in data["customProperties"])
+        else:
+            assert case == "empty_array" and data["customProperties"] == []
+        observed = True
+
+    hooks = probe.om.http.event_hooks["response"]
+    with measure_reads(probe.om):
+        hooks.append(inspect)
+        try:
+            base = await probe.prepare("append")
+        except ContextureError as exc:
+            assert (exc.status_code, exc.code) == {
+                "missing_root": (502, "properties.invalid_response"),
+                "duplicate": (409, "properties.name_conflict"),
+            }[case]
+        else:
+            assert case == "empty_array" and base.properties == []
+        finally:
+            hooks.remove(inspect)
+    assert observed
+
+
+async def verify_filtering(env: Isolation, traffic: ReadTraffic, keys: list[str]) -> None:
+    """页面预先打开表类别且已加载。操作真实搜索框后读取实际可见原键。"""
+    assert keys and ("/metadata/types/name/table", "customProperties") in traffic.reads
+    count = len(traffic.reads)
+    panel = env.table_panel
+    labels = panel.locator("li strong")
+    assert sorted(await labels.all_inner_texts()) == sorted(keys)
+    await panel.get_by_role("searchbox", name="搜索属性名称").fill("t049-no-match-fixture")
+    clear = panel.get_by_role("button", name="清除筛选")
+    await clear.wait_for(state="visible")
+    assert await labels.all_inner_texts() == []
+    assert len(traffic.reads) == count
+    await clear.click()
+    await labels.first.wait_for(state="visible")
+    assert sorted(await labels.all_inner_texts()) == sorted(keys)
+    assert len(traffic.reads) == count
 
 
 class Window(Protocol):
@@ -225,6 +323,7 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
     a, b = env.primary, env.replica
     if (
         action + "_" + case not in env.authorized
+        or a.category != ("table" if action in MANAGEMENT else "user")
         or not a.ctx.session_id
         or a.om is b.om
         or a.user_id != b.user_id

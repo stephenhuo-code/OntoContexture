@@ -148,3 +148,139 @@ it("本人值读回后刷新资料，重新聚焦仍有资格时保留草稿和�
     register.mockRestore();
   }
 }, 20000);
+
+it("045 从本人资料切到定义再返回，确认读回前不失效，返回后重新读取本人值", async () => {
+  const batch = await import("../shell/settings/batch");
+  const { fireEvent, within, act } = await import("@testing-library/react");
+  const original = batch.registerBatch;
+  let confirm!: () => void;
+  let description = "原说明";
+  const write = vi.fn(
+    () =>
+      new Promise<{ status: "completed" }>((resolve) => {
+        confirm = () => {
+          description = "读回后的说明";
+          resolve({ status: "completed" });
+        };
+      }),
+  );
+  const invalidate = vi.fn();
+  const register = vi
+    .spyOn(batch, "registerBatch")
+    .mockImplementation((entries) =>
+      original({
+        ...entries,
+        properties: async () => {
+          const m = await import("../features/custom-properties");
+          return {
+            ...m,
+            CustomPropertiesSection: (props) => (
+              <m.CustomPropertiesSection
+                {...props}
+                write={write}
+                invalidateDefinitions={invalidate}
+              />
+            ),
+          };
+        },
+      }),
+    );
+  const item = () => ({
+    name: "A.b~/0",
+    description,
+    fieldType: "string",
+    supported: true,
+  });
+  history.replaceState(null, "", "#profile");
+  const calls = stubShellApi(
+    { loginInstance: "b".repeat(64) },
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: { personal: "visible", properties: "visible" },
+      }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            description: "本人简介",
+            preferredName: null,
+            contactEmail: null,
+            canEditDescription: false,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "failed" },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: {
+          items: [
+            {
+              definition: item(),
+              state: "present",
+              displayValue: "原值",
+              editable: false,
+            },
+          ],
+        },
+      }),
+      "GET /bff/v1/custom-properties/definitions/user": () => ({
+        body: {
+          category: "user",
+          typeRef: { type: "type", id: "5323219b-c546-4639-aff7-0b91e87b00a8" },
+          canCreate: false,
+          canEdit: true,
+          revision: "initial",
+          createTypes: [],
+          items: [item()],
+        },
+      }),
+    },
+  );
+  try {
+    await openShell();
+    await screen.findByText("原值", {}, { timeout: 8000 });
+    const nav = () =>
+      within(screen.getByRole("navigation", { name: "设置分区" }));
+    fireEvent.click(nav().getByRole("button", { name: "自定义属性" }));
+    fireEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "编辑 A.b~/0" },
+        { timeout: 8000 },
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("描述"), {
+      target: { value: "读回后的说明" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      {
+        kind: "edit",
+        category: "user",
+        body: {
+          revision: "initial",
+          name: "A.b~/0",
+          description: "读回后的说明",
+        },
+      },
+      expect.any(AbortSignal),
+    );
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+    await act(async () => confirm());
+    await screen.findByText("读回后的说明");
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith("user");
+    fireEvent.click(nav().getByRole("button", { name: "个人资料" }));
+    await screen.findByText("原值", {}, { timeout: 8000 });
+    expect(screen.getByText("读回后的说明")).toBeVisible();
+    for (const suffix of [
+      "/settings/profile",
+      "/custom-properties/me/values",
+      "/definitions/user",
+    ]) {
+      expect(calls.filter((c) => c.path.endsWith(suffix))).toHaveLength(2);
+    }
+  } finally {
+    register.mockRestore();
+  }
+}, 20000);

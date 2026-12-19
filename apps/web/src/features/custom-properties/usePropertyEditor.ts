@@ -153,6 +153,13 @@ export function usePropertyEditor({
           fail("其他窗口已修改，存在冲突。请重新读取后编辑。");
           return;
         }
+        if (
+          reason.status === 409 &&
+          reason.error.code === "upstream.rejected"
+        ) {
+          fail("保存被拒绝，请检查输入后重试。");
+          return;
+        }
         if (reason.status === 404) {
           lock();
           fail("属性已不存在。");
