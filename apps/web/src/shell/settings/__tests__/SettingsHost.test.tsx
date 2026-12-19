@@ -282,3 +282,110 @@ it("读取分区权限期间同账号重新登录，关闭旧视图并阻止资�
   expect(session.loginInstance).toBe("b".repeat(64));
   expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
 });
+
+it.each([false, true])(
+  "核对头像菜单顺序、两次点击到偏好和分区顺序，双管理员 %s",
+  async (admin) => {
+    const allowed = admin
+      ? Object.fromEntries(Object.keys(access).map((k) => [k, "visible"]))
+      : access;
+    stubShellApi(
+      { isAdmin: admin },
+      { "GET /bff/v1/settings/access": () => ({ body: allowed }) },
+    );
+    await openShell();
+    await userEvent.click(screen.getByLabelText(/当前账号：/));
+    const entry = await screen.findByRole("menuitem", { name: "个人资料" });
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items).toHaveLength(6);
+    expect(items[0]).toBe(entry);
+    ["当前领域", "当前 Persona", "我的数据与关注", "设置", "退出"].forEach(
+      (text, index) => expect(items[index + 1]).toHaveTextContent(text),
+    );
+    await userEvent.click(items[4]);
+    await screen.findByRole("switch");
+    const nav = within(screen.getByRole("navigation", { name: "设置分区" }));
+    const workspace = [
+      "Persona 管理",
+      "Persona 导航",
+      "成员与团队",
+      "自定义属性",
+      "治理设置 · 第二批",
+    ];
+    expect(
+      nav.getAllByRole("button").map((el) => el.textContent?.trim()),
+    ).toEqual([
+      "收起导航",
+      "个人资料",
+      "权限",
+      "偏好设置",
+      ...(admin ? workspace : []),
+      "我的数据与关注",
+    ]);
+    if (admin) expect(nav.getByText("治理设置 · 第二批")).toBeDisabled();
+    else expect(nav.queryByText("工作空间")).toBeNull();
+  },
+);
+
+it("未知设置深链重核个人入口，无法准入时无私有读取", async () => {
+  history.replaceState(null, "", "#settings/unregistered");
+  const calls = stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: { ...access, personal: "denied" },
+      }),
+    },
+  );
+  await openShell();
+  await screen.findByText("无权访问此分区");
+  expect(location.hash).toBe("#profile");
+  expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
+});
+
+it("旧分区的简介写入迟到不能切回、通知或刷新新分区", async () => {
+  history.replaceState(null, "", "#profile");
+  const calls = stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            description: "原文",
+            canEditDescription: true,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "failed" },
+        },
+      }),
+    },
+  );
+  await openShell();
+  await userEvent.click(await screen.findByText("编辑简介"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "新稿" } });
+  let reply!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    reply = resolve;
+  });
+  const fetch = window.fetch;
+  vi.stubGlobal("fetch", (r: Request) =>
+    r.method === "PATCH" ? pending : fetch(r),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  history.replaceState(null, "", "#preferences");
+  fireEvent(window, new HashChangeEvent("hashchange"));
+  await screen.findByRole("switch");
+  reply(
+    Response.json({ description: "新稿", outcome: { status: "completed" } }),
+  );
+  await userEvent.tab();
+  expect(screen.queryByText("简介已更新")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(
+    calls.filter((c) => c.path.endsWith("/settings/profile")),
+  ).toHaveLength(1);
+  expect(location.hash).toBe("#preferences");
+});

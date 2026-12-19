@@ -4,7 +4,7 @@ import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
 import { App } from "../../../App";
 import type { SettingsAccess } from "@contexture/ts-api";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
@@ -279,3 +279,65 @@ for (const tab of ["owned", "following"] as const) {
     },
   );
 }
+
+it.each(["取消", "关闭", "子遮罩", "Esc"])(
+  "领域选择%s 后丢弃修改并返回触发按钮",
+  async (how) => {
+    function Panel({ pickDomain }: AssetProps) {
+      return <button onClick={() => void pickDomain()}>选域</button>;
+    }
+    stubLoaders({
+      assets: async () => ({
+        assetsSection: { section: "assets", component: Panel },
+      }),
+    });
+    history.replaceState(null, "", "#assets");
+    const calls = stubShellApi(
+      { loginInstance },
+      {
+        "GET /bff/v1/settings/access": () => ({ body: access }),
+        "GET /bff/v1/shell/domains": () => ({
+          body: { domains: [{ name: "新域", fqn: "new", children: [] }] },
+        }),
+      },
+    );
+    await openShell();
+    const trigger = await screen.findByText("选域");
+    await userEvent.click(trigger);
+    const modal = await screen.findByRole("dialog", { name: "选择当前领域" });
+    await userEvent.click(await within(modal).findByText("新域"));
+    expect(within(modal).getByRole("button", { name: "应用" })).toBeEnabled();
+    if (how === "Esc") await userEvent.keyboard("{Escape}");
+    else if (how === "子遮罩") await userEvent.click(modal.parentElement!);
+    else
+      await userEvent.click(within(modal).getByRole("button", { name: how }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(location.hash).toBe("#assets");
+    await userEvent.click(trigger);
+    await screen.findByText("新域");
+    expect(screen.getByRole("button", { name: "应用" })).toBeDisabled();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  },
+);
+
+it("普通头像菜单切域不创建资产恢复意图", async () => {
+  const replace = vi.spyOn(browser, "replace").mockImplementation(() => {});
+  const domain = { name: "目标域", fqn: "destination", children: [] };
+  stubShellApi(
+    { loginInstance },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/shell/domains": () => ({ body: { domains: [domain] } }),
+      "PUT /bff/v1/shell/domain": () => ({ body: { currentDomain: domain } }),
+    },
+  );
+  await openShell();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: /当前领域/ }),
+  );
+  await userEvent.click(await screen.findByText("目标域"));
+  await userEvent.click(screen.getByRole("button", { name: "应用" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
+});
