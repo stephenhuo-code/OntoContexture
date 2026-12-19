@@ -6,7 +6,7 @@ from time import perf_counter
 from typing import Any, Literal, NoReturn
 from uuid import UUID
 
-from contexture_bff.adapters.om_client import EntityTag, OmClient
+from contexture_bff.adapters.om_client import EntityTag, OmClient, WriteOutcome
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -57,6 +57,12 @@ def field_identity(row: Any) -> tuple[UUID, str]:
     return uid, name
 
 
+Operation = Literal["edit", "append", "value"]
+# T028 / T042 独立取证前，任何 HTTP 输入、配置或角色都不能放行。
+_VERIFIED_OPERATIONS: frozenset[Operation] = frozenset()
+_RESOURCES = {"user": ("/users", "extension"), "type": ("/metadata/types", "customProperties")}
+
+
 class PropertyReader:
     def __init__(self, om: OmClient, ctx: RequestContext) -> None:
         self.om = om
@@ -86,10 +92,7 @@ class PropertyReader:
         self, resource: Literal["user", "type"], uid: UUID
     ) -> tuple[dict[str, Any], EntityTag | None]:
         """仅按已核实的单体 UUID 读版本，不能用类别查询代替。"""
-        path, fields = {
-            "user": ("/users", "extension"),
-            "type": ("/metadata/types", "customProperties"),
-        }[resource]
+        path, fields = _RESOURCES[resource]
         start = perf_counter()
         try:
             body, tag = await self.om.request_versioned(
@@ -107,6 +110,19 @@ class PropertyReader:
             return body, tag
         finally:
             record_read(start)
+
+    async def conditional(
+        self, operation: Operation, uid: UUID, tag: EntityTag | None, patch: list[dict[str, Any]]
+    ) -> tuple[Any, WriteOutcome]:
+        """仅传输本区构建的操作。会话、实体、版本和条件头统一由 045 复核。"""
+        if operation not in _VERIFIED_OPERATIONS:
+            raise ContextureError(
+                "om.conditional_write_unavailable", "尚未确认安全写入能力", status_code=503
+            )
+        path, _ = _RESOURCES["user" if operation == "value" else "type"]
+        return await self.om.request_write_if_match(
+            self.ctx, "PATCH", f"{path}/{uid}", etag=tag, patch=patch
+        )
 
     async def definitions(self, category: str) -> Any:
         return await self._read(f"/metadata/types/name/{category}", "customProperties")
