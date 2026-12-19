@@ -92,6 +92,16 @@ class Lab:
         assert len(set(self.targets)) == 3 and self.add != self.remove
         for key in (*self.targets, self.add, self.remove):
             assert str(UUID(key)) == key
+        self.stage("confirm-isolation-and-authorization")
+        identities: list[tuple[str, str, str]] = []
+        for client in (self.first, self.second):
+            session = read(client, "/bff/v1/shell/session")
+            actor = session["user"]
+            identity = (actor["tenant_id"], actor["user_id"], session["loginInstance"])
+            assert all(identity)
+            identities.append(identity)
+        one, two = identities
+        assert one[0] == two[0] and one[1] != two[1] and one[2] != two[2]
         rows = snapshot(self.observer)
         assert set(self.targets) <= rows.keys()
         return rows
