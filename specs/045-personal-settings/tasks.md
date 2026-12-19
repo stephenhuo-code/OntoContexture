@@ -6,6 +6,27 @@
 
 路径相对仓库根。编号为推荐执行顺序，P 仅允许在所列并行组内分文件并行。US 标签对应规格故事。各故事分别验证本增量，完整回归在收尾。真实依赖用例先提交测试并待预约，不以未执行代替红测。每阶段先按正式契约写测试，运行并确认因目标行为缺失失败，**先提交红测，再提交最小实现，复验通过后单独重构**。不得用缺环境、缺依赖或跳过测试充当红测或通过。真实验证统一待预约，未验证的写路径保持禁用。失败修复同样先提交复现测试。保留提交历史。
 
+## B1-R6-045 离线证据
+
+基线 `0991a13`。本轮按整项口径新增 T068，共 69/76。前轮未完成表保留历史，现状以本节为准。复核方法、配置和 T074 脚本索引见 [验证指南](quickstart.md) 第六轮。
+
+| 任务 | 已完成的离线部分 | 仍需核实 |
+| --- | --- | --- |
+| T029 | e868606 → 18b7870，独立与详情两入口拒绝未知结果，GET/PUT 拒绝显式非 page 文档。ae72add → 53f7349，复现并修复两入口名单、读取与保存共 6 个会话失效场景，补验保存后重读。 | OM 69b4f421 的 DocStoreResource.java 第 234–235 行允许持有人按名读，第 394–412 行 PATCH 走 patchInternal。读成功不能推断目标写权。042 未提供按目标预判创建和更新的能力字段及可靠终态查询。已识别的等待审批与后台任务只显示等待，不轮询猜测、不更新当前导航，真实生效后仍须重进验收。 |
+| T038 | e868606 → 18b7870，核对目标 UUID、本人、EditDescription 或 EditAll、条件版本与原文。原文类型异常拒绝，OM 重定向不算成功。写后仅本人同目标、版本有效且推进、内容一致才确认。 | BIO_WRITE_VERIFIED 仍为 False。缺字段时不猜 add 语义，null、清空与新增待 V7 真实确认。事务安全、失败回滚和审批待核准。 |
+| T068 | ca2a3f1 → 3c74430，受信上限生产装配。dc04028 → 1f6dbdc，宿主向 046 提供 refreshPersonas(signal)。046 已通知 047，宿主不重复通知。实组件内存写入验证三种结果。保留第五轮共同注册、团队路径、详情返回、048 面板、049 插槽和注销证据。 | 本项的本地组合已完成。没有设生产秒数，混合查询仍未核准，生产管理写保持原门禁。真实交叉验证归 T073、T074。 |
+| T072 | 已编写条件写 4 例和简介 8 例，保留 12 例离线证据拒绝测试及并发夹具。 | 未获 settings045 外部隔离设施、同构建事务屏障、命中行数或锁内拒绝及回滚证据，未执行。 |
+| T073 | 权限和身份 5 例、浏览器 17 例已编写，已有离线收集与定向覆盖。 | 缺隔离部署、实测授权和数据，未执行 make test、指定基线全套覆盖、make e2e 与 V1–V6。 |
+| T074 | 已核对联合入口脚本和 046–049 专项脚本，将跨区场景、重叠证据和缺项列入验证指南。 | 待 T073 实测后核对同一构建、主体、领域与独立清单，尤其要区分模拟切域失败、真实失败及混合查询完整性。 |
+| T075 | 整理脚本前置、顺序及逐项预期。 | 按任务约定须在自动化全部结束后编写 acceptance.md，尚未生成。 |
+| T076 | 保留红绿提交与验收依赖。 | 未进行负责人手验、复验、联合 PR 评审或 CI 核收。 |
+
+本轮定向结果如下，所有网络依赖均使用内存替身，未运行真实依赖或全量套件。
+
+- BFF 101 例通过，含 test_settings_batch、test_settings_profile、test_navigation_merge、test_write_outcome、test_settings_outbound、test_settings_contract 和 046 probe_navigation。BFF 配置及装配最初 13 项失败，修复后包含布尔值反例共 21 项通过。沙箱内 TestClient 挂起后已结束该进程，改用本地内存执行。Ruff 检查与格式通过。Pyright 首次未识别依赖，改用本树 .venv/pyrightconfig.json 指向已安装依赖并保持严格规则，变更文件 0 错、100 警告。
+- Web 真实组件 MemberRefresh、NavigationEntrances、SettingsHost 最终 57/57 通过。ESLint、Prettier 与 Web tsc --noEmit 通过。早期 6 文件覆盖运行 107/109，MemberRefresh 两例因等候懒加载超时，按既有 JointSections 的 8 秒等待复跑通过，未删断言。另用 046 的 8f0bcb6 和本树宿主在临时源码副本运行 MemberRefresh 与 046 transport，13/13 通过。未合并或修改其他工作树。
+- 以 tools.coverage_gate 的 changed_lines 和 check_diff 复算，Web 定向 lcov 的路径前缀为 apps/web，BFF 使用本轮 coverage JSON。相对 0991a13 的变更可执行行 Web 35/38，BFF 18/18，合计 53/56（94.64%）。只用于本轮离线复核。
+
 ## B1-R5-045 离线证据
 
 基线 9f492f5。含最终联验新增完成 15 项，共 68/76。编写任务只登记脚本和离线检查，真实执行归 T072–T074。复跑步骤与隔离设施要求见 quickstart.md 第五轮。
@@ -207,7 +228,7 @@ T071 定向结果：BFF 单元和契约 467 项通过，覆盖范围为整个 BF
 ## Phase 8 · Polish 与联合验收
 
 - [X] T067 在 `tests/e2e/settings-integration.spec.ts` 和 `services/bff/tests/integration/test_settings_scope.py` 及 `apps/web/src/shell/settings/__tests__/registry.test.tsx`、`services/bff/tests/unit/test_settings_access.py` 先提交跨区接入红测，覆盖跨身份缓存、重复注册、成员详情、扩展与简介互不覆盖、两种管理员和资产切域。真实部分待预约。本地先运行注册和分权组件红测，真实各区按联验排期。
-- [ ] T068 在 `services/bff/src/contexture_bff/main.py` 注入 047 用户和团队可见性判定，在 `apps/web/src/App.tsx` 逐项注册已交付的 046–049 适配器。验 MemberCandidateList、openMember、团队完整路径、048 无侧栏、049 本人插槽和共同注销，缺失分区继续关闭。复测 T067 本地部分后重构。仅 045 提供公共装配增量，主协调集成 main.py。046 成员变更后核实 047 候选和详情重新取数。
+- [X] T068 在 `services/bff/src/contexture_bff/main.py` 注入 047 用户和团队可见性判定，在 `apps/web/src/App.tsx` 逐项注册已交付的 046–049 适配器。验 MemberCandidateList、openMember、团队完整路径、048 无侧栏、049 本人插槽和共同注销，缺失分区继续关闭。复测 T067 本地部分后重构。仅 045 提供公共装配增量，主协调集成 main.py。046 成员变更后核实 047 候选和详情重新取数。
 - [X] T069 对照 `specs/phase2-prototypes/batch-1/review.html` 与 `specs/045-personal-settings/prototype/index.html` 复核菜单顺序、分组、点击预算、焦点、键盘、布局、反馈和权限显隐。差异先在 `apps/web/src/shell/settings/__tests__/SettingsHost.test.tsx` 补失败断言，再按归属修正，禁止复用原型代码。
 - [X] T070 在 `services/bff/tests/contract/test_settings_contract.py` 回归合并后的四项操作、FastAPI、生成客户端及旧调用。核对 `services/bff/src/contexture_bff/audit.py` 记录授权依据、字段、结果和 trace_id，OTel 日志、指标、追踪不得含凭据、正文、邮箱或条件标签，发现差异先红测。先验证公共审计用于各分区的本地拒绝、读写、主体及授权依据，再进入真实预约。
 - [X] T071 依据 `specs/045-personal-settings/quickstart.md` 运行生成校验、make lint、组件和补丁检查、Python 与 Web 单元和契约测试、Web 及 UI test:coverage。核查 CI 构建、SBOM、许可和漏洞扫描要求，失败先修复再复测。
