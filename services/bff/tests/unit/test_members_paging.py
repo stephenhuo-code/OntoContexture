@@ -37,3 +37,12 @@ def test_budget() -> None:
         with pytest.raises(ContextureError) as e:
             deadline(2, value, None)
         assert e.value.status_code == status
+
+
+def test_unrepresentable_budget_cannot_extend_ingress_deadline() -> None:
+    from contexture_bff.app.member_paging import deadline
+
+    assert deadline(5, 10**500, 1) == 6
+    with pytest.raises(ContextureError) as failure:
+        deadline(5, 10**500, None)
+    assert failure.value.code == "members.not_configured"

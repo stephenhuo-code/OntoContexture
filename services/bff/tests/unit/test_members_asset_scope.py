@@ -109,3 +109,10 @@ def test_same_scope_as_my_data(kind: str, domain: str | None, expected: bool) ->
 def test_invalid_domain_cannot_confirm_empty_or_match(fqn: str) -> None:
     with pytest.raises(Incomplete):
         in_scope({"entityType": "page", "domains": [{"fullyQualifiedName": fqn}]}, "D")
+
+
+def test_personal_follow_is_not_group_ownership() -> None:
+    scope = Scope(user=U, teams=(G,), followed_tables=frozenset({H}), domain="D")
+    item = {"id": H, "entityType": "table", "followers": [{"id": U, "type": "user"}], "owners": []}
+    assert H in scope.followed_tables
+    assert not owned(item["owners"], G) and not owned_by_scope(item, scope)

@@ -1,8 +1,8 @@
 """047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
 
 import asyncio
+import inspect
 import logging
-import math
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -33,7 +33,7 @@ from contexture_bff.app.member_models import (
     TeamNode,
     Unverified,
 )
-from contexture_bff.app.member_paging import deadline
+from contexture_bff.app.member_paging import deadline, finite_time
 from contexture_bff.app.members import Labels, MemberReader
 from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.audit import audit_operation
@@ -110,11 +110,16 @@ def build_runtime(
             ctx, permissions, om_admin=identity.get("isAdmin") is True
         )
 
+    # 联合基线的旧回调不接受行数。绑定时检查一次，避免失败后重试产生双份审计。
+    supports_count = "row_count" in inspect.signature(audit_operation).parameters
+
     async def audit(ctx: RequestContext, event: Row) -> None:
         status = event["status"]
         outcome = "denied" if status in (401, 403) else "completed" if status == 200 else "failed"
         if event.get("unverified"):
             outcome = "unverified"
+        count = event.get("count")
+        confirmed = supports_count and outcome == "completed" and type(count) is int and count >= 0
         audit_operation(
             ctx,
             caller="members",
@@ -123,6 +128,7 @@ def build_runtime(
             target="/".join([event["operation"], *event["targets"].values()]),
             action="read",
             outcome=outcome,
+            **({"row_count": count} if confirmed else {}),
         )
 
     return MemberRuntime(
@@ -257,12 +263,10 @@ class MemberRoute(APIRoute):
                     start = asyncio.get_running_loop().time()
                     request.state.member_start = start
                     runtime = services(request).members
-                    timeout = runtime.timeout if runtime else None
-                    upstream = getattr(request.state, "member_deadline", None)
+                    timeout = finite_time(runtime.timeout) if runtime else None
+                    upstream = finite_time(getattr(request.state, "member_deadline", None))
                     ends = [
-                        v
-                        for v in (upstream, start + timeout if timeout else None)
-                        if v is not None and math.isfinite(v)
+                        v for v in (upstream, start + timeout if timeout else None) if v is not None
                     ]
                     async with asyncio.timeout_at(min(ends, default=None)) as admission:
                         request.state.member_admission = admission
@@ -274,6 +278,8 @@ class MemberRoute(APIRoute):
                     raise error("members.timeout", 504) from exc
                 except ContextureError as exc:
                     status = exc.status_code
+                    if status == 503 or getattr(request.state, "member_started", False):
+                        raise error(exc.code, status) from None
                     raise
                 except RequestValidationError:
                     status = 422
@@ -316,6 +322,12 @@ router = APIRouter(
 
 
 def error(code: str, status: int) -> ContextureError:
+    if status == 503 and code not in {
+        "members.access_unknown",
+        "members.not_configured",
+        "members.unavailable",
+    }:
+        code = "members.access_unknown"
     return ContextureError(code, "成员与团队读取失败", status_code=status)
 
 
@@ -356,7 +368,7 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[R
     """受信入口只可通过 ASGI state 传单调绝对期限，不采用浏览器请求头。"""
     request.state.member_admission.reschedule(None)
     start = request.state.member_start
-    upstream = getattr(request.state, "member_deadline", None)
+    upstream = finite_time(getattr(request.state, "member_deadline", None))
     end = deadline(start, budget, upstream - start if upstream is not None else None)
     loop = asyncio.get_running_loop()
     if loop.time() >= end:
@@ -445,14 +457,7 @@ async def execute(
         raise error("upstream.unavailable", 502) from exc
     except ContextureError as exc:
         status = exc.status_code
-        code = exc.code
-        if status == 503 and code not in {
-            "members.access_unknown",
-            "members.not_configured",
-            "members.unavailable",
-        }:
-            code = "members.access_unknown"
-        raise error(code, status) from exc
+        raise
     finally:
         span = trace.get_current_span()
         span.set_attributes({"status": status, "unverified": unverified})

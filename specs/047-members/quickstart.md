@@ -128,9 +128,9 @@ pnpm --filter @contexture/web build
 
 ```bash
 python -m pytest -q services/bff/tests/contract/test_members_api.py services/bff/tests/unit/test_members*.py --cov=contexture_bff.app.{member_access,member_assets,member_models,member_paging,member_tree,members} --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing --cov-report=json:.venv/047-coverage.json
-pnpm --filter @contexture/web exec vitest run src/features/members src/features/personas/DirectMembers.test.tsx src/shell/settings/batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
+pnpm --filter @contexture/web exec vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
 cp apps/web/coverage/members/lcov.info apps/web/coverage/047-lcov.info
-python -m tools.coverage_gate --base fead068 --python .venv/047-coverage.json --lcov apps/web/coverage/047-lcov.info
+python -m tools.coverage_gate --base c4f4f2a --python .venv/047-coverage.json --lcov apps/web/coverage/047-lcov.info
 pnpm --filter @contexture/ts-api check
 flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit
 ```
@@ -167,3 +167,56 @@ PY
 Playwright 规范文件为 `tests/e2e/members.spec.ts`，与现有项目浏览器入口一致。当前仅可在无凭据环境以 `playwright test -c tests/e2e/playwright.config.ts --list --project=chromium members.spec.ts` 发现用例。发现数量不计验收。
 
 待授权隔离窗口先由夹具负责人核实专用账号和独立预期，再在测试进程使用 CTX_E2E_047 前缀。开关 CTX_E2E_047 设为 1。后缀 BOTH、USERS、TEAMS、NEITHER 对应四种资源权限，均须有个人空间权限。SUBJECT 是两类用户可见身份都能准确命中的唯一测试账号。所有账号名以 t047- 开头。PATH_A、PATH_B 为同组两条可见完整路径，USER_IDS 为该组完整可见成员，BOTH_ASSETS、TEAMS_ASSETS 为按各自身份及同域与 048 独立对账的非空预期资产集合。每个路径和集合使用逗号分隔的 OM UUID。不得使用被测响应反填预期。浏览器覆盖 390 和 1280 两种宽度，检查成员请求无写入、名单无权时直达被拒、资产摘要无个人引用。现场补充记录身份重登、索引实况、批准预算和性能、审计及关系快照，按 G2–G6 验收。
+
+## 第四轮复验（B1-R4-047）
+
+从仓库根运行上文定向命令。使用锁文件对应的本树依赖。047 Web 测试已全部放在 __tests__。按文件名选取外区测试，兼容外区迁移。重型检查使用同一把锁串行运行。
+
+```bash
+python -m pytest -q --no-cov services/bff/tests/contract/test_members_api.py -k 'route_deadline or disconnect or budget or joint_runtime'
+python -m pytest -q --no-cov services/bff/tests/unit/test_members_asset*.py
+python -m pytest -q --no-cov services/bff/tests/contract/verify_members_joint.py
+python -m pytest --no-cov -m cluster --collect-only services/bff/tests/integration/test_members*.py
+pnpm exec playwright test -c tests/e2e/playwright.config.ts --list --project=chromium members.spec.ts
+```
+
+第三条是必须显式运行的联合门禁。合入 045 前 c4f4f2a 的预期观察为 5 失败、3 通过。不得据此放行。使用 045 的 2ca07bd 增量离线复验 8 项通过，合并后必须在真实合并版本直接复跑。另联跑 test_joint_runtime 与 test_group_domain_not_pure_tag。既有测试和 CI 范围不变。
+
+### 原型与操作核对
+
+在联合稿和分项原型对照 members、teamDirectory、memberInfo、showTeam、memberChoices。用 Playwright 文件中的 390、1280 四种权限组合检查入口、标题、导航、仅获准的标签、搜索、Esc 返回及无写入口。仅团队身份不应有人员链接、可访问名称、人数或名单请求。新增的团队树检查要求 EMPTY_PATH（空组）及 PATH_A 各层有唯一可访问名称且在首屏页，SUBJECT 在组成员首页，SUBJECT_ID 为独立核验的同一账号 UUID。HIDDEN_SUBJECT、HIDDEN_ID 是同组不可见测试账号及其 UUID。PATH_B 与 PATH_A 的终点相同。查看网络响应与页面层次，焦点应回到同一成员。内存组件测试只能确认文案、状态、禁用及焦点，窄屏实际布局仍待浏览器复验。
+
+### 预约脚本的独立输入
+
+仅在获批窗口由运行器设置 CTX_E2E_047=1，并通过受控进程注入以下同前缀加下划线的值，禁止落盘、打印或附入报告。未授权时只执行收集，不读取会话。
+
+- ORIGIN 为批准的隔离 BFF HTTPS 源，不带路径。SESSION_BOTH、SESSION_USERS、SESSION_TEAMS、SESSION_NEITHER、SESSION_EXPIRED、SESSION_OTHER_DOMAIN 是对应专用身份的短期会话。OTHER_DOMAIN 与 BOTH 同一主体且浏览域不同，EXPIRED 必须已失效。客户端仅发 GET，禁止跳转。
+- DIRECTORY、SUBJECT_ID、ROLE_DIRECT、ROLE_INHERITED、PERSONA_DIRECT、PERSONA_INHERITED、USER_IDS、BOTH_ASSETS、TEAMS_ASSETS 分别按独立 OM 目录、用户、直接与继承关系、组成员、同域资产快照准备非空 UUID 列表。组资产按 048 同身份同域组归属子集核对。HIDDEN_PATH 是被隐藏父边阻断的完整路径，PATH_A、PATH_B 见上文。
+- 授权后按 T063、T064 串行运行上述四份 integration 文件，移除收集选项并保留 cluster 标记。仅在隔离窗口由夹具负责人执行撤权、切域、关联关系调整及还原。另取脱敏审计、OM 页游标、授权边、索引分片及前后关系快照，按 V1–V6 对账。BFF 投影不暴露底座分片、隐藏总数或敏感字段，脚本本身不能证明底座证据齐全。
+
+### 合入前复现 045 兼容性检查
+
+以下命令仅从本地 Git 对象取两个已审核模块，临时目录位于本树被忽略的 .venv 下。其余组件和测试使用当前工作树。在仓库根、已设置项目 Python 导入路径的离线环境运行。测试使用内存传输，输出不能替代真实索引、记录审查或最终集成版本。
+
+```bash
+set -e
+tmp=$(mktemp -d .venv/047-joint.XXXXXX)
+git show 2ca07bd:services/bff/src/contexture_bff/audit.py > "$tmp/audit.py"
+git show 2ca07bd:services/bff/src/contexture_bff/adapters/om_client.py > "$tmp/om_client.py"
+python - "$tmp" <<'PY'
+import contexture_bff, contexture_bff.adapters, sys, pytest
+for package in (contexture_bff, contexture_bff.adapters):
+    package.__path__.insert(0, sys.argv[1])
+raise SystemExit(pytest.main([
+    "-q", "--no-cov", "--tb=short",
+    "services/bff/tests/contract/verify_members_joint.py",
+    "services/bff/tests/contract/test_members_api.py",
+    "services/bff/tests/unit/test_members_asset_scope.py",
+    "services/bff/tests/unit/test_members_audit.py",
+    "services/bff/tests/unit/test_members_paging.py",
+    "-k", "joint or group_domain or verified_count or admission_uses_same or test_members_paging or test_members_audit",
+]))
+PY
+```
+
+对照 .github/workflows/ci.yml 的 coverage 作业及第 140 行起的 Syft、许可、Grype 和 Trivy 步骤，保留合并基线的 Python、Web、UI、Bash 报告。本区覆盖率只统计当前基线差异。CI 及离线交付验收需要单独提供产物，禁止根据本机静态检查推定通过。
