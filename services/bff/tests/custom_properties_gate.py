@@ -573,3 +573,53 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
         verified = "completed"
     finally:
         a.record(action, "read", verified, verification=True)
+
+
+ANONYMOUS_READS = (
+    "definitions/user",
+    "definitions/table",
+    "definitions/glossaryTerm",
+    "me/values",
+    "creation/glossary",
+    "creation/glossaryTerm",
+)
+
+
+def anonymous_origin(raw: str) -> str:
+    """只接受明确提供的 HTTPS 源，不从共享配置回退到本机。"""
+    try:
+        url = httpx.URL(raw)
+    except httpx.InvalidURL:
+        raise ValueError("需要已核准的 HTTPS 源") from None
+    if (
+        url.scheme != "https"
+        or not url.host
+        or url.userinfo
+        or raw != "https://" + url.netloc.decode("ascii")
+        or any(c.isspace() or c in "\\%" for c in raw)
+    ):
+        raise ValueError("需要已核准的 HTTPS 源")
+    return raw
+
+
+async def verify_anonymous(client: httpx.AsyncClient, path: str) -> None:
+    if path not in ANONYMOUS_READS:
+        raise ValueError("超出只读范围")
+    response = await client.get(ROOT + path, follow_redirects=False)
+    if response.status_code != 401:
+        raise AssertionError(f"匿名 GET 应返回 401，实际 {response.status_code}")
+    if "no-store" not in response.headers.get("cache-control", "").lower().replace(" ", "").split(
+        ","
+    ):
+        raise AssertionError("匿名拒绝缺少 no-store")
+    try:
+        body = response.json()
+    except ValueError:
+        raise AssertionError("匿名拒绝缺少 JSON 错误") from None
+    if (
+        not isinstance(body, dict)
+        or set(body) != {"code", "message", "trace_id"}
+        or body["code"] != "auth.invalid_token"
+        or not all(isinstance(value, str) and value for value in body.values())
+    ):
+        raise AssertionError("匿名拒绝不符合错误契约")

@@ -65,3 +65,23 @@ async def test_read_window(mode: str) -> None:
             with pytest.raises(AssertionError) as error:
                 await verify_anonymous(client, ANONYMOUS_READS[0])
             assert len(paths) == 1 and "private" not in str(error.value)
+
+
+async def test_anonymous_routes_without_context_override() -> None:
+    from typing import cast
+
+    from custom_properties_gate import ANONYMOUS_READS, verify_anonymous
+    from fastapi import FastAPI
+    from om_fake import FakeOM
+    from shell_helpers import make_shell
+
+    from contexture_bff.api.deps import current_context
+
+    shell, _ = make_shell(FakeOM(), cookie=False)
+    app = cast(FastAPI, shell.app)
+    app.dependency_overrides.pop(current_context)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://example.invalid"
+    ) as client:
+        for path in ANONYMOUS_READS:
+            await verify_anonymous(client, path)
