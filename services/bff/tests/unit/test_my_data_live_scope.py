@@ -270,3 +270,78 @@ def test_same_persona_all_reads_and_reject_domain() -> None:
     assert c.get(BASE + "/stats").json()["table"] is None
     assert c.post(BASE + "/search", json=MIXED).status_code == 503
     assert c.post(BASE + "/summary", json=selection).status_code == 503
+
+
+class Empty(Mixed):
+    fault = ""
+
+    def _logged_in_user(self, fields: str) -> dict[str, Any]:
+        actor = super()._logged_in_user(fields)
+        if self.fault != "absent":
+            actor["follows"] = [] if self.fault != "other" else [{"id": OTHER, "type": "dashboard"}]
+        return actor
+
+    def _handle(self, req: httpx.Request) -> httpx.Response:
+        import json
+
+        path = req.url.path.removeprefix("/api/v1")
+        q = req.url.params
+        assert req.method == "GET"
+        if path == "/databases":
+            return self._ok(
+                {
+                    "data": [hit(4, "database", owners=[])["_source"]],
+                    "paging": {"total": 2 if self.fault == "db-page" else 1},
+                }
+            )
+        if path == "/tables" and "followers" in q["fields"]:
+            data = [e | {"followers": []} for e in self.entities]
+            if self.fault == "missing":
+                data[0].pop("followers")
+            if self.fault == "conflict":
+                data[0]["followers"] = [{"type": "user", "id": ME}]
+            return self._ok({"data": data, "paging": {"total": len(data)}})
+        if path == "/search/query":
+            if q["index"] == "database_search_index":
+                return self._ok(response(total=1 if self.fault == "db-hit" else 0))
+            if "owners" not in q["query_filter"]:
+                assert "match_none" not in q["query_filter"]
+                filters = json.loads(q["query_filter"])["query"]["bool"]["filter"]
+                assert {"term": {"followers": ME}} in filters
+                assert q["q"] == "*"
+                data = response(total=1 if self.fault == "stale" else 0)
+                if self.fault == "partial":
+                    data["timed_out"] = True
+                return self._ok(data)
+        return super()._handle(req)
+
+
+@pytest.mark.parametrize("kind", [None, "table"])
+@pytest.mark.parametrize(
+    "fault", ["", "missing", "absent", "conflict", "other", "stale", "partial"]
+)
+def test_empty_requires_three_agreeing_sources(kind: str | None, fault: str) -> None:
+    source = Empty()
+    source.fault = fault
+    c = mounted(source)
+    query = {"tab": "following", "page": 1}
+    if kind:
+        query["type"] = kind
+    result = c.post(BASE + "/search", json=query).json()
+    assert result["pageState"] == ("interrupted" if fault else "end")
+    assert not result["items"]
+    if not fault:
+        assert result["overflow"] is False
+        assert len(result["issues"]) == (0 if kind else 3)
+
+
+@pytest.mark.parametrize("fault", ["", "db-page", "db-hit"])
+def test_zero_database_requires_independent_complete_list(fault: str) -> None:
+    source = Empty()
+    source.fault = fault
+    c = mounted(source)
+    assert c.get(BASE + "/stats").json() == {
+        "total": 2,
+        "table": 2,
+        "database": None if fault else 0,
+    }

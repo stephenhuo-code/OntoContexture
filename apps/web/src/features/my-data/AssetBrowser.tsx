@@ -171,16 +171,23 @@ export function AssetBrowser({
       {result?.issues.some((issue) => issue.reason !== "unsupported") && (
         <p role="status">部分类型暂时无法核实关注关系</p>
       )}
-      {result && !restart && !items.length && !result.issues.length && (
-        <p>
-          {filtered ? "无匹配结果" : "暂无记录"}
-          {filtered && (
-            <Button variant="ghost" onClick={clear}>
-              清除筛选
-            </Button>
-          )}
-        </p>
-      )}
+      {result &&
+        !restart &&
+        !items.length &&
+        (!result.issues.length ||
+          (!filters.type &&
+            result.issues.every(
+              (issue) => issue.reason === "unsupported",
+            ))) && (
+          <p>
+            {filtered ? "无匹配结果" : "暂无记录"}
+            {filtered && (
+              <Button variant="ghost" onClick={clear}>
+                清除筛选
+              </Button>
+            )}
+          </p>
+        )}
       {result && (activePage > 1 || result.more) && (
         <nav aria-label="分页">
           <Button

@@ -1,6 +1,7 @@
 """缺少 045 本人资格、公共审计或 OM 可见性证据时禁止放行。"""
 
 import asyncio
+from dataclasses import replace
 from html.parser import HTMLParser
 from time import perf_counter
 from typing import Any, Literal, Protocol, Self
@@ -173,6 +174,34 @@ class MyData:
             filtered=bool(q.keyword),
         )
 
+    async def _empty_following(self, q: Search) -> bool:
+        if not self.scope.explicit_empty_follows or q.page != 1:
+            return False
+        data = await self._read(
+            "/tables", {"fields": "owners,domains,followers", "limit": om.INVENTORY_LIMIT}
+        )
+        tables = om.checked_inventory(data, "table")
+        empty = replace(self.scope, followed_tables=frozenset())
+        if not all(om.direct_follow(t, empty) is False for t in tables):
+            return False
+        for kind in (None, "table") if q.type is None else ("table",):
+            index = await self._read("/search/query", om.raw_follow_params(self.scope, kind))
+            if not om.empty_index(index):
+                return False
+        return True
+
+    async def _database_zero(self) -> bool:
+        data = await self._read(
+            "/databases", {"fields": "owners,domains", "limit": om.INVENTORY_LIMIT}
+        )
+        databases = om.checked_inventory(data, "database")
+        if any(om.owned_by_scope(d, self.scope) for d in databases):
+            return False
+        index = await self._read(
+            "/search/query", om.search_params(self.scope, "owned", "database", "", 1)
+        )
+        return om.empty_index(index)
+
     async def search(self, q: Search) -> dict[str, Any]:
         if q.tab == "owned" and q.type in (None, "table", om.COLUMN) and self._reconcile_tables():
             return await self._checked_page(await self._inventory(), q)
@@ -182,7 +211,9 @@ class MyData:
             for kind in sorted(om.NO_FOLLOW if q.type is None else om.NO_FOLLOW & {q.type}):
                 if kind != om.COLUMN:
                     issues.append({"type": kind, "reason": "unsupported"})
-            if not targets:
+            if not targets or (
+                "table" in targets and self._reconcile_tables() and await self._empty_following(q)
+            ):
                 return {
                     "items": [],
                     "issues": issues,
@@ -244,6 +275,12 @@ class MyData:
     async def stats(self) -> dict[str, int | None]:
         if self._reconcile_tables():
             counts: dict[str, int | None] = {"total": None, "table": None, "database": None}
+            try:
+                if await self._database_zero():
+                    counts["database"] = 0
+            except ContextureError as exc:
+                if exc.status_code not in (502, 503, 504):
+                    raise
             try:
                 owned = await self._inventory()
             except ContextureError as exc:
