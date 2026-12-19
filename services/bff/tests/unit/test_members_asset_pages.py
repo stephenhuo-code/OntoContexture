@@ -440,3 +440,82 @@ def test_source_preserves_live_domains_and_rejects_invalid_ids() -> None:
     ):
         with pytest.raises(Incomplete):
             verified_source(invalid)
+
+
+@pytest.mark.parametrize("scope", [None, OmScope(domain_fqn="D"), OmScope(domain_fqn="")])
+async def test_unscoped_needs_explicit_all_domains(scope: OmScope | None) -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import create_runtime
+
+    search = Search(response(ASSET))
+
+    async def get(ctx: Any, method: str, path: str, **kwargs: Any) -> Any:
+        return await search.get(ctx, path, kwargs["params"])
+
+    runtime = create_runtime(Mock(request=get), unscoped_verified=True)
+    token = current_om_scope.set(scope)
+    try:
+        for operation in ("listMemberTeamAssets", "getMemberTeamAsset"):
+            params = {"teamId": G, "path": [G]}
+            if operation == "getMemberTeamAsset":
+                params["assetId"] = A
+            with pytest.raises(ContextureError) as exc:
+                await runtime.read(user_context(), operation, params, ACCESS)
+            assert exc.value.code == "members.not_configured"
+        assert not search.queries
+    finally:
+        current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("case", ["good", "partial", "duplicate", "late_invalid", "missing_shards"])
+async def test_unscoped_requires_complete_batch_even_for_first_detail(case: str) -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import create_runtime
+
+    items = [dict(ASSET, id=str(UUID(int=i))) for i in (2, 3, 4)]
+    body = response(*items)
+    if case == "partial":
+        body["hits"]["total"]["value"] = 4
+    elif case == "duplicate":
+        body["hits"]["hits"][-1] = body["hits"]["hits"][1]
+    elif case == "late_invalid":
+        items[-1]["owners"] = None
+    elif case == "missing_shards":
+        del body["_shards"]
+    search = Search(body, body, body)
+    details = []
+
+    async def get(ctx: Any, method: str, path: str, **kwargs: Any) -> Any:
+        assert method == "GET"
+        if "/name/" in path:
+            details.append(path)
+            return ASSET
+        return await search.get(ctx, path, kwargs["params"])
+
+    runtime = create_runtime(Mock(request=get), unscoped_verified=True)
+    token = current_om_scope.set(OmScope())
+    try:
+        params: dict[str, Any] = {"teamId": G, "path": [G], "limit": 1}
+        first = await runtime.read(user_context(), "listMemberTeamAssets", params, ACCESS)
+        detail = runtime.read(
+            user_context(), "getMemberTeamAsset", {**params, "assetId": A}, ACCESS
+        )
+        if case != "good":
+            assert first == {"state": "unverified"}
+            with pytest.raises(ContextureError) as exc:
+                await detail
+            assert exc.value.status_code == 502 and not details
+            assert len(search.queries) == 2
+            return
+        summary = await detail
+        assert isinstance(summary, dict) and summary["asset"]["id"] == A and "users" not in summary
+        assert isinstance(first, dict) and first["items"][0]["id"] == A
+        page2 = await runtime.read(
+            user_context(), "listMemberTeamAssets", {**params, "after": first["next"]}, ACCESS
+        )
+        assert isinstance(page2, dict) and page2["items"][0]["id"] == items[1]["id"]
+        assert len(search.queries) == 3 and not any("search_after" in q for q in search.queries)
+    finally:
+        current_om_scope.reset(token)
