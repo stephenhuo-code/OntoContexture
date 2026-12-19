@@ -365,3 +365,87 @@ async def test_foreign_issuer_and_wrong_readback_target() -> None:
             {"id": TYPE}, WriteOutcome(status="completed"), verify, expected_id=UUID(USER)
         )
     verify.assert_not_awaited()
+
+
+@pytest.mark.parametrize("name,old", [("rolesCode", "x"), ("roles", None), ("x", 1), ("x", False)])
+async def test_restricted_or_wrong_type(
+    monkeypatch: pytest.MonkeyPatch, name: str, old: object
+) -> None:
+    from custom_properties_helpers import configured
+
+    client, req, _ = configured(
+        monkeypatch,
+        permissions("user", ViewAll="allow", EditAll="allow"),
+        {"id": TYPE, "name": "user", "customProperties": [item(name)]},
+        {"id": USER, "extension": {name: old}},
+    )
+    res = await client.patch(
+        ROOT + "/me/values", json={"revision": "r", "name": name, "value": None}
+    )
+    assert res.status_code == 403
+    assert all(c.args[1] == "GET" for c in req.await_args_list)
+
+
+@pytest.mark.parametrize(
+    "resource,field,bad",
+    [("user", "extension", None), ("type", "customProperties", {}), ("user", "extension", [])],
+)
+async def test_invalid_baseline_shape(resource: Any, field: str, bad: object) -> None:
+    from uuid import UUID
+
+    uid = USER if resource == "user" else TYPE
+    om = transport(lambda _: httpx.Response(200, json={"id": uid, field: bad, "version": 1}))
+    with pytest.raises(ContextureError) as err:
+        await PropertyReader(om, user_context()).versioned(resource, UUID(uid))
+    assert err.value.status_code == 502
+
+
+async def test_bound_snapshot_and_exact_definition_readback() -> None:
+    from uuid import UUID
+
+    from contexture_bff.app.custom_properties import (
+        PropertyEdit,
+        check_revision,
+        edit_baseline,
+        matches_definitions,
+    )
+
+    key = "A.b~/0"
+    rows = [item("a.b~/0", "integer"), item(key) | {"config": {"n": 0}, "displayName": "old"}]
+    body = {"id": TYPE, "name": "user", "customProperties": rows, "version": 1}
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        assert r.method == "GET"
+        return httpx.Response(
+            200,
+            json=body
+            if r.url.path.endswith(TYPE)
+            else {"id": USER, "version": 1, "extension": {key: "old"}},
+        )
+
+    reader = PropertyReader(transport(respond), user_context())
+    first = await edit_baseline(reader, "user", UUID(TYPE), UUID(USER))
+    management = await edit_baseline(reader, "user", UUID(TYPE))
+    assert management.revision != first.revision and first.tag.entity_id == USER
+    draft = PropertyEdit.model_validate(
+        {"name": key, "revision": management.revision, "displayName": None}
+    )
+    changed = rows[1].copy()
+    del changed["displayName"]
+    assert matches_definitions(rows, [changed, rows[0]], draft)
+    for bad in [
+        [changed, changed],
+        [changed],
+        [changed | {"config": {"n": False}}, rows[0]],
+        [changed, item("a.b~/0")],
+        rows,
+    ]:
+        assert not matches_definitions(rows, bad, draft)
+    rows[1]["config"] = {"n": 1}
+    with pytest.raises(ContextureError) as conflict:
+        check_revision(
+            first.revision, (await edit_baseline(reader, "user", UUID(TYPE), UUID(USER))).revision
+        )
+    assert conflict.value.status_code == 409
+    with pytest.raises(ContextureError):
+        await edit_baseline(reader, "table", UUID(TYPE))
