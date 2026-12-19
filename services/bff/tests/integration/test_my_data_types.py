@@ -13,7 +13,8 @@ UNSUPPORTED = {"tableColumn", "tag", "apiCollection", "glossaryTerm"}
 
 @pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("role", ["A", "B"])
-def test_type_as_current_user(kind: str, role: str) -> None:
+@pytest.mark.parametrize("scope", ["all", "parent", "child"])
+def test_type_as_current_user(kind: str, role: str, scope: str) -> None:
     data = inventory()
     assert len(KINDS) == 24 and set(data["types"]) == set(KINDS)
     sample = data["types"][kind]
@@ -35,42 +36,41 @@ def test_type_as_current_user(kind: str, role: str) -> None:
     if kind not in UNSUPPORTED:
         assert any(matches(r, who, None, "following") for r in rows)
         assert any(not matches(r, who, None, "following") for r in rows)
-    for scope in ("all", "parent", "child"):
-        with actor(data, role, scope) as c:
-            domain = None if scope == "all" or kind == "tag" else data[scope]
-            for tab in ("owned", "following"):
-                query = {"tab": tab, "type": kind, "keyword": sample["term"]}
-                expected = [r for r in rows if matches(r, who, domain, tab)]
-                assert len(expected) <= 25
-                pairs = list(pages(c, query))
-                assert [i["asset"] for _, i in pairs] == [r["asset"] for r in expected]
-                for (search, item), row in zip(pairs, expected, strict=True):
-                    info = summary(c, search, item)
-                    if kind != "table":
-                        assert info["canChangeFollow"] is False and "recheckProof" not in info
-                    state = "following" if who["om"] in row["followers"] else "absent"
-                    if kind in UNSUPPORTED:
-                        state = "unsupported"
-                    assert item["follow"] == info["item"]["follow"] == state
-                    assert not info["unavailable"]
-                    assert {(o["type"], o["id"]) for o in info["owners"]} == {
-                        tuple(o) for o in row["owners"]
-                    }
-                    assert {d["fullyQualifiedName"] for d in info["domains"]} == set(row["domains"])
-                    assert info.get("description") == row.get("description")
-                for row in rows:
-                    if row not in expected:
-                        request(
-                            c,
-                            "summary",
-                            {"search": {**query, "page": 1}, "asset": row["asset"]},
-                            status=409,
-                        )
-                if kind == "tableColumn" and tab == "owned" and scope == "all":
-                    refs = [i["asset"] for _, i in pairs]
-                    assert len(refs) >= 2 and len({a["parentTableId"] for a in refs}) == 1
-                    assert len({a["id"].rsplit(".", 1)[-1] for a in refs}) < len(refs)
-                    assert len({a["fqn"] for a in refs}) == len(refs)
+    with actor(data, role, scope) as c:
+        domain = None if scope == "all" or kind == "tag" else data[scope]
+        for tab in ("owned", "following"):
+            query = {"tab": tab, "type": kind, "keyword": sample["term"]}
+            expected = [r for r in rows if matches(r, who, domain, tab)]
+            assert len(expected) <= 25
+            pairs = list(pages(c, query))
+            assert [i["asset"] for _, i in pairs] == [r["asset"] for r in expected]
+            for (search, item), row in zip(pairs, expected, strict=True):
+                info = summary(c, search, item)
+                if kind != "table":
+                    assert info["canChangeFollow"] is False and "recheckProof" not in info
+                state = "following" if who["om"] in row["followers"] else "absent"
+                if kind in UNSUPPORTED:
+                    state = "unsupported"
+                assert item["follow"] == info["item"]["follow"] == state
+                assert not info["unavailable"]
+                assert {(o["type"], o["id"]) for o in info["owners"]} == {
+                    tuple(o) for o in row["owners"]
+                }
+                assert {d["fullyQualifiedName"] for d in info["domains"]} == set(row["domains"])
+                assert info.get("description") == row.get("description")
+            for row in rows:
+                if row not in expected:
+                    request(
+                        c,
+                        "summary",
+                        {"search": {**query, "page": 1}, "asset": row["asset"]},
+                        status=409,
+                    )
+            if kind == "tableColumn" and tab == "owned" and scope == "all":
+                refs = [i["asset"] for _, i in pairs]
+                assert len(refs) >= 2 and len({a["parentTableId"] for a in refs}) == 1
+                assert len({a["id"].rsplit(".", 1)[-1] for a in refs}) < len(refs)
+                assert len({a["fqn"] for a in refs}) == len(refs)
 
 
 @pytest.mark.parametrize("role", ["A", "B"])
