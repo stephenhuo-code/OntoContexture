@@ -106,6 +106,21 @@ MORE = "more"
 HIERARCHY_PAGE = 100
 
 
+def _valid_sidebar(items: Any) -> bool:
+    if not isinstance(items, list):
+        return False
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("id"), str)
+            or not item["id"].strip()
+        ):
+            return False
+        if item.get("children") is not None and not _valid_sidebar(item["children"]):
+            return False
+    return True
+
+
 def apply_navigation(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """FR-042 / research R2：OM 文档 askCollateSidebar → 侧栏节点。
 
@@ -282,12 +297,43 @@ class ShellService:
             user, system_default=system_default, persona_id=persona_id, persona_state=persona_state
         )
 
-    async def persona(self, ctx: RequestContext, persona_id: str) -> dict[str, Any]:
-        """读 Persona 实体（用于取 FQN）；不存在时 upstream.not_found。"""
-        entity = await self.om.request(
-            ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
+    async def _navigation_persona(self, ctx: RequestContext, persona_id: str) -> dict[str, Any]:
+        entity = checked_entity(
+            await self.om.request(
+                ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
+            )
         )
-        return persona_ref(entity)
+        if entity["id"] != persona_id.lower():
+            raise ContextureError("upstream.rejected", "Persona 与请求目标不符", status_code=502)
+        return entity
+
+    async def persona(self, ctx: RequestContext, persona_id: str) -> dict[str, Any]:
+        return persona_ref(await self._navigation_persona(ctx, persona_id))
+
+    async def _navigation_document(self, ctx: RequestContext, fqn: str) -> dict[str, Any] | None:
+        """仅明确的文档 404 可视为不存在，禁止以空响应推断创建。"""
+        try:
+            doc = await self.om.request(
+                ctx, "GET", f"/docStore/name/persona.{quote(fqn, safe='.')}", domain_rule="none"
+            )
+        except ContextureError as exc:
+            if exc.status_code == 404 and exc.code == "upstream.not_found":
+                return None
+            raise
+        if (
+            not isinstance(doc, dict)
+            or doc.get("fullyQualifiedName") != f"persona.{fqn}"
+            or doc.get("deleted")
+        ):
+            raise ContextureError("upstream.rejected", "导航文档与请求目标不符", status_code=502)
+        try:
+            doc_id = str(UUID(str(doc.get("id"))))
+        except ValueError as exc:
+            raise ContextureError("upstream.rejected", "导航文档标识无效", status_code=502) from exc
+        data = doc.get("data", {})
+        if not isinstance(data, dict) or not _valid_sidebar(data.get("askCollateSidebar", [])):
+            raise ContextureError("upstream.rejected", "导航文档结构无效", status_code=502)
+        return {**doc, "id": doc_id}
 
     async def read_navigation(
         self, ctx: RequestContext, persona: dict[str, Any] | None
@@ -296,13 +342,7 @@ class ShellService:
         if persona is None:
             return default_navigation()
         try:
-            doc = await self.om.request(
-                ctx,
-                "GET",
-                f"/docStore/name/persona.{quote(persona['fqn'], safe='.')}",
-                allow_404=True,
-                domain_rule="none",
-            )
+            doc = await self._navigation_document(ctx, persona["fqn"])
         except ContextureError as exc:
             return {
                 **default_navigation(),
@@ -436,18 +476,10 @@ class ShellService:
         self, ctx: RequestContext, persona_id: str, edited: list[dict[str, Any]]
     ) -> tuple[WriteOutcome, dict[str, Any]]:
         """FR-044：读原文档 → 合并 → 校验 → PATCH 或 POST（以管理员本人身份）。"""
-        entity = await self.om.request(
-            ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
-        )
+        entity = await self._navigation_persona(ctx, persona_id)
         persona = persona_ref(entity)
         fqn = persona["fqn"]
-        doc = await self.om.request(
-            ctx,
-            "GET",
-            f"/docStore/name/persona.{quote(fqn, safe='.')}",
-            allow_404=True,
-            domain_rule="none",
-        )
+        doc = await self._navigation_document(ctx, fqn)
         data = (doc or {}).get("data")
         stored = (data or {}).get("askCollateSidebar") if isinstance(data, dict) else None
         merged = merge_navigation(stored if isinstance(stored, list) else None, edited)
@@ -455,7 +487,7 @@ class ShellService:
             raise ContextureError(
                 "shell.navigation_all_hidden", "至少保留一个可见的导航项", status_code=422
             )
-        if doc:
+        if doc is not None:
             path = f"/docStore/{doc['id']}"
             op = (
                 {"op": "add", "path": "/data/askCollateSidebar", "value": merged}

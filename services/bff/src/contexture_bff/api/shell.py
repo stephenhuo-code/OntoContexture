@@ -15,6 +15,7 @@ from contexture_bff.adapters.om_shell import ShellService, domain_ref, holdings
 from contexture_bff.adapters.sessions import SessionRecord
 from contexture_bff.api.deps import services, session_row
 from contexture_bff.api.sources import WebContext
+from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, UpstreamUnavailable
 
@@ -265,21 +266,45 @@ async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) ->
     return {"currentDomain": current}
 
 
+def _audit_navigation_failure(
+    request: Request, ctx: RequestContext, persona_id: str, *, denied: bool
+) -> None:
+    audit_operation(
+        ctx,
+        caller="shell.navigation",
+        token_source="session" if getattr(request.state, "session", None) else "unknown",
+        basis="shell.admin.om"
+        if "admin" in ctx.roles
+        else ("shell.current_persona.om" if request.method == "GET" else "shell.admin"),
+        target=f"persona/{persona_id}/navigation",
+        action="read" if request.method == "GET" else "write",
+        outcome="denied" if denied else "failed",
+    )
+
+
 @router.get("/navigation/{persona_id}")
 async def get_navigation(
     request: Request, ctx: WebContext, persona_id: PersonaIdPath
 ) -> dict[str, Any]:
     """读取某 Persona 的侧栏定制：非管理员只能读当前 Persona；管理员附 raw。"""
-    svc = shell_service(request)
-    admin = "admin" in ctx.roles
-    if not admin:
-        row = await session_row(request)
-        if row is None or row[1].persona_id != persona_id:
-            raise ContextureError(
-                "shell.persona_not_current", "只能读取当前 Persona 的导航", status_code=403
-            )
-    persona = await svc.persona(ctx, persona_id)
-    navigation = await svc.read_navigation(ctx, persona)
+    try:
+        svc = shell_service(request)
+        admin = "admin" in ctx.roles
+        if not admin:
+            row = await session_row(request)
+            if row is None or row[1].persona_id != persona_id:
+                raise ContextureError(
+                    "shell.persona_not_current", "只能读取当前 Persona 的导航", status_code=403
+                )
+        persona = await svc.persona(ctx, persona_id)
+        navigation = await svc.read_navigation(ctx, persona)
+    except ContextureError as exc:
+        _audit_navigation_failure(request, ctx, persona_id, denied=exc.status_code in (401, 403))
+        raise
+    if navigation["source"] == "fallback_error":
+        _audit_navigation_failure(
+            request, ctx, persona_id, denied=navigation["error"]["code"] == "auth.om_forbidden"
+        )
     if admin:
         return {**navigation, "raw": navigation.get("raw", [])}
     return _public(navigation)
@@ -303,11 +328,12 @@ async def put_navigation(
 ) -> dict[str, Any]:
     """管理员保存某 Persona 的侧栏定制（FR-043–FR-045）。"""
     started = time.monotonic()
-    _require_admin(ctx, "只有织境管理员可以编辑 Persona 导航")
-    items = [i.model_dump(exclude_none=True) for i in body.items]
     try:
+        _require_admin(ctx, "只有织境管理员可以编辑 Persona 导航")
+        items = [i.model_dump(exclude_none=True) for i in body.items]
         outcome, navigation = await shell_service(request).save_navigation(ctx, persona_id, items)
     except ContextureError as exc:
+        _audit_navigation_failure(request, ctx, persona_id, denied=exc.status_code in (401, 403))
         _log(
             ctx,
             "shell.navigation.save",
