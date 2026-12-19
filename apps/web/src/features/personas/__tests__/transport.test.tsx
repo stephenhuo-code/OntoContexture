@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router";
 import {
   cleanup,
   fireEvent,
@@ -195,7 +196,11 @@ it.each([
   async (reply, message) => {
     const fetch = serve(detail, reply);
     const Adapter = createPersonasAdapter(personaClient(refresh, ["edit"]));
-    render(<Adapter {...host()} />);
+    render(
+      <MemoryRouter>
+        <Adapter {...host()} />
+      </MemoryRouter>,
+    );
     fireEvent.click(await screen.findByText("编辑"));
     fireEvent.change(screen.getByLabelText("描述"), {
       target: { value: "new" },
@@ -219,7 +224,11 @@ it("re-reads current default after a stale cancellation without converting it in
     },
   );
   const Adapter = createPersonasAdapter(personaClient(refresh, ["default"]));
-  render(<Adapter {...host()} />);
+  render(
+    <MemoryRouter>
+      <Adapter {...host()} />
+    </MemoryRouter>,
+  );
   expect(await screen.findByText("编辑")).toBeDisabled();
   fireEvent.click(screen.getByText("取消默认"));
   fireEvent.click(await screen.findByText("确认"));
