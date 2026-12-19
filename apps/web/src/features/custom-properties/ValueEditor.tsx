@@ -10,6 +10,7 @@ export function editable(row: Row) {
     row.editable &&
     row.definition.supported &&
     row.definition.name !== "password" &&
+    !row.definition.name.startsWith("roles") &&
     row.state !== "unrepresentable" &&
     (row.definition.fieldType !== "integer" ||
       row.state === "absent" ||
