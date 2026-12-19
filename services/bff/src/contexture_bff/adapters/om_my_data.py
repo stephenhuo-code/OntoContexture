@@ -549,7 +549,10 @@ def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:
         for x in followers
     ):
         return None
-    actual = any(x["id"] == scope.user for x in followers)
+    ids = {x["id"] for x in followers}
+    if len(ids) != len(followers):
+        return None
+    actual = scope.user in ids
     if scope.followed_tables is None or (entity["id"] in scope.followed_tables) != actual:
         return None
     return actual
@@ -582,9 +585,14 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
     src = rows[0].get("_source")
     if not isinstance(src, dict) or src.get("entityType") != "table":
         return None
+    # 被替换的索引行不能说明已核实表的同步状态，不提取其他表的关系。
+    if src.get("id") != table_id:
+        return None
     verify_entity(src, scope, "table", table_id)
     followers = src.get("followers")
     if not isinstance(followers, list) or not all(valid_uuid(v) for v in followers):
+        return None
+    if len(set(followers)) != len(followers):
         return None
     return scope.user in followers
 

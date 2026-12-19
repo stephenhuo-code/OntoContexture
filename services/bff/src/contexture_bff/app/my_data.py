@@ -270,6 +270,11 @@ class MyData:
         evidence = self.access.evidence
         if "table" not in self.access.verified & evidence.following:
             raise om.unavailable()
+        # 缺少可验证的拥有路径时，完整本人集合是发起单表读取的必要条件。
+        if ("table" not in evidence.ownership or self.scope.teams is None) and (
+            self.scope.followed_tables is None or table_id not in self.scope.followed_tables
+        ):
+            raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
         entity = await self._read("/tables/" + table_id, {"fields": "followers,owners,domains"})
         if entity.get("entityType", "table") != "table":
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
