@@ -136,3 +136,106 @@ def test_never_release_partial_scope(fault: str) -> None:
     c = mounted(om)
     assert c.get(BASE + "/stats").json()["table"] is None
     assert c.post(BASE + "/search", json=QUERY).status_code == 503
+
+
+class Mixed(Inventory):
+    def __init__(self) -> None:
+        super().__init__()
+        for row in self.entities:
+            row["columns"] = []
+        self.columns = []
+        parent = self.entities[0]
+        for i in range(28):
+            name = f"field{i}"
+            fqn = parent["fullyQualifiedName"] + "." + name
+            parent["columns"].append(
+                {"fullyQualifiedName": fqn, "name": name, "description": "column detail"}
+            )
+            self.columns.append(
+                hit(
+                    100 + i,
+                    "tableColumn",
+                    table={
+                        "id": TABLE,
+                        "fullyQualifiedName": parent["fullyQualifiedName"],
+                        "type": "table",
+                        "deleted": False,
+                    },
+                    fullyQualifiedName=fqn,
+                    name=name,
+                )
+            )
+        self.detail = parent.copy()
+        self.mixed = [*self.rows, *self.columns]
+        for i, row in enumerate(self.mixed):
+            row["sort"] = [0, 0, str(i)]
+
+    def _handle(self, req: httpx.Request) -> httpx.Response:
+        if (
+            req.url.path.endswith("/search/query")
+            and req.url.params["index"] != "table_search_index"
+        ):
+            assert req.method == "GET" and req.url.params["size"] == "200"
+            assert GROUP in req.url.params["query_filter"]
+            if req.url.params["index"] == "column_search_index":
+                return self._ok(response(*self.columns))
+            assert len(req.url.params["index"].split(",")) == 24
+            return self._ok(
+                response(*(self.mixed if req.url.params["q"] == "*" else self.columns[:1]))
+            )
+        return super()._handle(req)
+
+
+MIXED = {"tab": "owned", "page": 1}
+
+
+def test_mixed_full_reconciliation_paging_selection_and_counts() -> None:
+    om = Mixed()
+    c = mounted(om)
+    first = c.post(BASE + "/search", json=MIXED).json()
+    assert first["pageState"] == "next" and len(first["items"]) == 25
+    query = MIXED | {"page": 2, "priorPrefix": first["prefix"]}
+    last = c.post(BASE + "/search", json=query).json()
+    assert last["pageState"] == "end" and len(last["items"]) == 5
+    ref = last["items"][0]["asset"]
+    assert ref["id"] == ref["fqn"] and ref["parentTableId"] == TABLE
+    detail = c.post(BASE + "/summary", json={"search": query, "asset": ref}).json()
+    assert detail["description"] == "column detail" and not detail["canChangeFollow"]
+    assert c.get(BASE + "/stats").json() == {"total": 2, "table": 2, "database": None}
+    narrowed = c.post(BASE + "/search", json=MIXED | {"keyword": "field0"}).json()
+    assert len(narrowed["items"]) == 1
+    columns = c.post(BASE + "/search", json=MIXED | {"type": "tableColumn"}).json()
+    assert (
+        all(i["asset"]["entityType"] == "tableColumn" for i in columns["items"]) and columns["more"]
+    )
+    om.mixed[0], om.mixed[1] = om.mixed[1], om.mixed[0]
+    assert c.post(BASE + "/search", json=query).json()["stopReason"] == "drift"
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["other", "sort", "missing", "parent", "moved", "duplicate", "partial", "extra", "empty"],
+)
+def test_mixed_not_a_table_only_fallback(fault: str) -> None:
+    om = Mixed()
+    if fault == "other":
+        om.mixed.append(hit(421, "database") | {"sort": [0, 0, "new"]})
+    elif fault == "sort":
+        om.mixed[-1]["sort"] = om.mixed[0]["sort"]
+    elif fault == "missing":
+        om.mixed[-1].pop("sort")
+    elif fault == "parent":
+        om.mixed[-1]["_source"]["table"]["id"] = OTHER
+    elif fault == "moved":
+        om.mixed[-1]["_source"]["fullyQualifiedName"] += "changed"
+    elif fault == "duplicate":
+        om.mixed[-1]["_source"] = om.mixed[-2]["_source"]
+    elif fault == "partial":
+        om.mixed.pop()
+    elif fault == "extra":
+        om.entities[0]["columns"].append(om.entities[0]["columns"][0])
+    else:
+        om.mixed.clear()
+    c = mounted(om)
+    assert c.post(BASE + "/search", json=MIXED).status_code == 503
+    assert c.get(BASE + "/stats").json() == {"total": None, "table": 2, "database": None}
