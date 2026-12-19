@@ -470,6 +470,8 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         "stale",
         "same_after_change",
         "masked_text",
+        "field_changed",
+        "bad_reference",
         "missing_root",
         "empty_array",
     ],
@@ -489,7 +491,7 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
     action = "append" if case in ("append", "duplicate", "create_only") else case
     if case == "masked_text":
         action = "text"
-    if case in ("missing_root", "empty_array"):
+    if case in ("missing_root", "empty_array", "field_changed", "bad_reference"):
         action = "append"
     if action in ("revoked", "stale", "same_after_change"):
         action = "zero"
@@ -513,6 +515,8 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
             item(key, "integer")
             | {"propertyType": {"id": USER, "type": "type", "name": "integer"}},
         ]
+        if case == "bad_reference":
+            rows[0]["propertyType"] = {"name": "string", "type": "type", "id": USER}
         if case == "duplicate":
             rows.append(item("T049.NEW"))
         if case == "empty_array":
@@ -529,7 +533,13 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
                 "/metadata/types": {
                     "data": [
                         {"name": n, "id": i, "category": "field"}
-                        for n, i in [("integer", USER), ("string", TYPE)]
+                        for n, i in [
+                            ("integer", USER),
+                            (
+                                "string",
+                                TYPE if version == 1 else "b83b2930-7b7f-4e33-b3fb-f52a1ac21fee",
+                            ),
+                        ]
                     ],
                     "paging": {},
                 },
@@ -562,15 +572,20 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         assert rejected.value.status_code == 403
         assert not calls
         return
+    if case == "bad_reference":
+        with pytest.raises(ContextureError) as refused:
+            await probe.prepare(action)
+        assert refused.value.status_code in (409, 503) and not calls
+        return
     start = await probe.prepare(action)
     assert sum('"caller": "049.gate"' in rec.getMessage() for rec in caplog.records) == 1
     if case == "revoked":
         allowed = False
-    if case in ("stale", "same_after_change"):
+    if case in ("stale", "same_after_change", "field_changed"):
         version = 2
     with pytest.raises(ContextureError) as err:
         await probe.attempt(action, start.revision)
-    if case in ("revoked", "stale", "same_after_change"):
+    if case in ("revoked", "stale", "same_after_change", "field_changed"):
         assert not calls and err.value.status_code == (403 if case == "revoked" else 409)
     else:
         assert err.value.code == "om.precondition_failed" and len(calls) == 1
@@ -597,9 +612,22 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
 
 
 @pytest.mark.parametrize(
-    "case", ["race", "rollback", "revoked", "bio", "last", "unapproved", "drift"]
+    "case",
+    [
+        "race",
+        "rollback",
+        "revoked",
+        "bio",
+        "last",
+        "unapproved",
+        "drift",
+        "ordinary",
+        "pending",
+        "unknown",
+        "shared_http",
+    ],
 )
-async def test_gate_driver_in_memory(case: str) -> None:
+async def test_gate_driver_in_memory(case: str, caplog: pytest.LogCaptureFixture) -> None:
     from dataclasses import replace
     from types import SimpleNamespace
     from uuid import UUID
@@ -607,6 +635,7 @@ async def test_gate_driver_in_memory(case: str) -> None:
     from custom_properties_gate import NUMBER, Evidence, Probe, exercise
 
     ctx = replace(user_context(), session_id="isolated")
+    caplog.set_level(logging.INFO, logger="contexture_bff.audit")
     version = 1
     writes = 0
     commits = 0
@@ -619,6 +648,10 @@ async def test_gate_driver_in_memory(case: str) -> None:
         nonlocal version, writes, commits
         if r.method == "PATCH":
             writes += 1
+            if case == "pending":
+                return httpx.Response(202, headers={"X-OpenMetadata-Pending-Change": TYPE})
+            if case == "unknown":
+                return httpx.Response(202)
             if case == "rollback":
                 return httpx.Response(500, json={})
             if r.headers["if-match"] != f'W/"{version}.0"':
@@ -663,6 +696,9 @@ async def test_gate_driver_in_memory(case: str) -> None:
         nonlocal field, version
         if event == "revoked":
             field = "deny"
+        elif event == "ordinary":
+            extension[NUMBER] = 73
+            version += 1
         elif event == "bio":
             version += 1
 
@@ -680,7 +716,7 @@ async def test_gate_driver_in_memory(case: str) -> None:
     def actor() -> Probe:
         return Probe(transport(respond), ctx, UUID(TYPE), UUID(USER))
 
-    scenario = "race" if case in ("unapproved", "drift") else case
+    scenario = "race" if case in ("unapproved", "drift", "shared_http") else case
     env: Any = SimpleNamespace(
         primary=actor(),
         replica=actor(),
@@ -688,12 +724,26 @@ async def test_gate_driver_in_memory(case: str) -> None:
         transition=change,
         evidence=evidence,
     )
-    if case in ("unapproved", "drift"):
+    if case == "shared_http":
+        env.replica.om.http = env.primary.om.http
+    if case in ("unapproved", "drift", "shared_http"):
         with pytest.raises((ContextureError, AssertionError)):
             await exercise(env, "clear", scenario)
-        assert writes == (0 if case == "unapproved" else 2)
+        assert writes == (2 if case == "drift" else 0)
     else:
         await exercise(env, "clear", scenario)
+        if case in ("ordinary", "pending", "unknown"):
+            assert writes == 1 and commits == 0
+            assert extension[NUMBER] == (73 if case == "ordinary" else 4)
+        results = [
+            json.loads(r.message)["result_summary"]["outcome"]
+            for r in caplog.records
+            if r.name == "contexture_bff.audit" and json.loads(r.message)["action"] == "write"
+        ]
+        if case == "pending":
+            assert results == ["pending_approval"]
+        if case == "unknown":
+            assert "completed" not in results and "failed" in results
 
 
 @pytest.mark.parametrize("category", ["table", "user"])
