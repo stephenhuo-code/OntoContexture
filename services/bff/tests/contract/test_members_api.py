@@ -282,13 +282,19 @@ async def test_missing_budget_no_calls(session: tuple[LocalClient, Any]) -> None
     rt.audit.assert_awaited_once()
 
 
-async def test_budget_cancels_slow_read(session: tuple[LocalClient, Any]) -> None:
+async def test_budget_cancels_slow_read(
+    session: tuple[LocalClient, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     import asyncio
 
     client, rt = session
+    loop = asyncio.get_running_loop()
+    clock = loop.time
+    started = asyncio.Event()
     stopped = asyncio.Event()
 
     async def slow(*args: Any) -> None:
+        started.set()
         try:
             await asyncio.Event().wait()
         finally:
@@ -296,9 +302,23 @@ async def test_budget_cancels_slow_read(session: tuple[LocalClient, Any]) -> Non
 
     rt.read.side_effect = slow
     rt.timeout = 0.1
-    r = await client.get(url("/users"))
-    assert stopped.is_set() and r.status_code == 504
+    # 准入阶段不消耗虚拟时间。读取挂起后推进时钟，由真实 timeout_at 取消请求。
+    with monkeypatch.context() as patch:
+        start = clock()
+        patch.setattr(loop, "time", lambda: start)
+        async with asyncio.TaskGroup() as tasks:
+            request = tasks.create_task(client.get(url("/users")))
+            ready = tasks.create_task(started.wait())
+            await asyncio.wait((request, ready), return_when=asyncio.FIRST_COMPLETED)
+            assert started.is_set() and not request.done()
+            patch.setattr(loop, "time", lambda: clock() + rt.timeout)
+            response = await asyncio.wait_for(request, timeout=5)
+
+    assert stopped.is_set()
+    assert response.status_code == 504
+    assert response.json()["code"] == "members.timeout"
     rt.audit.assert_awaited_once()
+    assert rt.audit.await_args.args[1]["status"] == 504
 
 
 async def test_no_invalid_projection(session: tuple[LocalClient, Any]) -> None:
