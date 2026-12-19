@@ -66,6 +66,7 @@ function Container({ children }: { children: ReactNode }) {
       document.querySelector<HTMLElement>(".user-trigger")?.focus();
     }
   }, [view]);
+  const checks = useRef(0);
   const serial = useRef(0);
   const active = useRef<AbortController | undefined>(undefined);
   const panel = useRef<HTMLDivElement>(null);
@@ -274,9 +275,36 @@ function Container({ children }: { children: ReactNode }) {
       document.removeEventListener("keydown", key);
     };
   }, [view, mobile]);
+  // 047 已由 046 按 epoch 通知。宿主只重核会话、本人持有与分区准入。
+  async function revalidate(current: View, signal: AbortSignal) {
+    if (signal.aborted || current.signal.aborted) throw Error("视图已过期");
+    const request = ++checks.current;
+    const valid = () =>
+      request === checks.current && !signal.aborted && !current.signal.aborted;
+    try {
+      if (!(await sameLogin(signal, valid)) || !valid())
+        throw Error("会话已变化");
+      const next = await readAccess(signal);
+      if (!valid()) throw Error("视图已过期");
+      if (session.loginInstance) {
+        const verified = await sameLogin(signal, valid);
+        if (!verified || !valid()) throw Error("会话已变化");
+        update(verified);
+      }
+      if (!next || JSON.stringify(next) !== JSON.stringify(current.access)) {
+        show({ target: current.target });
+        throw Error("权限已变化");
+      }
+    } catch (error) {
+      if (valid()) {
+        layers.current = [];
+        close();
+      }
+      throw error;
+    }
+  }
   useEffect(() => {
     if (!view?.loaded) return;
-    let latest = 0;
     const current = view;
     function refresh() {
       if (current.signal.aborted) return;
@@ -288,26 +316,7 @@ function Container({ children }: { children: ReactNode }) {
         });
         return;
       }
-      const request = ++latest;
-      // 重新聚焦时保留仍有权编辑的草稿。身份不一致或资格未知时销毁编辑层。
-      void (async () => {
-        const valid = () => request === latest && !current.signal.aborted;
-        if (!(await sameLogin(current.signal, valid))) return;
-        const next = await readAccess(current.signal);
-        if (!valid()) return;
-        if (session.loginInstance) {
-          const verified = await sameLogin(current.signal, valid);
-          if (!verified || !valid()) return;
-          update(verified);
-        }
-        if (!next || JSON.stringify(next) !== JSON.stringify(current.access))
-          show({ target: current.target });
-      })().catch(() => {
-        if (!current.signal.aborted && request === latest) {
-          layers.current = [];
-          close();
-        }
-      });
+      void revalidate(current, current.signal).catch(() => {});
     }
     function visible() {
       if (document.visibilityState === "visible") refresh();
@@ -316,7 +325,7 @@ function Container({ children }: { children: ReactNode }) {
     window.addEventListener("pageshow", refresh);
     document.addEventListener("visibilitychange", visible);
     return () => {
-      latest++;
+      checks.current++;
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
       document.removeEventListener("visibilitychange", visible);
@@ -480,6 +489,15 @@ function Container({ children }: { children: ReactNode }) {
                       back={() => {
                         if (!view.signal.aborted) back();
                       }}
+                      refreshPersonas={
+                        page === "personas" && session.loginInstance
+                          ? (signal) =>
+                              revalidate(
+                                view,
+                                AbortSignal.any([view.signal, signal]),
+                              )
+                          : undefined
+                      }
                       openMember={(userId) =>
                         open({ section: "members", userId })
                       }
