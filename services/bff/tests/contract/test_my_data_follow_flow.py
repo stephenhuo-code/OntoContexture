@@ -156,19 +156,23 @@ def test_unconfirmed_write_never_repeats(
         ("nonowner", 403),
     ],
 )
-def test_summary_and_change_recheck(reason: str, status: int) -> None:
+def test_summary_and_change_recheck(
+    reason: str, status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
     gate = Delegated(reason == "nonowner")
     c = mounted(gate)
     search = {"tab": "owned", "page": 1, "type": "table"}
     ref = c.post(BASE + "/search", json=search).json()["items"][0]["asset"]
     body = {"asset": ref, "search": search}
     assert c.post(BASE + "/summary", json=body).json()["canChangeFollow"] is True
-    if reason == "denied":
-        gate.view = False
+    if reason in {"denied", "unknown"}:
+        gate.view = False if reason == "denied" else None
         denied = c.post(BASE + "/summary", json=body)
-        assert denied.status_code == 403 and "item" not in denied.json()
-    elif reason == "unknown":
-        gate.view = None
+        assert denied.status_code == status and "item" not in denied.json()
+        event = [json.loads(r.message) for r in caplog.records if r.name == AUDIT_LOGGER][-1]
+        assert event["result_summary"]["outcome"] == ("denied" if status == 403 else "failed")
+        assert "row_count" not in event["result_summary"]
     elif reason == "deleted":
         gate.entity["deleted"] = True
     elif reason in {"foreign", "nonowner"}:
@@ -177,7 +181,9 @@ def test_summary_and_change_recheck(reason: str, status: int) -> None:
         gate.scope = replace(gate.scope, followed_tables=None)
     else:
         gate.entity.pop("followers")
-    r = c.request("DELETE" if reason == "nonowner" else "PUT", PATH)
+    method = "DELETE" if reason == "nonowner" else "PUT"
+    r = c.request(method, PATH)
+    audit(caplog, method, "denied" if status in (403, 404) else "failed")
     assert r.status_code == status and "relation" not in r.json()
     assert not gate.sent
 
