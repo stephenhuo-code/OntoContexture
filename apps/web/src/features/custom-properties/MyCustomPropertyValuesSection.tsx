@@ -14,7 +14,12 @@ function Values(props: Scope & Editing) {
   const { data, failure, retry } = useRead(props, values);
   if (props.signal.aborted) return null;
   const revision =
-    props.write && data?.revision?.trim() ? data.revision : undefined;
+    props.write &&
+    data?.unavailable === undefined &&
+    typeof data?.revision === "string" &&
+    data.revision.trim()
+      ? data.revision
+      : undefined;
   const row = data?.items.find((x) => x.definition.name === selected);
   return (
     <section className="cp-section" aria-label="自定义属性">

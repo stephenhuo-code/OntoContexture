@@ -68,15 +68,28 @@ function Catalog({
     remember(next);
   }
   if (signal.aborted) return null;
+  const unavailable = data?.unavailable ?? [];
   const revision =
-    editing.write && data?.revision?.trim() ? data.revision : undefined;
+    editing.write &&
+    Array.isArray(unavailable) &&
+    !unavailable.includes("permissions") &&
+    !unavailable.includes("configuration") &&
+    typeof data?.revision === "string" &&
+    data.revision.trim()
+      ? data.revision
+      : undefined;
   const create =
     revision &&
+    !unavailable.includes("fieldTypes") &&
+    !unavailable.includes("createProtection") &&
     data?.canCreate === true &&
     Array.isArray(data.createTypes) &&
     data.createTypes.length > 0 &&
     data.createTypes.every((t) => t === "string" || t === "integer");
-  const edit = revision && data?.canEdit === true;
+  const edit =
+    revision &&
+    !unavailable.includes("editProtection") &&
+    data?.canEdit === true;
   const item = data?.items.find((x) => x.name === selected);
   const key = query.trim().toLowerCase();
   const filtered = data?.items.filter((item) =>

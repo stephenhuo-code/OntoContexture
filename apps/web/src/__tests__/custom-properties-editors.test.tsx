@@ -24,10 +24,16 @@ const definition = {
 };
 const historical = { name: "old", fieldType: "boolean", supported: false };
 const done = { status: "completed" };
-function setup(fieldType = "string", displayValue = "原值", active = true) {
+function setup(
+  fieldType = "string",
+  displayValue = "原值",
+  active = true,
+  overrides: object = {},
+) {
   const controller = new AbortController();
   const write = vi.fn().mockResolvedValue(done),
     invalidateSelf = vi.fn(),
+    invalidateDefinitions = vi.fn(),
     unregister = vi.fn(),
     pushLayer = vi.fn((_dismiss: () => void) => unregister);
   const props = {
@@ -36,6 +42,7 @@ function setup(fieldType = "string", displayValue = "原值", active = true) {
     write: active ? write : undefined,
     pushLayer,
     invalidateSelf,
+    invalidateDefinitions,
     remember: vi.fn(),
   };
   const data =
@@ -61,7 +68,7 @@ function setup(fieldType = "string", displayValue = "原值", active = true) {
             { definition: historical, state: "absent", editable: true },
           ],
         };
-  const get = vi.fn(async () => Response.json(data));
+  const get = vi.fn(async () => Response.json({ ...data, ...overrides }));
   vi.stubGlobal("fetch", get);
   render(
     <MemoryRouter>
@@ -72,7 +79,15 @@ function setup(fieldType = "string", displayValue = "原值", active = true) {
       )}
     </MemoryRouter>,
   );
-  return { write, get, controller, pushLayer, unregister, invalidateSelf };
+  return {
+    write,
+    get,
+    controller,
+    pushLayer,
+    unregister,
+    invalidateSelf,
+    invalidateDefinitions,
+  };
 }
 function change(field: HTMLElement, value: string) {
   fireEvent.change(field, { target: { value } });
@@ -491,3 +506,76 @@ it("定义重名失败可重试，冲突遮罩退出后不沿用旧基线", asyn
   fireEvent.click(screen.getByRole("dialog").parentElement!);
   expect(get).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ["permissions", false, false],
+  ["configuration", false, false],
+  ["createProtection", false, true],
+  ["fieldTypes", false, true],
+  ["editProtection", true, false],
+] as const)(
+  "限制与许可矛盾时分别收紧 %s",
+  async (reason, create, editAllowed) => {
+    setup("catalog", "", true, { unavailable: [reason] });
+    await screen.findByText("原名");
+    expect(!!screen.queryByRole("button", { name: "新增属性" })).toBe(create);
+    expect(!!screen.queryByRole("button", { name: /编辑/ })).toBe(editAllowed);
+  },
+);
+it.each([
+  { unavailable: "editProtection" },
+  { unavailable: "permissions" },
+  { revision: 42 },
+  {
+    items: [
+      {
+        definition: { ...definition, name: "rolesCode" },
+        state: "absent",
+        editable: true,
+      },
+    ],
+  },
+])("本人值不能靠单项标志开启编辑 %j", async (overrides) => {
+  setup("string", "原值", true, overrides);
+  await screen.findByText("原名");
+  expect(screen.queryByRole("button", { name: /编辑/ })).toBeNull();
+});
+
+it.each(["user", "table", "glossaryTerm"] as const)(
+  "定义读回完成后仅失效相应类别及关联本人 %s",
+  async (category) => {
+    const { write, invalidateDefinitions, invalidateSelf, get } =
+      setup("catalog");
+    if (category !== "user") {
+      await screen.findByText("原名");
+      get.mockResolvedValue(
+        Response.json({
+          category,
+          typeRef: { type: "type", id: "id" },
+          revision: "v",
+          canCreate: false,
+          canEdit: true,
+          items: [definition],
+          createTypes: [],
+        }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: category === "table" ? "表" : "术语",
+        }),
+      );
+    }
+    await edit();
+    const field = screen.getByLabelText("描述");
+    change(field, "changed");
+    write.mockRejectedValueOnce(new ApiFailure(422));
+    save();
+    await screen.findByRole("alert");
+    expect(field).toHaveValue("changed");
+    expect(invalidateDefinitions).not.toHaveBeenCalled();
+    save();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(invalidateDefinitions).toHaveBeenCalledExactlyOnceWith(category);
+    expect(invalidateSelf).toHaveBeenCalledTimes(category === "user" ? 1 : 0);
+  },
+);

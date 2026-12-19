@@ -1,6 +1,6 @@
 # 049 自定义属性任务清单
 
-依据 [规格](spec.md)、[方案](plan.md)、[研究](research.md)、[模型](data-model.md)、[接口](contracts/custom-properties.yaml)、[接入协议](contracts/integration.md)、[验证指南](quickstart.md) 与本树 [技术方案联审](../Phase2-第一批技术方案联审.md)。所有路径相对仓库根目录，跨分支文件按合入位置描述。按本树联审与 B1-R3-049 授权，以 214d645 为共同基线，045–049 五路并行开展本地开发与离线测试，公共基础优先。各分支仅准备本区增量，主协调串行集成，第一批合为一个 PR。真实依赖、部署及在线联调未授权，后续另行预约。
+依据 [规格](spec.md)、[方案](plan.md)、[研究](research.md)、[模型](data-model.md)、[接口](contracts/custom-properties.yaml)、[接入协议](contracts/integration.md)、[验证指南](quickstart.md) 与本树 [技术方案联审](../Phase2-第一批技术方案联审.md)。所有路径相对仓库根目录，跨分支文件按合入位置描述。按本树联审与 B1-R4-049 授权，以 c4f4f2a 为共同基线，045–049 五路并行开展本地开发与离线测试，公共基础优先。各分支仅准备本区增量，主协调串行集成，第一批合为一个 PR。真实依赖、部署及在线联调未授权，后续另行预约。
 
 ## Phase 1 准备
 
@@ -20,7 +20,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 - [X] T009 本分支用 pnpm --filter @contexture/ts-api generate 生成 packages/ts-api/src/bff.d.ts，执行 pnpm --filter @contexture/ts-api check，合并冲突从合并后契约重新生成，单独提交生成结果。
 - [X] T010 [P] 在 services/bff/tests/unit/test_custom_properties_common.py 先写失败测试，覆盖 045 公共规则下 Type 目录和权限路径不注入领域、保留受信 Persona、定义键、身份绑定、同 UUID 条件写、版本 1 与 1.25、强标签缺失或投影不同、错实体、布尔/字符串/负数/非有限版本、通配符、审批、空 202、超时及日志泄露。
 - [X] T011 [P] 在 apps/web/src/__tests__/custom-properties-lifecycle.test.tsx 先写失败测试，覆盖未注册不预取、未授权分区正文请求零次、撤销注册、退出重登、撤权、迟到响应、取消恢复焦点、重复提交、冲突不重放和未确认不报成功，待 T010、T011 都完成后统一提交红测再实现。
-- [ ] T012 在 services/bff/src/contexture_bff/app/custom_properties.py 建立共享定义和编辑基线投影。name、fieldType 非空，supported 必填。「类型名严格为 string 或 integer 时才支持维护。」「显示名回退 name，原键区分大小写且点号不拆分。」保留可选 displayName、description，按 type 与 OM UUID 识别主体对象，仅可写时给非空 revision，绑定主体、租户、用途、类别、UUID、版本、编辑投影摘要及目标定义，不含正文、不授权。
+- [X] T012 在 services/bff/src/contexture_bff/app/custom_properties.py 建立共享定义和编辑基线投影。name、fieldType 非空，supported 必填。「类型名严格为 string 或 integer 时才支持维护。」「显示名回退 name，原键区分大小写且点号不拆分。」保留可选 displayName、description，按 type 与 OM UUID 识别主体对象，仅可写时给非空 revision，绑定主体、租户、用途、类别、UUID、版本、编辑投影摘要及目标定义，不含正文、不授权。
 - [ ] T013 在 services/bff/src/contexture_bff/adapters/om_custom_properties.py 复用 045 request_versioned 和 request_write_if_match，固定路径、会话委托、Persona 与 domain_rule="auto"，仅用本请求受信同实体 EntityTag 的 `W/"<version>"`，1 编码为 W/"1.0"。拒绝不可复现版本、跨对象、浏览器标签、通配和无条件重试，保留原 request、request_write。
 - [ ] T014 在 services/bff/src/contexture_bff/app/custom_properties.py 实现核权后重读比对、目标消失 404、陈旧或已证实 412/om.precondition_failed 转 409 properties.conflict，其他 409 不误判。未证明原子性返回 503 om.conditional_write_unavailable。相同内容不重写，completed 无待决且独立读回匹配才成功，未知结果 502 properties.unconfirmed 不重放。
 - [X] T015 在 services/bff/src/contexture_bff/api/custom_properties.py 建立路由和会话守卫，复用 services/bff/src/contexture_bff/api/deps.py WebContext 和 session_row、同源防护，拒绝额外字段和任意上游参数，按接入协议处理 401/403/404/409/422/502/503，禁止共享缓存和透传上游正文。
@@ -42,7 +42,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 - [X] T021 [P] [US1] 在 services/bff/tests/unit/test_custom_properties_definitions.py 测原长 0/1/256/257、前后空格、允许及非法字符、同类大小写重复、跨类同名、历史键、分页异常、空描述、清显示名、权限组合和禁止 PUT、删除、改名、换类型。
 - [X] T022 [P] [US1] 在 apps/web/src/__tests__/custom-properties-definitions.test.tsx 测菜单与直达、用户默认、切类清旧数据且仅请求所选类别、搜索及清筛选新增上游请求为零、无匹配清筛选、空列表、待配置、局部失败重试、历史只读、焦点和保存前撤权。
 - [ ] T023 [P] [US1] 在 services/bff/tests/integration/test_custom_properties_definitions.py 编写真实委托测试，断言搜索与清除均不增加 OM 调用，覆盖入口缺失、类别受限、只读、仅 Create、仅 EditAll、双权，按 quickstart.md §3 编写独立 upstream_gate 用例，分别对编辑与追加设置并发同步点、事务失败及缓存重读断言。
-- [ ] T024 [P] [US1] 在 tests/e2e/custom-properties.spec.ts 写 US1 六组合、两条保存失败重试与取消、同定义同字段及异字段、同名并发新增场景。编辑中列表重排后检查按原键定位或提示冲突，删除目标的情形用切换预置快照模拟并断言不写邻项，不执行定义删除，核对旧稿保留、最多一次有效变更和相邻数据不变。待 T021–T024 汇合后确认预期失败并提交红测。
+- [ ] T024 [P] [US1] 在 tests/e2e/custom-properties.spec.ts 和 tests/e2e/custom-properties-edit.spec.ts 写 US1 六组合、两条保存失败重试与取消、同定义同字段及异字段、同名并发新增场景。编辑中列表重排后检查按原键定位或提示冲突，删除目标的情形用切换预置快照模拟并断言不写邻项，不执行定义删除，核对旧稿保留、最多一次有效变更和相邻数据不变。待 T021–T024 汇合后确认预期失败并提交红测。
 
 ### 实现与验证
 
@@ -67,8 +67,8 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 - [X] T035 [P] [US2] 在 services/bff/tests/unit/test_custom_properties_values.py 写 Q7、Unicode 空白、前导零、-0、空与 null 测试。九组中 -9007199254740991、9007199254740991、0 精确通过，±9007199254740992、9007199254740993、1.00000000000000001、1e3、+1 六组拒绝且不写。
 - [X] T036 [P] [US2] 在 apps/web/src/__tests__/custom-properties-values.test.tsx 断言每次加载只发一次本人值请求且行数增长无逐行请求，测三组权限、隐藏 Type 入口仍能按权填写、零与未填、超限和复杂只读、连续空格、清空说明、可恢复失败逐字符保留输入、切身份销毁草稿及失权先清敏感内容。
-- [ ] T037 [P] [US2] 在 services/bff/tests/integration/test_custom_properties_values.py 断言加载时本人 extension 完整读取一次且不会逐键请求，按 quickstart.md §3 编写独立 upstream_gate 用例，覆盖真实本人权限、缺字段与明确拒绝、已删除、遮罩 password、额外授权 rolesCode、含点和转义键、最后项清空、并行修改、回滚与超限邻项不变断言。
-- [ ] T038 [P] [US2] 在 tests/e2e/custom-properties.spec.ts 写 US2 文本、零、清单项、清最后项、重填、失败后再试、取消、同值覆盖与清空、不同值、简介与值双窗测试，核对另一人及 047 详情无写入。待 T035–T038 汇合后确认预期失败并提交红测。
+- [X] T037 [P] [US2] 在 services/bff/tests/integration/test_custom_properties_values.py 断言加载时本人 extension 完整读取一次且不会逐键请求，按 quickstart.md §3 编写独立 upstream_gate 用例，覆盖真实本人权限、缺字段与明确拒绝、已删除、遮罩 password、额外授权 rolesCode、含点和转义键、最后项清空、并行修改、回滚与超限邻项不变断言。
+- [ ] T038 [P] [US2] 在 tests/e2e/custom-properties.spec.ts 和 tests/e2e/custom-properties-edit.spec.ts 写 US2 文本、零、清单项、清最后项、重填、失败后再试、取消、同值覆盖与清空、不同值、简介与值双窗测试，核对另一人及 047 详情无写入。待 T035–T038 汇合后确认预期失败并提交红测。
 
 ### 实现与验证
 
@@ -105,7 +105,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 ## Phase 6 横向验证与交付
 
 - [ ] T054 [P] 按 specs/049-custom-properties/quickstart.md §2 跑 ts-api 检查、BFF 单元和契约、Web 测试与构建、make lint，复核 contracts/openapi/bff.yaml 六操作与 FastAPI 一致，回归 042 委托、Persona、领域、WriteOutcome 和 006 原路径。
-- [ ] T055 [P] 按 specs/049-custom-properties/prototype/index.html 和 specs/phase2-prototypes/batch-1/review.html 对照 tests/e2e/custom-properties.spec.ts 的桌面与 390px 布局、键盘、焦点、Esc、加载、失败、禁写、冲突和返回断言，测试只引用夹具，禁止评审栏、示例数值和模拟首次失败进入产品。缺口先补红测再修复。
+- [X] T055 [P] 按 specs/049-custom-properties/prototype/index.html 和 specs/phase2-prototypes/batch-1/review.html 对照 tests/e2e/custom-properties.spec.ts 和 tests/e2e/custom-properties-edit.spec.ts 的桌面与 390px 布局、键盘、焦点、Esc、加载、失败、禁写、冲突和返回断言，测试只引用夹具，禁止评审栏、示例数值和模拟首次失败进入产品。缺口先补红测再修复。
 - [ ] T056 待预约，按 specs/049-custom-properties/quickstart.md §3 与 045 串行跑 tests/e2e/custom-properties.spec.ts 两视口及真实集成，四类公共身份按菜单、直达、返回、撤权、退出重登核验。复验 SC-007 七场景与跨窗口真正并发、审批及结果不明，核对旧历史和在途数据不泄露。
 - [ ] T057 待预约，按 specs/049-custom-properties/quickstart.md 执行 make test、Web/UI test:coverage、`make coverage-check DIFF_BASE="$(git merge-base HEAD main)"`（按实际 PR 目标分支核对基点）和完整 CI，审核变更行覆盖率 ≥80%、非空收集、未跳过真实依赖及红绿重构历史，失败阻止合并。
 
@@ -140,6 +140,23 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 - 最终 049 BFF 单元和契约 184 项通过，按 BFF 源目录采集后筛选三个模块，覆盖 437/461 条语句。含公共条件及领域规则的前轮回归 254 项通过。Web 049 和 045 的 JointSections、SettingsHost、batch 共 74 项通过，049 覆盖 227/236 行。新增反向刷新后单跑 host 文件 4 项通过，其中 3 项与前一组重复。
 - 按 git diff -U0 214d645 的新增行与 coverage JSON、Vitest lcov 可执行行相交，BFF 77/86，Web 19/20，共 96/106（90.57%）。仅为本轮定向证据，不替代 T057。Ruff、ESLint、Prettier、Web tsc 通过，定向 Pyright 0 错误、47 警告。
 - 本轮未运行现场、集群、完整 CI、负责人手验或 006 全套回归。上轮 E2E 缺 Node 类型的限制仍在。T054–T059 继续待办。
+
+## B1-R4-049 离线复核
+
+按[第三轮审核](../Phase2-第一批第三轮集成与功能可用性审核.md)从 c4f4f2a 开始。本轮勾选 T012、T037、T055，累计 37/60，仅对应投影、脚本编写与离线检查。真实写入、现场验证及手验均未批准。五个 Web 测试文件原已位于 apps/web/src/__tests__/，无待迁移文件。
+
+| 范围 | 本地证据 |
+| --- | --- |
+| T012 内部投影 | 43f063b 的 7 项失败由 8d4c588 修复，0ce632a 重构后公共测试 56 项通过。Type 单体绑定类别、UUID、版本和含配置的全量定义，User 追加本人版本与完整扩展。定义读回按精确原键比较，允许顺序变化，配置、类型和邻项须保持。受限 roles 前缀和文本原值类型错配拒绝。仅在测试中使用核权基线，禁写响应不发 revision。 |
+| T033 分区交接 | bdb0a45 的 9 项失败由 a55f291 修复。5e12e49 的 3 项失败由 1533cc5 修复。编辑器 45 项通过，权限与 unavailable 矛盾时按动作收紧，异常 revision 禁用。完成读回后测试适配器只对 user 触发 invalidateSelf，并以 invalidateDefinitions(category) 通知对应定义消费者。生产未挂写入及关联回调，尚待接入验证。 |
+| T023、T037、T049 预约脚本 | 3a594ba 的 8 项失败由 5856d91 修复。73501e5 三组脚本首次收集因缺少驱动接口失败，a00de20 补齐接口和双副本判定。281b671 的 7 项重复读取审计失败由 63e2d82 修复。afd33aa 补充两类创建读取同会话撤权、授权未知 4 项通过。pytest -m cluster --collect-only 收集定义 12、本人 20、创建 12 项。按 quickstart §3 提供外部 cp049 后方可取证，收集失败不作产品红测。 |
+| T024、T038、T055 浏览器 | b7a8f4b、2d0c9bd 分离只读与写入预约。对照单项和联合原型的属性分区、编辑弹窗、失败留稿、冲突重读与本人清空。1280 和 390 两视口检查键盘进入、加载、焦点、Esc、返回、禁写和旧稿。成员详情不挂值编辑，另一人独立上下文只读核验。Playwright 收集 26 条读取、26 条编辑，独立 tsc 与 ESLint 通过。未实际启动浏览器。 |
+
+- 定向 BFF 297 项通过，包含 049、公共 OmClient、领域和 WriteOutcome。后续公共文件单测 56 项和失权 4 项另跑，存在重叠不累加。049 与 045 联合 Web 8 个文件 103 项通过。冻结锁离线安装、生成客户端一致性检查、Web 构建、定向 Ruff 和 Prettier 通过。
+- 以 git diff -U0 c4f4f2a 的生产变更行与 coverage JSON 和 Vitest V8 lcov 行号相交，BFF 41/41、Web 8/8。多行表达式中工具没有单列的行不计入分母。不能替代 T057 的 PR 全量门禁。
+- T054 交叉复跑通过 295 项，范围为 049 单元和契约、042 shell 契约与 Persona 单元、006 浏览和搜索契约，包含六操作与 FastAPI 对照。此前沙箱中 006 suggestions 在 Starlette TestClient 跨线程等待挂起，已停止本树对应进程，用同一组内存夹具在沙箱外加超时复跑。未运行完整随机生成契约，未调整空白关键词断言。Web 全套 74 文件 560 项通过，独立 pnpm lint 通过。
+- make lint 改用工作树 UV_CACHE_DIR、禁同步与版本检查，主仓解释器按本树 PYTHONPATH 解析。Ruff 检查与格式通过，Pyright 全库 2 错误、1031 警告。services/bff/tests/contract/test_members_api.py:324、362 访问 members.session_row 触发 reportPrivateImportUsage，services/bff/src/contexture_bff/api/members.py:23 从 deps 导入该符号。两份文件均与 c4f4f2a 相同，交 047 与主协调复核。本区未修改跨区文件或规则，T054 不勾选。
+- T013、T014、T029、T030、T043、T044 保留阻断。真实生产只读，条件写只在测试目录。T001 待 ADR 裁定，禁止覆盖式新增、借权和缺根追加。T023 待核对真实搜索清除的 OM 次数。T024、T038、T049 的现场产品红测仍待专用窗口，T028、T034、T042、T047、T053、T056–T059 未验。T060 与 033 另约，不以 050 交付为前提。
 
 ## 依赖与并行示例
 

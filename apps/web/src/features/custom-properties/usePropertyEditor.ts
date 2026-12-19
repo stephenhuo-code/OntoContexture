@@ -15,6 +15,7 @@ export type Submission =
 export type Editing = Partial<
   Pick<ProfileExtensionProps, "pushLayer" | "invalidateSelf">
 > & {
+  invalidateDefinitions?: (category: Category) => void;
   write?: (
     submission: Submission,
     signal: AbortSignal,
@@ -45,6 +46,7 @@ export function usePropertyEditor({
   reload,
   pushLayer,
   invalidateSelf,
+  invalidateDefinitions,
 }: EditorProps) {
   const [error, fail] = useState("");
   const [pending, setPending] = useState<WriteOutcome>();
@@ -108,7 +110,10 @@ export function usePropertyEditor({
       }
       if (outcome.status === "completed" && !outcome.pendingChangeCount) {
         reread();
-        invalidateSelf?.();
+        if (submission.kind !== "value")
+          invalidateDefinitions?.(submission.category);
+        if (submission.kind === "value" || submission.category === "user")
+          invalidateSelf?.();
         return;
       }
       lock();

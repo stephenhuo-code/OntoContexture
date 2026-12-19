@@ -1,0 +1,343 @@
+"""049 预约隔离验证。固定对象与操作，不接受 URL、请求头或补丁输入。"""
+
+import asyncio
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
+from typing import Any, Protocol
+from uuid import UUID
+
+import httpx
+
+from contexture_bff.adapters.om_client import OmClient, WriteOutcome
+from contexture_bff.adapters.om_custom_properties import PropertyReader
+from contexture_bff.app.custom_properties import (
+    Category,
+    EditBaseline,
+    PropertyEdit,
+    blocked,
+    check_revision,
+    confirm_result,
+    definitions,
+    edit_baseline,
+    editable_definition,
+    forbidden,
+    grants,
+    matches_definitions,
+    matches_extension,
+    parse_value,
+)
+from contexture_bff.app.settings_access import SettingsAccessService
+from contexture_bff.audit import audit_operation
+from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError
+
+TEXT = "t049.key"
+NUMBER = "t049.a~/0"
+NEW = "t049.new"
+MANAGEMENT = {"edit", "append"}
+
+
+@dataclass(frozen=True, repr=False)
+class Probe:
+    om: OmClient
+    ctx: RequestContext
+    type_id: UUID
+    user_id: UUID
+    category: Category = "user"
+
+    def record(self, action: str, operation: str, outcome: str) -> None:
+        management = action in MANAGEMENT
+        audit_operation(
+            self.ctx,
+            caller="049.gate",
+            token_source="session",
+            basis={"edit": "type.EditAll", "append": "type.Create.EditAll"}.get(
+                action, "user.self.EditCustomFields"
+            ),
+            target=f"type/{self.type_id}/customProperties"
+            if management
+            else f"user/{self.user_id}/extension",
+            action=operation,
+            outcome=outcome,
+        )
+
+    async def prepare(self, action: str) -> EditBaseline:
+        base, _ = await self._plan(action)
+        return base
+
+    async def snapshot(self, action: str) -> tuple[EditBaseline, dict[str, dict[str, str]]]:
+        outcome = "failed"
+        try:
+            result = await self._authorized(action)
+            outcome = "completed"
+            return result
+        except ContextureError as exc:
+            if exc.status_code == 403:
+                outcome = "denied"
+            raise
+        finally:
+            self.record(action, "read", outcome)
+
+    async def _authorized(self, action: str) -> tuple[EditBaseline, dict[str, dict[str, str]]]:
+        if action not in MANAGEMENT | {"clear", "zero", "text"} or self.category not in (
+            "user",
+            "table",
+            "glossaryTerm",
+        ):
+            blocked()
+        reader = PropertyReader(self.om, self.ctx)
+        access = SettingsAccessService(self.om)
+        user = await access.require_personal(self.ctx)
+        if user["id"] != str(self.user_id):
+            forbidden()
+        management = action in MANAGEMENT
+        if management:
+            if (await access.resolve_access(self.ctx))["properties"] != "visible":
+                forbidden()
+            rules = grants(await reader.permissions("type", self.type_id), "type")
+            if not rules.get("EditAll") or (action == "append" and not rules.get("Create")):
+                forbidden()
+        else:
+            rules = grants(await reader.permissions("user", self.user_id), "user")
+            for op, fallback in (("ViewCustomFields", "ViewAll"), ("EditCustomFields", "EditAll")):
+                if not rules.get(op, rules.get(fallback, False)):
+                    forbidden()
+        base = await edit_baseline(
+            reader, self.category, self.type_id, None if management else self.user_id
+        )
+        refs = await reader.field_types()
+        return base, refs
+
+    async def _plan(
+        self, action: str, revision: str | None = None
+    ) -> tuple[EditBaseline, list[dict[str, Any]]]:
+        base, refs = await self.snapshot(action)
+        if revision is not None:
+            check_revision(revision, base.revision)
+        management = action in MANAGEMENT
+        rows = base.properties
+        if action == "append":
+            if any(r["name"].rstrip(" ").lower() == NEW for r in rows):
+                raise ContextureError("properties.name_conflict", "同名", status_code=409)
+            return base, [
+                {
+                    "op": "add",
+                    "path": "/customProperties/-",
+                    "value": {"name": NEW, "description": "t049", "propertyType": refs["string"]},
+                }
+            ]
+        name = TEXT if action in ("edit", "text") else NUMBER
+        kind = "string" if name == TEXT else "integer"
+        prop = editable_definition(definitions(rows), name)
+        idx = next(i for i, r in enumerate(rows) if r["name"] == name)
+        if prop["fieldType"] != kind or rows[idx]["propertyType"].get("id") != refs[kind]["id"]:
+            blocked()
+        if management:
+            if not prop.get("description") or prop["description"] == "t049-edited":
+                blocked()
+            root = f"/customProperties/{idx}"
+            return base, [
+                {"op": "test", "path": root + "/name", "value": name},
+                {"op": "replace", "path": root + "/description", "value": "t049-edited"},
+            ]
+        values = base.extension
+        if values is None:
+            blocked()
+        old = values.get(name)
+        if name in values and (
+            type(old) is not (str if kind == "string" else int)
+            or parse_value(str(old), kind) != old
+        ):
+            blocked()
+        path = "/extension/" + name.replace("~", "~0").replace("/", "~1")
+        if action == "clear":
+            if name not in values:
+                blocked()
+            return base, [{"op": "remove", "path": path}]
+        value = parse_value("  t049  text  " if action == "text" else "0", kind)
+        if old == value:
+            blocked()
+        return base, [{"op": "replace" if name in values else "add", "path": path, "value": value}]
+
+    async def attempt(
+        self, action: str, revision: str, barrier: asyncio.Barrier | None = None
+    ) -> tuple[Any, WriteOutcome]:
+        outcome = "failed"
+        try:
+            base, patch = await self._plan(action, revision)
+            if barrier:
+                await asyncio.wait_for(barrier.wait(), timeout=15)
+            path = (
+                f"/metadata/types/{self.type_id}"
+                if action in MANAGEMENT
+                else f"/users/{self.user_id}"
+            )
+            body, result = await self.om.request_write_if_match(
+                self.ctx, "PATCH", path, etag=base.tag, patch=patch
+            )
+            outcome = result.status
+            return body, result
+        except ContextureError as e:
+            outcome = (
+                "denied"
+                if e.status_code == 403
+                else "conflict"
+                if e.status_code == 409
+                else "failed"
+            )
+            raise
+        finally:
+            self.record(action, "write", outcome)
+
+
+ROOT = "/bff/v1/custom-properties/"
+
+
+@dataclass(frozen=True)
+class Evidence:
+    audited: bool
+    rights: frozenset[str]
+    writes: int
+    creation_reads: int = 0
+    first_extension_reads: int = 0
+    commits: int = 0
+    rollback: bool = False
+    relations_intact: bool = False
+    bio_intact: bool = False
+
+
+class Isolation(Protocol):
+    browser: httpx.AsyncClient
+    primary: Probe
+    replica: Probe
+    authorized: frozenset[str]
+
+    async def evidence(self) -> Evidence: ...
+    async def transition(self, event: str) -> None: ...
+
+
+class Window(Protocol):
+    def open(self, case: str, target: str) -> AbstractAsyncContextManager[Isolation]: ...
+
+
+async def exercise(env: Isolation, action: str, case: str) -> None:
+    """只在专用、按用例授权的夹具中执行。证据计数只统计本用例 049 的 OM 写入。"""
+    a, b = env.primary, env.replica
+    if (
+        action + "_" + case not in env.authorized
+        or not a.ctx.session_id
+        or a.om is b.om
+        or a.user_id != b.user_id
+        or a.type_id != b.type_id
+        or a.category != b.category
+        or a.ctx.session_id != b.ctx.session_id
+        or a.ctx.user_id != b.ctx.user_id
+        or a.ctx.tenant_id != b.ctx.tenant_id
+    ):
+        blocked()
+    base = await a.prepare(action)
+    prior, refs = await b.snapshot(action)
+    check_revision(base.revision, prior.revision)
+    if action not in MANAGEMENT:
+        assert base.extension is not None
+        if case == "last":
+            assert len(base.extension) == 1
+        else:
+            assert base.extension.get("t049.huge") == 9007199254740993
+    pre = await env.evidence()
+    if not pre.audited or pre.writes or pre.commits:
+        blocked()
+    if case in ("revoked", "bio", "rollback"):
+        await env.transition(case)
+    if case in ("revoked", "bio"):
+        try:
+            await a.attempt(action, base.revision)
+        except ContextureError as exc:
+            assert exc.status_code == (403 if case == "revoked" else 409)
+        else:
+            raise AssertionError("权限或版本变化后仍写入")
+        result = await env.evidence()
+        assert result.audited and result.writes == 0 and result.commits == 0
+        if case == "bio":
+            latest, _ = await b.snapshot(action)
+            assert (
+                latest.tag.version > base.tag.version
+                and latest.extension == base.extension
+                and result.bio_intact
+            )
+        return
+    if case == "rollback":
+        try:
+            await a.attempt(action, base.revision)
+        except ContextureError as exc:
+            assert exc.status_code >= 500
+        else:
+            raise AssertionError("事务失败未报告")
+        for source in (a, b):
+            current, directory = await source.snapshot(action)
+            check_revision(base.revision, current.revision)
+            assert directory == refs
+        result = await env.evidence()
+        assert (
+            result.audited
+            and result.rollback
+            and result.writes == 1
+            and result.commits == 0
+            and result.relations_intact
+        )
+        return
+    if case == "race":
+        barrier = asyncio.Barrier(2)
+        replies = await asyncio.gather(
+            *(s.attempt(action, base.revision, barrier) for s in (a, b)), return_exceptions=True
+        )
+        successes = [x for x in replies if isinstance(x, tuple)]
+        assert (
+            len(successes) == 1
+            and sum(
+                isinstance(x, ContextureError) and x.code == "om.precondition_failed"
+                for x in replies
+            )
+            == 1
+        )
+        body, outcome = successes[0]
+    elif case == "last":
+        body, outcome = await a.attempt(action, base.revision)
+    else:
+        blocked()
+
+    async def verify() -> bool:
+        revisions = set()
+        for source in (a, b):
+            current, fields = await source.snapshot(action)
+            assert current.tag.version > base.tag.version and fields == refs
+            revisions.add(current.revision)
+            rows = current.properties
+            if action == "edit":
+                draft = PropertyEdit(name=TEXT, description="t049-edited", revision=base.revision)
+                assert matches_definitions(base.properties, rows, draft)
+            elif action == "append":
+                added = [r for r in rows if r["name"].lower() == NEW]
+                assert (
+                    len(added) == 1
+                    and added[0]["name"] == NEW
+                    and added[0]["description"] == "t049"
+                )
+                assert added[0]["propertyType"]["id"] == refs["string"]["id"]
+                assert [r for r in rows if r["name"] != NEW] == base.properties
+            else:
+                assert rows == base.properties and base.extension is not None
+                name = TEXT if action == "text" else NUMBER
+                assert matches_extension(
+                    base.extension,
+                    current.extension,
+                    name,
+                    {"text": "t049  text", "clear": None, "zero": 0}[action],
+                )
+        return len(revisions) == 1
+
+    confirmation = await confirm_result(body, outcome, verify, expected_id=UUID(base.tag.entity_id))
+    assert confirmation["status"] == "completed"
+    result = await env.evidence()
+    assert result.audited and result.commits == 1 and result.writes == (2 if case == "race" else 1)
+    assert result.relations_intact and result.bio_intact

@@ -39,8 +39,35 @@ for (const width of [1280, 390]) {
           expect(reads).toEqual([]);
           return;
         }
-        await entry.click();
+        let release: () => void = () => {};
+        if (role === "READ") {
+          const loading = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route(
+            "**" + root + "definitions/user",
+            async (route) => {
+              await loading;
+              await route.continue();
+            },
+            { times: 1 },
+          );
+        }
+        await entry.focus();
+        await entry.press("Enter");
         const section = panel.getByRole("region", { name: "自定义属性" });
+        if (role === "READ") {
+          try {
+            await expect(section.getByRole("status")).toHaveText(
+              "正在加载属性定义…",
+            );
+            await expect(
+              section.getByRole("button", { name: /编辑|新增/ }),
+            ).toHaveCount(0);
+          } finally {
+            release();
+          }
+        }
         const expected: string[] = [];
         for (const [category, title] of [
           ["user", "用户"],
