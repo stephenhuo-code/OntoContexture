@@ -16,10 +16,12 @@ export type Editing = Partial<
   Pick<ProfileExtensionProps, "pushLayer" | "invalidateSelf">
 > & {
   invalidateDefinitions?: (category: Category) => void;
-  write?: (
+  write?: ((
     submission: Submission,
     signal: AbortSignal,
-  ) => Promise<WriteOutcome>;
+  ) => Promise<WriteOutcome>) & {
+    permits?: (kind: Submission["kind"]) => boolean;
+  };
 };
 export type EditorProps = Editing & {
   signal: AbortSignal;

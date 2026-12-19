@@ -1,3 +1,4 @@
+import { browserWriter } from "./write";
 import { DefinitionEditor } from "./DefinitionEditor";
 import type { Editing } from "./usePropertyEditor";
 import { Button, TextInput } from "@contexture/ui";
@@ -5,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "../../shell/feedback/ErrorNotice";
 import { PropertyRow } from "./PropertyRow";
 import {
-  browserWriter,
   catalog,
   categories,
   type Category,
@@ -70,8 +70,7 @@ function Catalog({
   }
   if (signal.aborted) return null;
   const unavailable = data?.unavailable === undefined ? [] : data.unavailable;
-  const writer = browserWriter();
-  const write = editing.write ?? writer;
+  const write = editing.write ?? browserWriter();
   const revision =
     write &&
     Array.isArray(unavailable) &&
@@ -84,7 +83,7 @@ function Catalog({
       : undefined;
   const create =
     revision &&
-    (editing.write || writer?.permits("create")) &&
+    write?.permits?.("create") !== false &&
     !unavailable.includes("fieldTypes") &&
     !unavailable.includes("createProtection") &&
     data?.canCreate === true &&
@@ -93,7 +92,7 @@ function Catalog({
     data.createTypes.every((t) => t === "string" || t === "integer");
   const edit =
     revision &&
-    (editing.write || writer?.permits("edit")) &&
+    write?.permits?.("edit") !== false &&
     !unavailable.includes("editProtection") &&
     data?.canEdit === true;
   const item = data?.items.find((x) => x.name === selected);

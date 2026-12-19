@@ -671,7 +671,7 @@ it.each(["create", "edit", "value"] as const)(
   "编辑器经生成客户端只提交一次 %s，冲突保留原稿",
   async (kind) => {
     const { browserWriter } =
-      await import("../features/custom-properties/read");
+      await import("../features/custom-properties/write");
     const seen: Request[] = [];
     const fetcher = vi.fn(async (request: Request) => {
       seen.push(request);
@@ -757,7 +757,7 @@ it.each(["create", "edit", "value"] as const)(
   },
 );
 it("未准入及跨操作的写请求均不发送", async () => {
-  const { browserWriter } = await import("../features/custom-properties/read");
+  const { browserWriter } = await import("../features/custom-properties/write");
   const fetcher = vi.fn();
   vi.stubGlobal("fetch", fetcher);
   expect(browserWriter()).toBeUndefined();
