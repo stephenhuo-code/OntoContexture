@@ -145,27 +145,37 @@ class MyData:
     def _reconcile_tables(self) -> bool:
         return isinstance(self.access, om.OmReads) and self.access.can_reconcile(self.scope)
 
-    async def _owned_tables(self, keyword: str = "") -> tuple[int, dict[str, Any]]:
-        inventory = await self._read(
-            "/tables", {"fields": "owners,domains", "limit": om.INVENTORY_LIMIT}
-        )
+    async def _inventory(self) -> dict[str, dict[str, Any]]:
+        raw = await self._read("/tables", {"fields": "owners,domains", "limit": om.INVENTORY_LIMIT})
+        return om.owned_tables(raw, self.scope)
 
-        async def query(term: str) -> dict[str, Any]:
-            return await self._read(
-                "/search/query", om.search_params(self.scope, "owned", "table", term, 1)
-            )
+    async def _checked_page(self, owned: dict[str, dict[str, Any]], q: Search) -> dict[str, Any]:
+        columns = om.column_keys(owned) if q.type != "table" else set()
 
-        index = await query("")
-        return om.reconcile_tables(
-            inventory, index, self.scope, narrowed=await query(keyword) if keyword else None
+        async def read(keyword: str) -> dict[str, Any]:
+            params = om.search_params(self.scope, "owned", q.type, keyword, 1)
+            if q.type != "table":
+                params["size"] = om.MIXED_LIMIT
+            return await self._read("/search/query", params)
+
+        full = await read("")
+        if q.keyword:
+            om.reconciled_page(full, self.scope, owned, columns, q.type)
+            full = await read(q.keyword)
+        return om.reconciled_page(
+            full,
+            self.scope,
+            owned,
+            columns,
+            q.type,
+            page=q.page,
+            prior=q.prior_prefix,
+            filtered=bool(q.keyword),
         )
 
     async def search(self, q: Search) -> dict[str, Any]:
-        if q.tab == "owned" and q.type == "table" and self._reconcile_tables():
-            if q.page != 1:
-                raise om.changed()
-            _, result = await self._owned_tables(q.keyword)
-            return result
+        if q.tab == "owned" and q.type in (None, "table", om.COLUMN) and self._reconcile_tables():
+            return await self._checked_page(await self._inventory(), q)
         targets = set(om.target_types(q.tab, q.type))
         issues: list[dict[str, str]] = []
         if q.tab == "following":
@@ -233,13 +243,24 @@ class MyData:
 
     async def stats(self) -> dict[str, int | None]:
         if self._reconcile_tables():
-            count = None
+            counts: dict[str, int | None] = {"total": None, "table": None, "database": None}
             try:
-                count, _ = await self._owned_tables()
+                owned = await self._inventory()
             except ContextureError as exc:
                 if exc.status_code not in (502, 503, 504):
                     raise
-            return {"total": None, "table": count, "database": None}
+                return counts
+            for key, query in (
+                ("table", Search(tab="owned", type="table", page=1)),
+                ("total", Search(tab="owned", page=1)),
+            ):
+                try:
+                    await self._checked_page(owned, query)
+                    counts[key] = len(owned)
+                except ContextureError as exc:
+                    if exc.status_code not in (502, 503, 504):
+                        raise
+            return counts
         body = await self._counts(None)
         initial = om.exact_stats(body, {})
         missing = [k for k in ("table", "database") if initial[k] is None]
@@ -249,8 +270,8 @@ class MyData:
     async def summary(self, selection: Selection) -> dict[str, Any]:
         asset = selection.asset
         dynamic = (
-            asset.entity_type == "table"
-            and selection.search.type == "table"
+            asset.entity_type in ("table", om.COLUMN)
+            and selection.search.type in (None, "table", om.COLUMN)
             and selection.search.tab == "owned"
             and self._reconcile_tables()
         )
@@ -264,7 +285,7 @@ class MyData:
         entity_type = asset.entity_type
         parent_id = asset.parent_table_id
         if dynamic:
-            path = f"/tables/{asset.id}"
+            path = f"/tables/{parent_id or asset.id}"
         elif parent_id:
             path = f"/tables/{parent_id}"
         else:

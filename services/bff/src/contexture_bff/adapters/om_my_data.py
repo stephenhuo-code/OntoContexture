@@ -793,13 +793,10 @@ def build_my_data(om: OmClient) -> OmReads:
 INVENTORY_LIMIT = 100
 
 
-def reconcile_tables(
-    inventory: dict[str, Any],
-    index: dict[str, Any],
-    scope: Scope,
-    *,
-    narrowed: dict[str, Any] | None = None,
-) -> tuple[int, dict[str, Any]]:
+MIXED_LIMIT = 200
+
+
+def owned_tables(inventory: dict[str, Any], scope: Scope) -> dict[str, dict[str, Any]]:
     data, paging = inventory.get("data"), inventory.get("paging")
     if (
         not isinstance(data, list)
@@ -811,14 +808,15 @@ def reconcile_tables(
     ):
         raise unavailable()
     seen: set[str] = set()
-    owned: dict[str, str] = {}
+    owned: dict[str, dict[str, Any]] = {}
     for entity in data:
         if not isinstance(entity, dict):
             raise unavailable()
         key, fqn = entity.get("id"), entity.get("fullyQualifiedName")
         owners = entity.get("owners")
         if (
-            not valid_uuid(key)
+            not isinstance(key, str)
+            or not valid_uuid(key)
             or key in seen
             or not isinstance(fqn, str)
             or not fqn.strip()
@@ -836,20 +834,98 @@ def reconcile_tables(
             raise unavailable()
         seen.add(key)
         if owned_by_scope(entity, scope):
-            owned[key] = fqn
+            owned[key] = entity
 
-    def checked(body: dict[str, Any]) -> dict[str, Any]:
-        total = _total(body)
-        if total is None or total > PAGE_SIZE:
+    if not owned:
+        raise unavailable()
+    return owned
+
+
+def column_keys(owned: dict[str, dict[str, Any]]) -> set[tuple[str, str]]:
+    keys: set[tuple[str, str]] = set()
+    for key, entity in owned.items():
+        columns = entity.get("columns")
+        if not isinstance(columns, list):
             raise unavailable()
-        page = page_result(body, scope, kind="table")
-        if page["pageState"] != "end" or (body is index and total != len(owned)):
-            raise unavailable()
-        for item in page["items"]:
-            asset = item["asset"]
-            if owned.get(asset["id"]) != asset["fqn"]:
+        for column in columns:
+            if (
+                not isinstance(column, dict)
+                or column.get("children")
+                or column.get("deleted", False) is not False
+            ):
                 raise unavailable()
-        return page
+            fqn = column.get("fullyQualifiedName")
+            if (
+                not isinstance(fqn, str)
+                or not fqn.startswith(entity["fullyQualifiedName"] + ".")
+                or (key, fqn) in keys
+            ):
+                raise unavailable()
+            keys.add((key, fqn))
+            if len(keys) > MIXED_LIMIT:
+                raise unavailable()
+    if not keys:
+        raise unavailable()
+    return keys
 
-    complete = checked(index)
-    return len(owned), complete if narrowed is None else checked(narrowed)
+
+def reconciled_page(
+    body: dict[str, Any],
+    scope: Scope,
+    owned: dict[str, dict[str, Any]],
+    columns: set[tuple[str, str]],
+    kind: str | None,
+    *,
+    page: int = 1,
+    prior: str | None = None,
+    filtered: bool = False,
+) -> dict[str, Any]:
+    """先核对完整集合，最后只向分页器提供原始有序前缀。"""
+    total = _total(body)
+    limit = PAGE_SIZE if kind == "table" else MIXED_LIMIT
+    if total is None or total > limit:
+        raise unavailable()
+    rows = body["hits"].get("hits")
+    if not isinstance(rows, list) or len(rows) != total:
+        raise unavailable()
+    tables: set[str] = set()
+    seen: set[tuple[str, str]] = set()
+    sorts: set[tuple[Any, ...]] = set()
+    for row in rows:
+        asset = _project(row, scope, kind)["asset"]
+        src = row["_source"]
+        if not owned_by_scope(src, scope):
+            raise unavailable()
+        if kind != "table":
+            sort = row.get("sort")
+            if (
+                not isinstance(sort, list)
+                or len(sort) != 3
+                or not all(type(v) in (int, float, str) for v in sort)
+                or tuple(sort) in sorts
+            ):
+                raise unavailable()
+            sorts.add(tuple(sort))
+        if asset["entityType"] == "table":
+            key = asset["id"]
+            if key in tables or owned.get(key, {}).get("fullyQualifiedName") != asset["fqn"]:
+                raise unavailable()
+            tables.add(key)
+        elif asset["entityType"] == COLUMN:
+            pair = (asset["parentTableId"], asset["fqn"])
+            parent = src["table"]
+            if (
+                pair not in columns
+                or pair in seen
+                or parent.get("deleted") is not False
+                or parent.get("type") != "table"
+                or parent["fullyQualifiedName"] != owned[pair[0]]["fullyQualifiedName"]
+            ):
+                raise unavailable()
+            seen.add(pair)
+        else:
+            raise unavailable()
+    if not filtered and ((kind != COLUMN and tables != set(owned)) or seen != columns):
+        raise unavailable()
+    prefix = {**body, "hits": {**body["hits"], "hits": rows[: page * PAGE_SIZE]}}
+    return page_result(prefix, scope, kind=kind, page=page, prior=prior)
