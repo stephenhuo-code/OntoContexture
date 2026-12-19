@@ -394,7 +394,11 @@ async def test_invalid_baseline_shape(resource: Any, field: str, bad: object) ->
     from uuid import UUID
 
     uid = USER if resource == "user" else TYPE
-    om = transport(lambda _: httpx.Response(200, json={"id": uid, field: bad, "version": 1}))
+
+    def respond(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"id": uid, field: bad, "version": 1})
+
+    om = transport(respond)
     with pytest.raises(ContextureError) as err:
         await PropertyReader(om, user_context()).versioned(resource, UUID(uid))
     assert err.value.status_code == 502
@@ -551,3 +555,101 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         if case == "zero":
             assert calls[0][0]["value"] == 0
     assert "049.gate" in caplog.text and "t049.key" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "case", ["race", "rollback", "revoked", "bio", "last", "unapproved", "drift"]
+)
+async def test_gate_driver_in_memory(case: str) -> None:
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    from custom_properties_gate import NUMBER, Evidence, Probe, exercise
+
+    ctx = replace(user_context(), session_id="isolated")
+    version = 1
+    writes = 0
+    commits = 0
+    field = "allow"
+    extension = {NUMBER: 4}
+    if case != "last":
+        extension["t049.huge"] = 9007199254740993
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        nonlocal version, writes, commits
+        if r.method == "PATCH":
+            writes += 1
+            if case == "rollback":
+                return httpx.Response(500, json={})
+            if r.headers["if-match"] != f'W/"{version}.0"':
+                return httpx.Response(412)
+            extension.pop(NUMBER)
+            if case == "drift":
+                extension["t049.huge"] -= 1
+            version += 1
+            commits += 1
+            return httpx.Response(200, json={"id": USER})
+        path = r.url.path.removeprefix("/api/v1")
+        return httpx.Response(
+            200,
+            json={
+                "/users/loggedInUser": {"id": USER, "name": "user1"},
+                f"/permissions/user/{USER}": permissions(
+                    "user", ViewAll="allow", EditCustomFields=field
+                ),
+                "/metadata/types": {
+                    "data": [
+                        {"name": n, "id": i, "category": "field"}
+                        for n, i in [("integer", USER), ("string", TYPE)]
+                    ],
+                    "paging": {},
+                },
+                f"/metadata/types/{TYPE}": {
+                    "id": TYPE,
+                    "version": 1,
+                    "name": "user",
+                    "customProperties": [
+                        item(NUMBER, "integer")
+                        | {"propertyType": {"id": USER, "type": "type", "name": "integer"}}
+                    ],
+                },
+                f"/users/{USER}": {"id": USER, "version": version, "extension": extension},
+            }[path],
+        )
+
+    async def change(event: str) -> None:
+        nonlocal field, version
+        if event == "revoked":
+            field = "deny"
+        elif event == "bio":
+            version += 1
+
+    async def evidence() -> Evidence:
+        return Evidence(
+            True,
+            frozenset(),
+            writes,
+            commits=commits,
+            rollback=case == "rollback",
+            relations_intact=True,
+            bio_intact=True,
+        )
+
+    def actor() -> Probe:
+        return Probe(transport(respond), ctx, UUID(TYPE), UUID(USER))
+
+    scenario = "race" if case in ("unapproved", "drift") else case
+    env: Any = SimpleNamespace(
+        primary=actor(),
+        replica=actor(),
+        authorized=set() if case == "unapproved" else {"clear_" + scenario},
+        transition=change,
+        evidence=evidence,
+    )
+    if case in ("unapproved", "drift"):
+        with pytest.raises((ContextureError, AssertionError)):
+            await exercise(env, "clear", scenario)
+        assert writes == (0 if case == "unapproved" else 2)
+    else:
+        await exercise(env, "clear", scenario)
