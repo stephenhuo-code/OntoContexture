@@ -642,3 +642,131 @@ it.each([
   expect(invalidateSelf).not.toHaveBeenCalled();
   expect(invalidateDefinitions).not.toHaveBeenCalled();
 });
+
+it.each([{ unavailable: ["unexpected"] }, { unavailable: null }])(
+  "无法辨认的限制不授予写能力 %j",
+  async (overrides) => {
+    setup("catalog", "", true, overrides);
+    await screen.findByText("原名");
+    expect(screen.queryByRole("button", { name: /新增|编辑/ })).toBeNull();
+  },
+);
+
+it.each([
+  { status: "completed", pendingChangeCount: null },
+  { status: "unknown", pendingChangeCount: 2 },
+  { status: "completed", jobId: null },
+])("不完整结果锁定原稿且不失效 %j", async (outcome) => {
+  const { write, invalidateSelf } = setup();
+  write.mockResolvedValue(outcome);
+  await edit();
+  change(screen.getByRole("textbox"), "draft");
+  save();
+  expect(await screen.findByRole("alert")).toHaveTextContent("未确认");
+  expect(screen.getByRole("textbox")).toHaveValue("draft");
+  expect(invalidateSelf).not.toHaveBeenCalled();
+});
+
+it.each(["create", "edit", "value"] as const)(
+  "编辑器经生成客户端只提交一次 %s，冲突保留原稿",
+  async (kind) => {
+    const { browserWriter } =
+      await import("../features/custom-properties/read");
+    const seen: Request[] = [];
+    const fetcher = vi.fn(async (request: Request) => {
+      seen.push(request);
+      if (request.method !== "GET")
+        return Response.json(
+          { code: "properties.conflict", message: "private" },
+          { status: 409 },
+        );
+      return Response.json(
+        kind === "value"
+          ? {
+              revision: "v1",
+              items: [
+                {
+                  definition,
+                  editable: true,
+                  state: "present",
+                  displayValue: "old",
+                },
+              ],
+            }
+          : {
+              category: "user",
+              revision: "v1",
+              canEdit: true,
+              canCreate: true,
+              createTypes: ["string", "integer"],
+              items: [definition],
+              typeRef: { type: "type", id: "type" },
+            },
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const props = {
+      epoch: 1,
+      signal: new AbortController().signal,
+      remember: vi.fn(),
+      write: browserWriter([kind]),
+    };
+    render(
+      <MemoryRouter>
+        {kind === "value" ? (
+          <MyCustomPropertyValuesSection {...props} />
+        ) : (
+          <CustomPropertiesSection {...props} />
+        )}
+      </MemoryRouter>,
+    );
+    if (kind === "create")
+      fireEvent.click(await screen.findByRole("button", { name: "新增属性" }));
+    else await edit();
+    const dialog = within(screen.getByRole("dialog"));
+    if (kind === "create") change(dialog.getByLabelText("属性名"), "new  ");
+    const field =
+      kind === "value"
+        ? dialog.getByRole("textbox")
+        : dialog.getByLabelText("描述");
+    change(field, "  retry  here  ");
+    save();
+    expect(await screen.findByRole("alert")).toHaveTextContent("冲突");
+    expect(field).toHaveValue("  retry  here  ");
+    expect(seen).toHaveLength(2);
+    const req = seen[1];
+    expect(req.method).toBe(kind === "create" ? "POST" : "PATCH");
+    expect(new URL(req.url).pathname).toBe(
+      "/bff/v1/custom-properties/" +
+        (kind === "value" ? "me/values" : "definitions/user"),
+    );
+    expect(req.headers.has("if-match")).toBe(false);
+    expect(req.credentials).toBe("same-origin");
+    expect(await req.json()).toEqual({
+      revision: "v1",
+      name: kind === "create" ? "new" : "a.b",
+      ...(kind === "value"
+        ? { value: "retry  here" }
+        : { description: "retry  here" }),
+      ...(kind === "create" ? { fieldType: "string" } : {}),
+    });
+    expect(dialog.queryByRole("button", { name: "保存" })).toBeNull();
+    fireEvent.click(dialog.getByText("重新读取"));
+    await waitFor(() => expect(seen).toHaveLength(3));
+    expect(seen[2].method).toBe("GET");
+  },
+);
+it("未准入及跨操作的写请求均不发送", async () => {
+  const { browserWriter } = await import("../features/custom-properties/read");
+  const fetcher = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  expect(browserWriter()).toBeUndefined();
+  const write = browserWriter(["edit"]);
+  await expect(
+    write!(
+      { kind: "value", body: { revision: "v", name: "k", value: null } },
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow();
+  expect(fetcher).not.toHaveBeenCalled();
+});
