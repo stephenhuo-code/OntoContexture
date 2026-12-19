@@ -71,3 +71,38 @@ def test_recheck_same_session_overlap_loss_and_regrant() -> None:
     assert client.get(SESSION).json()["currentPersona"]["persona"]["id"] == c["id"]
     om.assign()
     assert client.get(SESSION).json()["currentPersona"] == {"state": "none"}
+
+
+async def test_shared_current_reloads_identity_before_resolving_and_never_writes() -> None:
+    from assets_helpers import om_client
+    from bff_fakes import user_context
+
+    from contexture_bff.adapters.om_personas import collisions
+    from contexture_bff.adapters.om_shell import ShellService, holdings
+    from contexture_bff.app.personas import load_current_persona
+    from contexture_core.errors import ContextureError
+
+    om = PersonaOM(2, admin=False)
+    a, b = om.personas.values()
+    om.assign(a, inherited=(a, b))
+    om.set_default(b)
+    b["default"] = True
+    svc = ShellService(om_client(om))
+    svc.collisions = collisions
+    ctx = user_context()
+    user, prior = await load_current_persona(svc, ctx, persona_id=a["id"], persona_state="selected")
+    assert [p["id"] for p in holdings(user)] == [a["id"], b["id"]]
+    assert prior.persona_id == a["id"]
+    _, login = await load_current_persona(svc, ctx, persona_id=None, persona_state=None)
+    assert login.current == {"state": "unselected", "needsChoice": True}
+    b["default"] = False
+    _, latest = await load_current_persona(svc, ctx, persona_id=None, persona_state=None)
+    assert latest.current["persona"]["id"] == b["id"]
+    om.assign(a)
+    _, lost = await load_current_persona(svc, ctx, persona_id=b["id"], persona_state="selected")
+    assert lost.persona_id == a["id"]
+    om.me["name"] = "changed"
+    with pytest.raises(ContextureError) as denied:
+        await load_current_persona(svc, ctx, persona_id=None, persona_state=None)
+    assert denied.value.status_code == 403
+    assert all(method == "GET" for method, _ in om.calls)
