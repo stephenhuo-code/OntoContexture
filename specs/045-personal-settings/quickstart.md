@@ -45,7 +45,7 @@ flock /tmp/onto-phase2-b1-heavy.lock pnpm --filter @contexture/web test \
   src/__tests__/shell-usermenu --maxWorkers=1 --no-fsModuleCache --testTimeout=15000
 ```
 
-- 047 生产装配使用 `timeout=None`，受信入口未传聚合截止点时返回 503。仅测试客户端在 ASGI state 注入夹具截止点。不得用浏览器请求头或 OM 单次请求超时代替。混合检索未核准。
+- 第二轮 047 装配使用 `timeout=None`。第六轮已接入可选受信上限，配置及入口截止点均缺时返回 503。仅测试客户端在 ASGI state 注入夹具截止点。不得用浏览器请求头或 OM 单次请求超时代替。混合检索未核准。
 - 048 本人范围来自公共门禁，已验证类型集合为空，完整关注关系未确认。未知统计必须为 null。047 与 048 不凭登录实例、会话标识或令牌签发范围证明。
 - 049 保留按请求绑定的本人和管理授权、审计目标。生产不预建跨请求的自定义属性实例。个人简介与个人值尚无 V7 写入证据。
 - 预约后的 `tests/e2e/settings-integration.spec.ts` 使用现有 045 专用 ADMIN、MEMBER 夹具。前者是双管理员，后者无 Persona 管理权且是固定名 t045-a 的直接成员。要求 047 具备受信聚合时限，049 可读本人值。此脚本未经真实运行。
@@ -155,3 +155,26 @@ T069 需本地已有 Chromium 及动态库。本轮用 LD_LIBRARY_PATH=/tmp/ctx-
 - T009、T035、T067 的三个 cluster 文件分别收集 4、8、5 例。需由获批 pytest 插件提供 settings045，接口见 services/bff/tests/settings_lab.py 的 Window 和 Lab。仓库不含该设施或凭据。逐案 open 分配独立数据并在退出时回收。先确认隔离授权和 OM 构建 69b4f421，再提供真实本人委托 OmClient、上下文、两个独立 BFF 会话及独立只读 OM 观察端（基址含 /api/v1/）。使用 t045- 专用用户与不同 UUID 对照用户。并发案两个会话对应同一人，分权案按用例分配不同主体。
 - 按 stage 名联动设施的预检后屏障、更新后提交前故障、排队审批、撤权传播与恢复。mutations 按本轮请求顺序提供实际 trace、版本、命中行数及阶段，effects 独立观测副作用。屏障、事务证据或观察端缺失时阻塞，不允许回放结论。先在批准的隔离设施核实 V7 上游原子性及回滚，再按批准范围验证 BFF。新增案原简介为空，其他写案使用已有非空原文。扩展交错另需 049 授权文本属性。分权案第一主体有本人和成员读取权限、扩展值、拥有和关注各有可读记录，第二主体仅织境管理员且无本人 ViewAll。未接入设施前不得将收集或离线拒绝证据测试计作实跑。
 - 真实浏览器六个文件共 17 例。预约后按授权设置 CTX_E2E_045=1。以下后缀均带 CTX_E2E_045_ 前缀，账号须为 t045- 专用夹具。ADMIN 双管理员可预选 t045-a 并关联 MEMBER，SECOND 用于换人，NAV_ONLY 无本人 ViewAll，LOGOUT_RETRY 首次退出返回服务端失败且会话仍有效。NAV_READ 可读 t045-nav-denied 且拒写，另需 NAV_DENY=1。GRANTS 和 GRANTS_REVOKE 提供直接与继承来源，恢复后替换旧角色。PREF_DOMAIN 和 DOMAIN 提供可切换的非当前根域。PERSONA_USER 和 PERSONA_CHANGE 提供同名 t045-a、t045-b，另需 PERSONA=1。BIO_USER 需 BIO=1，BIO_EXTENSION 另需 EXTENSION=1 及 t045-text。开关只控制测试选择，不能赋权。按控制台隔离步骤同步撤权、默认项与持有关系变化，脚本最多等 60 秒，以实际 BFF 读回判断结果。
+
+## 第六轮离线复核及预约清单
+
+### T068 宿主与成员聚合
+
+- 047 的受信进程配置为 `BffSettings.member_aggregate_timeout_seconds`，通过 `CTX_MEMBER_AGGREGATE_TIMEOUT_SECONDS` 加载秒数。只接受有限正数且严格小于当前路由上限 60 秒（deploy/charts/bff/values.yaml 的 requestTimeout）。非法配置启动失败。未配置且无受信入口截止点时返回 members.not_configured，不发起聚合。入口截止点更早则以入口为准。禁止用浏览器传值或单次 OM 超时设置预算。
+- 当前未选择生产秒数，未改部署。实际窗口须先核实网关是否更短、完整目录与权限检查耗时，再批准同时早于网关的上限。mixed_verified 仍为 False，组资产另验。不要用单元测试数字配置实际环境。
+- 在 apps/web 运行 `node_modules/.bin/vitest run --maxWorkers=1 src/shell/settings/__tests__/MemberRefresh.test.tsx`。测试只替换写传输及读取夹具，使用 App 宿主、046 表单与三个活动 047 视图。保存确认后按相同 epoch 核对候选及名单各一次、受影响详情一次。随后重新读取会话、入口权限、会话及 046 直接成员。换登录或撤权必须销毁原视图，不得重放原名单。生产不注入测试写传输。
+- 根目录按第五轮的 PYTHONPATH 运行 `python -m pytest -q services/bff/tests/unit/test_settings_batch.py`。使用内存 OM、模拟引擎与真实 FastAPI 生命周期。另跑同目录 test_navigation_merge.py、test_settings_profile.py、test_write_outcome.py、test_settings_outbound.py，核对目标和异常语义。
+
+### T072–T074 真实证据分工
+
+按 V7 → 全套自动化 → 联合核收顺序，同一构建、主体、范围及夹具版本才可共用记录。记录用例 ID、时间、实际授权依据、脱敏 trace、独立读回及失败原因。不得复用测试桩结果填充真实验证。脚本以下分别相对 services/bff/tests/integration 和 tests/e2e。
+
+| 范围 | 已有脚本和待实测断言 |
+| --- | --- |
+| T072 | test_om_conditional.py、test_settings_bio.py 和第五轮 settings045 协议。核实预检、竞争、版本推进、回滚、审批及扩展交错，先取得相同构建的真实事务证据。未提供观察设施时继续阻塞。 |
+| T073 | test_settings_scope.py 与 settings-*.spec.ts 覆盖主体、双窗口、授权、重登和切域。核对前述 V1–V6 及全套命令，分开记录未选中用例和真实执行结果。 |
+| T074 046 与 047 | settings-integration.spec.ts 核对入口、目标及逐层返回。persona-members.spec.ts、members.spec.ts 联查移除直接成员后继承仍在、撤权与目录名单。用 test_members_assets.py、test_my_data_types.py 对账同域组资产，并检查只读。 |
+| T074 048 | my-data-owned.spec.ts 两标签分别核对应用、清除和失败保留。故障拦截仅作界面验证，实际失败需另留证据。test_my_data_owned.py、test_my_data_types.py 与 my-data-filter.spec.ts 对账父域、子域、前缀兄弟、列与统计、10000 条浏览上限和未知统计。按 V6 另核纯标签、混合索引及无域页。test_my_data_follow.py 与 my-data-follow.spec.ts 核对有权表关注与撤销。 |
+| T074 049 | custom-properties-edit.spec.ts 与 test_custom_properties_values.py 对照清空及整数零，核实另一用户、邻项、简介不变，重新登录独立读回。 |
+
+T075 的正式验收文档须等自动化结束后按 US、SC、实测版本与逐步预期编写。T076 再登记负责人手验、复验与联合 PR 的评审及 CI 记录。以上索引不代表已执行。
