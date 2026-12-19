@@ -228,6 +228,11 @@ async def test_missing_follow_evidence_is_not_index_lag(kind: str | None) -> Non
     gate = TrustedRead()
     scope = Scope(ME, (), None, None)
     reader = MyData(gate, user_context(), scope)
-    page = await reader.search(Search(tab="following", type=kind, page=1))
+    query = (
+        Search(tab="following", page=1)
+        if kind is None
+        else Search(tab="following", type=kind, page=1)
+    )
+    page = await reader.search(query)
     assert page["pageState"] == "interrupted" and page["stopReason"] == "incomplete"
     assert page["overflow"] is None and not page["items"] and not gate.params
