@@ -42,6 +42,9 @@ try {
       writes = [],
       queries = [];
     page.on("pageerror", (err) => errors.push(err.message));
+    let simulateLoss = false;
+    const followCalls = [];
+    const endpoint = "/bff/v1/my-data/tables/" + parent + "/follow";
     let allowed = true,
       partial = true;
     await context.route("**/*", (route) => {
@@ -49,6 +52,25 @@ try {
       const { origin: source, pathname: path } = new URL(req.url());
       if (source !== origin) return route.abort();
       const method = req.method();
+      // 独立断连用例。拦截后中止变更，核对仅返回拒绝。
+      if (simulateLoss && req.url() === origin + endpoint) {
+        followCalls.push([
+          method,
+          req.postData(),
+          req.headers()["x-my-data-recheck"] ?? null,
+        ]);
+        if (method === "GET")
+          return route.fulfill({
+            status: 403,
+            json: {
+              code: "mydata.denied",
+              message: "无权查看",
+              trace_id: "offline",
+              details: {},
+            },
+          });
+        return route.abort();
+      }
       if (!["GET", "POST"].includes(method)) {
         writes.push(path);
         return route.abort();
@@ -101,7 +123,7 @@ try {
                 domains: [],
                 owners: [],
                 unavailable: [],
-                canChangeFollow: false,
+                canChangeFollow: simulateLoss && body.asset.id === parent,
               },
             });
         }
@@ -200,9 +222,32 @@ try {
     await expect(panel).toHaveCount(0);
     expect(queries).toEqual([]);
     expect(writes).toEqual([]);
+    allowed = true;
+    simulateLoss = true;
+    await page.goto(origin + "/home?loss#assets");
+    await panel.getByRole("button", { name: "取消关注", exact: true }).click();
+    await expect(panel.getByText("关注结果待核对")).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "取消关注", exact: true }),
+    ).toHaveCount(0);
+    await following.click();
+    await expect(panel.getByText("关注结果待核对")).toBeVisible();
+    await panel.getByRole("button", { name: "重新核对" }).click();
+    await expect(
+      page.getByText("无权查看当前内容", { exact: true }),
+    ).toBeVisible();
+    await expect(panel).toHaveCount(0);
+    expect(followCalls).toEqual([
+      ["DELETE", null, null],
+      ["GET", null, null],
+    ]);
+    expect(writes).toEqual([]);
     expect(errors).toEqual([]);
     await context.close();
-    log(width, "原型、联合稿、局部统计、列摘要、空状态、键盘、失权和禁写通过");
+    log(
+      width,
+      "原型、联合稿、局部统计、列摘要、空状态、键盘、失权、禁写及断连后只读核对通过",
+    );
   }
 } finally {
   await browser.close();
