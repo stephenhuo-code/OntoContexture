@@ -194,7 +194,11 @@ function Directory({ host }: { host: Runtime }) {
     <>
       <header>
         <h1>Persona 管理</h1>
-        <button disabled={!canCreate} onClick={() => setCreating(true)}>
+        <button
+          className="cp-primary"
+          disabled={!canCreate}
+          onClick={() => setCreating(true)}
+        >
           新建 Persona
         </button>
       </header>
@@ -297,7 +301,9 @@ function Rows({
               {p.description && <small>{p.description}</small>}
             </span>
             {p.systemDefault && <span className="cp-tag">系统默认</span>}
-            <span>直接成员 · {p.directCount ?? "暂不可用"}</span>
+            <span className="cp-count">
+              直接成员 · {p.directCount ?? "暂不可用"}
+            </span>
             <span aria-hidden="true">›</span>
           </button>
         ))}
@@ -475,8 +481,12 @@ function DetailBody({
           ))
         )}
       </div>
-      <p>这里只列出直接分配的成员。通过团队继承该 Persona 的用户仍可使用。</p>
-      {!edit && !manage && <p>管理写入尚未通过安全验证，暂不可用。</p>}
+      <p className="cp-tip">
+        这里只列出直接分配的成员。通过团队继承该 Persona 的用户仍可使用。
+      </p>
+      {!edit && !manage && (
+        <p className="cp-tip">管理写入尚未通过安全验证，暂不可用。</p>
+      )}
     </>
   );
 }

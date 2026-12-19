@@ -1,5 +1,5 @@
 .ctx-personas {
-  color: var(--ctx-ink);
+  color: var(--b1-ink, #172338);
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 14px;
@@ -33,14 +33,14 @@
   }
   & p,
   & small {
-    color: var(--ctx-muted);
+    color: var(--b1-muted, #627087);
     white-space: pre-wrap;
   }
   & p {
     margin: 10px 0;
   }
   & button {
-    color: var(--ctx-primary);
+    color: var(--b1-blue, #245edc);
     cursor: pointer;
     background: transparent;
     border: 0;
@@ -48,22 +48,35 @@
     padding: 5px;
     flex-shrink: 0;
   }
+  & button:enabled:hover {
+    color: var(--b1-blue, #245edc);
+    background: var(--b1-hover, #edf1f7);
+  }
   & button:disabled {
-    color: var(--ctx-muted);
+    background: transparent;
+    opacity: 0.56;
+    color: var(--b1-muted, #627087);
     cursor: not-allowed;
   }
   & button:focus-visible,
-  & input:focus-visible {
-    outline: 2px solid var(--ctx-primary);
+  & input:focus,
+  & textarea:focus {
+    outline: 2px solid var(--b1-focus, #6292ef);
     outline-offset: -2px;
   }
   & .cp-search {
     margin-bottom: 14px;
   }
-  & input {
-    border: 1px solid var(--ctx-border);
+  & .cp-search input:focus {
+    border-color: var(--b1-blue, #245edc);
+    outline: none;
+  }
+  & input,
+  & textarea {
+    color: var(--b1-ink, #172338);
+    border: 1px solid var(--b1-field, #d9e0e9);
     border-radius: var(--ctx-radius);
-    background: var(--ctx-surface);
+    background: var(--b1-surface, #fff);
     padding: 8px 12px;
     width: 100%;
     min-width: 0;
@@ -73,9 +86,9 @@
     overflow: auto;
   }
   & .cp-list {
-    border: 1px solid var(--ctx-border);
+    border: 1px solid var(--b1-line, #e4e9f1);
     border-radius: var(--ctx-radius);
-    background: var(--ctx-surface);
+    background: var(--b1-surface, #fff);
     overflow: hidden;
   }
   & .cp-list p {
@@ -88,11 +101,12 @@
     color: inherit;
     flex-wrap: wrap;
   }
-  & button.cp-row:hover {
-    background: var(--ctx-background);
+  & button.cp-row:enabled:hover {
+    color: var(--b1-ink, #172338);
+    background: var(--b1-hover, #edf1f7);
   }
   & .cp-row + .cp-row {
-    border-top: 1px solid var(--ctx-border);
+    border-top: 1px solid var(--b1-line, #e4e9f1);
   }
   & .cp-summary {
     display: grid;
@@ -101,12 +115,31 @@
     min-width: 0;
   }
   & .cp-tag,
+  & .cp-count,
   & .cp-icon {
-    background: color-mix(in srgb, var(--ctx-primary) 9%, transparent);
+    background: var(--b1-soft, #eaf1ff);
     border-radius: 8px;
     padding: 3px 8px;
-    color: var(--ctx-primary);
+    color: #265ec9;
   }
+  & .cp-row:nth-child(even) .cp-icon {
+    background: #f0ebff;
+    color: #6c49bd;
+  }
+  & .cp-count {
+    background: #f0f3f8;
+    color: #647087;
+  }
+  & .cp-row > span:last-child[aria-hidden] {
+    color: #92a0b5;
+  }
+  & .cp-tip {
+    background: var(--b1-bg, #f5f7fb);
+    color: var(--b1-tip, #53627a);
+    border-radius: 9px;
+    padding: 12px 15px;
+  }
+  & .cp-count,
   & .cp-tag {
     font-size: 12px;
   }
@@ -131,17 +164,33 @@
   }
   & textarea {
     resize: vertical;
-    padding: 8px 12px;
-    border: 1px solid var(--ctx-border);
-    border-radius: var(--ctx-radius);
   }
   & input[type="checkbox"] {
     width: auto;
+    accent-color: var(--b1-blue, #245edc);
   }
-  & button[type="submit"]:enabled {
-    background: var(--ctx-primary);
-    color: var(--ctx-surface);
+}
+.ctx-personas {
+  & :is(.cp-form, [role="dialog"]) footer button:enabled {
+    color: var(--b1-ink, #172338);
+    background: var(--b1-surface, #fff);
+    border: 1px solid var(--b1-plain, #d9e0eb);
     border-radius: var(--ctx-radius);
     padding: 7px 14px;
+    &:hover {
+      background: var(--b1-hover, #edf1f7);
+    }
+  }
+  & button.cp-primary:enabled,
+  & .cp-form footer button[type="submit"]:enabled,
+  & [role="dialog"] footer button:last-child:enabled {
+    background: var(--b1-blue, #245edc);
+    border: 1px solid var(--b1-blue, #245edc);
+    color: var(--b1-surface, #fff);
+    border-radius: var(--ctx-radius);
+    &:hover {
+      color: var(--b1-surface, #fff);
+      background: var(--b1-primary-hover, #194bb7);
+    }
   }
 }
