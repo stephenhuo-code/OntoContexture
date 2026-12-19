@@ -902,3 +902,21 @@ async def test_invalid_runtime_budget_is_not_authority(
     assert response.status_code == 503 and response.json()["code"] == "members.not_configured"
     rt.personal.assert_not_awaited()
     rt.audit.assert_awaited_once()
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_admission_uses_same_503_boundary(
+    session: tuple[LocalClient, Any], path: str
+) -> None:
+    client, rt = session
+
+    async def cannot_confirm() -> RequestContext:
+        raise ContextureError("settings.access_unknown", "sensitive-admission", status_code=503)
+
+    client.app.dependency_overrides[current_context] = cannot_confirm
+    response = await client.get(url(path))
+    assert response.status_code == 503
+    assert response.json()["code"] == "members.access_unknown"
+    assert "sensitive-admission" not in response.text
+    rt.admission_audit.assert_called_once()
+    rt.read.assert_not_awaited()
