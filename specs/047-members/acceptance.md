@@ -2,6 +2,21 @@
 
 **当前可核对只读主流程，整体验收未通过。** 2026-12-19 按负责人要求提前提供本单。共享环境限制了验证范围，不能用两名演示账号替代隔离样本。T054、T063–T068 仍开放。产品负责人可先检视下列可用流程，暂不签署整体通过。
 
+## 第八轮配色复核（仅离线）
+
+- 基线 `a4170a7`。对照联合稿 `specs/phase2-prototypes/batch-1/review.html` 和色值报告 `phase2-batch1-colors-90c88cd.html` 的 047 项。红测 `6cc4009` 在 390 和 1280 像素下各检出 120 处计算属性差异（含不同状态下重复检查）。选中标签出现蓝底白字、字重 400。
+- 修复 `67eb439` 使用局部选择器与公共变量回退值。两档复跑均为 0 处差异。检查两份原型、四组权限、标签切换与悬停、搜索焦点、成员行、详情、团队树、组成员和资产按钮。禁用样式通过临时切换成员行原生 disabled 后恢复验证。未合入 045 后续样式，联合构建仍由主协调验证。
+- 手验时核对选中标签透明底、蓝字 #245edc、字重 600、同色 2px 底线，未选中标签默认透明底、#627087、字重 400、透明底线。检查行悬停 #edf1f7、选中团队底色 #e6efff，打开及关闭详情后焦点回到来源行。
+- Vite 构建、定向 ESLint 和 Prettier 通过。成员区及 DirectMembers、CandidateReadiness 共 8 个文件 39 项 Vitest 通过。相对基线的可执行变更行覆盖 5/5（tools.coverage_gate）。CSS 由离线 Chromium 读取计算样式验证。下方共享环境记录早于本轮改动，本轮未访问现场，未追加验收签署。
+
+从仓库根目录使用本地依赖复跑：
+
+```bash
+(cd apps/web && flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/vite build)
+LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu node --experimental-strip-types tests/e2e/members.offline.mjs
+(cd apps/web && flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx --maxWorkers=1)
+```
+
 ## 进入前
 
 - 预计 10–15 分钟。使用浏览器访问 [织境](https://ctx.stephenwebsite.net)，普通窗口与独立无痕窗口分别使用已获授权的 engineer1、admin1。使用项目提供的登录方式，不在本单记录口令、会话、人员或资产明细。公网演示账号有越权使用和信息泄露风险，勿分享登录链接或带数据截图，用完退出并关闭窗口。
