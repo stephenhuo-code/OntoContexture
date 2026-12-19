@@ -167,3 +167,16 @@ it("resolves old unflagged names from the latest direct and inherited UUID union
   );
   expect(personalDefault(two, [one, two], "2")).toBe("未设置");
 });
+
+it("does not interpret a malformed response as processing or allow a replay", async () => {
+  const { change, close } = openDefault(false, b);
+  change.mockResolvedValueOnce({
+    outcome: { status: "unexpected" },
+    verification: "verified",
+  });
+  fireEvent.click(await screen.findByText("确认"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("结果未核实");
+  expect(screen.queryByText("确认")).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  expect(change).toHaveBeenCalledOnce();
+});

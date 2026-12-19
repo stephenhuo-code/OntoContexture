@@ -44,3 +44,8 @@ it("only confirms a completed and verified mutation", () => {
   expect(verificationMessage("pending_approval", "deferred")).toContain("审批");
   expect(verificationMessage("in_progress", "deferred")).toContain("处理中");
 });
+
+it("never reports verification when the server returns an unknown status", () => {
+  const { status } = JSON.parse('{"status":"other"}');
+  expect(verificationMessage(status, "verified")).toContain("未核实");
+});
