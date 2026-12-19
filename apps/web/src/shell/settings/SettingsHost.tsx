@@ -98,7 +98,7 @@ function Container({ children }: { children: ReactNode }) {
         ? matches(session, latest)
         : scope(session) === scope(latest)
     )
-      return true;
+      return latest;
     layers.current = [];
     close();
     recheck();
@@ -125,7 +125,11 @@ function Container({ children }: { children: ReactNode }) {
         const result = await readAccess(signal);
         if (signal.aborted) return;
         // 权限请求期间 Cookie 可能被另一标签替换，确认连续性后才挂载分区。
-        if (session.loginInstance && !(await sameLogin(signal))) return;
+        if (session.loginInstance) {
+          const verified = await sameLogin(signal);
+          if (!verified || signal.aborted) return;
+          update(verified);
+        }
         if (
           resume &&
           (result?.assets !== "visible" || result.personal !== "visible")
@@ -274,11 +278,12 @@ function Container({ children }: { children: ReactNode }) {
         const valid = () => request === latest && !current.signal.aborted;
         if (!(await sameLogin(current.signal, valid))) return;
         const next = await readAccess(current.signal);
-        if (
-          !valid() ||
-          (session.loginInstance && !(await sameLogin(current.signal, valid)))
-        )
-          return;
+        if (!valid()) return;
+        if (session.loginInstance) {
+          const verified = await sameLogin(current.signal, valid);
+          if (!verified || !valid()) return;
+          update(verified);
+        }
         if (!next || JSON.stringify(next) !== JSON.stringify(current.access))
           show({ target: current.target });
       })().catch(() => {
