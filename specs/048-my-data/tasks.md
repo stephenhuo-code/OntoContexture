@@ -35,8 +35,8 @@
 - [X] T013 [P] [US1] 在 `services/bff/tests/contract/test_my_data_stats.py` 写 GET /bff/v1/my-data/stats（getMyDataStats）失败测试，拒绝局部参数，校验三个必填字段、独立 null、负数拒绝、失权和超时。
 - [X] T014 [P] [US1] 在 `services/bff/tests/unit/test_my_data_owned.py` 写归属、领域与统计失败测试，覆盖 nested 同一引用、同名错配、组织占位、成员读取失败、无域例外、零分片、缺桶、重复文档及超窗排序。 构造第 25/26、9,999/10,000 项重复、窗口外跨索引重复、相同排序值、插删及前缀不足。
 - [X] T015 [P] [US1] 在 `apps/web/src/features/my-data/__tests__/MyDataPanel.test.tsx` 写菜单和 #assets、逐层 Esc、加载/配置/空/拒绝、后页失败、独立统计重试、旧请求及切域成功/失败/失权失败测试。 断言中断不显示末页或空集，保留可见有效页并从首页重查。
-- [ ] T016 [P] [US1] 在 `services/bff/tests/integration/test_my_data_owned.py` 编写真实委托与计数对账用例，验证本人、团队、角色交叉、全部/父/子域、授权差异及窗口外精确值，执行待预约。
-- [ ] T017 [P] [US1] 在 `tests/e2e/my-data-owned.spec.ts` 编写 V1、V2、V6 拥有页进入、返回、清域、切域和身份切换路径，执行待预约。
+- [X] T016 [P] [US1] 在 `services/bff/tests/integration/test_my_data_owned.py` 编写真实委托与计数对账用例，验证本人、团队、角色交叉、全部/父/子域、授权差异及窗口外精确值，执行待预约。
+- [X] T017 [P] [US1] 在 `tests/e2e/my-data-owned.spec.ts` 编写 V1、V2、V6 拥有页进入、返回、清域、切域和身份切换路径，执行待预约。
 
 **红灯检查点** 汇合 T012–T017 后确认离线红灯并提交测试。
 
@@ -51,7 +51,7 @@
 - [X] T024 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 用生成客户端展示默认拥有列表、首选项、翻页及三卡。统计键排除搜索、类型、页和关注。区分“暂时无法核实”、零、部分失败与失权，保留后页失败前的有效行，超限按 FR-012 原文提示。 仅 next 传 prefix 为下一页 priorPrefix，end 显示正常终点。interrupted 解释重复、漂移、证据不足或同步中，禁止续页，重查从首页开始。
 - [X] T025 [US1] 在 `apps/web/src/features/my-data/section.ts` 只导出 assets 分区适配器和 MyDataPanel，使用 045 的 SectionContext、remember/back/close、pushLayer 和焦点约定，未获准不预取。唯一由 045 在 App.tsx 注册注销，048 不改外壳、main.tsx 或 App.tsx。
 - [X] T026 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入 045 applyDomain，仅传 tab、keyword、type。重载后核验会话、租户、身份、预期域及权限，消费一次意图、从首页重选。失败保留原状态，普通菜单和重放不得恢复。
-- [ ] T027 [US1] 对照 `specs/048-my-data/prototype/index.html` 的默认列表、统计、切域与异常，复跑 T005 owned、T006–T007 及 T012–T015 的拥有分组。先提交绿灯，再在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 提取领域与计数共用谓词，回归后独立提交重构，在 `specs/048-my-data/test-evidence.md` 留证。
+- [X] T027 [US1] 对照 `specs/048-my-data/prototype/index.html` 的默认列表、统计、切域与异常，复跑 T005 owned、T006–T007 及 T012–T015 的拥有分组。先提交绿灯，再在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 提取领域与计数共用谓词，回归后独立提交重构，在 `specs/048-my-data/test-evidence.md` 留证。
 
 ## Phase 4 · User Story 2 筛选资产并核对摘要（P1）
 
@@ -62,8 +62,8 @@
 - [X] T028 [P] [US2] 在 `services/bff/tests/contract/test_my_data_summary.py` 写 POST /bff/v1/my-data/summary（getMyDataSummary）失败测试，覆盖 search 与 asset 必填、UUID/FQN 错配、列父引用、权限、不可用字段、可写标志与上游异常。 验证非拥有表证明不可用时 canChangeFollow=false 及摘要前缀重验。
 - [X] T029 [P] [US2] 在 `services/bff/tests/unit/test_my_data_summary.py` 写 24 类投影、截断与无能力、引号和同末段嵌套列、父改名、继承关注排除、纯 tag 和混合域失败测试。
 - [X] T030 [P] [US2] 在 `apps/web/src/features/my-data/__tests__/AssetBrowser.test.tsx` 写空白、200/201 码点、组合筛选、切标签、乱序、清除、摘要重试及超窗提示失败测试。
-- [ ] T031 [P] [US2] 在 `services/bff/tests/integration/test_my_data_types.py` 逐 R7 行编写真实映射、检索、摘要、归属、关注读取正反例及领域测试，分别验证 047 同组结果与多列父表，执行待预约。
-- [ ] T032 [P] [US2] 在 `tests/e2e/my-data-filter.spec.ts` 编写双标签窗口、同末段列、筛选与统计独立及部分失败场景，执行待预约。
+- [X] T031 [P] [US2] 在 `services/bff/tests/integration/test_my_data_types.py` 逐 R7 行编写真实映射、检索、摘要、归属、关注读取正反例及领域测试，分别验证 047 同组结果与多列父表，执行待预约。
+- [X] T032 [P] [US2] 在 `tests/e2e/my-data-filter.spec.ts` 编写双标签窗口、同末段列、筛选与统计独立及部分失败场景，执行待预约。
 
 **红灯检查点** 汇合 T028–T032 后记录离线红灯并提交。
 
@@ -75,7 +75,7 @@
 - [X] T036 [US2] 在 `services/bff/src/contexture_bff/app/my_data.py` 重新核对 search 范围和选中引用，阻止旧页、越域与任意引用绕过。于 `services/bff/src/contexture_bff/api/my_data.py` 接通 getMyDataSummary，未核实写资格保持只读。 对照 priorPrefix 重新核验目标仍在该页。
 - [X] T037 [US2] 在 `apps/web/src/features/my-data/AssetBrowser.tsx` 实现两标签、搜索资产、单类型、清除、页重置及全范围重新检索。切标签清条件和选择，超长清旧结果，纯 tag 提示统计口径，关注隐藏三卡。区分暂无记录、无匹配和能力不足。
 - [X] T038 [US2] 在 `apps/web/src/features/my-data/AssetSummary.tsx` 展示名称、显示名、类型、领域、团队、个人负责人和描述，缺描述显示“暂无描述”。保留有效选择或选首项，空时清摘要，失败独立重试。通过 `apps/web/src/features/my-data/MyDataPanel.tsx` 接入列表与摘要，切域恢复两标签条件并丢弃过期响应。
-- [ ] T039 [US2] 对照 `specs/048-my-data/prototype/index.html` 的筛选、列摘要、只读及局部失败，复跑 T005 owned/summary、T012、T028–T030，提交绿灯。在 `apps/web/src/features/my-data/AssetBrowser.tsx` 提取统一重置逻辑，回归并独立提交重构，在 `specs/048-my-data/test-evidence.md` 记录差异。
+- [X] T039 [US2] 对照 `specs/048-my-data/prototype/index.html` 的筛选、列摘要、只读及局部失败，复跑 T005 owned/summary、T012、T028–T030，提交绿灯。在 `apps/web/src/features/my-data/AssetBrowser.tsx` 提取统一重置逻辑，回归并独立提交重构，在 `specs/048-my-data/test-evidence.md` 记录差异。
 
 ## Phase 5 · User Story 3 管理我本人关注的表（P1）
 
@@ -88,7 +88,7 @@
 - [ ] T042 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_delete.py` 写 DELETE /bff/v1/my-data/tables/{tableId}/follow（unfollowMyDataTable）失败测试，覆盖本人无所有权但已关注、删错主体、重复取消、失权与未知回执。 未证实受信证明能力时必须拒绝非拥有表取消，禁止仅凭 ViewBasic 放行。
 - [ ] T043 [P] [US3] 在 `services/bff/tests/unit/test_my_data_follow.py` 写写前核权、直接关系裁剪、超时已写/未写、变更后旧索引、过滤和分页前差异合并、权限收回及审计失败测试。 增加 F 缺失、裁剪、超限、取消后换副本和刷新丢失证明的正反用例。
 - [X] T044 [P] [US3] 在 `apps/web/src/features/my-data/__tests__/TableFollow.test.tsx` 写双击互斥、非表禁写、审批提示、待核对、同步中、最后一项移除、重新进入与切人清理失败测试。 禁用时无非拥有表取消入口，刷新只按真实本人关系重取。
-- [ ] T045 [P] [US3] 在 `services/bff/tests/integration/test_my_data_follow.py` 编写真实 OM 两主体委托、本人直接关系与索引双向收敛、拒绝审计及夹具恢复测试，执行待预约。
+- [X] T045 [P] [US3] 在 `services/bff/tests/integration/test_my_data_follow.py` 编写真实 OM 两主体委托、本人直接关系与索引双向收敛、拒绝审计及夹具恢复测试，执行待预约。
 - [X] T046 [P] [US3] 在 `tests/e2e/my-data-follow.spec.ts` 编写两用户独立闭环、非表 23 类和 047 只读、切标签后核对与统计不变路径，执行待预约。
 
 **红灯检查点** 汇合 T040–T046 后确认离线红灯并提交。

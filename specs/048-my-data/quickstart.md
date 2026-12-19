@@ -82,3 +82,39 @@ node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --list
 - `my-data-follow.spec.ts` 默认跳过。经授权后才提供隔离标记 CTX_E2E_048 和 045 的 ADMIN、MEMBER 两个不同专用账号。只读用例要求 ADMIN 可见并拥有全部非表类型样本。CTX_E2E_048_GROUP_PATH 为 047 团队树逐层唯一显示名，以斜杠分隔，每层在首批可见。CTX_E2E_048_TABLE_FQN 是该组资产首批的目标全名。
 - 写用例还要求独立核准 G4 与 CTX_E2E_048_G4=approved。标记只控制测试选择，不能开启生产能力。CTX_E2E_048_TABLE_ID 对应两人均拥有且初始都未关注的唯一可见表。每次写后夹具应令原索引滞后，第一次 GET 核对返回临时失败，再次 GET 已同步。测试不会设置故障、发起自动重写或请求任何范围外对象。成功闭环恢复双方初态，异常时暂停，由隔离夹具负责人按原始关系人工核查与恢复，未恢复不得验收。
 - `python services/bff/tests/my_data_reconcile.py --follow < 脱敏记录.json` 仅读标准输入。字段见 `services/bff/tests/unit/test_my_data_reconcile.py` 的 follow_log。记录 A 关注、B 关注、A 取消、B 取消四个步骤。每步 writes 为该段全部写入的动作、主体和表标识。direct、following 分别从两人的直接关系与列表独立提取，counts 与 before 按总数、表、数据库排列。index 和 locked 分别记录滞后、读取失败、收敛时的原索引状态及按钮锁定情况。命令只检查独立记录间一致性，不读取凭据、不采集环境数据、不证明证据来源。禁止以测试样例充当现场结果。
+
+## B1-R5 离线检查与预约输入
+
+继续用上节命令，将报告名中的 048-r4 改为 048-r5，单轮基线改为 9f492f5。以下命令只核对用例收集和内存夹具，不打开浏览器、不加载预约参数。禁止去掉收集选项在未授权窗口执行。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests"
+python -m pytest --no-cov -q services/bff/tests/unit/test_my_data_window.py
+python -m pytest --no-cov --collect-only -m cluster -q services/bff/tests/integration/test_my_data*.py
+node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --list --project=chromium 'my-data-.*spec.ts'
+```
+
+### 三组 BFF 预约测试
+
+分场次提供独立数据。经批准才由窗口维护人注入 CTX_E2E_048=1、CTX_E2E_048_ORIGIN（已批准 HTTPS 源，不含路径）和 CTX_E2E_048_INVENTORY（隔离夹具 JSON 路径）。另以受保护进程变量 CTX_E2E_048_SESSION_{A|B|C}_{ALL|PARENT|CHILD} 分别提供对应的短期浏览器会话，C 仅用 ALL。不得把会话放在清单、命令行、仓库、报告或调试输出。执行期先从 shell/session 核对租户、主体、角色与领域。清单不含响应、统计结论、审计结果或凭据。清单由独立录入记录生成，禁止反向采样被测接口作为预期。
+
+- 通用字段 revision 为 69b4f421，parent、child 为父子域 FQN。actors.A、B、C 含 subject（签名用户 ID）、tenant、role、om（OM UUID）、groups（已核实直属实际 Group UUID 数组）。A 有本人 ViewAll，B 是 OM 管理员，C 只有织境 admin。每场先核定三者差异、授权范围和脱敏记录方式。
+- 每行 asset 含 entityType、id、fqn，列以完整 FQN 为 id 并带 parentTableId。owners 是 [user 或 team, UUID] 对的数组，followers 为用户 UUID 数组，domains 为 FQN 数组，visible 为有权用户 subject 数组，deleted 为布尔值。列按父表登记所有权和领域。description 仅在有描述时填入独立核定的纯文本。明确无域用空数组，证据缺失不得填空数组。按经独立验证的跨索引稳定排序提供数组。
+- T016 的 ordered 预置两人各自、共同及仅团队命中，并含删除、域外、失权、同名与仅他人关系等对照。每个主体每个标签在全部、父域、子域应依次有 10001、10000、9999 条合格非列结果。两标签各最后一行的 uniqueTerm 须能单独定位它。另用 T031 场次验证列。任何缺失前缀、重复、不可核实或截断均阻断窗口核验。
+- T031 的 types 以契约 24 个 EntityType 为键，每项有 term 和 rows。每类给出本人、团队、域内、不可命中及本人关注正反样本（无独立关系的四类验证不支持），限定词后每个结果集至多 25 条。列要有同父表、同末段、不同路径的两列，另有不同父表的排除样本。域外纯标签、可见无域页面均需实物。groupPath 从可见根至目标 Group 的 UUID 数组，groupRows 为该组资产及排除对照，groupTerm 只匹配该组样本，确保个人其他资产不会干扰与 047 的集合比较。
+- T045 除预约还须 CTX_E2E_048_G4=approved、独占双方均拥有而未关注的 isolatedTable UUID、唯一检索词 uniqueTerm、经核准的只读轮询间隔 interval 和时限 timeout（秒）。CTX_E2E_048_DENIAL_AUDIT 指向当场同步追加的脱敏公共审计 JSONL，仅匹配发请求后新增且同 trace 的记录，缺失即阻断。C 只作拒绝读取。A、B 使用各自会话，依次关注再取消，每步须实际观测延迟、核对直接关系与索引、检查另一人及统计。只对确认已关注且再次核权通过的表尝试一次恢复。未确认写入、延迟超时、无法恢复、意外终止均停测，交预约负责人按独立初态人工核对。不得重跑脚本代替恢复。该脚本不调整索引、不申请额外权限，不开启任何能力。
+
+### 浏览器预约补充
+
+T017 与 T032 沿用 045 专用账号，关闭追踪并串行分场准备。换人时两位账号首项不同。切域另需 CTX_E2E_048_DOMAIN_WRITE=approved，初始为全部领域，CTX_E2E_048_DOMAIN_NAME、CTX_E2E_048_DOMAIN_FQN 对应可见一级域，CTX_E2E_048_DOMAIN_TERM 在两标签切域前后均命中超过一页的表。失败与重载后拒绝由浏览器拦截注入，仅能证明页面反应，不能证明服务端撤权。清域必须重新读回，异常退出须复核默认域。窗口测试要求两个标签各 10001 条、同一尾项唯一词 CTX_E2E_048_LAST_TERM。列测试首屏第一个列样本与另一列同父同末段。统计失败采用单次断网注入，重试须读到真实值。不同场次的夹具要求不可混用，真实故障与权限验证仍按 V1–V6 执行。
+
+### T059 本地离线浏览器
+
+使用本树依赖和本机已有 Playwright Chromium。若动态库不在默认查找路径，可仅为下列 node 命令设置 LD_LIBRARY_PATH 指向已有离线库目录。本次使用 /tmp/ctx-preview/usr/lib/x86_64-linux-gnu。无需配置任何账号或启动平台。
+
+```bash
+(cd apps/web && flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/vite build)
+node tests/e2e/my-data.offline.mjs
+```
+
+脚本从本地文件路由加载两份已确认 HTML 以及当前构建。仅检查原型可追加 --prototypes。Chromium 断网，禁用 Service Worker，不监听端口，拦截所有请求并拒绝写操作。浏览器内存夹具仅用于布局、交互和权限展示，不能为 G1–G4 提供底座证据。
