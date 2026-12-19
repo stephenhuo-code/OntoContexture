@@ -161,3 +161,13 @@ def change_once(c: httpx.Client, table: str, target: bool, timeout: float, inter
         assert current["indexStatus"] == "lagging" and time.monotonic() < end, "人工核实，禁止重发"
         delayed = True
         time.sleep(interval)
+
+
+def check_access(c: httpx.Client, role: str) -> None:
+    """仅核验 045 个人空间和资产资格，不证明 048 类型或写能力。"""
+    assert role in {"A", "B", "C"}
+    response = c.get("settings/access", follow_redirects=False)
+    assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+    expected = "denied" if role == "C" else "visible"
+    data = response.json()
+    assert data["personal"] == data["assets"] == expected

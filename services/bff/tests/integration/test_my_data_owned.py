@@ -3,7 +3,7 @@
 from collections import Counter
 
 import pytest
-from my_data_window import actor, inventory, matches, pages, request
+from my_data_window import actor, check_access, inventory, matches, pages, request
 
 pytestmark = pytest.mark.cluster
 
@@ -54,3 +54,12 @@ def test_web_admin_alone_has_no_personal_access() -> None:
         request(c, "stats", status=403)
         for tab in ("owned", "following"):
             request(c, "search", {"tab": tab, "page": 1}, status=403)
+
+
+@pytest.mark.parametrize("role", ["A", "B", "C"])
+def test_window_access(role: str) -> None:
+    data = inventory()
+    if role == "C":
+        assert data["actors"][role]["role"] == "admin"
+    with actor(data, role) as c:
+        check_access(c, role)
