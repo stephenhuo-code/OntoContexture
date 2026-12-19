@@ -8,6 +8,7 @@ from uuid import UUID
 from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_members import Directory, DirectoryGet
 from contexture_bff.adapters.om_personas import checked_entity, collisions, directory, incomplete
+from contexture_bff.adapters.om_shell import Resolution, ShellService
 from contexture_bff.app.member_access import Visibility
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -149,3 +150,16 @@ async def member_target(
     for key in [*add, *remove]:
         await directory.entity("user", str(key))
     return [key for key in before if key not in removals] + add
+
+
+async def load_current_persona(
+    svc: ShellService,
+    ctx: RequestContext,
+    *,
+    persona_id: str | None,
+    persona_state: str | None,
+) -> tuple[dict[str, Any], Resolution]:
+    """042 本人入口与管理后刷新复用同一次已核身份的单体读取。"""
+    user = await svc.load_user(ctx)
+    resolution = await svc.resolve(ctx, user, persona_id=persona_id, persona_state=persona_state)
+    return user, resolution
