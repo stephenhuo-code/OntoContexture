@@ -24,7 +24,12 @@ const definition = {
 };
 const historical = { name: "old", fieldType: "boolean", supported: false };
 const done = { status: "completed" };
-function setup(fieldType = "string", displayValue = "原值", active = true) {
+function setup(
+  fieldType = "string",
+  displayValue = "原值",
+  active = true,
+  overrides: object = {},
+) {
   const controller = new AbortController();
   const write = vi.fn().mockResolvedValue(done),
     invalidateSelf = vi.fn(),
@@ -61,7 +66,7 @@ function setup(fieldType = "string", displayValue = "原值", active = true) {
             { definition: historical, state: "absent", editable: true },
           ],
         };
-  const get = vi.fn(async () => Response.json(data));
+  const get = vi.fn(async () => Response.json({ ...data, ...overrides }));
   vi.stubGlobal("fetch", get);
   render(
     <MemoryRouter>
@@ -490,4 +495,38 @@ it("定义重名失败可重试，冲突遮罩退出后不沿用旧基线", asyn
   await screen.findByText("重新读取");
   fireEvent.click(screen.getByRole("dialog").parentElement!);
   expect(get).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ["permissions", false, false],
+  ["configuration", false, false],
+  ["createProtection", false, true],
+  ["fieldTypes", false, true],
+  ["editProtection", true, false],
+] as const)(
+  "限制与许可矛盾时分别收紧 %s",
+  async (reason, create, editAllowed) => {
+    setup("catalog", "", true, { unavailable: [reason] });
+    await screen.findByText("原名");
+    expect(!!screen.queryByRole("button", { name: "新增属性" })).toBe(create);
+    expect(!!screen.queryByRole("button", { name: /编辑/ })).toBe(editAllowed);
+  },
+);
+it.each([
+  { unavailable: "editProtection" },
+  { unavailable: "permissions" },
+  { revision: 42 },
+  {
+    items: [
+      {
+        definition: { ...definition, name: "rolesCode" },
+        state: "absent",
+        editable: true,
+      },
+    ],
+  },
+])("本人值不能靠单项标志开启编辑 %j", async (overrides) => {
+  setup("string", "原值", true, overrides);
+  await screen.findByText("原名");
+  expect(screen.queryByRole("button", { name: /编辑/ })).toBeNull();
 });
