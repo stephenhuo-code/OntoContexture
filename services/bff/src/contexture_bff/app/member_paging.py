@@ -10,8 +10,17 @@ from collections.abc import AsyncIterable, Callable
 from contexture_core.errors import ContextureError
 
 
+def finite_time(value: object) -> float | None:
+    if type(value) not in (int, float):
+        return None
+    try:
+        return float(value) if math.isfinite(value) else None
+    except OverflowError:
+        return None
+
+
 def deadline(start: float, budget: float | None, remaining: float | None) -> float:
-    values = [v for v in (budget, remaining) if v is not None and math.isfinite(v)]
+    values = [v for v in map(finite_time, (budget, remaining)) if v is not None]
     if not values:
         raise ContextureError("members.not_configured", "未配置读取时限", status_code=503)
     if min(values) <= 0:

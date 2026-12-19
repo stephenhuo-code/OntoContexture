@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import math
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -33,7 +32,7 @@ from contexture_bff.app.member_models import (
     TeamNode,
     Unverified,
 )
-from contexture_bff.app.member_paging import deadline
+from contexture_bff.app.member_paging import deadline, finite_time
 from contexture_bff.app.members import Labels, MemberReader
 from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.audit import audit_operation
@@ -257,12 +256,10 @@ class MemberRoute(APIRoute):
                     start = asyncio.get_running_loop().time()
                     request.state.member_start = start
                     runtime = services(request).members
-                    timeout = runtime.timeout if runtime else None
-                    upstream = getattr(request.state, "member_deadline", None)
+                    timeout = finite_time(runtime.timeout) if runtime else None
+                    upstream = finite_time(getattr(request.state, "member_deadline", None))
                     ends = [
-                        v
-                        for v in (upstream, start + timeout if timeout else None)
-                        if v is not None and math.isfinite(v)
+                        v for v in (upstream, start + timeout if timeout else None) if v is not None
                     ]
                     async with asyncio.timeout_at(min(ends, default=None)) as admission:
                         request.state.member_admission = admission
@@ -356,7 +353,7 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[R
     """受信入口只可通过 ASGI state 传单调绝对期限，不采用浏览器请求头。"""
     request.state.member_admission.reschedule(None)
     start = request.state.member_start
-    upstream = getattr(request.state, "member_deadline", None)
+    upstream = finite_time(getattr(request.state, "member_deadline", None))
     end = deadline(start, budget, upstream - start if upstream is not None else None)
     loop = asyncio.get_running_loop()
     if loop.time() >= end:
