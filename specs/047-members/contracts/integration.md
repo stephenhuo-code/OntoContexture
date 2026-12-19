@@ -105,3 +105,11 @@
 - 七个 GET 共用 MemberRoute。路由准入时记录单调时钟起点和受信 ASGI state.member_deadline 绝对秒数，取入口期限与起点加上限的较早者。会话刷新只能收紧。本人资格、权限、目录、Persona 判重、路径、重放分页、搜索和摘要共用剩余时间。未提供任一来源时有效会话返回 503 members.not_configured，零 OM 业务读取。已过期或执行超时返回 504 members.timeout，断连取消在途工作。保留会话与授权拒绝优先级。拒收浏览器预算、单请求超时推算和伪造请求头。预算 span 属性 budget.source 为 ingress 或 runtime，budget.seconds 为有效总秒数，upstream.calls 是受控读取次数，底层重试与取消后调用数仍需上游记录交叉核对。
 - 预算与混合能力分别授权。仅内存测试显式注入 mixed_verified=True。正式默认禁止 dataAsset。分片缺证时列表 unverified、摘要 502，明确失败 502，检索 timed_out 为 504。当前域完整校验所有域引用，摘要先核验原始 FQN、归属、删除和领域证据，再由 006 投影。缺失 domains 不能证明无域，已删除的组引用不能证明当前归属。
 - 0991a13 已有 PersonaForm → DirectMembers → MemberCandidateList 的 epoch、signal 透传。沿用第五轮失效协议，实际写后重取仍须 T065 验证。
+
+## 第七轮组资产门禁（10483b2）
+
+主协调已核实实际 Deployment 的 30 秒配置。经授权，生产入口仅改 members 工厂一处。unscoped_verified 缺省 False，由 main.py 显式传 True，mixed_verified 仍为 False。会话必须提供 OmScope 且 domain_fqn 为 None。空串、缺失作用域、已选领域均不可使用该放行条件。权限、受信时限、审计不变。
+
+- 本人调用 dataAsset，原有删除和类型过滤不变。限定同一个 nested owners 引用同时满足 owners.type=team 与 owners.id 为当前组 UUID，再核实命中自身的有效归属。不能合入个人或其他组所有权。
+- 当前仅接受单次完整响应。超时、失败分片、无执行证据、非精确总量、返回条数与总量不一致、超出本批容量、排序缺损或重复均不得判空。严格核对 sort 与原始 id、name 一致以及 UUID 严格升序，先验证整批再逐项检查可见性。未启用生产 search_after 跨批。浏览器翻页重查完整批次并验证已读前缀，摘要重新检查目标归属、授权和原始字段。
+- 本地依据为锁定 OM 69b4f421 的 openmetadata-spec/src/main/resources/elasticsearch/en/table_index_mapping.json:489–503 及 openmetadata-service/src/main/java/org/openmetadata/service/search/QueryFilterBuilder.java:105–106、elasticsearch/ElasticSearchSearchManager.java:1721–1728、opensearch/OpenSearchSearchManager.java:1789–1796。048 对照见 services/bff/src/contexture_bff/adapters/om_my_data.py:151–162。主协调现场证据为 groups.log、sortkeys.log 的两账号两组交叉核对，脱敏结论见验收单。
