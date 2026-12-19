@@ -72,8 +72,13 @@ type ProfileExtensionProps = {signal:AbortSignal, epoch:number, pushLayer:Sectio
 ## 公共接入与证据约定（联审修订）
 
 - 各特性仅提交本区增量。主协调按 045 → 047 → 046 → 048 → 049 串行合入 contracts/openapi/bff.yaml、生成客户端和 services/bff/src/contexture_bff/main.py，每次以合并契约重生成并校验。开发仍按接入依赖并行。045 在自己的集成窗口提供注入点，在 047 交付时由 045 提供绑定增量供主协调装配。046 提供完整游标、判重逻辑、导航和管理需求与专项测试，只有 045 修改 042 外壳、adapters/om_shell.py 与 api/shell.py。047 提供候选和只读详情，046 成员变更后使候选和详情失效并重取。
-- 045 先发布 services/bff/src/contexture_bff/audit.py 的公共 audit_operation(ctx, *, caller, token_source, basis, target, action, outcome) 约定。046–049 复用。由受信上下文和服务端操作枚举构造，每次读、写、拒绝、异常和部分失败均记录主体、租户、调用方、人或 Agent（不适用显式标记）、令牌来源类别、授权依据、目标类型及 UUID 或查询范围、字段名、结果和 trace_id。拒绝发生在业务入口前也记录，未认证主体标未知。禁止记录凭据、会话指纹、验证符、原始请求、搜索词、个人资料和策略正文。缺审计证据不得放行。
+- 045 先发布 services/bff/src/contexture_bff/audit.py 的公共 audit_operation(ctx, *, caller, token_source, basis, target, action, outcome, row_count=None) 约定。仅 completed 或 partial 的已确认非负整数行数写入 result_summary.row_count。确认零行可记 0，未知、失败、拒绝均省略。分项适配器负责传入确认行数。046–049 复用。由受信上下文和服务端操作枚举构造，每次读、写、拒绝、异常和部分失败均记录主体、租户、调用方、人或 Agent（不适用显式标记）、令牌来源类别、授权依据、目标类型及 UUID 或查询范围、字段名、结果和 trace_id。拒绝发生在业务入口前也记录，未认证主体标未知。禁止记录凭据、会话指纹、验证符、原始请求、搜索词、个人资料和策略正文。缺审计证据不得放行。
 - 045 统一维护 OmClient 的目录和搜索策略。由 045 对固定 GET /permissions、/permissions/debug/me、/permissions/user、/permissions/team、/users 和 /teams 目录调用登记 auto 精确分派，不扩展至团队资产、任务或其他子路径。047 目录和纯用户、团队、标签检索不加领域，业务适配器不能自行取消资产范围。普通搜索在原条件外取交集，领域等值或带点子域。混合搜索只允许已验证为知识页面且无域的结果额外通过，保留原过滤、可见性和授权。不能证明类型或过滤完整时不得扩大范围或报空成功。047、048 提供相应真实用例，045 接入。
+
+本轮接入边界（B1-R4-045）
+
+- OmClient 对 dataAsset 混合检索在分页和聚合前沿用 knowledge_page_search_index 的无域知识页分支，仍需核实真实索引过滤、聚合与稳定分页。047 保持 mixed_verified=False。当前缺少 request.state.member_deadline 的受信设置方及批准的聚合时限，main.py 保持 timeout=None。调用方请求头、单次 HTTP 超时均不可替代。
+- OM 请求范围内过滤 httpx 日志，抑制 HTTP 自动插桩，手动记录 openmetadata.request 的方法、状态与耗时，保持关联上下文传播。内存导出验证不覆盖实际采集器、代理和指标链路。
 
 ### 042 兼容增量与恢复
 

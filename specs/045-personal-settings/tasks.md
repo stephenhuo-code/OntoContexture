@@ -6,6 +6,20 @@
 
 路径相对仓库根。编号为推荐执行顺序，P 仅允许在所列并行组内分文件并行。US 标签对应规格故事。各故事分别验证本增量，完整回归在收尾。真实依赖用例先提交测试并待预约，不以未执行代替红测。每阶段先按正式契约写测试，运行并确认因目标行为缺失失败，**先提交红测，再提交最小实现，复验通过后单独重构**。不得用缺环境、缺依赖或跳过测试充当红测或通过。真实验证统一待预约，未验证的写路径保持禁用。失败修复同样先提交复现测试。保留提交历史。
 
+## B1-R4-045 离线证据
+
+基线 c4f4f2a。本轮完成 T020、T021、T026、T030 的组件及内存验证。测试按职责分布在 SettingsHost、ProfileSection、batch、domainResume、JointSections、042 外壳和 048 host。分层实现集中在 SettingsHost.tsx、history.ts 与 batch.tsx，未另建 layers.tsx。真实浏览器、双主体核验及最终门禁另列待办。
+
+| 范围 | 证据与限制 |
+| --- | --- |
+| T020、T026、T069 | e0f4190 迁移 11 个测试至 __tests__。905367c → 7d782b8 隔离切域弹层，恢复焦点，首次选择重入销毁旧层。82628f2 验菜单次序、点击预算、取消四路径、未知目标和迟到提交。与已有八锚点、编辑失败留稿、双向 Tab 和逐层 Esc 一并复跑。T069 仍缺视觉与布局联验。 |
+| T021、T030 | 61ec2dd → 8ff31c0 区分领域确认为空与缺字段，失效会话清旧面板，普通失败留旧域与条件。5ef7686 模拟注销通知遗漏及恢复意图篡改。复跑 048 host 的两标签应用、拒绝和失败，核权后仅携带标签、关键词、类型，重新从第一页取数，未继承旧选择和摘要。 |
+| T027、T029、T031、T054、T058 部分 | 48061c7 → 8720ca3 核权前后核对会话，更新持有、当前项及独立导航资格。复跑登录连续性、换人、401、重名、切换与失败后本人默认重读、恢复窗口后系统回退。跨分区全量清理、目标写权、真实管理变更通知及 006 联验仍缺完整证据。 |
+| T009、T035、T038、T072 部分 | 9e31d7c → 5aec186 添加脱敏证据检查器，6d25d75 内存验证同版本竞争、过期清空和扩展交错。见验证指南。未取得实际事务、回滚与审批证据。 |
+| T067、T068、T070 部分 | e6a0583 → 2ca07bd 覆盖确认行数、OM 出站日志与追踪、dataAsset 分页前的无域知识页例外。缺受信 member_deadline 生产方和批准的聚合时限，main.py 保持 timeout=None、mixed_verified=False。待 047 传入确认行数、046/047 联验写后失效、047/048 验证真实分片分页和授权、核实实际遥测链。 |
+
+T071 定向结果：BFF 单元和契约 467 项通过，覆盖范围为整个 BFF 源目录时仅 64.18%，coverage json 生成报告后因低于 80% 退出 2。Web 单 worker 15 文件 143 项通过，两个改动组件行覆盖 278/306；另跑 048 host 6 项、追加用例后 batch 20 项通过（含重跑）。按 tools/coverage_gate.py 相对 c4f4f2a 核算变更行 49/54（90.74%）。生成客户端一致性、改动文件 Ruff、Prettier、ESLint 和 Web 类型检查通过。未运行完整 CI、真实环境或手验，未放开写入。
+
 ## B1-R3-045 离线证据
 
 基线 214d645。以下仅记录本区内存测试和静态检查，未连接真实服务。T034、T042、T043 完成本地验证。T038、T067、T072–T076 的门禁保持原状。
@@ -64,8 +78,8 @@
 ### 先提交失败测试
 
 - [X] T019 [P] [US1] 在 `services/bff/tests/contract/test_settings_access_contract.py` 验证 GET /bff/v1/settings/access（getSettingsAccess）无参数，personal、navigation、personas、members、memberUsers、memberTeams、properties、assets 必填且仅 visible、denied、unknown，禁止操作权、详情或名单。
-- [ ] T020 [P] [US1] 在 `apps/web/src/shell/settings/__tests__/SettingsHost.test.tsx` 覆盖八个锚点、未知目标、选择与编辑四种取消、Esc 顺序、遮罩不穿透、移动导航、直达换人、撤权重返、迟到响应及关闭恢复焦点。
-- [ ] T021 [P] [US1] 在 `apps/web/src/shell/settings/__tests__/domainResume.test.ts` 验证两个资产标签各自切域成功、失败、失权，另测同账号重新登录、跨标签注销、存储失败、重放和普通菜单切域不恢复。补遗漏通知、同登录刷新、重载核权期间切换实例和恢复标记不能用于授权。
+- [X] T020 [P] [US1] 在 `apps/web/src/shell/settings/__tests__/SettingsHost.test.tsx` 覆盖八个锚点、未知目标、选择与编辑四种取消、Esc 顺序、遮罩不穿透、移动导航、直达换人、撤权重返、迟到响应及关闭恢复焦点。
+- [X] T021 [P] [US1] 在 `apps/web/src/shell/settings/__tests__/domainResume.test.ts` 验证两个资产标签各自切域成功、失败、失权，另测同账号重新登录、跨标签注销、存储失败、重放和普通菜单切域不恢复。补遗漏通知、同登录刷新、重载核权期间切换实例和恢复标记不能用于授权。
 - [ ] T022 [P] [US1] 在 `tests/e2e/settings-host.spec.ts` 写入口点击预算、四项背景恢复、键盘退出重试、双管理员预选、仅织境管理员无 ViewAll 直达其余七区受拒及导航读写分离用例，实跑待预约。由 046 提供专项反例，另在 `apps/web/src/shell/settings/__tests__/NavigationSection.test.tsx` 本地先测 completed 后读回回退、超时、拒绝、不符及审批未生效。
 
 ### 实现与复验
@@ -73,11 +87,11 @@
 - [X] T023 [US1] 在 `services/bff/src/contexture_bff/api/settings.py` 实现 access，强制 WebContext 加 session_row 和一致身份。按协议三态与或合成、unknown 不放行、no-store。向 `services/bff/src/contexture_bff/main.py` 提供本区依赖与路由增量，保留原装配，接入已有审计。由主协调串行装配。按公共协议对全部 045 操作接入授权前拒绝及读写结果审计。
 - [X] T024 [US1] 在 `apps/web/src/shell/settings/history.ts` 建立 BrowseFrame 页内栈，replaceState 保留背景路径、查询与 history.state。显式入口清栈，未知设置目标回资料核权，不改其他合法锚点。返回仅恢复已核权的目标、标签、搜索、类型、页码、选中、焦点和滚动。
 - [X] T025 [US1] 在 `apps/web/src/shell/settings/SettingsHost.tsx`、`apps/web/src/shell/ShellLayout.tsx` 和 `apps/web/src/shell/shell.css` 挂载唯一宿主，保留 Outlet 和资产上下文。按联合稿实现账户、工作空间、功能分组、禁用 050、空组隐藏、当前位置、窄屏导航及无侧栏 assets。
-- [ ] T026 [US1] 在 `apps/web/src/shell/settings/layers.tsx` 与 `apps/web/src/shell/settings/SettingsHost.tsx` 实现 pushLayer、焦点圈定与恢复，Esc 逐层消费，编辑阻断外层操作，取消、子关闭、子遮罩或 Esc 清稿，失败留稿。042 首选对话框只允许确认或稍后。
+- [X] T026 [US1] 在 `apps/web/src/shell/settings/layers.tsx` 与 `apps/web/src/shell/settings/SettingsHost.tsx` 实现 pushLayer、焦点圈定与恢复，Esc 逐层消费，编辑阻断外层操作，取消、子关闭、子遮罩或 Esc 清稿，失败留稿。042 首选对话框只允许确认或稍后。
 - [ ] T027 [US1] 在 `apps/web/src/auth/SessionProvider.tsx`、`apps/web/src/shell/settings/scope.ts` 按租户、主体、登录实例、视图代次和请求序号隔离缓存。401、换人、关闭、直达或失权清理对应状态、在途请求、提示和草稿，禁止旧结果回填。在 `services/bff/src/contexture_bff/api/shell.py` 与 `apps/web/src/shell/api.ts` 接入仅供比较的 loginInstance、expectedLoginInstance。按协议派生与核验，不暴露凭据、不代签 048，复跑 T012。
 - [X] T028 [US1] 在 `apps/web/src/shell/UserMenu.tsx` 接入生成客户端，按原型排列资料头、领域、Persona、我的数据与关注、设置和退出，保留待办。支持键盘、子菜单、外部关闭及仅退出织境会话的失败重试，普通设置进偏好，仅导航可用时进导航。
 - [ ] T029 [US1] 在 `apps/web/src/shell/PersonaNavEditor.tsx` 和 `apps/web/src/shell/settings/NavigationSection.tsx` 复用 042 独立编辑器，织境管理员单独准入，046 详情双管理员才预选。按本人 OM 目标读写权显隐、拒绝留稿、成功读回，不加载管理信息。completed 后独立 GET 同目标比较 raw。回退、失败和不符均未确认，不更新外壳，仍可读时留稿。审批、异步等待生效再读。验证 T022 的本地组件测试。
-- [ ] T030 [US1] 在 `apps/web/src/shell/settings/domainResume.ts`、`apps/web/src/shell/DomainPicker.tsx` 与 `apps/web/src/shell/browser.ts` 复用 042 层级搜索、预选、未变禁用、应用和清除。成功重载一次性消费同标签页同登录实例与预期域的 tab、keyword、type，重核后从第一页重查，删除旧分页、选择、摘要。失败保留旧域与浏览状态，身份不明不恢复。应用前校验登录实例，重载先删意图，两次强制网络核对 ShellSession 夹住重新核权步骤，通知遗漏也不得回填。
+- [X] T030 [US1] 在 `apps/web/src/shell/settings/domainResume.ts`、`apps/web/src/shell/DomainPicker.tsx` 与 `apps/web/src/shell/browser.ts` 复用 042 层级搜索、预选、未变禁用、应用和清除。成功重载一次性消费同标签页同登录实例与预期域的 tab、keyword、type，重核后从第一页重查，删除旧分页、选择、摘要。失败保留旧域与浏览状态，身份不明不恢复。应用前校验登录实例，重载先删意图，两次强制网络核对 ShellSession 夹住重新核权步骤，通知遗漏也不得回填。
 - [ ] T031 [US1] 在 `apps/web/src/App.tsx` 和 `apps/web/src/shell/settings/SettingsHost.tsx` 由 045 独占安装、注销可用的适配器与 openMember(userId)，允许团队定位及成员详情逐层返回。未注册不挂载或预取。运行 `apps/web/src/shell/settings/__tests__/SettingsHost.test.tsx` 及 T019–T021、042/006 回归，转绿后重构宿主边界。
 
 ## Phase 4 · US2 核对个人资料并只修改简介（P1）
