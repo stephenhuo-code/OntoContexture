@@ -26,6 +26,12 @@
 - 2026-12-19 按 ADR-0003 补充修订 2c3a274 完成 [T002 四项 G1 核定](test-evidence.md#t002-管理写范围核定)。G2、G3 尚未实测，管理写入继续关闭。T043 活动投影仍需跨区复核。
 - 5bde15b 合入 045 反馈修复后，T052 菜单、资料、首次选择和重登核验通过，累计 44/69。T066 仅完成定向契约与 CI 要求核对，见[补充证据](test-evidence.md#t052-与-t066-补充复验)。
 
+## B1-R6-046 · 2026-12-19
+
+- 0991a13 起，新增完成 T012 浏览器客户端与 T043 成员刷新组件接入，累计 47/69。045 宿主通过 1f6dbdc 隔离副本联验，未合并。每项离线成果与剩余条件见[第六轮逐项证据](test-evidence.md#b1-r6-046-离线分项复核)。
+- G1 仅确认范围。T028、T039、T053 未实测，T030、T031、T041、T054 的受保护写服务尚未接通。浏览器生产放行列表为空，BFF 不允许管理写。T010、T020、T024、T034、T045、T064 尚缺获准路径的行为证据。
+- T023、T033、T044、T055、T063 保留真实 V1–V6 联验。T066–T069 仍须联合检查、隔离实测、验收文档和负责人验收。
+
 ## Phase 1 · Setup
 
 - [X] T001 在 specs/046-personas/test-evidence.md 建立仅用于测试的证据索引，核对分支指针、规格 ed6862a、方案 f3c1faf、联合稿 741ff97 与 specs/046-personas/prototype/index.html，按 V1–V7 登记夹具、预期、实测、阻塞、证据和红绿提交号。原型仅对照交互和状态。
@@ -42,7 +48,7 @@
 - [X] T009 本分支只将本区增量汇入 contracts/openapi/bff.yaml，在结构红测提交后按合并稿运行 pnpm --filter @contexture/ts-api generate 和 check，核对 packages/ts-api/src/bff.d.ts、兼容字段和结构测试转绿。分区可依草案隔离并行开发。
 - [ ] T010 045 公共审计就绪后在 services/bff/src/contexture_bff/app/personas.py 实现本区授权、审计和结果处理。复用 require_personal(ctx)，每次核实 OM 管理员及目标动作，未知拒绝。读、写、前置拒绝均记录受信主体、调用方、令牌来源类别、授权依据、目标范围、动作、结果、trace_id，禁记凭据、标签、正文及名单。结果仅 completed、pending_approval、in_progress，核实状态仅 verified、unverified、deferred。
 - [X] T011 在 services/bff/src/contexture_bff/api/personas.py 导出会话路由与严格校验依赖，保留静态 system-default 优先顺序，接入前置拒绝审计。本分支在 services/bff/src/contexture_bff/main.py 仅追加本区依赖与路由，主协调后续串行集成，047 可见性由 045 注入。未经核实的写能力返回 503 om.conditional_write_unavailable，禁止代理任意头或补丁。
-- [ ] T012 在 apps/web/src/features/personas/api.ts 实现已提交红测对应的客户端封装、身份与代次隔离、失效及 042 WriteOutcomeNotice，只有 completed 且 verified 才显示生效。复跑基础组转绿，再重构错误映射。
+- [X] T012 在 apps/web/src/features/personas/api.ts 实现已提交红测对应的客户端封装、身份与代次隔离、失效及 042 WriteOutcomeNotice，只有 completed 且 verified 才显示生效。复跑基础组转绿，再重构错误映射。
 
 **检查点** 基础组只验契约结构、客户端、授权及公共审计接入。真实验证前读写与拒绝审计必须先红后绿，包含前置失败和脱敏。各故事先在自己的契约测试中逐操作核 FastAPI 与 OpenAPI、纯 Bearer 401、403、404、409、422、502/503/504 及成功响应，按适用行为提交失败测试，再实现并复跑本组及已有回归。未接入场景记录依赖，不能伪造响应、跳过失败或宣称全套通过。
 
@@ -105,7 +111,7 @@ FR-004、FR-007、FR-008、FR-009、FR-015 → SC-004、SC-007。独验 V4，用
 - [X] T040 [US3] 在 services/bff/src/contexture_bff/app/personas.py 以完整直接基线 U 验证“要求 A、R 无重复且互斥，A 不属于 U，R 属于 U，至少一项变化。目标为 (U 去掉 R) 并入 A。”复用 047 本人范围复核有效、非 Bot、可见的已建档用户，不限建档来源，不调用自身 HTTP。
 - [ ] T041 [US3] 通过 T039 后在 services/bff/src/contexture_bff/adapters/om_personas.py 对 /users 按完整目标集合执行 045 条件 PATCH，读回全部直接 UUID，未触碰关系和团队不变。在 services/bff/src/contexture_bff/api/personas.py 接通路由，拒绝不完整关系及过期名单，未通过保持禁写。
 - [X] T042 [US3] 在 apps/web/src/features/personas/DirectMembers.tsx 接入 047 MemberCandidateList，使用“type=user，id，name，可选 displayName、fullyQualifiedName”的 UserRef，仅提交 type 与 UUID 增删键。跨页保留选择，移除前提示团队继承仍有效，409 只允许重读、核对和重新确认。
-- [ ] T043 [US3] 在 apps/web/src/features/personas/PersonasSection.tsx 接入成员区与 045 openMember(userId)，按 memberUsers 核权复用 047 MemberDetailDialog。核实成功后通知 047 失效并重取活动候选、名单和详情，未打开投影下次重取，刷新管理列表、详情并通知 045 重读当前持有，未确认不改计数。
+- [X] T043 [US3] 在 apps/web/src/features/personas/PersonasSection.tsx 接入成员区与 045 openMember(userId)，按 memberUsers 核权复用 047 MemberDetailDialog。核实成功后通知 047 失效并重取活动候选、名单和详情，未打开投影下次重取，刷新管理列表、详情并通知 045 重读当前持有，未确认不改计数。
 - [ ] T044 [US3] 在 apps/web/src/features/personas/DirectMembers.tsx 绿测后重构选择状态，复跑 T034–T038，预约 V4 并在 specs/046-personas/test-evidence.md 记录双方交错证据、保留关系与重新确认结果。
 
 ## Phase 6 · US4 更换系统默认并辨别个人选择（P1）

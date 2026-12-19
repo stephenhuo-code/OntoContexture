@@ -79,3 +79,11 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 | T010、T020 | 复用 SettingsRoute，每个管理端点一次审计决定，user.self 单列。三项 GET 保留状态、错误码、追踪号并屏蔽上游细节。非布尔默认或不完整关系不生成可写依据。 | G1–G3 未批准。审计通过不表示已接入受保护的成功写路径。 |
 
 T038 只从授权运行器核对 OM。锁定源码 PersonaResource.java:525–602 提供 /v1/personas/{id}/context、/v1/personas/me/context 和 format=json。PersonaContextAccess.java:56–82 校验成员并解析回退，UserRepository.java:838–848 的 getDefaultPersona 可能返回系统项。实际对象读取 personaContext.json:139 的 persona 引用。无公开的 046 浏览器上下文代理、离组控制或失效测量接口，不推测路径，不将测试权限转给浏览器。
+
+## 第六轮宿主与读取基线
+
+- 045 提供可选的 `SectionContext.refreshPersonas(signal: AbortSignal): Promise<void>`。只有同一登录实例、当前视图、准入与权限重读通过，并且本人持有、选择与导航已更新才能 resolve。视图过期、撤权、换人或读取失败时中止或 reject，不得沿用上次结果。宿主保留 openMember、remember、pushLayer 与路由栈所有权。
+- 046 继续导出 PersonasAdapter。无上述回调时无生产管理写动作。具备回调时仍使用空的本地放行列表，不从 URL、组件属性、配置响应或身份推导 G2/G3。仅离线测试在工厂构造时给定路径并拦截全部 fetch。路径独立，带成员创建同时要求创建与带成员创建通过。页面还须核对本人权限、对应布尔能力、目标和基线。正式放行须另行审查各条路径。
+- 核实直接成员修改后先退出当前候选订阅，按 epoch 与变更 UUID 通知 047，等待活动候选、名单及受影响详情重读，再通知 045，最后重读 046 详情。改显示名或创建时废弃整组引用以重新判重。管理目录返回时重新 GET，过期游标从首页重读。创建已核实后释放表单浮层再打开新 ID。刷新失败不可重放写入。
+- 已知目标的核实结果必须能确定同一 UUID。创建取新 ID，编辑与成员取目标 ID，默认取 targetId，取消取 expectedId。契约允许未知时省略 id，但前端不依据缺失 ID 宣告生效。状态、核实标记、审批与作业字段矛盾，或含错误对象和未知结果时按未核实处理。
+- G1 已确认，G2、G3 仍关闭。详情与现有默认项通过 045 request_versioned 单体读取，不暴露原标签。详情摘要绑定主体、租户、类型、目标、版本、字段与完整排序后的直接成员 UUID。系统默认比较集合与单体，当前为空时仅在具备版本信息的非空目录生成空选择摘要。摘要不证明条件落库、全局原子性或回滚。所有写能力仍为 false，合法写意图在核权与输入校验后返回 503，不借预检补发上游请求。
