@@ -61,3 +61,31 @@ async def test_creation_read(
         assert items[0]["name"] == "a.b"
         for row in items:
             check(row, "PropertyDefinition")
+
+
+@pytest.mark.parametrize("target", ["glossary", "glossaryTerm"])
+@pytest.mark.parametrize("status", [403, 503])
+async def test_creation_revoked_same_session(
+    monkeypatch: pytest.MonkeyPatch, target: str, status: int
+) -> None:
+    """与预约脚本分开。ASGI 会话不复用上一请求的授权或响应。"""
+    key = target + ".key"
+    client, request, access = configured(
+        monkeypatch,
+        [item(key)],
+        ContextureError(
+            "auth.om_forbidden" if status == 403 else "upstream.unavailable",
+            key,
+            status_code=status,
+        ),
+    )
+    async with client:
+        first = await client.get(ROOT + target)
+        assert first.status_code == 200 and first.json()["items"][0]["name"] == key
+        denied = await client.get(ROOT + target)
+    assert denied.status_code == status and key not in denied.text
+    assert "items" not in denied.json() and "no-store" in denied.headers["cache-control"]
+    access.assert_not_awaited()
+    assert [call.args[1:] for call in request.await_args_list] == [
+        ("GET", f"/metadata/types/name/{target}/customProperties")
+    ] * 2
