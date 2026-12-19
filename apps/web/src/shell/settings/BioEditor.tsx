@@ -95,7 +95,7 @@ export function BioEditor({
       }}
     >
       <div
-        className="account-edit"
+        className="account-edit account-bio"
         role="dialog"
         aria-label="编辑简介"
         aria-modal="true"
