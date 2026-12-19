@@ -389,3 +389,30 @@ it("旧分区的简介写入迟到不能切回、通知或刷新新分区", asyn
   ).toHaveLength(1);
   expect(location.hash).toBe("#preferences");
 });
+
+it("管理员菜单待核权时不提前选定独立导航，确认个人资格后直达偏好", async () => {
+  stubShellApi(
+    { isAdmin: true },
+    {
+      "GET /bff/v1/settings/access": () => ({
+        body: { ...access, navigation: "visible" },
+      }),
+    },
+  );
+  const fetchShell = window.fetch;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (request: Request) => {
+    if (request.url.endsWith("/settings/access")) await pending;
+    return fetchShell(request);
+  });
+  await openShell();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  expect(screen.getByRole("menuitem", { name: "退出" })).toBeEnabled();
+  expect(screen.queryByRole("menuitem", { name: "设置" })).toBeNull();
+  release();
+  await userEvent.click(await screen.findByRole("menuitem", { name: "设置" }));
+  await screen.findByRole("switch", { name: "紧凑侧栏" });
+});
