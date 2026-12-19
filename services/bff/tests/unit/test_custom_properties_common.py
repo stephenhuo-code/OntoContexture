@@ -712,13 +712,41 @@ async def test_live_measurement_fixture(case: str) -> None:
 
     om = transport(respond)
 
-    async def query(text: str) -> list[str]:
-        if (case == "extra_search" and text) or (case == "extra_clear" and not text):
-            await om.http.get(om.base + "/metadata/types/name/table")
-        return [] if text else ["t049.key", "t049.other"]
+    class Panel:
+        filtered = False
+
+        def get_by_role(self, role: str, *, name: str) -> Any:
+            assert (role, name) in (("searchbox", "搜索属性名称"), ("button", "清除筛选"))
+            return self
+
+        async def fill(self, text: str) -> None:
+            assert text and not self.filtered
+            self.filtered = True
+            if case == "extra_search":
+                await om.http.get(om.base + "/metadata/types/name/table")
+
+        async def click(self) -> None:
+            assert self.filtered
+            self.filtered = False
+            if case == "extra_clear":
+                await om.http.get(om.base + "/metadata/types/name/table")
+
+        def locator(self, selector: str) -> Any:
+            assert selector == "li strong"
+            return self
+
+        @property
+        def first(self) -> Any:
+            return self
+
+        async def wait_for(self, *, state: str) -> None:
+            assert state == "visible"
+
+        async def all_inner_texts(self) -> list[str]:
+            return [] if self.filtered else ["t049.key", "t049.other"]
 
     def feed() -> Any:
-        return SimpleNamespace(search_table=query)
+        return SimpleNamespace(table_panel=Panel())
 
     async with om.http:
         original = list(om.http.event_hooks["request"])
