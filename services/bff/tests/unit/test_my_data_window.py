@@ -142,3 +142,35 @@ def test_independent_manifest_predicates_and_missing_domain() -> None:
         assert not matches(
             row | {"asset": {"entityType": kind}, "followers": [ME]}, who, None, "following"
         )
+
+
+@pytest.mark.parametrize("role", ["A", "B", "C"])
+@pytest.mark.parametrize("fault", ["", "unknown", "mismatch", "redirect", "cache"])
+def test_window_personal_access(role: str, fault: str) -> None:
+    from my_data_window import check_access
+
+    calls = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        calls.append((req.method, req.url.path))
+        value = "denied" if role == "C" else "visible"
+        payload = {"personal": value, "assets": value}
+        if fault == "unknown":
+            payload["assets"] = "unknown"
+        if fault == "mismatch":
+            payload["personal"] = "visible" if role == "C" else "denied"
+        return httpx.Response(
+            302 if fault == "redirect" else 200,
+            headers={"cache-control": "public" if fault == "cache" else "no-store"},
+            json=payload,
+        )
+
+    with httpx.Client(
+        transport=httpx.MockTransport(handle), base_url="https://example.invalid/bff/v1/"
+    ) as client:
+        if fault:
+            with pytest.raises(AssertionError):
+                check_access(client, role)
+        else:
+            check_access(client, role)
+    assert calls == [("GET", "/bff/v1/settings/access")]
