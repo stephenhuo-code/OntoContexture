@@ -233,3 +233,74 @@ def test_new_replica_only_uses_current_relationship() -> None:
         result = c.get(PATH, headers={"X-My-Data-Recheck": proof})
         assert result.status_code == 404 and "following" not in result.json()
     assert not replica.sent
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_revocation_drops_summary_and_audits_denial(
+    status: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Revoked(Delegated):
+        async def basic(self, ctx: RequestContext, table: str) -> bool:
+            raise ContextureError("view.denied", "查看权限撤销", status_code=status)
+
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    gate = Revoked()
+    c = mounted(gate)
+    search = {"tab": "owned", "page": 1, "type": "table"}
+    ref = c.post(BASE + "/search", json=search).json()["items"][0]["asset"]
+    result = c.post(BASE + "/summary", json={"search": search, "asset": ref})
+    assert result.status_code == status and "item" not in result.json()
+    event = [json.loads(r.message) for r in caplog.records if r.name == AUDIT_LOGGER][-1]
+    assert event["decision"] == "deny" and "row_count" not in event["result_summary"]
+
+
+@pytest.mark.parametrize("mode", ["logout", "user", "unexpected", "cancel"])
+async def test_no_further_read_after_session_loss(
+    mode: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    import asyncio
+
+    import httpx
+    from shell_helpers import SESSION_ID
+
+    class Changed(Delegated):
+        async def send(
+            self, ctx: RequestContext, method: str, path: str, body: str | None
+        ) -> WriteOutcome:
+            outcome = await super().send(ctx, method, path, body)
+            if mode == "cancel":
+                raise asyncio.CancelledError()
+            if mode in ("logout", "user"):
+                old = sessions.sessions.pop(SESSION_ID)
+                if mode == "user":
+                    sessions.sessions[SESSION_ID] = replace(old, user_id="other")
+            return outcome
+
+        async def authorize(self, ctx: RequestContext):
+            if self.sent and mode == "unexpected":
+                raise RuntimeError("secret-after-write")
+            return await super().authorize(ctx)
+
+    gate = Changed()
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    c = mounted(gate)
+    app = cast(FastAPI, c.app)
+    sessions = app.state.services.sessions
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
+        cookies=dict(c.cookies.items()),
+        headers={"Origin": "http://testserver"},
+    ) as ac:
+        if mode == "cancel":
+            # Starlette BaseHTTPMiddleware 将下游取消报告为未收到响应。
+            with pytest.raises(
+                (asyncio.CancelledError, RuntimeError), match=r"^(No response returned\.)?$"
+            ):
+                await ac.put(PATH)
+        else:
+            r = await ac.put(PATH)
+            assert r.status_code == {"logout": 401, "user": 403, "unexpected": 502}[mode]
+            assert "relation" not in r.json()
+    audit(caplog, "PUT", "unknown")
+    assert len(gate.sent) == 1 and len(gate.params) == 1
