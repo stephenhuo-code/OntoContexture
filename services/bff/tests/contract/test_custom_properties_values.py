@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import jsonschema
 import pytest
 from contract_helpers import check
@@ -142,3 +144,119 @@ async def test_never_write(
     resp = await client.patch(URL, json={"revision": "r", "name": name, "value": value})
     assert resp.status_code == expected
     assert all(call.args[1] == "GET" for call in req.await_args_list)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        "completed",
+        "conflict",
+        "unconfirmed",
+        "denied",
+        "timeout",
+        "pending_approval",
+        "in_progress",
+        "count",
+        "empty",
+        "missing_id",
+    ],
+)
+async def test_readback_contract(result: str, caplog: pytest.LogCaptureFixture) -> None:
+    import json
+    import logging
+    from unittest.mock import AsyncMock
+
+    from contract_helpers import ERROR
+
+    from contexture_bff.adapters.om_client import WriteOutcome
+    from contexture_bff.app.custom_properties import check_revision, confirm_result
+    from contexture_core.errors import ContextureError
+
+    caplog.set_level(logging.INFO, logger="contexture_bff")
+    service = AsyncMock()
+    verify = AsyncMock(return_value=result != "unconfirmed")
+    if result in ("denied", "timeout"):
+        verify.side_effect = ContextureError(
+            "upstream.unavailable", "secretBody", status_code=403 if result == "denied" else 503
+        )
+
+    async def submit(*args: object) -> dict[str, object]:
+        check_revision("old", "new" if result == "conflict" else "old")
+        outcome = WriteOutcome(status="completed", message="secretBody")
+        if result in ("pending_approval", "missing_id"):
+            outcome.status = "pending_approval"
+            if result == "pending_approval":
+                outcome.changeRequestId = "pending-id"
+        if result == "in_progress":
+            outcome.status = "in_progress"
+        if result == "count":
+            outcome.pendingChangeCount = 1
+        return await confirm_result(
+            None if result == "empty" else {"id": USER}, outcome, verify, expected_id=UUID(USER)
+        )
+
+    service.values.side_effect = submit
+    async with property_client(service=service) as client:
+        response = await client.patch(
+            URL, json={"revision": "old", "name": "A.b~/0", "value": None}
+        )
+    status = {
+        "denied": 403,
+        "conflict": 409,
+        "timeout": 502,
+        "unconfirmed": 502,
+        "empty": 502,
+        "missing_id": 502,
+    }.get(result, 200)
+    assert response.status_code == status
+    if status == 200:
+        check(response.json(), "WriteOutcome")
+        assert response.json()["status"] == ("in_progress" if result == "count" else result)
+    else:
+        jsonschema.validate(response.json(), ERROR)
+        if status == 502:
+            assert response.json()["code"] == "properties.unconfirmed"
+    service.values.assert_awaited_once()
+    read = result in ("completed", "timeout", "unconfirmed", "denied")
+    assert verify.await_count == int(read)
+    (event,) = [json.loads(r.message) for r in caplog.records if r.name == "contexture_bff.audit"]
+    (metric,) = [
+        json.loads(r.message)
+        for r in caplog.records
+        if r.name == "contexture_bff.custom_properties"
+    ]
+    assert (metric["readback_ms"] is not None) == read
+    assert (
+        metric["outcome"]
+        == event["result_summary"]["outcome"]
+        == (
+            response.json()["status"]
+            if status == 200
+            else {403: "denied", 409: "conflict", 502: "failed"}[status]
+        )
+    )
+    assert "secretBody" not in response.text + caplog.text and "A.b~/0" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "expected"),
+    [
+        (409, "om.precondition_failed", "properties.conflict"),
+        (412, "om.precondition_failed", "properties.conflict"),
+        (409, "upstream.rejected", "upstream.rejected"),
+    ],
+)
+async def test_only_verified_precondition_is_stale(status: int, code: str, expected: str) -> None:
+    from unittest.mock import AsyncMock
+
+    from contexture_core.errors import ContextureError
+
+    service = AsyncMock()
+    service.values.side_effect = ContextureError(code, "privateBody", status_code=status)
+    async with property_client(service=service) as client:
+        response = await client.patch(
+            URL, json={"name": "b.c", "revision": "privateRev", "value": None}
+        )
+    assert response.status_code == 409 and response.json()["code"] == expected
+    assert "privateBody" not in response.text
+    service.values.assert_awaited_once()

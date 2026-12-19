@@ -1,14 +1,18 @@
 """自定义属性的请求校验、按身份读取及只读投影。"""
 
+import json
 import re
+from collections.abc import Awaitable, Callable
+from hashlib import sha256
+from time import perf_counter
 from typing import Annotated, Any, Literal, NoReturn, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
-from contexture_bff.adapters.om_client import MASK, OmClient
-from contexture_bff.adapters.om_custom_properties import PropertyReader, identify
+from contexture_bff.adapters.om_client import MASK, EntityTag, OmClient, WriteOutcome
+from contexture_bff.adapters.om_custom_properties import PropertyReader, identify, stats
 from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -107,6 +111,106 @@ def blocked() -> NoReturn:
     raise ContextureError(
         "om.conditional_write_unavailable", "尚未确认安全写入能力", status_code=503
     )
+
+
+def edit_revision(
+    reader: PropertyReader, tag: EntityTag | None, category: Category, projection: dict[str, Any]
+) -> str:
+    """对已授权的定义及字段快照计算整份基线，不能据此直接发起写入。"""
+    ctx = reader.ctx
+    if tag is None or not tag.belongs_to(reader.om, ctx) or not ctx.user_id or not ctx.tenant_id:
+        blocked()
+    if tag.entity_type == "user" and category != "user":
+        blocked()
+    if tag.entity_type not in ("user", "type") or not projection:
+        blocked()
+    payload = [
+        ctx.tenant_id,
+        ctx.user_id,
+        ctx.agent_id,
+        ctx.session_id,
+        "extension" if tag.entity_type == "user" else "customProperties",
+        category,
+        tag.entity_type,
+        tag.entity_id,
+        tag.version,
+        projection,
+    ]
+    try:
+        encoded = json.dumps(payload, allow_nan=False, sort_keys=True, separators=(",", ":"))
+    except (ValueError, TypeError):
+        blocked()
+    return sha256(encoded.encode()).hexdigest()
+
+
+def check_revision(submitted: str, current: str) -> None:
+    if not current or submitted != current:
+        raise ContextureError("properties.conflict", "属性已变化，请重新读取", status_code=409)
+
+
+def matches_extension(
+    before: dict[str, Any], after: object, name: str, value: int | str | None
+) -> bool:
+    """整份无损比较。Python 的相等判断会把 false 和 0 当作同一个值。"""
+    if not isinstance(after, dict) or name == "password" or value == MASK:
+        return False
+    expected = before.copy()
+    if value is None:
+        expected.pop(name, None)
+    else:
+        expected[name] = value
+    try:
+        return json.dumps(after, sort_keys=True, allow_nan=False) == json.dumps(
+            expected, sort_keys=True, allow_nan=False
+        )
+    except (ValueError, TypeError):
+        return False
+
+
+def unconfirmed() -> NoReturn:
+    raise ContextureError("properties.unconfirmed", "保存结果未确认，请重新读取", status_code=502)
+
+
+async def confirm_result(
+    body: object,
+    outcome: WriteOutcome,
+    readback: Callable[[], Awaitable[bool]],
+    *,
+    expected_id: UUID,
+) -> dict[str, Any]:
+    """只判定已收到的结果，不执行写入或重放。回调须重新授权并逐项比对。"""
+    count = outcome.pendingChangeCount or 0
+    if count < 0:
+        unconfirmed()
+    status = outcome.status
+    if status == "pending_approval" and not (outcome.changeRequestId or "").strip():
+        unconfirmed()
+    if status == "completed":
+        if outcome.jobId is not None or outcome.changeRequestId is not None:
+            unconfirmed()
+        if count:
+            status = "in_progress"
+        else:
+            if (
+                not isinstance(body, dict)
+                or body.get("id") != str(expected_id)
+                or body.get("deleted")
+            ):
+                unconfirmed()
+            start = perf_counter()
+            try:
+                if await readback() is not True:
+                    unconfirmed()
+            except ContextureError as exc:
+                if exc.status_code in (401, 403):
+                    raise
+                unconfirmed()
+            finally:
+                if current := stats.get():
+                    current.readback_ms = (perf_counter() - start) * 1000
+    if current := stats.get():
+        current.outcome = status
+    return {**outcome.model_dump(exclude_none=True, exclude={"message"}), "status": status}
 
 
 def definitions(raw: Any) -> list[dict[str, Any]]:

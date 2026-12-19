@@ -362,3 +362,132 @@ it("仅有编辑能力可改现有说明，不能新增、编辑历史定义或�
   });
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
 });
+
+it.each(["conflict", "pending", "unknown"])(
+  "从宿主关闭 %s 后须重新核权才能再次编辑",
+  async (mode) => {
+    const { get, write, pushLayer } = setup();
+    if (mode === "pending")
+      write.mockResolvedValueOnce({
+        status: "pending_approval",
+        changeRequestId: "id",
+      });
+    else
+      write.mockRejectedValueOnce(
+        mode === "conflict"
+          ? new ApiFailure(409, {
+              code: "properties.conflict",
+              message: "冲突",
+              trace_id: "",
+            })
+          : new ApiFailure(502),
+      );
+    await edit();
+    change(screen.getByRole("textbox"), "旧稿");
+    save();
+    await screen.findByText("重新读取");
+    get.mockResolvedValueOnce(Response.json({}, { status: 403 }));
+    act(() => pushLayer.mock.calls[0][0]());
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(screen.queryByDisplayValue("旧稿")).toBeNull();
+    expect(screen.queryByRole("button", { name: /编辑/ })).toBeNull();
+    await screen.findByRole("alert");
+    expect(write).toHaveBeenCalledOnce();
+  },
+);
+
+it.each([
+  { status: "pending_approval" },
+  { status: "completed", jobId: "pending" },
+  { status: "completed", changeRequestId: "pending" },
+  { status: "completed", pendingChangeCount: -1 },
+])("不完整或矛盾结果保持未确认 $status", async (outcome) => {
+  const { write, invalidateSelf } = setup();
+  write.mockResolvedValueOnce(outcome);
+  await edit();
+  change(screen.getByRole("textbox"), "新值");
+  save();
+  expect(await screen.findByRole("alert")).toHaveTextContent("未确认");
+  expect(invalidateSelf).not.toHaveBeenCalled();
+});
+
+it("同名展示仍按含点与转义字符的原键清空零，冲突主动重读后使用新版本", async () => {
+  const write = vi
+    .fn()
+    .mockRejectedValueOnce(
+      new ApiFailure(409, {
+        code: "properties.conflict",
+        message: "冲突",
+        trace_id: "",
+      }),
+    )
+    .mockResolvedValueOnce(done);
+  const name = "A.b~/0";
+  const rows = [name, "a.b~/0"].map((key) => ({
+    definition: { ...definition, name: key, fieldType: "integer" },
+    editable: true,
+    state: "present",
+    displayValue: "0",
+  }));
+  let count = 0;
+  const get = vi.fn(async () =>
+    Response.json({
+      items: count ? [...rows].reverse() : rows,
+      revision: String(++count),
+    }),
+  );
+  vi.stubGlobal("fetch", get);
+  render(
+    <MyCustomPropertyValuesSection
+      epoch={1}
+      signal={new AbortController().signal}
+      write={write}
+      pushLayer={() => () => {}}
+    />,
+  );
+  async function open() {
+    const key = await screen.findByText(/A\.b~\/0/);
+    fireEvent.click(within(key.closest("li")!).getByRole("button"));
+    change(screen.getByRole("textbox"), "   ");
+    save();
+  }
+  await open();
+  expect(await screen.findByRole("alert")).toHaveTextContent("冲突");
+  expect(screen.getByRole("textbox")).toHaveValue("   ");
+  fireEvent.click(screen.getByText("重新读取"));
+  await open();
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+  expect(write.mock.calls.map(([x]) => x.body)).toEqual(
+    ["1", "2"].map((revision) => ({ name, revision, value: null })),
+  );
+});
+
+it("定义重名失败可重试，冲突遮罩退出后不沿用旧基线", async () => {
+  const { get, write } = setup("catalog");
+  write
+    .mockRejectedValueOnce(
+      new ApiFailure(409, {
+        code: "properties.name_conflict",
+        message: "重名",
+        trace_id: "",
+      }),
+    )
+    .mockRejectedValueOnce(
+      new ApiFailure(409, {
+        code: "properties.conflict",
+        message: "冲突",
+        trace_id: "",
+      }),
+    );
+  fireEvent.click(await screen.findByText("新增属性"));
+  change(screen.getByLabelText("属性名"), "valid ");
+  change(screen.getByLabelText("描述"), "  d  ");
+  save();
+  await screen.findByText("属性名已存在");
+  expect(screen.getByLabelText("描述")).toHaveValue("  d  ");
+  change(screen.getByLabelText("属性名"), "valid2");
+  save();
+  await screen.findByText("重新读取");
+  fireEvent.click(screen.getByRole("dialog").parentElement!);
+  expect(get).toHaveBeenCalledTimes(2);
+});
