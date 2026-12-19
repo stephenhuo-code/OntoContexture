@@ -64,3 +64,18 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 - Web 045 可从 `features/personas/defaults` 直接导入 personalDefault 和 switchFeedback，避免在外壳载入分区组件。前者接收最新个人引用、当前持有数组和已核实系统默认 UUID，null 为空，undefined 为读取失败。已由 BFF 判定的资料字段直接沿用 BFF 结论。后者在选系统项且未持久化时仅显示“已切换”。现有 ShellSessionProvider 仍用 045 自身文案，待其接入。切换失效和跨页恢复由 045 宿主处理。管理后刷新必须受同一登录实例与 AbortSignal 约束，保留未完成编辑保护。
 - 047 的 onReadyChange 已在 c4f4f2a 接入，勾选事件不再自行宣布候选加载完成。失权卸载管理成员视图，复权重新读取详情，丢弃迟到候选。核实成功才调用 invalidateMemberDetails，按 UUID 刷新活动详情，重读当前 046 名单，下次打开候选重新查询。047 的 detailInvalidation.ts 仍仅登记详情，独立活动目录与候选的作废尚待 047 配合。
 - 042 的单体 FQN 缺失已被拒绝。T060 仍需 045 在 save_navigation 和单体读取中比对返回 UUID 与请求目标，校验文档结构，只有明确 404 方可创建。当前 OmClient._body 将允许的 404 与无内容都转为 None。建议读取文档时保留默认的 404 异常，单独识别 upstream.not_found，其他空值或错误直接拒绝。复测用 [probe_navigation.py](../probe_navigation.py)。
+
+## 第五轮接口复验（基线 9f492f5）
+
+以下为本轮状态，前几轮的缺口记录保留作历史。
+
+| 需求 | 实际接入与证据 | 后续边界 |
+| --- | --- | --- |
+| T060 两入口与权限 | 045 的 api/shell.py、adapters/om_shell.py 在现有 042 路径复核织境管理员与本人授权。test_persona_navigation.py 用无 ViewAll 的织境管理员遍历 100、101、200、201 项，管理入口仍拒绝。导航读拒绝、写拒绝和故障分别断言。 | 未授予 OM 管理能力，管理详情的导航预选仍仅双管理员。 |
+| T060 定位与合并 | 045 e2b840f 已并入。probe_navigation.py 三项、test_shell_navigation_guard.py 和 test_navigation_*.py 覆盖 UUID 错位、缺 FQN、空 doc、204、明确 404、未知项位置、全隐藏和其他字段保留。 | 只有明确不存在才走创建，读取失败不建稿。 |
+| T060 生效 | test_persona_navigation.py 的 lost 在写后丢失文档，独立 GET 触发 502；正常写后再次 GET，与有效配置一致。审批和异步不冒充生效。 | T059 另以实际 docStore 对照其他目标、额外字段与未知项，未运行。 |
+| T043 失效 | PersonaForm → DirectMembers → MemberCandidateList 透传 epoch、signal。已核实成功时先卸载本次选择器，再通知其他活动投影，等待 refresh 后重新读详情。047 9db0889 在隔离副本联验目录、候选、团队与详情。 | 基线未含 047 新订阅。生产管理写和 045 的受保护写后刷新尚未装配。 |
+| T051、T052 重判 | b80db87 的 045 api/shell.py 调用 load_current_persona，保留 om_shell 的判定与切换重读。ProfileSection 使用 personalDefault，带信号的切换使用 switchFeedback。 | 头像 UserMenu 无信号，ShellSessionProvider 的旧分支仍走 t.persona.switched，未满足系统项精确文案。由 045 在保留 042 行为边界下解决。 |
+| T010、T020 | 复用 SettingsRoute，每个管理端点一次审计决定，user.self 单列。三项 GET 保留状态、错误码、追踪号并屏蔽上游细节。非布尔默认或不完整关系不生成可写依据。 | G1–G3 未批准。审计通过不表示已接入受保护的成功写路径。 |
+
+T038 只从授权运行器核对 OM。锁定源码 PersonaResource.java:525–602 提供 /v1/personas/{id}/context、/v1/personas/me/context 和 format=json。PersonaContextAccess.java:56–82 校验成员并解析回退，UserRepository.java:838–848 的 getDefaultPersona 可能返回系统项。实际对象读取 personaContext.json:139 的 persona 引用。无公开的 046 浏览器上下文代理、离组控制或失效测量接口，不推测路径，不将测试权限转给浏览器。

@@ -49,9 +49,9 @@ make e2e
 
 真实依赖中逐条对照条件传递到持久化的源码和测试证据，比较修改前后版本、完整关系和全局默认。制造条件失败和中途错误，验证事务回滚、延迟审批与多实例交错。只能观察到一次正确读回、无法证明所有写者受保护或出现版本不变均不足以放行。G3 必须有跨记录条件，单实体通过不能替代。最终在 acceptance.md 登记各项证据、未通过原因、遗留风险和负责人手验。
 
-## 第四轮离线复验
+## 第五轮离线复验
 
-测试已迁移到字面目录 `apps/web/src/features/personas/__tests__`。下列命令以本树锁定依赖为准。专项 T060 用例在 c4f4f2a 上预期复现三处失败，待 045 修复后须全部转绿。
+测试已迁移到字面目录 `apps/web/src/features/personas/__tests__`。下列命令以本树锁定依赖为准。专项 T060 在 c4f4f2a 的三处失败已由 045 修复，9f492f5 起三个探针均须通过。
 
 ```bash
 export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests:$PWD"
@@ -60,16 +60,16 @@ T=services/bff/tests
 F=specs/046-personas
 LOCK=/tmp/onto-phase2-b1-heavy.lock
 "$PY" "$F/check_web_paths.py"
-(cd apps/web && flock "$LOCK" node_modules/.bin/vitest run --maxWorkers=1 --testTimeout=15000 \
-  src/features/personas/__tests__ src/features/members/__tests__/MemberDirectory.test.tsx \
-  src/shell/settings/__tests__/JointSections.test.tsx src/__tests__/shell-{nav-editor,persona}.test.tsx \
-  --coverage --coverage.include='src/features/personas/*.{ts,tsx}' --coverage.reportsDirectory=/tmp/046r4cov)
+(cd apps/web && flock "$LOCK" node_modules/.bin/vitest run --maxWorkers=1 \
+  src/features/personas/__tests__ src/features/members/__tests__/{MemberDirectory,MemberIntegration}.test.tsx \
+  src/shell/settings/__tests__/{JointSections,batch}.test.tsx src/__tests__/shell-{nav-editor,persona}.test.tsx \
+  --coverage --coverage.include='src/features/personas/*.{ts,tsx}' --coverage.reportsDirectory=/tmp/046r5final)
 flock "$LOCK" "$PY" -m pytest -q "$T"/unit/test_persona_*.py "$T"/contract/test_persona*.py \
   "$T"/unit/test_shell_persona*.py "$T"/unit/test_settings_persona.py "$T"/unit/test_navigation_*.py \
-  "$T"/contract/test_shell_contract.py --cov=contexture_bff.api.personas --cov=contexture_bff.app.personas \
-  --cov=contexture_bff.adapters.om_personas --cov-report=term-missing --cov-report=json:/tmp/046r4.json
-git diff -U0 --no-color c4f4f2a HEAD | "$PY" "$F/check_changed_lines.py" /tmp/046r4.json /tmp/046r4cov/lcov.info
-"$PY" -m pytest --collect-only --no-cov -q -m cluster "$T"/integration/test_persona_*.py
+  "$F"/probe_navigation.py "$T"/contract/test_shell_navigation_guard.py "$T"/contract/test_shell_contract.py --cov=contexture_bff.api.personas --cov=contexture_bff.app.personas \
+  --cov=contexture_bff.adapters.om_personas --cov-report=term-missing --cov-report=json:/tmp/046r5.json
+git diff -U0 --no-color 9f492f5 HEAD | "$PY" "$F/check_changed_lines.py" /tmp/046r5.json /tmp/046r5final/lcov.info
+"$PY" -m pytest --collect-only --no-cov -q -m cluster "$T"/integration/test_persona_*.py "$T"/contract/test_persona_outcomes.py
 "$PY" -m pytest --no-cov -q "$F/probe_navigation.py"
 ```
 
@@ -80,3 +80,28 @@ V3–V5 真实依赖测试只能在另行批准的隔离窗口运行。未提供
 授权测试运行器需以独立 pytest 插件按每个参数场景提供 `persona_lab` 夹具，返回 `services/bff/tests/persona_probe.py` 的 Lab，负责完整隔离、授权以及 finally 清理和复查。first、second 为同租户不同主体的已认证 BFF httpx.Client，各自有独立会话及防伪造配置。observer 为能完整读目标范围的本人委托 OM 只读 client，base_url 止于 /v1/。禁止向输出或 pytest 参数传凭据。所有客户端限制为隔离目标，禁重试和重定向。targets 是三个独立 Persona UUID，首项为原系统默认，empty 用例须无默认。add 和 remove 为两个有效普通用户 UUID，原直接关系含 remove、不含 add。
 
 stage 由获准的运行器实现，不能空操作。confirm-isolation-and-authorization 校验构建与租户隔离、身份和授权范围。delay-first 与 approve-and-wait-for-stale-rejection 控制第一项审批并核实过期拒绝。remove-via-user-and-wait 触发授权的用户侧移除。enter-version-merge-window、verify-version-merge-path 必须核实实际版本合并路径。fail-after-first-persistence-step 与 verify-injection-and-wait-for-rollback 必须核实真实故障点、事务结束、历史及关系无残留。任一阶段缺证直接阻塞。竞态启动屏障只同步客户端，须另附同一次运行两请求均通过初读、条件进入存储层及提交顺序的证据。不得把 HTTP 状态或重读单独作为准入证明。
+
+### B1-R5 断网复跑
+
+沿用上面的根目录、锁文件和本树依赖。Node 22.23.5 直接加载已有的 TS 测试夹具。Playwright 只列出实测脚本，另一个独立入口只跑本地静态页面。浏览器、系统动态库与锁定依赖必须已在本机，缺失时不得在线下载。
+
+```bash
+node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --project=chromium --list 'persona-(directory|members|default|edit|navigation)\.spec\.ts'
+flock "$LOCK" node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --types node tests/e2e/persona-*.spec.ts
+(cd apps/web && flock "$LOCK" node_modules/.bin/tsc --noEmit -p . && flock "$LOCK" node_modules/.bin/vite build)
+LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu node tests/e2e/personas.offline.mjs
+```
+
+静态脚本使用不可解析的 .invalid 地址、拦截全部请求、offline 和禁用 Service Worker。只允许本地文件和内存 GET，不创建监听端口。目录权限与键盘状态测试不证明任何外部写入或真实授权。T058 独立放在 persona-navigation.spec.ts，避免 042 shell-navigation.spec.ts 的 beforeAll 和 afterAll 干预 046 夹具，两套分别复验。
+
+### 实测窗口的夹具清单（本轮不执行）
+
+浏览器脚本仅在获准后由运行器为每项测试单独准备并恢复全隔离租户、受控会话和账号。禁止在普通环境复用账号。CTX_E2E_046=1 标记预约，受限变更组还须 CTX_E2E_046_WRITE=1，两者只选择测试，不改变产品授权。每次仅执行已核准的场景，单 worker 串行，禁用录像、截图和 trace。依赖 tests/e2e/helpers/login.ts 的隔离身份登录约定。所有用户名加 t046- 前缀，两个管理会话必须不同。每个测试单独初始化，禁止依赖上个用例残留。
+
+- V1、V2 和 T065 需要 dual、om、platform、platform-limited（无个人 ViewAll）、member、revoked（已撤销）、chooser（无默认且多项）。unconfigured 和 partial 由隔离故障注入器分别返回真实配置错误和不完整读取错误。CTX_E2E_046_COUNT 分别取 100、101、200、201，完整管理及导航集合一致，切换 t046-domain 不影响该集合。首页、末页分别有 t046-a、t046-b，另有 t046-c，显示名均为“同名”。t046-description-only 仅出现于描述，t046-no-match 无匹配。
+- V3 的 readonly 不可写，editor 仅基础创建和资料，creator 可含成员。保留已有 t046-a，新建用名称和 128 字符边界值不得预占。每次测试从独立初态开始。
+- V4 需要 roster、first、second。a 的直接名单只有 direct、overlap。overlap 显示为“重叠用户”，简介为“专用简介”，直接及继承角色分别 t046-role-a、t046-role-b。第一个候选页含 overlap，第二页含 neither，另有仅团队持有者。顶层可见 Group t046-team 默认 a，含该重叠用户和可见 t046-asset。t046-hidden 不可见。两端业务操作完成后必须以新读回比对。
+- V5 的 first、second 依每例从 A 或空开始，竞争目标 B、C。personal 持有 A、B，系统初始为 B，选 B 后本人持久化读回仍为 B，改系统项后应重新识别。V6 的 switch 从 A 切到 B，B 预置隐藏连接且有更多。A 无定制，platform-denied 可读拒写，platform-limited 可定制。记录点击次数、时延和拒绝后文档不变。
+- Python 运行器须提供 persona_access_lab（见 test_persona_context_access.py），同一非管理员非 Bot 的本人会话和委托 OM 客户端，不带活动 Persona 标头。仅目标或无默认。预置个人关系后再设置系统项并独立留证，OM UserRepository.getDefaultPersona 会合并回退，不能靠合并结果区分来源。leave 执行获准离组并等待生效，relogin 执行 044 新登录和同步。若某组合无法独立构造或残留资格仍放行，阻塞该组合。没有用于离组控制或代替 OM 上下文验证的浏览器契约。
+- persona_navigation_lab 以两个可丢弃的真实 docStore 文档作为目标和对照。目标侧栏按 reordered 所列的未知首项、home、未知项、explore、未知项、more 排列，more 内有 govern 和未知项，data 另有无关字段。待批、异步用例需保持未完成直至读取完毕。denied 对应本人可读、拒写。
+- persona_lab 另需 lost-authorization 和 deleted-candidate 两种 stage，在取得有效基线后分别撤权、移除未持有任何关系的候选。V7 的 persona_observation.begin 仅在授权窗口启动一次实时采集与对应故障注入。denied 在写前拒绝，failure 和 timeout 在 OM 收到一次尝试后、提交前失败，unverified 在提交后干扰本人读回，审批和异步冻结到核对结束。finish 返回本次原始审计事件和实际 OM 写方法、路径序列，不接收预录结果、请求头或业务正文。G3 无核准传输，不能用单目标 PATCH 推断安全。控制器、独立观测与恢复机制由预约窗口提供，缺少则禁止运行。
