@@ -119,8 +119,11 @@ export function BioEditor({
             <button onClick={reload}>重新读取</button>
           </p>
         )}
-        <button onClick={cancel}>取消</button>
+        <button className="account-plain" onClick={cancel}>
+          取消
+        </button>
         <button
+          className="account-primary"
           disabled={busy || locked || value === (original ?? "")}
           onClick={() => void save()}
         >
