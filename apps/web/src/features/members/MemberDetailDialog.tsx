@@ -10,9 +10,9 @@ function labels(refs: { name: string; displayName?: string }[]) {
 }
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap justify-between gap-3 border-b border-slate-100 py-3">
+    <div className="flex flex-wrap justify-between gap-3 members-field border-b py-3">
       <dt>{label}</dt>
-      <dd className="break-words text-slate-600">{children}</dd>
+      <dd className="break-words">{children}</dd>
     </div>
   );
 }
@@ -22,7 +22,7 @@ function Details({ data, retry }: { data: MemberDetail; retry: () => void }) {
     return state === "denied" ? (
       "访问受限"
     ) : (
-      <button type="button" onClick={retry}>
+      <button className="members-link" type="button" onClick={retry}>
         加载失败，重试
       </button>
     );
@@ -33,7 +33,7 @@ function Details({ data, retry }: { data: MemberDetail; retry: () => void }) {
         <MemberLabel row={{ user: data.user }} />
       </div>
       {data.description && (
-        <p className="whitespace-pre-wrap break-words text-slate-600">
+        <p className="members-description whitespace-pre-wrap break-words">
           {data.description}
         </p>
       )}
@@ -134,11 +134,16 @@ function Detail({ userId, epoch = 0, onClose, signal }: Props) {
     <section
       role="dialog"
       aria-label="成员详情"
-      className="max-h-full space-y-4 overflow-auto bg-white p-5 text-sm"
+      className="members-view members-detail max-h-full space-y-4 overflow-auto p-5 text-sm"
     >
       <header className="flex justify-between">
         <h2 className="text-base font-semibold">成员详情</h2>
-        <button type="button" onClick={onClose} aria-label="关闭成员详情">
+        <button
+          className="members-icon"
+          type="button"
+          onClick={onClose}
+          aria-label="关闭成员详情"
+        >
           关闭
         </button>
       </header>

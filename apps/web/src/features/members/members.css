@@ -1,0 +1,139 @@
+/* 成员详情与候选也可由其他分区独立挂载。 */
+.members-view {
+  color: var(--b1-ink, #172338);
+}
+
+.members-view button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 11px;
+  color: var(--b1-ink, #172338);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.members-view button:not(:disabled):hover,
+.members-view .members-candidate:not(:has(:disabled)):hover {
+  color: var(--b1-ink, #172338);
+  background: var(--b1-hover, #edf1f7);
+}
+
+.members-view :is(button, input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--b1-focus, #6292ef);
+  outline-offset: 2px;
+}
+
+.members-view .members-tabs {
+  border-bottom: 1px solid var(--b1-line, #e4e9f1);
+}
+
+.members-view button.members-tab,
+.members-view button.members-tab:hover {
+  color: var(--b1-muted, #627087);
+  padding: 9px 3px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 400;
+}
+
+.members-view button.members-tab[aria-selected="true"] {
+  color: var(--b1-blue, #245edc);
+  border-bottom-color: currentColor;
+  background: transparent;
+  font-weight: 600;
+}
+
+.members-view button.members-link,
+.members-view button.members-link:hover {
+  padding: 5px 7px;
+  color: var(--b1-blue, #245edc);
+}
+
+.members-view button.members-icon,
+.members-view button.members-icon:hover {
+  padding: 7px;
+  color: #58677e;
+}
+
+.members-view button.members-node,
+.members-view button.members-node:hover {
+  color: #37465e;
+  padding: 10px 13px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.members-view button.members-node[aria-current="true"] {
+  color: var(--b1-blue, #245edc);
+  background: var(--b1-active, #e6efff);
+  font-weight: 600;
+}
+
+.members-view .members-search {
+  color: var(--b1-ink, #172338);
+  background: var(--b1-surface, #fff);
+  border-radius: 8px;
+  border: 1px solid var(--b1-field, #d9e0e9);
+}
+
+.members-view .members-search:focus {
+  border-color: var(--b1-blue, #245edc);
+  outline: none;
+}
+
+.members-view .members-list,
+.members-view .members-summary,
+.members-view .members-field {
+  border-color: var(--b1-line, #e4e9f1);
+}
+
+.members-view .members-list > li + li {
+  border-top: 1px solid var(--b1-line, #e4e9f1);
+}
+
+.members-view button.members-row,
+.members-view .members-candidate {
+  padding: 14px;
+  border-radius: 0;
+  min-width: 0;
+  text-align: left;
+}
+
+.members-view .members-candidate input {
+  accent-color: var(--b1-blue, #245edc);
+}
+
+.members-view small {
+  color: var(--b1-muted, #627087);
+}
+
+.members-view .members-avatar {
+  color: #335a9a;
+  background: #deebff;
+  font-weight: 600;
+}
+
+.members-view.members-detail {
+  background: var(--b1-surface, #fff);
+}
+
+.members-view .members-description {
+  color: var(--b1-tip, #53627a);
+  background: var(--b1-bg, #f5f7fb);
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.members-view .members-field dt {
+  color: #5a6980;
+}
+
+.members-view button[type="button"]:disabled,
+.members-view .members-candidate:has(:disabled),
+.members-view .members-search:disabled {
+  cursor: default;
+  color: var(--b1-muted, #627087);
+  background: transparent;
+  opacity: 0.56;
+}

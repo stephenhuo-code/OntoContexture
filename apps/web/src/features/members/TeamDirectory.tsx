@@ -82,6 +82,7 @@ function Level({
               {node.hasVisibleChildren ? (
                 <button
                   type="button"
+                  className="members-icon"
                   aria-expanded={expanded.has(key)}
                   aria-label={(expanded.has(key) ? "收起" : "展开") + name}
                   onClick={() => toggle(key)}
@@ -93,7 +94,7 @@ function Level({
               )}
               <button
                 type="button"
-                className="truncate rounded px-2 py-1 aria-current:bg-slate-100 aria-current:text-brand"
+                className="members-node truncate"
                 aria-current={selected === key}
                 onClick={() => choose(node)}
               >
@@ -111,7 +112,11 @@ function Level({
           {props.loaded.has(value.next) ? (
             <Level {...props} after={value.next} matched={found} />
           ) : (
-            <button type="button" onClick={() => props.showPage(value.next!)}>
+            <button
+              className="members-link"
+              type="button"
+              onClick={() => props.showPage(value.next!)}
+            >
               加载更多团队
             </button>
           )}
@@ -182,12 +187,20 @@ function Users({
       ))}
       {!value.items.length && <p>暂无可见成员</p>}
       {after && (
-        <button type="button" onClick={() => setPages(pages.slice(0, -1))}>
+        <button
+          className="members-link"
+          type="button"
+          onClick={() => setPages(pages.slice(0, -1))}
+        >
           上一页
         </button>
       )}
       {value.next && (
-        <button type="button" onClick={() => setPages([...pages, value.next!])}>
+        <button
+          className="members-link"
+          type="button"
+          onClick={() => setPages([...pages, value.next!])}
+        >
           下一页
         </button>
       )}
@@ -225,7 +238,7 @@ function TeamInfo({
     state === "denied" ? (
       "访问受限"
     ) : (
-      <button type="button" onClick={retry}>
+      <button className="members-link" type="button" onClick={retry}>
         加载失败，重试
       </button>
     );
@@ -356,7 +369,7 @@ export function TeamDirectory(props: Props) {
     setSelection({ teamId: path[path.length - 1], path });
   }, []);
   return (
-    <div className="grid gap-5 text-sm md:grid-cols-[minmax(9rem,1fr)_2fr]">
+    <div className="members-view grid gap-5 text-sm md:grid-cols-[minmax(9rem,1fr)_2fr]">
       <nav aria-label="团队树">
         <h2 className="font-semibold">组织</h2>
         <Level
