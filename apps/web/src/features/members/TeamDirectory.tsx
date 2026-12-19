@@ -1,3 +1,4 @@
+import type { MemberScope } from "./detailInvalidation";
 import { TeamAssets } from "./TeamAssets";
 import { useState, useCallback, useEffect } from "react";
 import type {
@@ -16,7 +17,7 @@ export type TreePosition = {
   pages?: string[];
   loaded?: string[];
 };
-type Props = {
+type Props = MemberScope & {
   initial?: TreePosition;
   save?: (position: TreePosition) => void;
   initialTeamId?: string;
@@ -122,6 +123,8 @@ function Level({
 
 type Paging = { pages: string[]; setPages: (pages: string[]) => void };
 function Users({
+  epoch,
+  signal,
   restrict,
   pages,
   setPages,
@@ -133,7 +136,8 @@ function Users({
   restrict: (error: ApiError) => void;
   openMember: Props["openMember"];
   restoreFocus?: RestoreFocus;
-} & Paging) {
+} & Paging &
+  MemberScope) {
   const after = pages.at(-1);
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -151,6 +155,7 @@ function Users({
     JSON.stringify([node.path, after]),
     load,
     restrict,
+    { epoch, signal },
   );
   if (error)
     return (
@@ -196,6 +201,8 @@ const types = {
   Group: "组",
 };
 function TeamInfo({
+  epoch,
+  signal,
   pages,
   setPages,
   domainFqn,
@@ -258,6 +265,8 @@ function TeamInfo({
           <Failure error={userFailure} retry={() => deny(undefined)} />
         ) : (
           <Users
+            epoch={epoch}
+            signal={signal}
             restrict={restrict}
             pages={pages}
             setPages={setPages}
