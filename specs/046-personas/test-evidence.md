@@ -73,3 +73,28 @@ G1、G2、G3 均未获准。所有新增管理写保持拒绝，内存回调没�
 `835fa67` 将字段归一化独立提取，复用同一 UUID 集合校验和渲染成员。Web 最终 8 文件 45 项通过，含 045 注册和 047 详情。046 Web 行覆盖率 92.20%（272/295）。相对 fead068 的可执行改动行覆盖率为 Web 166/183（90.71%），BFF 14/15（93.33%）。脚本负例对缺失报告、无可计量行均返回非零。TypeScript、046 ESLint、Prettier、Python Ruff 和 git diff --check 通过。未据此认定 T066 全局检查通过。
 
 045 待核对的 042 路径为 `services/bff/src/contexture_bff/adapters/om_shell.py` 的 save_navigation。单体缺 fullyQualifiedName 时仍可回退到 name，当前测试验证有真实 FQN 的读回。未在 046 改动共享路径。
+
+## B1-R3-046 · 2026-12-18
+
+046-personas 起点 214d645，分支、指针和干净状态已核对，清单 16/16。只用内存 ASGI、MockTransport、jsdom 和本地文件。未运行真实接口、浏览器环境验收或全仓回归。
+
+| 提交顺序 | 定向复验与边界 |
+| --- | --- |
+| e807c22 → e458646 | 初次 17 失败、11 通过，修复后 28 通过。T040 完整直接集合加减、重复与交集、过期名单、本人不可见、非活动和 Bot、未变化项保留。导航第 101 项缺失真实 FQN 时整批失败。核验函数没有写入能力。 |
+| 64ae080 → 205f115 | 6 个 Web 失败转为 27 项通过。取消使用最新同 UUID 标签，过期取消不变成设置。409 后重新读，缺失 current 不作空集合，初读失败仅提示重试。核实后通知同代 047 详情并等待持有重读。 |
+| 3fdb1da | 6 项通过。真实 App 内从成员详情返回原焦点，201 项末页重名按 UUID 进入 042，目标消失或读取失败不取首项。T057 与 042 原编辑器同组验证排序、更多、显隐、空组与未知模块、恢复和取消。 |
+| b575d81 → 15b99f1 | 四组会话与权限各覆盖七条管理路由审计。2 个 Web 失败转为 31 项通过。保留 422 可修正输入，受理后刷新失败不恢复过期候选，不重放。 |
+| b0d387d → a133c7a | 2 项失败，修复后候选与表单 23 项通过。成员变更与带成员创建均验证按钮和表单提交双重保护，无成员创建独立判断。 |
+| 67e7061 | 默认和成员契约 11 项通过。含空目录、完整无默认、同名末页默认、未知、多默认、缺页、缺字段和非法差集。设置、替换、取消合法请求均仍为 503。 |
+
+### 定向组合
+
+- BFF 使用上轮 pytest 文件组和三个 Persona 模块统计，205 项通过，248/253 行（98.02%）。后补两份契约文件单独复跑 11 项，存在重叠，不相加。
+- Web 单 worker 执行 src/features/personas、MemberDirectory.test.tsx、JointSections.test.tsx、shell-nav-editor.test.tsx、shell-persona.test.tsx，11 文件 91 项通过。046 行覆盖 304/322（94.40%）。以 214d645 为起点，将 git diff -U0 与 Python JSON、Web LCOV 交给 check_changed_lines.py，Web 35/36（97.22%），BFF 19/20（95.00%）。
+- 隔离联验在本工作树临时副本用 git archive 提取 047 的 apps/web/src/features/members，未合并。运行 PersonaForm.test.tsx 和 MemberDirectory.test.tsx，在失败搜索用例额外检查失败时禁交、直接提交无写入、重试成功后恢复。f446a30 为 27 项，ba47283 为 29 项，全部通过，临时副本已清理。正式基线需由主协调集成 047。
+- Web tsc --noEmit、046 ESLint、Prettier、改动 Python 文件 Ruff check 与 format --check、git diff --check 通过。重型检查按共享锁串行。
+- Pyright 初次直接运行内部脚本未定位类型库。改用本地 index.js，沿用 pyproject.toml 严格配置，临时补充本树两个 Python 源目录及主仓 .venv 的 site-packages 到 extraPaths。7 个改动文件 0 错误、14 条外部 JSON 未知类型警告，未修改仓库配置。
+
+### 未放行
+
+G1–G3 未获准。未增加浏览器写传输，未开放 BFF 管理写。内存冲突回调不能证明 OM 的跨记录原子保护。成员资格复核未接到写路径，未核验真实令牌、撤权、审批和回滚。045 仍需单体 FQN 保护与持有重读，047 仅有详情订阅，名单与其他活动候选全链路待验。其他会话侧栏、真实时延、真实关系与负责人手验未完成。见[接入补充](contracts/integration.md#b1-r3-046-联验补充)。

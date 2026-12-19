@@ -66,7 +66,10 @@ export function PersonaForm({
   const [users, setUsers] = useState<UserRef[]>(() =>
     kind === "members" ? (persona.directMembers ?? []) : [],
   );
+  const [candidateReady, setCandidateReady] = useState(false);
   const [issue, setIssue] = useState("");
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [result, setResult] = useState<Result>();
@@ -76,6 +79,8 @@ export function PersonaForm({
     conflict ||
     !!result ||
     (!canChoose && (kind === "members" || users.length > 0));
+  const waitingForCandidates =
+    !candidateReady && (kind === "members" || users.length > 0);
   const changes = directChanges(persona?.directMembers ?? [], users);
   const title =
     kind === "create"
@@ -138,7 +143,8 @@ export function PersonaForm({
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (blocked || request.current || signal.aborted) return;
+    if (blocked || waitingForCandidates || request.current || signal.aborted)
+      return;
     const command = build();
     if (!command) return;
     const ctrl = new AbortController();
@@ -163,7 +169,14 @@ export function PersonaForm({
         setConflict(true);
         return;
       }
-      if (changes && kind !== "edit")
+      setRefreshing(true);
+      // A label change can affect disambiguation even outside the direct roster.
+      if (
+        command.kind === "create" ||
+        (command.kind === "edit" && "displayName" in command.body)
+      )
+        await invalidateMemberDetails(epoch);
+      else if (changes && kind === "members")
         await refreshMembers(
           invalidateMemberDetails,
           epoch,
@@ -175,7 +188,14 @@ export function PersonaForm({
       if (!ctrl.signal.aborted) done(id);
     } catch (error) {
       if (ctrl.signal.aborted) return;
-      if (!accepted && error instanceof ApiFailure && error.status === 409) {
+      setRefreshing(false);
+      if (accepted) {
+        setRefreshFailed(true);
+        setConflict(true);
+        setIssue("刷新失败，请重新加载");
+      } else if (error instanceof ApiFailure && error.status === 422) {
+        setIssue("请核对输入后重新保存");
+      } else if (error instanceof ApiFailure && error.status === 409) {
         if (kind === "create") setIssue("名称已被占用，请更换名称");
         else {
           setConflict(true);
@@ -188,11 +208,9 @@ export function PersonaForm({
       } else {
         setConflict(true);
         setIssue(
-          accepted
-            ? "刷新失败，请重新加载"
-            : error instanceof ApiFailure && error.status === 403
-              ? "无权保存，请重新加载"
-              : "结果未核实，请重新查看",
+          error instanceof ApiFailure && error.status === 403
+            ? "无权保存，请重新加载"
+            : "结果未核实，请重新查看",
         );
       }
     } finally {
@@ -202,6 +220,7 @@ export function PersonaForm({
       }
     }
   }
+  if (refreshing) return <p role="status">正在重新读取…</p>;
   return (
     <form
       className="cp-form"
@@ -244,10 +263,15 @@ export function PersonaForm({
             </label>
           </>
         )}
-        {canChoose && kind !== "edit" && (
+        {canChoose && !refreshFailed && kind !== "edit" && (
           <DirectMembers
             selected={users}
-            onChange={setUsers}
+            onReadyChange={setCandidateReady}
+            onChange={(selected) => {
+              // 047 只允许在已核实的当前页勾选。换页及失败会重新报告未就绪。
+              setCandidateReady(true);
+              setUsers(selected);
+            }}
             disabled={blocked}
             creating={kind === "create"}
           />
@@ -276,7 +300,9 @@ export function PersonaForm({
         )}
         <button
           type="submit"
-          disabled={blocked || (kind === "members" && !changes)}
+          disabled={
+            blocked || waitingForCandidates || (kind === "members" && !changes)
+          }
         >
           {kind === "create" ? "创建" : "保存"}
         </button>

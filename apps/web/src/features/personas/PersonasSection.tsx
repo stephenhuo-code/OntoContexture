@@ -352,6 +352,7 @@ function DetailBody({
         signal={host.signal}
         pushLayer={host.pushLayer}
         change={host.actions.changeDefault}
+        refresh={host.actions.refresh}
         close={retry}
       />
     );

@@ -3,9 +3,12 @@
 import hashlib
 import json
 from typing import Any
+from uuid import UUID
 
 from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_members import Directory, DirectoryGet
 from contexture_bff.adapters.om_personas import checked_entity, collisions, directory, incomplete
+from contexture_bff.app.member_access import Visibility
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -118,3 +121,29 @@ async def detail(om: OmClient, ctx: RequestContext, key: str) -> dict[str, Any]:
     if any(row.get(k) != original.get(k) for k in ("id", "name", "displayName", "default")):
         raise incomplete()
     return project(row, collisions(rows), detail=True)
+
+
+async def member_target(
+    ctx: RequestContext,
+    get: DirectoryGet,
+    before: list[UUID] | None,
+    add: list[UUID],
+    remove: list[UUID],
+    *,
+    member_users: Visibility,
+) -> list[UUID]:
+    """Validate a full direct snapshot and delta. This grants no write authority."""
+    if member_users == "denied":
+        raise ContextureError("authz.denied", "无权查看成员", status_code=403)
+    if member_users != "visible" or before is None or len(before) != len(set(before)):
+        raise ContextureError("persona.members_unknown", "无法核实成员名单", status_code=503)
+    additions, removals = set(add), set(remove)
+    if (not add and not remove) or len(additions | removals) != len(add) + len(remove):
+        raise ContextureError("persona.invalid_members", "成员变更重复或为空", status_code=422)
+    current = set(before)
+    if additions & current or not removals <= current:
+        raise ContextureError("persona.members_changed", "名单已变化，请重新核对", status_code=409)
+    directory = Directory(ctx, get)
+    for key in [*add, *remove]:
+        await directory.entity("user", str(key))
+    return [key for key in before if key not in removals] + add

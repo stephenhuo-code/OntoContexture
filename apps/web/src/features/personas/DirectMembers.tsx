@@ -5,11 +5,13 @@ export function DirectMembers({
   onChange,
   disabled,
   creating,
+  onReadyChange,
 }: {
   selected: UserRef[];
   onChange: (next: UserRef[]) => void;
   disabled: boolean;
   creating: boolean;
+  onReadyChange: (ready: boolean) => void;
 }) {
   return (
     <section>
@@ -19,6 +21,7 @@ export function DirectMembers({
         <p>取消勾选只移除直接分配，团队继承仍然有效。</p>
       )}
       <MemberCandidateList
+        {...{ onReadyChange }}
         selected={selected}
         onChange={onChange}
         disabled={disabled}

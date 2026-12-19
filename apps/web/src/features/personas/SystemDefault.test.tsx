@@ -135,3 +135,25 @@ it("does not ask for confirmation with a changed initial cancellation target", a
   expect(change).not.toHaveBeenCalled();
   expect(screen.queryByText("确认")).toBeNull();
 });
+
+it("does not treat an omitted latest default as an authoritative empty set", async () => {
+  const { change } = openDefault(false, b);
+  fireEvent.click(await screen.findByText("确认"));
+  await screen.findByText("重试");
+  expect(screen.queryByText("确认")).toBeNull();
+  expect(change).toHaveBeenCalledOnce();
+});
+it("uses the latest disambiguated name when cancelling the same UUID", async () => {
+  const { change } = openDefault(true, { ...a, displayName: "新同名" });
+  expect(await screen.findByText(/个人默认值保持不变/)).toHaveTextContent(
+    "新同名（audit）",
+  );
+  expect(change).not.toHaveBeenCalled();
+});
+it("offers only a read retry on a failed first lookup without claiming a conflict", async () => {
+  const { change } = openDefault(false, 503, b);
+  fireEvent.click(await screen.findByText("重试"));
+  await screen.findByText("确认");
+  expect(screen.queryByText(/本次修改未保存/)).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+});

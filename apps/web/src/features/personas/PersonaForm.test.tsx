@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router";
 import {
   act,
   cleanup,
@@ -332,4 +333,131 @@ it("requires base create permission even with a member capability", async () => 
   await screen.findByText("暂无 Persona");
   expect(screen.getByText("新建 Persona")).toBeDisabled();
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("drops stale candidates before waiting for 045 to refresh verified holdings", async () => {
+  const { Adapter, host, refresh, write } = setup("p");
+  let finish!: () => void;
+  refresh.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  respond(
+    detail,
+    { items: [{ user: a }] },
+    { ...detail, directCount: 0, directMembers: [] },
+  );
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(screen.getByText("保存"));
+  await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  expect(screen.queryByText("alice")).toBeNull();
+  await act(async () => finish());
+  await screen.findByText("暂无直接成员");
+  expect(write).toHaveBeenCalledOnce();
+});
+it("rechecks default details and refreshes holdings only after confirmed success", async () => {
+  const changeDefault = vi.fn().mockResolvedValue(ok);
+  const { host, refresh, write } = setup("p");
+  const Adapter = createPersonasAdapter({ write, refresh, changeDefault });
+  respond(
+    { ...detail, systemDefault: false },
+    { current: null, baseline: "d", canChange: true },
+    { ...detail, systemDefault: true },
+  );
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("设为默认"));
+  fireEvent.click(await screen.findByText("确认"));
+  await screen.findByText("取消默认");
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(changeDefault).toHaveBeenCalledOnce();
+});
+it("invalidates 047 member references when persona labels change", async () => {
+  const { Adapter, host } = setup("p");
+  const ready = (value: unknown) => ({ state: "ready", value });
+  const data = (label: string) => ({
+    user: b,
+    teams: ready([]),
+    roles: ready({ direct: [], inherited: [] }),
+    personas: ready({
+      direct: [
+        { id: "p", name: "fixed", displayName: label, disambiguate: true },
+      ],
+      inherited: [],
+    }),
+  });
+  respond(detail, data("原称"), data("新称"), {
+    ...detail,
+    displayName: "新称",
+  });
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("编辑"));
+  render(<MemberDetailDialog epoch={5} userId="b" onClose={vi.fn()} />);
+  await screen.findByText("原称（fixed）");
+  fireEvent.change(screen.getByLabelText("显示名称"), {
+    target: { value: "新称" },
+  });
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText("新称（fixed）");
+  expect(screen.queryByText("原称（fixed）")).toBeNull();
+});
+
+it.each([
+  ["pending_approval", "修改已提交，等待审批"],
+  ["in_progress", "正在后台处理"],
+])("keeps %s inactive without replay", async (status, text) => {
+  const { Adapter, host, write, refresh } = setup("p");
+  respond(detail);
+  write.mockResolvedValue({ outcome: { status }, verification: "deferred" });
+  render(
+    <MemoryRouter>
+      <Adapter {...host} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByText("编辑"));
+  fireEvent.change(screen.getByLabelText("描述"), {
+    target: { value: "update" },
+  });
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText(text);
+  expect(screen.getByText("保存")).toBeDisabled();
+  expect(screen.queryByText("已生效")).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(write).toHaveBeenCalledOnce();
+});
+it("permits correction of rejected input without discarding an authorized draft", async () => {
+  const { Adapter, host, write } = setup("p");
+  respond(detail);
+  write.mockRejectedValueOnce(new ApiFailure(422));
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("编辑"));
+  fireEvent.change(screen.getByLabelText("描述"), {
+    target: { value: "update" },
+  });
+  fireEvent.click(screen.getByText("保存"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/输入/);
+  expect(screen.getByLabelText("描述")).toHaveValue("update");
+  expect(screen.getByLabelText("描述")).toBeEnabled();
+  expect(write).toHaveBeenCalledOnce();
+});
+it("does not remount stale candidates after an accepted change with failed holdings read", async () => {
+  const { Adapter, host, refresh, write } = setup("p");
+  refresh.mockRejectedValueOnce(new ApiFailure(503));
+  const fetch = respond(
+    detail,
+    { items: [{ user: a }] },
+    { ...detail, directCount: 0, directMembers: [] },
+  );
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText(/刷新失败/);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  fireEvent.click(screen.getByText("重新加载"));
+  await screen.findByText("暂无直接成员");
+  expect(write).toHaveBeenCalledOnce();
 });

@@ -80,12 +80,14 @@ async def directory(
 
 async def list_navigation_personas(om: OmClient, ctx: RequestContext) -> list[dict[str, Any]]:
     rows = await directory(om, ctx)
+    if any(not (r.get("fullyQualifiedName") or "").strip() for r in rows):
+        raise incomplete()
     duplicates = collisions(rows)
     return [
         {
             "id": r["id"],
             "name": r.get("displayName") or r["name"],
-            "fqn": r.get("fullyQualifiedName") or r["name"],
+            "fqn": r["fullyQualifiedName"],
             "fixedName": r["name"],
             "disambiguate": r["id"] in duplicates,
         }
