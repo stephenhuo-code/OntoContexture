@@ -104,7 +104,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 ## Phase 6 横向验证与交付
 
-- [ ] T054 [P] 按 specs/049-custom-properties/quickstart.md §2 跑 ts-api 检查、BFF 单元和契约、Web 测试与构建、make lint，复核 contracts/openapi/bff.yaml 六操作与 FastAPI 一致，回归 042 委托、Persona、领域、WriteOutcome 和 006 原路径。
+- [X] T054 [P] 按 specs/049-custom-properties/quickstart.md §2 跑 ts-api 检查、BFF 单元和契约、Web 测试与构建、make lint，复核 contracts/openapi/bff.yaml 六操作与 FastAPI 一致，回归 042 委托、Persona、领域、WriteOutcome 和 006 原路径。
 - [X] T055 [P] 按 specs/049-custom-properties/prototype/index.html 和 specs/phase2-prototypes/batch-1/review.html 对照 tests/e2e/custom-properties.spec.ts 和 tests/e2e/custom-properties-edit.spec.ts 的桌面与 390px 布局、键盘、焦点、Esc、加载、失败、禁写、冲突和返回断言，测试只引用夹具，禁止评审栏、示例数值和模拟首次失败进入产品。缺口先补红测再修复。
 - [ ] T056 待预约，按 specs/049-custom-properties/quickstart.md §3 与 045 串行跑 tests/e2e/custom-properties.spec.ts 两视口及真实集成，四类公共身份按菜单、直达、返回、撤权、退出重登核验。复验 SC-007 七场景与跨窗口真正并发、审批及结果不明，核对旧历史和在途数据不泄露。
 - [ ] T057 待预约，按 specs/049-custom-properties/quickstart.md 执行 make test、Web/UI test:coverage、`make coverage-check DIFF_BASE="$(git merge-base HEAD main)"`（按实际 PR 目标分支核对基点）和完整 CI，审核变更行覆盖率 ≥80%、非空收集、未跳过真实依赖及红绿重构历史，失败阻止合并。
@@ -183,6 +183,19 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 - 两视口的构建版均核对隐藏入口、拒绝直达、未知重试、加载期间禁写、可见直达与菜单键盘进入、文本整数及枚举只读、搜索零追加请求、表拒绝、术语空态。无管理入口时本人值仍按独立授权展示，核对原文、零、枚举、未填、无法准确显示和超限整数原文，再以拒绝夹具重开资料确认不展示旧值。
 - 每视口实际拦截 049 GET 共 7 次，其中 definitions/user 3 次、definitions/table 和 definitions/glossaryTerm 各 1 次、me/values 2 次。写尝试、外部请求及页面异常均为 0。未发现需修复的生产缺陷。仅追加 T055 证据，未改变 T054、T056 或其他现场任务状态。
 
+### T054 第五轮联合核验（2026-12-19）
+
+本树 HEAD f2b0e8f，bcbe651 相对该基线仅涉及 046 文档。按 quickstart §2、Makefile 的 lint 目标与 .github/workflows/ci.yml 核对主协调提供的 /tmp/b1r5.MbGTCk/results 及同目录最终日志。本次仅复核证据和静态契约，未重跑全量。T054 完成，累计 45/60。
+
+| 要求 | 最终证据（下列日志退出码均为 0） |
+| --- | --- |
+| 客户端与接口 | tscheck 通过 openapi-typescript --check。本树静态比对 contracts/openapi/bff.yaml 与 services/bff/src/contexture_bff/api/custom_properties.py，定义 GET、POST、PATCH，本人值 GET、PATCH，创建读取 GET 的方法、路径和 6 个唯一 operationId 一致。沿用上文 468 项定向测试中的 FastAPI、会话与拒绝契约断言。 |
+| BFF 单元、契约与兼容性 | bfffinal 1770 通过、28 未选、10 警告。结合前述定向回归，覆盖 042 委托、Persona、领域、WriteOutcome、006 浏览与搜索原路径及 049 本区。pycorefinal 56 通过，取代早期 pycore 非零结果。未选用例不计通过，真实依赖单列。 |
+| Web 测试与构建 | web6 75 文件 651 项通过，build6 执行 tsc --noEmit 与 vite build 成功，tsc6 退出 0。ui5 4 文件 24 项通过，uibuild 成功。custom-properties-final 复验 390 与 1280 两视口的两份原型和禁写构建，每个视口 7 次属性 GET。 |
+| make lint 等价步骤 | ruff6 检查通过，fmt6 核对 562 文件，pyright6 为 0 错误、1119 警告，lint6 的 ESLint 和 Prettier 通过。 |
+
+联合覆盖率仅作参考。核对 web6cov/lcov.info 和 snapcov.json 包含 049，delta.json 只涉及两个其他模块。主协调按 main 汇报 Web 1691/1765、BFF 3053/3230，合计 94.97%，按 9f492f5 为 267/274。T057 仍需实际 PR 基点的完整覆盖率门禁、真实依赖和完整 CI。主树组件和补丁检查不替代本区现场证据，未据此认定镜像、离线交付、实际 CI 或手验通过。
+
 ### 尚未完成（逐项）
 
 | 任务 | 仍需补齐的证据或工作 |
@@ -195,7 +208,6 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 | T043、T044 | 待 T042 后才可实现生产单键补丁及 PATCH 接线、缺根安全策略与正式写后核验。现有 GET、条件校验和拒绝不等于可写。 |
 | T047 | US2 脚本已写。待真实身份与 045 简介写、047 只读详情联验，完成实测红绿和随后重构。 |
 | T053 | US3 两类别四结果、匿名和撤权脚本已写。待带委托的真实窗口验证八组及跨类隔离，再据结果重构。 |
-| T054 | 本区定向结果见上。完整 BFF 单元及契约、Web 回归与全库 make lint 由集成统一执行，未以定向结果勾选。 |
 | T056 | 两视口与交错脚本已写。需 045 共同串行核验四身份的返回、切换、历史与在途隔离，并校验真实并发、审批和结果未知。 |
 | T057 | 等待真实依赖及集成全库回归、实际 PR 基点覆盖率与完整 CI，审查非空收集与红绿历史。 |
 | T058 | 仅在 T057 完成后编写完整 acceptance.md。 |
