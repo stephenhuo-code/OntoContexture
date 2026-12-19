@@ -197,3 +197,46 @@ it("权限页恢复立即移除旧摘要，合并三个事件后只重读一次"
   expect(count("/settings/permissions")).toBe(2);
   expect(count("/settings/access")).toBe(1);
 });
+
+it("快速切换还在等待会话响应时恢复窗口，不得拿切换前已发出的旧登录结果挂载", async () => {
+  const { session, count } = await start();
+  const original = window.fetch;
+  let release!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first = true;
+  vi.stubGlobal("fetch", async (req: Request) => {
+    const response = await original(req);
+    if (first && req.url.endsWith("/shell/session")) {
+      first = false;
+      await paused;
+    }
+    return response;
+  });
+  go("权限");
+  await waitFor(() => expect(first).toBe(false));
+  session.loginInstance = "c".repeat(64);
+  fireEvent.focus(window);
+  release();
+  await waitFor(() => expect(location.hash).toBe(""));
+  expect(count("/settings/permissions")).toBe(0);
+});
+
+it("未知可见性不作为下次切换凭据，重试也必须重新核对", async () => {
+  const { access, count } = await start();
+  access.members = "unknown";
+  fireEvent(
+    window,
+    new CustomEvent("settings-open", { detail: { section: "preferences" } }),
+  );
+  await screen.findByRole("switch");
+  access.personal = "unknown";
+  go("权限");
+  await screen.findByText(/无法核实权限/);
+  expect(count("/settings/permissions")).toBe(0);
+  access.personal = "visible";
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await permissions();
+  expect(count("/settings/access")).toBe(3);
+});

@@ -42,6 +42,7 @@ type View = Frame & {
   signal: AbortSignal;
   access?: SettingsAccess;
   loaded?: boolean;
+  reusing?: boolean;
 };
 // 仅缓存入口显隐，不缓存分区数据或任何操作授权。读取不延长有效期。
 type Admission = { access: SettingsAccess; scope: string; until: number };
@@ -116,18 +117,17 @@ function Container({ children }: { children: ReactNode }) {
     if (anchor()) replace(background.current);
     restoreFocus.current = true;
   }
-  async function sameLogin(signal: AbortSignal, current = () => true) {
+  async function sameLogin(signal: AbortSignal) {
     const latest = await loadShellSession(signal).catch((error: unknown) => {
       if (
         !signal.aborted &&
-        current() &&
         error instanceof ApiFailure &&
         error.status === 401
       )
         window.dispatchEvent(new Event("settings-expired"));
       throw error;
     });
-    if (signal.aborted || !current()) return false;
+    if (signal.aborted) return false;
     if (
       session.loginInstance
         ? matches(session, latest)
@@ -148,31 +148,38 @@ function Container({ children }: { children: ReactNode }) {
     if (!session.loginInstance) return readAccess(signal);
     const before = await sameLogin(signal);
     if (!before || signal.aborted) return;
-    const key = admissionScope(before);
+    let key = admissionScope(before);
     if (prior && prior.scope === key && prior.until > performance.now()) {
       update(before);
       admission.current = prior;
       return prior.access;
     }
-    const result = await readAccess(signal);
-    if (signal.aborted) return;
-    // 完整核权期间 Cookie 或权限范围可能改变。旧结果不能授权新会话。
-    const after = await sameLogin(signal);
-    if (!after || signal.aborted) return;
-    update(after);
-    if (key !== admissionScope(after)) return;
-    if (
-      result?.personal === "visible" &&
-      /^[0-9a-f]{64}$/.test(after.loginInstance ?? "") &&
-      Object.values(result).every((v) => v === "visible" || v === "denied")
-    ) {
-      admission.current = {
-        access: result,
-        scope: key,
-        until: performance.now() + 5000,
-      };
+    // 请求期间换登录或领域直接退出。持有、角色等变化则丢弃本轮结果，
+    // 以新范围再核一次，持续变化时拒绝挂载，避免无限重试。
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await readAccess(signal);
+      if (signal.aborted) return;
+      const after = await sameLogin(signal);
+      if (!after || signal.aborted) return;
+      update(after);
+      const latest = admissionScope(after);
+      if (key !== latest) {
+        key = latest;
+        continue;
+      }
+      if (
+        result?.personal === "visible" &&
+        /^[0-9a-f]{64}$/.test(after.loginInstance ?? "") &&
+        Object.values(result).every((v) => v === "visible" || v === "denied")
+      ) {
+        admission.current = {
+          access: result,
+          scope: key,
+          until: performance.now() + 5000,
+        };
+      }
+      return result;
     }
-    return result;
   }
   function begin(frame: Frame) {
     clear();
@@ -184,7 +191,7 @@ function Container({ children }: { children: ReactNode }) {
   function show(frame: Frame, resume?: AssetResume, prior?: Admission) {
     const next = begin(frame);
     const { signal } = next;
-    set(next);
+    set({ ...next, reusing: !!prior });
     replace("#" + frame.target.section);
     void (async () => {
       const access = await verify(signal, prior).catch(() => undefined);
@@ -337,6 +344,8 @@ function Container({ children }: { children: ReactNode }) {
     checking.current = controller;
     const signal = AbortSignal.any([controller.signal, source, current.signal]);
     try {
+      if (!session.loginInstance && !(await sameLogin(signal)))
+        throw Error("会话已变化");
       const next = await verify(signal);
       if (signal.aborted) throw Error("视图已过期");
       if (!next) throw Error("权限未确认");
@@ -362,14 +371,16 @@ function Container({ children }: { children: ReactNode }) {
     }
   }
   useEffect(() => {
-    if (!view?.loaded) return;
+    if (!view?.loaded && !view?.reusing) return;
     const current = view;
     let timer: number | undefined;
     function refresh() {
       if (current.signal.aborted) return;
       admission.current = undefined;
+      checking.current?.abort();
+      // 切换期间失焦后不能信任旧登录请求，改走完整核权。
       // 权限摘要必须同步清旧。其余页面复核后再刷新业务数据，保留活动编辑层。
-      if (current.target.section === "permissions") {
+      if (current.reusing || current.target.section === "permissions") {
         show({ target: current.target, scroll: body.current?.scrollTop });
         return;
       }
