@@ -224,9 +224,17 @@ try {
       await page.goto(origin + key + "#menu");
       const menu = page.getByRole("dialog", { name: "用户菜单" });
       await ordered(menu.locator("button"), ["", ...entries]);
+      await color(menu, "border-top-color", palette.line);
+      await color(menu.locator("button").first(), "color", "#37465e");
       await menu.locator("button").first().click();
       const ref = page.getByRole("dialog", { name: "个人资料", exact: true });
       await fit(ref);
+      await color(ref.locator(".cover"), "background-color", "#d7eaff");
+      await color(
+        ref.getByText("查看权限", { exact: true }),
+        "color",
+        palette.blue,
+      );
       await ref.getByRole("button", { name: "编辑资料", exact: true }).click();
       await expect(page.getByRole("textbox")).toHaveCount(1);
       await page.keyboard.press("Escape");
@@ -254,20 +262,36 @@ try {
     await avatar.click();
     const rows = page.getByRole("menuitem");
     await ordered(rows, ["", ...entries]);
+    await color(page.locator(".user-menu"), "border-top-color", palette.line);
+    await color(rows.first(), "color", "#37465e");
+    await rows.nth(1).hover();
+    await color(rows.nth(1), "background-color", palette.hover);
     await rows.first().click();
     const panel = page.getByRole("dialog", { name: "设置", exact: true });
     await fit(panel);
     await hostColors(page, panel);
     const edit = panel.getByRole("button", { name: "编辑简介", exact: true });
+    await color(panel.locator(".account-cover"), "background-color", "#d7eaff");
+    await color(panel.locator(".account-summary > span"), "color", "#335a9a");
+    await color(panel.locator(".account-summary > p"), "color", palette.tip);
+    await color(edit, "border-top-color", palette.plain);
     await edit.click();
     const dialog = page.getByRole("dialog", { name: "编辑简介", exact: true });
     await fit(dialog);
     const input = dialog.getByRole("textbox");
+    await color(input, "border-top-color", palette.field);
     await input.fill("冲突草稿");
+    await color(input, "outline-color", palette.focus);
     const save = dialog.getByRole("button", { name: "保存", exact: true });
+    await color(save, "background-color", palette.blue);
+    await save.hover();
+    await color(save, "background-color", palette["primary-hover"]);
     await save.click();
     await expect(dialog).toContainText("冲突");
     await expect(save).toBeDisabled();
+    await color(save, "color", palette.muted);
+    expect(await style(save, "opacity")).toBe("0.56");
+    expect(await style(save, "background-color")).toBe("rgba(0, 0, 0, 0)");
     await expect(input).toHaveValue("冲突草稿");
     await page.keyboard.press("Escape");
     await expect(edit).toBeFocused();
@@ -288,6 +312,23 @@ try {
     await check.click();
     await expect(panel.getByText("直接角色", { exact: false })).toBeVisible();
     await expect(panel.getByText(/读取失败/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(check).toBeFocused();
+    json["/bff/v1/settings/permissions"].digest = {
+      status: "ready",
+      totalRoles: 0,
+      totalRules: 0,
+      totalPolicies: 0,
+      teamCount: 0,
+      effectiveOperations: [],
+      deniedOperations: [],
+      grants: [],
+    };
+    await check.click();
+    const stats = panel.locator(".account-stats");
+    await color(stats, "background-color", "#ffffff");
+    await color(stats, "color", palette.ink);
+    await color(stats, "border-top-color", palette.line);
     await page.keyboard.press("Escape");
     await expect(check).toBeFocused();
     const nav = panel.getByRole("navigation", { name: "设置分区" });
@@ -390,6 +431,11 @@ try {
     await expect(
       panel.getByRole("combobox", { name: "Persona" }),
     ).toBeVisible();
+    await color(
+      panel.getByRole("combobox", { name: "Persona" }),
+      "border-top-color",
+      palette.field,
+    );
     await page.evaluate(() => {
       globalThis.location.hash = "profile";
     });
