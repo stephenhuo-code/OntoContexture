@@ -82,3 +82,10 @@
 - 045 已在 Services 组合点注入工厂，默认 timeout=None、mixed_verified=False。受信入口与获批运行时时限取早。047 在会话读取前启动计时，后续沿用同一绝对截止点，逐次检查 OM 读取。未配置时拒绝业务读取。公共事件仍需 045 提供可选的已确认行数，未知结果不能填零。当前行数经同一 trace 的成员日志和 span 关联，未写入公共事件。
 - 046 可给 MemberCandidateList 的可选 onReadyChange 直接传入稳定的状态设置函数，初值 false。加载、换页、查询变化、失败及卸载均为 false，当前页读取成功后才为 true，包括已核实空页。切回相同检索词仍需等新响应。046 需将其与完整原始关系、写入资格和并发校验分别判断。当前页面就绪不能证明完整关系或允许写入。草稿归 046 持有，失效后仍按既有 invalidateMemberDetails 协议等待读取。
 - 048 同组样本复用 Scope、owned_by_scope 与 in_domain。当前域 D、D.sub、D2、无域 page、无域非 page 及异域 page 均已核对。空白 FQN 和缺少后缀的 D. 归入不可核实，请 048 联查。纯标签例外不适用于 047 的混合查询。
+
+## B1-R4-047 公共接入复验
+
+- 在 c4f4f2a，Services 装配没有提供获批的聚合秒数，BFF 源码中只有 047 消费 member_deadline，没有生产赋值点。045 仅可传经批准的 timeout（秒），或在请求进入路由前设置 ASGI scope["state"]["member_deadline"]（同一事件循环 time() 的绝对秒数）。取有限值中的最早期限，包含会话读取。未提供时不能启动业务读取。已过期返回 504。浏览器头、单次 HTTP 超时和样本时长均不得参与。7 条路由已在内存验证无配置、入口期限、过期、撤权、断连，不构成时限核准。
+- 045 的 2ca07bd 实际采用可选 row_count。047 在运行时绑定时核对签名，仅已完成且可核实的读取传行数，确认零条传 0，详情传 1。读取拒绝、失败或 unverified 时省略。旧回调没有该参数，仅有同 trace 的本区日志及 span，不能通过联合门禁。
+- 本轮通过独立 Python 进程仅加载 2ca07bd 的 audit 与 om_client，其他模块均来自本区。合同复验覆盖 dataAsset、显式页面及两者混合，原 must、must_not 不丢失，域约束和无域页面分支只注入一次。读取窗口仍为 mixed_verified=False。需要真实分片、检索降级与完整排序证据方可重新评审。
+- 046 的 PersonaForm → DirectMembers → MemberCandidateList 已用真实组件回归。换页未完成和权限未知时提交被阻止，重读成功保留草稿。只有已核实直接关系变更才通知详情失效。此测试未发送写请求。

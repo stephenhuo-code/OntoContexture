@@ -4,7 +4,17 @@
 
 **输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[七个 GET](contracts/members.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。本轮以联合基线 fead068 的 `specs/Phase2-第一批技术方案联审.md` 为准。
 
-## B1-R3-047 第三轮离线交接
+## B1-R4-047 第四轮离线交接
+
+基于 c4f4f2a。新增完成 T007、T012、T048 三项离线测试与静态核对，累计 49/68。真实环境、公共基线放行及手验仍待办。
+
+- T007、T012。1d65435 → 1cb380e 验证审计计数，5ae0888 → 69e7733 统一七路准入与业务 503 脱敏边界。保留第一轮 3de35bf 红测。七个 GET、20 个 Schema、会话与生成一致性已核对。0398703 新增显式联合门禁 verify_members_joint.py，原基线 5 失败、3 通过，缺少公共行数、出站脱敏和别名例外。仅在独立进程加载 045 提交 2ca07bd 的 audit 和 om_client 后，8 个门禁及联合审计、分页、准入等共 25 项通过。复现命令见 quickstart。已验证该增量的离线契约，合并后仍须直接复跑。
+- T001、T011。40bb372 → 6f711ff 和 6a6985b 覆盖受信截止点、无配置、伪造头、非法配置、超时、断连与逐请求撤权。当前分支公共模块仍缺增量，未核准时限，也未发现受信入口赋值，默认不开放聚合。045 维护组合点及公共客户端。入口与审计约定见 contracts/integration.md。
+- T048。1cfb8e1 → 1737f0b 拒绝将未知 owner 类型算作空。6a6985b 核对仅关注反例。test_members_asset_scope.py、test_members_asset_pages.py 与联合门禁覆盖同组及同条归属、类型减列、纯标签、无域页、别名、原排除项、唯一领域注入、分片和跨页。T054 仍待实证，mixed_verified=False。
+- 8ffddc7 验证 046 真实表单换页失败禁用提交、重读和草稿恢复，复跑详情失效与旧身份隔离。c8f59e9、144f4d0 新增预约脚本。BFF 四文件只收集 10 项，Playwright 只发现 12 项。撤权前后审计、真实游标与分片、实际浏览器及管理员、写后读回、窄屏和快照均未核实，T015、T016、T025、T026、T038、T039、T051、T052、T060、T063–T068 保持待办。
+- T062。BFF 定向 178/178，行覆盖 93.69%。Web 联合 50/50，行覆盖 94.80%。本轮变更行覆盖 21/21。类型判断整理后 33 项定向复跑通过，不重复相加。Web 类型、构建、生成客户端一致性、ESLint、Prettier、Ruff 通过。定向 Pyright 0 错误、79 警告。仓库全量、最终覆盖、SBOM、许可、漏洞及离线交付尚无本轮完整证据，未改 CI。047 前端测试已在 __tests__，无需搬迁。
+
+## B1-R3-047 第三轮离线交接（历史）
 
 基于 214d645 和《Phase2-第一批第二轮集成与任务审核》。本轮勾选 T010 与 T061，累计 46/68。现场与手验继续待办，以下结果仅覆盖本区定向离线检查。
 
@@ -49,12 +59,12 @@
 - [X] T004 按 specs/047-members/contracts/members.yaml 评审后仅提供本区路由增量，由主协调串行合入 contracts/openapi/bff.yaml，逐操作显式 security: [{session: []}]，复用 Error 并校正引用，确认七个 operationId 唯一，保留 006、042 路径及其他分区变更
 - [X] T005 [P] 在 services/bff/tests/contract/test_members_api.py 参数化七个 GET 的失败契约测试，对照 FastAPI 和正式 Schema 核验 200、401、403、404、409、422、502、503、504、成功 no-store、无写方法、拒绝纯 Bearer 和伪造身份，按操作可独立运行。验证 503 三个 code 的白名单及拒绝未知值，对照 specs/047-members/contracts/integration.md 的恢复策略。按操作适用条件触发错误，409 行为只测续页上下文失效
 - [X] T006 [P] 在 services/bff/tests/unit/test_members_paging.py 先测 limit 为 integer、minimum: 1、maximum: 100、default: 20，after 与 next 为 string、minLength: 1、maxLength: 512、pattern: `^[A-Za-z0-9_-]+$`，覆盖空中间页、重复游标、篡改、换身份及前缀变化。用可控单调时钟先测双期限取早、单期限、期限缺失、跨页耗尽、断连取消后零新增调用
-- [ ] T007 [P] 在 services/bff/tests/unit/test_members_audit.py 先测复用 045 公共审计的读取、拒绝和失败事件符合 contracts/schemas/audit-event.json，断言受信主体、租户、调用方、令牌来源、授权依据、目标范围、结果及 trace 关联和日志、指标、异常无原始查询、个人资料、凭证
+- [X] T007 [P] 在 services/bff/tests/unit/test_members_audit.py 先测复用 045 公共审计的读取、拒绝和失败事件符合 contracts/schemas/audit-event.json，断言受信主体、租户、调用方、令牌来源、授权依据、目标范围、结果及 trace 关联和日志、指标、异常无原始查询、个人资料、凭证
 - [X] T008 核对 T005–T007 失败原因并提交红灯后，本树仅按本区契约增量运行 pnpm --filter @contexture/ts-api generate 和 pnpm --filter @contexture/ts-api check，核验 packages/ts-api/src/bff.d.ts 七个操作与旧调用兼容，冲突按合并后契约重生成
 - [X] T009 在 services/bff/src/contexture_bff/app/member_models.py 建立额外字段禁止的白名单投影（additionalProperties: false）。UserRef、TeamRef、RoleRef、MemberDomainRef、PersonaLabel 必填 id（string, format: uuid）、type（分别 const: user、team、role、domain、persona）、name（string, minLength: 1），可选 displayName 和 fullyQualifiedName 同为 string, minLength: 1。PersonaLabel 另必需 disambiguate: boolean。关系成功 state=ready 且含 value，失败 state 枚举 denied、unavailable 且无 value
 - [X] T010 在 services/bff/src/contexture_bff/app/member_paging.py 实现 T006 的约束与版本化 base64url 游标，按租户、身份、资格、操作、规范化 q、limit、路径、目标、适用领域和可见 ID 前缀重算 SHA-256，重新授权后取 limit+1，非法 422、失效 409、无进展或超预算报错。成功页必需 items，可选 next，不暴露上游游标或 total。按 specs/047-members/data-model.md 共享单调截止点，包含鉴权、重放与重试，缺预算不启动，超限取消并返回 504
 - [ ] T011 在 services/bff/src/contexture_bff/api/members.py 建立仅会话的 /bff/v1/members 路由边界，复用 api/deps.py 的 WebContext、统一错误和 no-store。复用 045 在 services/bff/src/contexture_bff/audit.py 提供的 read 与 authz_deny 事件，含租户、人、客户端、令牌来源及标识、授权依据、资源与返回行数，关联脱敏 OTel 日志、耗时、调用数和错误，禁止沿用 write 动作。按接入协议分别返回 members.not_configured、members.access_unknown、members.unavailable，禁止通过原始异常文本判定
-- [ ] T012 在 services/bff/tests/contract/test_members_api.py 复核 G1 静态契约、会话限制及生成一致性，验证 T005 已有错误边界，复跑 T006、T007 并在 services/bff/src/contexture_bff/api/members.py 重构共用错误边界，保留七个待实现行为的红灯记录
+- [X] T012 在 services/bff/tests/contract/test_members_api.py 复核 G1 静态契约、会话限制及生成一致性，验证 T005 已有错误边界，复跑 T006、T007 并在 services/bff/src/contexture_bff/api/members.py 重构共用错误边界，保留七个待实现行为的红灯记录
 
 ## Phase 3: User Story 1 - 从设置进入获准查看的目录（P1，MVP）
 
@@ -127,7 +137,7 @@
 ### 红灯测试
 
 - [X] T047 [P] [US4] 在 services/bff/tests/contract/test_members_assets.py 为 listMemberTeamAssets 和 getMemberTeamAsset 分别测试 teamId、assetId（string, format: uuid）、必填 path 沿用 T035、非组拒绝、已撤权、摘要无个人泄露与互斥响应
-- [ ] T048 [P] [US4] 在 services/bff/tests/unit/test_members_asset_scope.py 编写 006 类型减列、同条 owner 的 type 和 ID、同名、个人拥有、关注、父子域、兄弟前缀、无域页面、纯标签和混合检索反例，向 045 提供 dataAsset 别名、仅无域 page 例外、原 must_not 保留及禁止二次注入的回归样本
+- [X] T048 [P] [US4] 在 services/bff/tests/unit/test_members_asset_scope.py 编写 006 类型减列、同条 owner 的 type 和 ID、同名、个人拥有、关注、父子域、兄弟前缀、无域页面、纯标签和混合检索反例，向 045 提供 dataAsset 别名、仅无域 page 例外、原 must_not 保留及禁止二次注入的回归样本
 - [X] T049 [P] [US4] 在 services/bff/tests/unit/test_members_asset_pages.py 先测超 10,000、跨索引重复、排序丢失、总量不精确、分片部分失败、合成零、超时及 ID 替换。分别覆盖非零候选全部合法排除、中间空批后续有效、归属证据缺失及索引与权威数据矛盾
 - [X] T050 [P] [US4] 在 apps/web/src/features/members/__tests__/TeamAssets.test.tsx 验证非组无入口、当前组只读摘要、切域成败、后页重试、受限个人负责人、故障不伪空及迟到响应隔离
 - [ ] T051 [P] [US4] 在 services/bff/tests/integration/test_members_assets.py 编写真实索引授权、跨窗口排序、分片完整性、组归属和摘要复核测试，执行待预约
