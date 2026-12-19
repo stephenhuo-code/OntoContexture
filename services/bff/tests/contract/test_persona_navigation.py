@@ -148,6 +148,8 @@ def test_navigation_readback_next_member_entry_and_switch() -> None:
     nav = saved.json()["navigation"]
     assert nav["source"] == "persona" and nav["items"][0]["id"] == "explore"
     other = PersonaOM(admin=False)
+    other.me["id"] = "7f8400f0-78b5-451a-b0e5-185fbbe8fa46"
+    assert other.me["id"] != admin.me["id"]
     other.personas = admin.personas.copy()
     other.documents = admin.documents.copy()
     other.assign(a, inherited=(b,))
