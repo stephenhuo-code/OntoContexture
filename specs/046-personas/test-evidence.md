@@ -197,3 +197,13 @@ T=services/bff/tests
 - 对照 contracts/openapi/bff.yaml 和 main.py:232–235 注册的 FastAPI 路由，046 七个操作路径、方法、路径及查询参数名、请求体有无匹配，正式契约均限定 session。test_personas_contract.py 核对草案操作、响应声明与模型。关闭的写路径未验证成功响应。
 - 对照本地 main 基线 cc488f1 与 5bde15b 的 042 八个操作和传递引用，忽略说明文本后，增量为可选 PersonaRef.fixedName、disambiguate、ShellSession.loginInstance、切域请求 expectedLoginInstance 和 409 错误响应。042 导航路径占位符在两版 FastAPI 均为 persona_id，OpenAPI 为 personaId，按实际 URL 匹配后操作集合一致。test_shell_contract.py 验证旧三字段引用和不传登录实例的切域、清空。test_settings_login_instance.py 验证显式提交旧登录实例时 409 且不发 PATCH。
 - 按 .github/workflows/ci.yml 核对，主协调仍须跑合并基线全量静态检查、单元与集成测试、Web/UI 构建、云端脚本与 actionlint、组件和补丁校验、跨语言变更行覆盖率 ≥80%、PR 目标分支 oasdiff breaking、镜像构建、Syft CycloneDX、许可白名单、Grype 与 Trivy。此处的离线比对不替代这些门禁。上轮覆盖数据及子仓未检出的补丁阻塞保留，未据此宣告本基线通过。
+
+### T066 第五轮最终联合核对（2026-12-19）
+
+**T066 仍未完成。** 缺少本批 BFF、Web、Web 前端依赖三个镜像的构建结果、Syft CycloneDX SBOM、许可白名单检查、Grype 和 Trivy 漏洞扫描结果（.github/workflows/ci.yml:147–179）。未执行 PR 目标分支 oasdiff breaking（同文件 119–137）和实际 CI。上节的 042 兼容性与 046 路由核对不能替代 PR 契约门禁。真实依赖及离线交付未运行，不计通过。
+
+本次只核对主协调已有证据。生产基线 f2b0e8f 至本树 bcbe651 仅改 046 文档，5bde15b 后本区实现和公开契约未变。以下更新上节的待核对状态。
+
+- /tmp/b1r5.MbGTCk/results 及分项日志显示 bfffinal 1770 通过、28 未选、10 条警告，pycorefinal 56、web6 651、ui5 24 通过。build6、uibuild、五区 Chromium 最终离线检查、tscheck、tsc6、ruff6、fmt6、lint6 退出码均为 0，pyright6 为 0 错误、1119 条警告。
+- 用 tools.coverage_gate 读取 web6cov/lcov.info 与 snapcov.json，仅用 delta.json 更新 048 的 adapters/om_my_data.py、app/my_data.py 两个模块。复算 f2b0e8f 对 main（cc488f1）变更行，Web 1691/1765、BFF 3053/3230，合计 4744/4995（94.97%）。对 9f492f5 合计 267/274（97.45%）。均超过 80%。
+- components 日志确认组件和主题检查通过。补丁检查引用主协调在主工作树的通过记录，已比对工具、登记与第三方锁定提交无差异。本树没有重新检出子仓或重跑补丁检查。
