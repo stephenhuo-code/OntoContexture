@@ -15,6 +15,7 @@ from contexture_bff.adapters.om_shell import ShellService, domain_ref, holdings
 from contexture_bff.adapters.sessions import SessionRecord
 from contexture_bff.api.deps import services, session_row
 from contexture_bff.api.sources import WebContext
+from contexture_bff.app import personas
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, UpstreamUnavailable
@@ -67,10 +68,9 @@ async def get_shell_session(
     svc = shell_service(request)
     row = await session_row(request)
     try:
-        user = await svc.load_user(ctx)
-        resolution = await svc.resolve(
+        user, resolution = await personas.load_current_persona(
+            svc,
             ctx,
-            user,
             persona_id=row[1].persona_id if row else None,
             persona_state=row[1].persona_state if row else None,
         )
@@ -266,8 +266,8 @@ async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) ->
     return {"currentDomain": current}
 
 
-def _audit_navigation_failure(
-    request: Request, ctx: RequestContext, persona_id: str, *, denied: bool
+def _audit_navigation(
+    request: Request, ctx: RequestContext, persona_id: str, *, outcome: str
 ) -> None:
     audit_operation(
         ctx,
@@ -278,7 +278,7 @@ def _audit_navigation_failure(
         else ("shell.current_persona.om" if request.method == "GET" else "shell.admin"),
         target=f"persona/{persona_id}/navigation",
         action="read" if request.method == "GET" else "write",
-        outcome="denied" if denied else "failed",
+        outcome=outcome,
     )
 
 
@@ -299,12 +299,17 @@ async def get_navigation(
         persona = await svc.persona(ctx, persona_id)
         navigation = await svc.read_navigation(ctx, persona)
     except ContextureError as exc:
-        _audit_navigation_failure(request, ctx, persona_id, denied=exc.status_code in (401, 403))
-        raise
-    if navigation["source"] == "fallback_error":
-        _audit_navigation_failure(
-            request, ctx, persona_id, denied=navigation["error"]["code"] == "auth.om_forbidden"
+        _audit_navigation(
+            request,
+            ctx,
+            persona_id,
+            outcome="denied" if exc.status_code in (401, 403) else "failed",
         )
+        raise
+    outcome = "completed"
+    if navigation["source"] == "fallback_error":
+        outcome = "denied" if navigation["error"]["code"] == "auth.om_forbidden" else "failed"
+    _audit_navigation(request, ctx, persona_id, outcome=outcome)
     if admin:
         return {**navigation, "raw": navigation.get("raw", [])}
     return _public(navigation)
@@ -333,7 +338,12 @@ async def put_navigation(
         items = [i.model_dump(exclude_none=True) for i in body.items]
         outcome, navigation = await shell_service(request).save_navigation(ctx, persona_id, items)
     except ContextureError as exc:
-        _audit_navigation_failure(request, ctx, persona_id, denied=exc.status_code in (401, 403))
+        _audit_navigation(
+            request,
+            ctx,
+            persona_id,
+            outcome="denied" if exc.status_code in (401, 403) else "failed",
+        )
         _log(
             ctx,
             "shell.navigation.save",

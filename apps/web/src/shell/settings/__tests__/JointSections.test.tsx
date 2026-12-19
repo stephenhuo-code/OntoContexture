@@ -571,3 +571,174 @@ for (const tab of ["owned", "following"] as const) {
     },
   );
 }
+
+it.each(["success", "denied", "expired"])(
+  "资料切换 Persona 的 %s 迟到响应不影响新分区",
+  async (mode) => {
+    history.replaceState(null, "", "#profile");
+    const calls = stubShellApi(
+      {
+        ...session,
+        personas: [QE, SQE],
+        currentPersona: { state: "selected", persona: QE },
+      },
+      {
+        "GET /bff/v1/settings/access": () => ({
+          body: { personal: "visible" },
+        }),
+        "GET /bff/v1/settings/profile": () => ({
+          body: {
+            core: { status: "ready", canEditDescription: false },
+            affiliations: { status: "ready", teams: [], domains: [] },
+            personalDefault: { status: "ready", persona: QE },
+          },
+        }),
+        "GET /bff/v1/custom-properties/me/values": () => ({
+          body: { items: [] },
+        }),
+      },
+    );
+    await openShell();
+    await screen.findByText("本人默认");
+    const original = window.fetch;
+    let finish!: (r: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    vi.stubGlobal("fetch", (r: Request) =>
+      r.method === "PUT" ? pending : original(r),
+    );
+    await userEvent.click(screen.getByRole("button", { name: SQE.name }));
+    expect(screen.getByRole("button", { name: SQE.name })).toBeDisabled();
+    history.replaceState(null, "", "#preferences");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await screen.findByRole("switch");
+    finish(
+      mode === "success"
+        ? Response.json({
+            currentPersona: { state: "selected", persona: SQE },
+            navigation: DEFAULT_NAV,
+            savedAsDefault: true,
+          })
+        : Response.json(
+            { code: "auth.denied", message: "旧选择被拒绝" },
+            { status: mode === "expired" ? 401 : 403 },
+          ),
+    );
+    await userEvent.tab();
+    expect(screen.queryByText(/已切换到|旧选择被拒绝/)).toBeNull();
+    expect(location.hash).toBe("#preferences");
+    expect(
+      calls.filter((c) => c.path.endsWith("/settings/profile")),
+    ).toHaveLength(1);
+  },
+);
+
+it("过期的准入 401 不得关闭后续已核权页面", async () => {
+  history.replaceState(null, "", "#preferences");
+  stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+  });
+  await openShell();
+  await screen.findByRole("switch");
+  const original = window.fetch;
+  let finish!: (r: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const stale = vi.fn(() => pending);
+  vi.stubGlobal("fetch", (r: Request) =>
+    r.url.endsWith("/settings/access") ? stale() : original(r),
+  );
+  fireEvent.focus(window);
+  await waitFor(() => expect(stale).toHaveBeenCalled());
+  vi.stubGlobal("fetch", original);
+  history.replaceState(null, "", "#preferences");
+  fireEvent(window, new HashChangeEvent("hashchange"));
+  await screen.findByRole("switch");
+  finish(Response.json({ code: "auth.invalid_token" }, { status: 401 }));
+  await userEvent.tab();
+  expect(location.hash).toBe("#preferences");
+  expect(screen.getByRole("switch")).toBeVisible();
+});
+
+it("已失去持有的旧默认不能从资料引用重新出现", async () => {
+  history.replaceState(null, "", "#profile");
+  stubShellApi(
+    {
+      ...session,
+      personas: [SQE],
+      currentPersona: { state: "selected", persona: SQE },
+    },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: { status: "ready", canEditDescription: false },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "ready", persona: QE },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: { items: [] },
+      }),
+    },
+  );
+  await openShell();
+  expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+  expect(screen.queryByRole("button", { name: QE.name })).toBeNull();
+});
+
+it("资料切换到系统回退只显示 046 已切换提示，保留当前项与重名判定", async () => {
+  history.replaceState(null, "", "#profile");
+  const first = { ...QE, name: "重名", fixedName: QE.fqn, disambiguate: true };
+  const second = {
+    ...SQE,
+    name: "重名",
+    fixedName: SQE.fqn,
+    disambiguate: true,
+  };
+  let switched = false;
+  stubShellApi(
+    {
+      ...session,
+      personas: [first, second],
+      currentPersona: { state: "selected", persona: first },
+    },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: { status: "ready", canEditDescription: false },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: {
+            status: "ready",
+            persona: switched ? null : first,
+          },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: { items: [] },
+      }),
+      "PUT /bff/v1/shell/persona": () => {
+        switched = true;
+        return {
+          body: {
+            currentPersona: { state: "selected", persona: second },
+            navigation: DEFAULT_NAV,
+            savedAsDefault: false,
+            notSavedReason: "not_persisted",
+          },
+        };
+      },
+    },
+  );
+  await openShell();
+  const name = "重名（" + second.fixedName + "）";
+  await userEvent.click(await screen.findByRole("button", { name }));
+  expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+  expect(screen.getByText("已切换", { exact: true })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  expect(await screen.findByText(name)).toBeVisible();
+});

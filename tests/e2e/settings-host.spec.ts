@@ -67,3 +67,80 @@ test("仅织境管理员无本人 ViewAll，独立导航不携带其他入口", 
     await expect(panel).toHaveCount(0);
   }
 });
+
+test("头像菜单键盘逐层退出，首次服务端退出失败重试后才结束会话", async ({
+  page,
+}) => {
+  await login(page, fixture("LOGOUT_RETRY"));
+  const avatar = page.getByLabel(/当前账号：/);
+  await avatar.focus();
+  await page.keyboard.press("Enter");
+  const row = page.getByRole("menuitem", { name: /当前 Persona/ });
+  await row.focus();
+  await row.press("Enter");
+  await expect(page.getByRole("menuitemradio").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(avatar).toBeFocused();
+  await avatar.press("Enter");
+  const quit = page.getByRole("menuitem", { name: "退出", exact: true });
+  for (const first of [true, false]) {
+    const reply = page.waitForResponse((r) =>
+      r.url().endsWith("/bff/v1/auth/logout"),
+    );
+    await quit.press("Enter");
+    const response = await reply;
+    if (first) {
+      expect(response.status()).toBeGreaterThanOrEqual(500);
+      await expect(page.getByText("退出未完成，请重试。")).toBeVisible();
+      await expect(quit).toBeEnabled();
+    } else {
+      expect(response.ok()).toBe(true);
+      await expect(
+        page.getByRole("button", { name: "使用企业账号登录" }),
+      ).toBeVisible();
+    }
+  }
+});
+
+test("独立导航读取获准但本人 OM 写入被拒时不误报，保留原稿", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.CTX_E2E_045_NAV_DENY !== "1",
+    "需隔离只读目标与写拒绝验证授权",
+  );
+  await login(page, fixture("NAV_READ"));
+  const list = page.waitForResponse((r) => r.url().endsWith("/shell/personas"));
+  const panel = await account(page, "设置");
+  const catalog = await (await list).json();
+  const matches = catalog.personas.filter(
+    (p: { fqn: string }) => p.fqn === "t045-nav-denied",
+  );
+  expect(matches).toHaveLength(1);
+  const id = matches[0].id;
+  expect(id).toMatch(/^[a-f0-9-]{36}$/i);
+  const picker = panel.getByRole("combobox", { name: "Persona" });
+  await expect(picker).toHaveValue(id);
+  await expect(panel.getByText("使用默认导航")).toBeVisible();
+  const down = panel.getByRole("button", { name: "下移 首页" });
+  await down.click();
+  const save = panel.getByRole("button", { name: "保存", exact: true });
+  const rejected = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/shell/navigation/" + id) &&
+      r.request().method() === "PUT",
+  );
+  await save.click();
+  expect((await rejected).status()).toBe(403);
+  await expect(panel.getByRole("alert")).toContainText("没有执行此操作的权限");
+  await expect(panel.locator("li[data-item]").nth(1)).toHaveAttribute(
+    "data-item",
+    "home",
+  );
+  await expect(panel.getByRole("button", { name: "上移 首页" })).toBeDisabled();
+  await expect(panel.locator("fieldset")).toBeVisible();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByText(/^已保存/)).toHaveCount(0);
+});

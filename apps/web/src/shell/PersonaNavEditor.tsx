@@ -78,6 +78,30 @@ export function itemsFrom(draft: Draft): NavigationItem[] {
   );
 }
 
+// 读回不能用草稿补齐缺失模块。只核对编辑器管理的项，保留 OM 独有项。
+function matchesSaved(
+  raw: NavigationItem[],
+  expected: NavigationItem[],
+): boolean {
+  const actual = raw.filter((i) => known(i.id) || i.id === MORE);
+  return (
+    actual.length === expected.length &&
+    actual.every((entry, index) => {
+      const wanted = expected[index];
+      return (
+        entry.id === wanted.id &&
+        entry.pageId === wanted.pageId &&
+        entry.title === wanted.title &&
+        entry.isHidden === wanted.isHidden &&
+        (wanted.children
+          ? Array.isArray(entry.children) &&
+            matchesSaved(entry.children, wanted.children)
+          : !entry.children?.length)
+      );
+    })
+  );
+}
+
 export function anyVisible(draft: Draft) {
   return (
     draft.top.some((r) => r.id !== MORE && !r.hidden) ||
@@ -263,7 +287,8 @@ function EditorBody({
     setSaving(true);
     setFailure(null);
     try {
-      const result = await saveNavigation(persona.id, itemsFrom(draft));
+      const submitted = itemsFrom(draft);
+      const result = await saveNavigation(persona.id, submitted);
       if (lifetime.aborted) return;
       const current =
         session.currentPersona.state === "selected" &&
@@ -271,17 +296,30 @@ function EditorBody({
       if (result.outcome.status === "completed") {
         const verified = await loadNavigation(persona.id, lifetime).catch(
           (err: unknown) => {
-            if (err instanceof ApiFailure && err.status === 403) deny(true);
+            if (!lifetime.aborted && err instanceof ApiFailure) {
+              if (err.status === 401)
+                window.dispatchEvent(new Event("settings-expired"));
+              if (err.status === 403) {
+                deny(true);
+                setDraft(null);
+              }
+            }
             return undefined;
           },
         );
         if (lifetime.aborted) return;
         if (
+          verified?.source === "fallback_error" &&
+          verified.error?.code === "auth.om_forbidden"
+        ) {
+          deny(true);
+          setDraft(null);
+        }
+        if (
           !verified ||
           verified.source !== "persona" ||
           !Array.isArray(verified.raw) ||
-          JSON.stringify(itemsFrom(draftFrom(navRaw(verified)))) !==
-            JSON.stringify(itemsFrom(draft))
+          !matchesSaved(verified.raw, submitted)
         ) {
           setFailure("未确认导航已保存，请重新读取配置");
           setSaving(false);
