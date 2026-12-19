@@ -991,3 +991,27 @@ async def test_management_race(case: str, caplog: pytest.LogCaptureFixture) -> N
         if case == "both_success"
         else ["completed" if case in ("case_race", "display") else "failed"]
     )
+
+
+@pytest.mark.parametrize("operation", ["append", "edit"])
+@pytest.mark.parametrize("status,expected", [(503, 503), (403, 403)])
+async def test_management_access_on_recheck(operation: Any, status: int, expected: int) -> None:
+    from uuid import UUID
+
+    def respond(req: httpx.Request) -> httpx.Response:
+        assert req.method == "GET"
+        if req.url.path.endswith("/permissions/user/" + USER):
+            return httpx.Response(200, json=permissions("user", ViewAll="allow"))
+        if req.url.path.endswith("/permissions/type"):
+            return httpx.Response(status)
+        assert req.url.path.endswith("/users/loggedInUser")
+        return httpx.Response(200, json={"id": USER, "name": "user1"})
+
+    reader = PropertyReader(transport(respond), user_context())
+    with pytest.raises(ContextureError) as failure:
+        await custom_properties.authorized_baseline(
+            reader, "table", UUID(TYPE), UUID(USER), operation
+        )
+    assert failure.value.status_code == expected
+    if expected == 503:
+        assert failure.value.code == "settings.access_unknown"
