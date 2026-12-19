@@ -1,3 +1,6 @@
+import { App } from "../../App";
+import { MemoryRouter } from "react-router";
+import { render } from "@testing-library/react";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, it, expect, vi } from "vitest";
@@ -32,9 +35,14 @@ async function edit(status: number) {
         return {
           status,
           body:
-            status === 202
-              ? { outcome: { status: "pending_approval" } }
-              : { code: "settings.failed" },
+            status === 200
+              ? {
+                  description: "不同的读回结果",
+                  outcome: { status: "completed" },
+                }
+              : status === 202
+                ? { outcome: { status: "pending_approval" } }
+                : { code: "settings.failed" },
         };
       },
     },
@@ -84,3 +92,105 @@ it.each(["关闭", "取消", "子遮罩", "Esc"])(
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   },
 );
+it("成功状态与读回不一致时明确未确认并保留多行原稿", async () => {
+  const { dialog, text } = await edit(200);
+  await userEvent.click(dialog.getByRole("button", { name: "保存" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("尚未确认更新");
+  expect(text).toHaveValue("  <b>\n草稿  ");
+  expect(screen.queryByText("简介已更新")).not.toBeInTheDocument();
+});
+
+it("持有关系读取失败时不把资料或空名单展示给用户", async () => {
+  history.replaceState(null, "", "#profile");
+  const calls = stubShellApi(
+    {},
+    {
+      "GET /bff/v1/shell/session": () => ({
+        status: 502,
+        body: {
+          code: "shell.holdings_failed",
+          message: "持有关系无法核实",
+          trace_id: "trace",
+        },
+      }),
+    },
+  );
+  render(
+    <MemoryRouter initialEntries={["/home"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "shell.holdings_failed",
+  );
+  expect(screen.queryByText("持有的 Persona")).toBeNull();
+  expect(calls.some((c) => c.path.includes("/settings/"))).toBe(false);
+});
+it("未核实默认值与扩展加载失败独立展示，简介保持多行纯文本只读", async () => {
+  history.replaceState(null, "", "#profile");
+  const description = "<em>第一行</em>\n第二行";
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            description,
+            preferredName: "首选",
+            contactEmail: "member@example.org",
+            canEditDescription: false,
+          },
+          affiliations: {
+            status: "ready",
+            teams: [{ name: "只读团队" }],
+            domains: [{ name: "所属域" }],
+          },
+          personalDefault: { status: "failed" },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        status: 502,
+        body: { code: "upstream.failed", message: "失败" },
+      }),
+    },
+  );
+  await openShell();
+  await screen.findByText("首选");
+  expect(screen.getByText(/第一行/).textContent).toBe(description);
+  expect(screen.getByText(/第一行/).querySelector("em")).toBeNull();
+  for (const text of ["member@example.org", "只读团队", "所属域", "查看权限"])
+    expect(screen.getByText(text)).toBeVisible();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByText("编辑简介")).toBeNull();
+  expect(screen.queryByRole("button", { name: "只读团队" })).toBeNull();
+  expect(screen.getByText(/本人默认读取失败/)).toBeVisible();
+  expect(screen.queryByText("未设置")).toBeNull();
+  const extension = within(
+    await screen.findByRole("region", { name: "自定义属性" }),
+  );
+  expect(await extension.findByRole("alert")).toHaveTextContent("失败");
+  expect(extension.getByRole("button", { name: "重试" })).toBeEnabled();
+});
+
+it("普通失败可原稿重试，Tab 和逆向 Tab 均留在编辑层", async () => {
+  const { dialog, calls, text } = await edit(422);
+  const save = dialog.getByRole("button", { name: "保存" });
+  const close = dialog.getByRole("button", { name: "关闭" });
+  save.focus();
+  await userEvent.tab();
+  expect(close).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  expect(save).toHaveFocus();
+  await userEvent.click(save);
+  expect(await dialog.findByRole("alert")).toHaveTextContent(
+    "保存失败，请重试",
+  );
+  expect(save).toBeEnabled();
+  await userEvent.click(save);
+  expect(text).toHaveValue("  <b>\n草稿  ");
+  const writes = calls.filter((c) => c.method === "PATCH");
+  expect(writes).toHaveLength(2);
+  expect(writes[1].body).toEqual(writes[0].body);
+});

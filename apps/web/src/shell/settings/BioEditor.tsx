@@ -77,7 +77,7 @@ export function BioEditor({
       fail(
         response.status === 403
           ? "无权编辑简介"
-          : response.status >= 500
+          : response.ok || response.status >= 500
             ? "尚未确认更新"
             : "保存失败，请重试",
       );

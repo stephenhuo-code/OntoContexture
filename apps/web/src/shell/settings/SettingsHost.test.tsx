@@ -181,3 +181,104 @@ it("移动导航展开后 Esc 仅收起导航，再按才退出", async () => {
   );
   expect(location.hash).toBe("");
 });
+
+it("资料返回时编辑权变化仍聚焦查看权限，不能误聚焦另一操作", async () => {
+  history.replaceState(null, "", "#profile");
+  let editable = true;
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            canEditDescription: editable,
+            description: "简介",
+            preferredName: null,
+            contactEmail: null,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "ready", persona: null },
+        },
+      }),
+      "GET /bff/v1/settings/permissions": () => ({
+        body: {
+          membership: { status: "denied" },
+          digest: { status: "denied" },
+        },
+      }),
+    },
+  );
+  await openShell();
+  await userEvent.click(await screen.findByText("查看权限"));
+  await screen.findByText("无权查看权限摘要");
+  editable = false;
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.getByText("查看权限")).toHaveFocus());
+});
+it("分区导航返回保留来源按钮焦点", async () => {
+  history.replaceState(null, "", "#preferences");
+  stubShellApi({}, { "GET /bff/v1/settings/access": () => ({ body: access }) });
+  await openShell();
+  await screen.findByRole("switch");
+  const trigger = screen.getByRole("button", { name: "权限" });
+  await userEvent.click(trigger);
+  await screen.findByText(/加载失败/);
+  await userEvent.keyboard("{Escape}");
+  await screen.findByRole("switch");
+  expect(screen.getByRole("button", { name: "权限" })).toHaveFocus();
+});
+it("简介编辑时外层导航、关闭按钮和遮罩不可穿透，Esc 归还焦点", async () => {
+  history.replaceState(null, "", "#profile");
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            canEditDescription: true,
+            description: "简介",
+            preferredName: null,
+            contactEmail: null,
+          },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "failed" },
+        },
+      }),
+    },
+  );
+  await openShell();
+  const trigger = await screen.findByText("编辑简介");
+  const close = screen.getByRole("button", { name: "关闭" });
+  const nav = screen.getByRole("navigation", { name: "设置分区" });
+  const panel = screen.getByRole("dialog", { name: "设置" });
+  await userEvent.click(trigger);
+  const text = screen.getByRole("textbox");
+  expect(nav).toHaveAttribute("inert");
+  expect(close.closest("[inert]")).not.toBeNull();
+  fireEvent.click(close);
+  fireEvent.click(panel.parentElement!);
+  fireEvent.click(screen.getByText("打开导航"));
+  expect(text).toHaveFocus();
+  expect(nav).not.toHaveClass("is-open");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(nav).not.toHaveAttribute("inert");
+});
+it("读取分区权限期间同账号重新登录，关闭旧视图并阻止资料请求", async () => {
+  history.replaceState(null, "", "#profile");
+  const session = { loginInstance: "a".repeat(64) };
+  const calls = stubShellApi(session, {
+    "GET /bff/v1/settings/access": () => {
+      session.loginInstance = "b".repeat(64);
+      return { body: access };
+    },
+  });
+  await openShell();
+  await waitFor(() => expect(location.hash).toBe(""));
+  expect(session.loginInstance).toBe("b".repeat(64));
+  expect(calls.some((c) => c.path.endsWith("/settings/profile"))).toBe(false);
+});

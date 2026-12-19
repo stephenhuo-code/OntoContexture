@@ -1,5 +1,7 @@
 """联合应用的读取工厂使用内存 OM，不访问外部服务。"""
 
+import json
+import logging
 from time import monotonic
 from typing import Any, cast
 
@@ -12,6 +14,7 @@ from shell_helpers import SESSION_ID, make_shell, session_record
 
 from contexture_bff.adapters.om_my_data import OmReads
 from contexture_bff.app.settings_access import SettingsAccessService
+from contexture_bff.audit import AUDIT_LOGGER
 from contexture_bff.main import Services
 from contexture_core.errors import ContextureError
 
@@ -187,3 +190,88 @@ async def test_my_data_rejects_invalid_admitted_user(
         await services.my_data.require_personal(user_context())
     assert exc.value.code == "mydata.unverified" and exc.value.status_code == 503
     assert not om.requests
+
+
+def test_restricted_workspace_admin_and_revocation_audit(caplog: pytest.LogCaptureFixture) -> None:
+    class RestrictedOM(FakeOM):
+        allowed = True
+        complete = True
+
+        def _logged_in_user(self, fields: str) -> dict[str, Any]:
+            return {**super()._logged_in_user(fields), "isAdmin": False}
+
+        def _shell(
+            self, req: httpx.Request, path: str, q: dict[str, str], body: Any
+        ) -> httpx.Response | None:
+            if path.startswith("/permissions/"):
+                grant = path == "/permissions/team" or (
+                    path == "/permissions/user/" + self.me["id"] and self.allowed
+                )
+                return self._ok(
+                    {
+                        "resource": path.split("/")[2],
+                        "permissions": [
+                            {"operation": op, "access": "allow" if grant else "deny"}
+                            for op in (("ViewAll", "ViewBasic") if self.complete else ("ViewAll",))
+                        ],
+                    }
+                )
+            return super()._shell(req, path, q, body)
+
+    om = RestrictedOM()
+    client, _ = make_shell(om, roles=("admin",))
+    services: Services = cast(FastAPI, client.app).state.services
+    services.bind_settings_reads()
+    client.app_state["member_deadline"] = monotonic() + 10
+    url = "/bff/v1/settings/access"
+    initial = client.get(url).json()
+    assert initial["personal"] == initial["navigation"] == "visible"
+    assert initial["members"] == initial["memberTeams"] == "visible"
+    assert initial["memberUsers"] == initial["properties"] == initial["personas"] == "denied"
+    om.complete = False
+    assert client.get(url).json()["properties"] == "unknown"
+    om.complete = True
+    assert client.get("/bff/v1/members/users").status_code == 403
+    assert client.get("/bff/v1/personas").status_code == 403
+    assert ("GET", "/users") not in om.calls
+    assert ("GET", "/personas") not in om.calls
+
+    om.allowed = False
+    om.calls.clear()
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    assert client.get(url).json() == {
+        k: "visible" if k == "navigation" else "denied" for k in initial
+    }
+    for path in (
+        "settings/profile",
+        "settings/permissions",
+        "members/teams",
+        "my-data/stats",
+        "custom-properties/me/values",
+    ):
+        response = client.get("/bff/v1/" + path)
+        assert response.status_code == 403, (path, response.text)
+    assert all(
+        path in ("/users/loggedInUser", "/permissions/user/" + om.me["id"]) for _, path in om.calls
+    ), om.calls
+    bio = client.patch(
+        "/bff/v1/settings/profile/bio",
+        json={"originalDescription": None, "description": "不得进入审计正文"},
+    )
+    assert bio.status_code == 403
+    assert not any(request.method != "GET" for request in om.requests)
+    assert "不得进入审计正文" not in caplog.text
+    events = [json.loads(r.message) for r in caplog.records if r.name == AUDIT_LOGGER]
+    for target in ("user.self.description", "user.self.profile", "user.self.permissions"):
+        write = target.endswith(".description")
+        event = next(e for e in events if e["resource"]["ref"] == target)
+        assert event["action"] == "authz_deny"
+        assert event["user_id"] == user_context().user_id
+        assert event["policy_refs"] == ["user.personal"]
+        assert event["result_summary"] == {
+            "operation": "write" if write else "read",
+            "outcome": "denied",
+            "token_source": "session",
+            "caller": "update_bio" if write else target.split(".")[-1],
+        }
+    assert SESSION_ID not in caplog.text

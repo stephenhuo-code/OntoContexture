@@ -6,6 +6,20 @@
 
 路径相对仓库根。编号为推荐执行顺序，P 仅允许在所列并行组内分文件并行。US 标签对应规格故事。各故事分别验证本增量，完整回归在收尾。真实依赖用例先提交测试并待预约，不以未执行代替红测。每阶段先按正式契约写测试，运行并确认因目标行为缺失失败，**先提交红测，再提交最小实现，复验通过后单独重构**。不得用缺环境、缺依赖或跳过测试充当红测或通过。真实验证统一待预约，未验证的写路径保持禁用。失败修复同样先提交复现测试。保留提交历史。
 
+## B1-R3-045 离线证据
+
+基线 214d645。以下仅记录本区内存测试和静态检查，未连接真实服务。T034、T042、T043 完成本地验证。T038、T067、T072–T076 的门禁保持原状。
+
+| 范围 | 证据与限制 |
+| --- | --- |
+| T020、T026、T027、T030 部分 | e74b673 → 47a248c 按分区及资料来源恢复焦点，隔离编辑层。9f73a11 → d84ed5f 在核权前后核实登录连续性。63fedf8 覆盖两个资产标签在允许、拒绝、核权失败、换实例时的一次性恢复。d623659 验证简介编辑层双向 Tab。其他分区控件的焦点、完整切域链与跨标签失效仍待联验。 |
+| T034、T042、T043 | 9f73a11 → d84ed5f 简介读回不符显示未确认。29e4948 → 67398b2 扩展通知延后到简介编辑结束，使用插槽回调模拟扩展提交。反向由 JointSections 验证简介确认后重读 049。63fedf8、d623659 补持有读取失败、多行文本、扩展独立失败和重试。3c66417 合并分块主体校验，保留独立失败。两端真实写入与并发保护未验证，未启用。 |
+| T054、T058、T067、T068、T070 部分 | 63fedf8 验证重名选择、确认保存、仅切换、失败和窗口恢复后重读默认。5589d39 → 0e005db 验证仅织境管理员团队与用户分权、属性授权不足、撤权后仅保留独立导航、拒绝审计主体和字段。未验证实际日志管道、系统默认变更通知及成员写后联动。 |
+
+- Web 单 worker 执行 settings 和 shell-domain、shell-persona、shell-nav-editor、shell-usermenu 共 15 个文件 118 项通过。d623659 后复跑 ProfileSection 12 项通过，含新增一项。改动文件通过 ESLint、Prettier。Web 项目通过 TypeScript 检查。
+- BFF 的 test_settings 单元和契约及成员权限、我的数据运行时、扩展审计共 123 项通过。3c66417 后复跑资料、权限、装配单元和资料、权限契约 49 项通过。改动文件通过 Ruff、Pyright。复跑数量与前述结果有重叠。
+- 离线单独检查 settings 浏览器脚本时缺 Node 类型，5 处 process 报 TS2580。建议协调在根开发依赖声明与 Node 22 对齐的 @types/node 并更新锁文件。本轮未改依赖，不计浏览器实跑、全量覆盖或手验通过。
+
 ## B1-R2-045 离线证据
 
 共同基线 fead068。复跑命令和受信时限约束见 [验证指南](quickstart.md)。本轮 BFF 200 例和 Web 92 例通过，范围限指定测试。真实依赖、全套回归、差异覆盖率与手验未通过本轮确认。
@@ -74,7 +88,7 @@
 
 - [X] T032 [P] [US2] 在 `services/bff/tests/contract/test_settings_profile_contract.py` 覆盖 GET /bff/v1/settings/profile（getSettingsProfile）及 PATCH /bff/v1/settings/profile/bio（updateSettingsBio），必填 originalDescription 可为 null 或字符串，description 仅字符串，额外键、目标和补丁拒绝。断言 200、202、401、403、409、422、502、503。核对 personalDefault 必填，ready 加 persona 引用或 null，其他状态只含 status。
 - [X] T033 [P] [US2] 在 `services/bff/tests/unit/test_settings_profile.py` 覆盖身份错配、验证状态不明、已验证技术邮箱、未知简介、字段白名单、清空、过期基线、净化和读回失败，确保不泄露邮箱、不误报成功。补 H、D、S 不完整与系统回退、持有失效、重名和写失败后仍为原默认的投影。
-- [ ] T034 [P] [US2] 在 `apps/web/src/shell/settings/ProfileSection.test.tsx` 验证只读头、所属团队和领域、Persona、权限入口、插槽独立失败、纯文本多行、未改禁保存、四种取消、失败留稿与冲突重读。核对默认失败不显示未设置、持有失败不显示零项。
+- [X] T034 [P] [US2] 在 `apps/web/src/shell/settings/ProfileSection.test.tsx` 验证只读头、所属团队和领域、Persona、权限入口、插槽独立失败、纯文本多行、未改禁保存、四种取消、失败留稿与冲突重读。核对默认失败不显示未设置、持有失败不显示零项。
 - [ ] T035 [P] [US2] 在 `services/bff/tests/integration/test_settings_bio.py` 写真实本人委托的新增、修改、清空、同版本双写、旧稿覆盖、旧稿清空、扩展并发和失败回滚断言。校验无关字段和他人不变，实跑待预约。
 - [ ] T036 [P] [US2] 在 `tests/e2e/settings-profile.spec.ts` 写双窗口和重登验证，冲突时保留输入、禁止直接覆盖，主动重读须提示放弃草稿。检查 049 扩展与简介分别保存和撤权清理，实跑待预约。
 
@@ -85,8 +99,8 @@
 - [X] T039 [US2] 在 `services/bff/src/contexture_bff/api/settings.py` 接入资料与简介操作，严格校验输入，completed 且独立读回一致才返回 200，pending_approval 或 in_progress 返回 202，结果不明或读回不符返回 502 settings.write_unconfirmed，错误脱敏并保留 trace_id。
 - [X] T040 [US2] 在 `apps/web/src/shell/settings/ProfileSection.tsx` 注册资料分区。展示登录身份、只读 OM 信息、团队与所属领域、持有与本人默认、权限链接。缺名显示“未设置”，邮箱不可展示时显示“未提供联系邮箱”。团队跳转仅传授权 UUID，049 值插槽置于身份与访问后。展示 personalDefault 及其独立错误，禁止据当前选择推断。
 - [X] T041 [US2] 在 `apps/web/src/shell/settings/BioEditor.tsx` 实现“原文 originalDescription 保留 null 与空串差别，输入 description 为纯文本”。不裁剪、不截断、无原型长度上限，转义并保留换行。无变化、提交中及冲突态禁保存，清空与取消独立处理。
-- [ ] T042 [US2] 在 `apps/web/src/shell/settings/ProfileSection.tsx` 和 `apps/web/src/shell/settings/BioEditor.tsx` 处理普通失败留稿重试、冲突主动重读、仅写权丧失禁提交、未确认重读与 WriteOutcomeNotice。成功后双向失效本人和扩展快照，不覆盖其他编辑草稿。
-- [ ] T043 [US2] 复跑 `services/bff/tests/contract/test_settings_profile_contract.py` 与 T033–T034，转绿后重构投影和错误处理。仅留本阶段测试证据与待验清单，写路径默认关闭，真实准入归 T072，端到端归 T073。
+- [X] T042 [US2] 在 `apps/web/src/shell/settings/ProfileSection.tsx` 和 `apps/web/src/shell/settings/BioEditor.tsx` 处理普通失败留稿重试、冲突主动重读、仅写权丧失禁提交、未确认重读与 WriteOutcomeNotice。成功后双向失效本人和扩展快照，不覆盖其他编辑草稿。
+- [X] T043 [US2] 复跑 `services/bff/tests/contract/test_settings_profile_contract.py` 与 T033–T034，转绿后重构投影和错误处理。仅留本阶段测试证据与待验清单，写路径默认关闭，真实准入归 T072，端到端归 T073。
 
 ## Phase 5 · US3 理解本人权限来源（P1）
 
