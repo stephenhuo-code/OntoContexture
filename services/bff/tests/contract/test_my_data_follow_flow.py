@@ -76,6 +76,7 @@ def audit(caplog: pytest.LogCaptureFixture, method: str, outcome: str) -> None:
     assert event["user_id"] == "user-1-id" and event["tenant_id"] == "local"
     assert event["agent_id"] and event["trace_id"] and event["occurred_at"]
     assert TABLE in event["resource"]["ref"] and event["policy_refs"]
+    assert "ViewBasic" in event["policy_refs"][0]
     result = event["result_summary"]
     assert result["token_source"] == "session" and result["operation"] == "write"
     assert result["caller"] == ("followMyDataTable" if method == "PUT" else "unfollowMyDataTable")
@@ -304,3 +305,70 @@ async def test_no_further_read_after_session_loss(
             assert "relation" not in r.json()
     audit(caplog, "PUT", "unknown")
     assert len(gate.sent) == 1 and len(gate.params) == 1
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+@pytest.mark.parametrize("mode", ["completed", "approval", "invalid", "timeout"])
+def test_042_delegation_over_memory_only(
+    method: str, mode: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    import httpx
+
+    from contexture_bff.adapters.om_client import OmClient
+
+    calls: list[httpx.Request] = []
+
+    class Exchange:
+        async def exchange(self, subject_token: str, audience: str) -> str:
+            assert subject_token and audience == "contexture-openmetadata"
+            return "secret-delegated"
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        calls.append(req)
+        if mode == "timeout":
+            raise httpx.ReadTimeout("secret-timeout")
+        if mode in ("approval", "invalid"):
+            return httpx.Response(
+                202,
+                headers={
+                    "X-OpenMetadata-Pending-Change": OTHER
+                    if mode == "approval"
+                    else "secret-invalid"
+                },
+                json={},
+            )
+        gate.toggle(method == "PUT")
+        return httpx.Response(200, json={})
+
+    class Transport(Delegated):
+        async def send(
+            self, ctx: RequestContext, method: str, path: str, body: str | None
+        ) -> WriteOutcome:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+                om = OmClient(om_url="https://offline.invalid", exchanger=Exchange(), http=http)
+                _, receipt = await om.request_write(ctx, method, path, json_body=body)
+                return receipt
+
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    gate = Transport(method == "DELETE")
+    result = mounted(gate).request(method, PATH)
+    assert len(calls) == 1
+    req = calls[0]
+    assert req.headers["authorization"] == "Bearer secret-delegated"
+    assert req.method == method and not req.url.query
+    suffix = "/" + ME if method == "DELETE" else ""
+    assert req.url.path == f"/api/v1/tables/{TABLE}/followers" + suffix
+    assert req.content == (b"" if method == "DELETE" else json.dumps(ME).encode())
+    assert "secret-" not in result.text
+    if mode in ("timeout", "invalid"):
+        assert result.status_code in (502, 504) and result.json()["code"] == "mydata.unknown"
+        audit(caplog, method, "unknown")
+    else:
+        assert result.status_code == 200
+        expected = (
+            {"status": "completed"}
+            if mode == "completed"
+            else {"status": "pending_approval", "changeRequestId": OTHER}
+        )
+        assert result.json()["outcome"] == expected
+        audit(caplog, method, expected["status"])
