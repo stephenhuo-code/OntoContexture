@@ -56,10 +56,10 @@ T=services/bff/tests
   --cov=contexture_bff.adapters.om_personas --cov-report=term-missing
 "$PY" -m coverage json -o /tmp/046-r2-bff.json
 flock /tmp/onto-phase2-b1-heavy.lock apps/web/node_modules/.bin/tsc --noEmit -p apps/web
-flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web exec vitest run \
-  --maxWorkers=1 src/features/personas src/features/members/MemberDirectory.test.tsx \
-  src/shell/settings/batch.test.tsx --coverage --coverage.include='src/features/personas/*.{ts,tsx}' \
-  --coverage.reportsDirectory=/tmp/046-r2-coverage
+(cd apps/web && flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/vitest run \
+  --maxWorkers=1 src/features/personas/__tests__ src/features/members/__tests__/MemberDirectory.test.tsx \
+  src/shell/settings/__tests__/batch.test.tsx --coverage --coverage.include='src/features/personas/*.{ts,tsx}' \
+  --coverage.reportsDirectory=/tmp/046-r2-coverage)
 git diff --no-color -U0 fead068 | "$PY" specs/046-personas/check_changed_lines.py \
   /tmp/046-r2-bff.json /tmp/046-r2-coverage/lcov.info
 ```

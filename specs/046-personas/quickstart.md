@@ -59,9 +59,10 @@ PY=/root/src/OntoContexture/.venv/bin/python
 T=services/bff/tests
 F=specs/046-personas
 LOCK=/tmp/onto-phase2-b1-heavy.lock
+"$PY" "$F/check_web_paths.py"
 (cd apps/web && flock "$LOCK" node_modules/.bin/vitest run --maxWorkers=1 --testTimeout=15000 \
   src/features/personas/__tests__ src/features/members/__tests__/MemberDirectory.test.tsx \
-  src/shell/settings/JointSections.test.tsx src/__tests__/shell-{nav-editor,persona}.test.tsx \
+  src/shell/settings/__tests__/JointSections.test.tsx src/__tests__/shell-{nav-editor,persona}.test.tsx \
   --coverage --coverage.include='src/features/personas/*.{ts,tsx}' --coverage.reportsDirectory=/tmp/046r4cov)
 flock "$LOCK" "$PY" -m pytest -q "$T"/unit/test_persona_*.py "$T"/contract/test_persona*.py \
   "$T"/unit/test_shell_persona*.py "$T"/unit/test_settings_persona.py "$T"/unit/test_navigation_*.py \

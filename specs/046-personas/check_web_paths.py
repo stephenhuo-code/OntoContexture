@@ -18,9 +18,7 @@ def main() -> None:
         for word in selectors:
             group = re.search(r"\{([^{}]+)\}", word)
             paths = (
-                [word.replace(group[0], item) for item in group[1].split(",")]
-                if group
-                else [word]
+                [word.replace(group[0], item) for item in group[1].split(",")] if group else [word]
             )
             for path in paths:
                 target = WEB / path
