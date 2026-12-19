@@ -7,7 +7,7 @@ import { WriteOutcomeNotice } from "../../shell/feedback/WriteOutcomeNotice";
 import { invalidateMemberDetails, type UserRef } from "../members";
 import { directChanges, refreshMembers } from "./directMembers";
 import { DirectMembers } from "./DirectMembers";
-import { isPending, verificationMessage } from "./api";
+import { isPending, verificationMessage, writeFailure } from "./api";
 
 type Schema = components["schemas"];
 type Command =
@@ -69,6 +69,7 @@ export function PersonaForm({
     kind === "members" ? (persona.directMembers ?? []) : [],
   );
   const [candidateReady, setCandidateReady] = useState(false);
+  const [restricted, setRestricted] = useState(false);
   const [issue, setIssue] = useState("");
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -101,9 +102,12 @@ export function PersonaForm({
   useEffect(
     () =>
       pushLayer?.(() => {
-        if (!busy) cancel();
+        if (!busy) {
+          if (conflict || result) reload();
+          else cancel();
+        }
       }),
-    [pushLayer, cancel, busy],
+    [pushLayer, cancel, busy, conflict, result, reload],
   );
 
   function build(): Command | undefined {
@@ -210,14 +214,12 @@ export function PersonaForm({
         }
       } else {
         setConflict(true);
-        setIssue(
+        if (
           error instanceof ApiFailure &&
-            error.error.code === "om.conditional_write_unavailable"
-            ? "当前无法保证安全写入，操作未执行"
-            : error instanceof ApiFailure && error.status === 403
-              ? "无权保存，请重新加载"
-              : "结果未核实，请重新查看",
-        );
+          [401, 403, 404].includes(error.status)
+        )
+          setRestricted(true);
+        setIssue(writeFailure(error));
       }
     } finally {
       if (!ctrl.signal.aborted) {
@@ -226,6 +228,13 @@ export function PersonaForm({
       }
     }
   }
+  if (restricted)
+    return (
+      <div role="alert">
+        {issue} <button onClick={reload}>重新加载</button>
+        <button disabled>保存</button>
+      </div>
+    );
   if (refreshing) return <p role="status">正在重新读取…</p>;
   return (
     <form
@@ -294,10 +303,14 @@ export function PersonaForm({
           <WriteOutcomeNotice outcome={result.outcome} />
         ))}
       <footer>
-        <button type="button" disabled={busy} onClick={cancel}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={conflict || result ? reload : cancel}
+        >
           取消
         </button>
-        {conflict && (
+        {(conflict || result) && (
           <button type="button" onClick={reload}>
             重新加载
           </button>

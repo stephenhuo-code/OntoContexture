@@ -114,21 +114,85 @@ export type WritePath =
   "create" | "createWithMembers" | "edit" | "members" | "default";
 type Mutation = Awaited<ReturnType<PersonaActions["write"]>>;
 
+function uuid(value: unknown) {
+  return (
+    typeof value === "string" &&
+    /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value)
+  );
+}
+
 function checkedMutation(reply: Mutation, target?: string) {
   const { outcome, verification, id } = reply;
   if (
-    id !== undefined &&
-    (typeof id !== "string" ||
-      !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id) ||
-      (target && id !== target))
+    !outcome ||
+    Object.keys(reply).some(
+      (k) => !["id", "outcome", "verification"].includes(k),
+    ) ||
+    (id !== undefined &&
+      (!uuid(id) || (target !== undefined && id !== target))) ||
+    Object.keys(outcome).some(
+      (k) =>
+        ![
+          "status",
+          "jobId",
+          "pendingChangeCount",
+          "changeRequestId",
+          "message",
+        ].includes(k),
+    ) ||
+    (outcome.message !== undefined && typeof outcome.message !== "string")
   )
     throw new ApiFailure(502);
-  if (outcome?.status === "completed") {
-    if (verification !== "verified" && verification !== "unverified")
+  const { status, jobId, changeRequestId, pendingChangeCount: count } = outcome;
+  switch (status) {
+    case "completed":
+      // A verified read-back always identifies the affected entity. Never infer it from the URL.
+      if (
+        (verification !== "unverified" &&
+          !(verification === "verified" && id)) ||
+        jobId !== undefined ||
+        changeRequestId !== undefined ||
+        count !== undefined
+      )
+        throw new ApiFailure(502);
+      break;
+    case "pending_approval":
+      if (
+        verification !== "deferred" ||
+        !uuid(changeRequestId) ||
+        jobId !== undefined ||
+        count !== undefined
+      )
+        throw new ApiFailure(502);
+      break;
+    case "in_progress":
+      if (
+        verification !== "deferred" ||
+        typeof jobId !== "string" ||
+        !jobId.trim() ||
+        changeRequestId !== undefined ||
+        (count !== undefined && (!Number.isSafeInteger(count) || count < 0))
+      )
+        throw new ApiFailure(502);
+      break;
+    default:
       throw new ApiFailure(502);
-  } else if (!isPending(outcome?.status) || verification !== "deferred")
-    throw new ApiFailure(502);
+  }
   return reply;
+}
+
+export function writeFailure(error: unknown) {
+  if (error instanceof ApiFailure) {
+    if (error.status === 401) return "登录已失效，请重新登录";
+    if (error.status === 403) return "无权保存，请重新加载";
+    if (error.status === 404) return "对象已不可用，请重新加载";
+    if (
+      error.status === 503 &&
+      error.error.code === "om.conditional_write_unavailable"
+    )
+      return "当前无法保证安全写入，操作未执行";
+  }
+  return "结果未核实，请重新查看";
 }
 
 // Release decisions are local to the adapter. BFF capability checks still apply independently.
