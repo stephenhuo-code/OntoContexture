@@ -68,7 +68,9 @@ class MyDataRoute(APIRoute):
                 outcome = getattr(state, "audit_outcome", "completed")
                 return result
             except ContextureError as exc:
-                if (
+                if getattr(state, "my_data_dispatched", False):
+                    outcome = "unknown"
+                elif (
                     exc.status_code in (401, 403, 404)
                     or getattr(state, "audit_basis", None) == "mydata.G4"
                 ):
@@ -241,7 +243,66 @@ async def change_follow(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:
     request.state.audit_target = f"table.{table_id}.follow"
-    await authorized(request, ctx)
-    request.state.audit_basis = "mydata.G4"
-    # G4 尚未证实。不调用 OM 写接口。
-    raise unconfigured()
+    reader = await authorized(request, ctx)
+    actions = reader.actions
+    if actions is None:
+        request.state.audit_basis = "mydata.G4"
+        raise unconfigured()
+    request.state.audit_basis = "user.personal.table.ViewBasic"
+    key = str(table_id)
+    target = request.method == "PUT"
+    actual = await reader.before_change(key, target)
+    if actual == target:
+        request.state.audit_basis = "user.personal.table.ViewBasic.unchanged"
+        return {
+            "outcome": {"status": "completed"},
+            "relation": await reader.compare_index(key, actual),
+        }
+
+    current = await services(request).sessions.get_session(request.state.session_id)
+    if (
+        current != request.state.my_data_session
+        or current_om_scope.get() != request.state.my_data_shell
+    ):
+        raise ContextureError("mydata.denied", "会话已变化，请重新进入", status_code=403)
+    request.state.my_data_dispatched = True
+    try:
+        outcome = await actions.change(ctx, key, reader.scope, target)
+        if not isinstance(outcome, WriteOutcome):
+            raise ValueError
+        status = WriteOutcome.model_validate(outcome.model_dump()).status
+    except ContextureError as exc:
+        if exc.status_code in (401, 403, 404, 409, 422):
+            request.state.my_data_dispatched = False
+            raise ContextureError(
+                "mydata.rejected", "关注变更被拒绝", status_code=exc.status_code
+            ) from exc
+        raise uncertain(504 if exc.status_code == 504 else 502) from exc
+    except TimeoutError as exc:
+        raise uncertain(504) from exc
+    except Exception as exc:
+        raise uncertain(502) from exc
+
+    # 每次重新取完整本人集合。旧范围、写回执和修正后的列表均不能证明同步。
+    try:
+        fresh = await authorized(request, ctx)
+        if (
+            fresh.scope.user != reader.scope.user
+            or fresh.access is not reader.access
+            or fresh.actions is not actions
+        ):
+            raise ContextureError("mydata.denied", "本人资格已变化", status_code=403)
+        relation = await fresh.relation(key)
+    except ContextureError as exc:
+        if exc.status_code in (401, 403, 404):
+            raise
+        raise uncertain(502) from exc
+    if status == "completed" and relation["following"] is not target:
+        raise uncertain(502)
+    request.state.audit_outcome = status
+    # 仅返回受控结果字段，不透传上游正文。
+    return {"outcome": {"status": status}, "relation": relation}
+
+
+def uncertain(status: int) -> ContextureError:
+    return ContextureError("mydata.unknown", "关注结果待核对", status_code=status)

@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from contexture_bff.adapters.om_assets import COLLECTIONS
-from contexture_bff.adapters.om_client import OmClient, current_om_scope
+from contexture_bff.adapters.om_client import OmClient, WriteOutcome, current_om_scope
 from contexture_bff.adapters.om_search import (
     ENTITY_TYPES,
     RESULT_WINDOW,
@@ -550,6 +550,23 @@ def column_by_fqn(entity: dict[str, Any], fqn: str) -> dict[str, Any]:
     if len(matches) != 1:
         raise changed()
     return matches[0]
+
+
+@dataclass(frozen=True)
+class FollowActions:
+    """仅由服务端装配。G4 前生产 OmReads 不提供此能力。"""
+
+    view_basic: Callable[[RequestContext, str], Awaitable[bool | None]]
+    submit: Callable[[RequestContext, str, str, str | None], Awaitable[WriteOutcome]]
+
+    async def change(
+        self, ctx: RequestContext, table_id: str, scope: Scope, target: bool
+    ) -> WriteOutcome:
+        # 路径和 JSON 字符串均由已核实的表与本人构造，禁止透传请求或重试。
+        path = f"/tables/{table_id}/followers"
+        if target:
+            return await self.submit(ctx, "PUT", path, scope.user)
+        return await self.submit(ctx, "DELETE", path + "/" + scope.user, None)
 
 
 def direct_follow(entity: dict[str, Any], scope: Scope) -> bool | None:

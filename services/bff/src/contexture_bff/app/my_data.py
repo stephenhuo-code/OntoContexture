@@ -26,7 +26,7 @@ def observe(operation: str, outcome: str, start: float) -> None:
     """仅使用操作常量和枚举结果作为指标维度，关联信息由同一请求的审计和 span 承载。"""
     labels = {"operation": operation, "outcome": outcome}
     duration.record(perf_counter() - start, labels)
-    if outcome in {"failed", "denied", "conflict"}:
+    if outcome in {"failed", "denied", "conflict", "unknown"}:
         failures.add(1, labels)
     trace.get_current_span().add_event("my_data.operation", attributes=labels)
 
@@ -260,6 +260,14 @@ class MyData:
             "unavailable": missing,
             "canChangeFollow": False,
         }
+        if entity_type == "table" and self.actions and item["follow"] in ("following", "absent"):
+            try:
+                actual, owned = await self.table_state(asset.id)
+                result["canChangeFollow"] = owned and actual is (item["follow"] == "following")
+            except ContextureError as exc:
+                if exc.status_code in (401, 404):
+                    raise
+                # 无法核实写资格时仅保留按原查看范围已获准的摘要。
         if "description" not in description_src:
             missing.append("description")
         elif description_src["description"]:
@@ -269,7 +277,12 @@ class MyData:
             result["description"] = "".join(parser.parts).strip()
         return result
 
-    async def relation(self, table_id: str) -> dict[str, Any]:
+    @property
+    def actions(self) -> om.FollowActions | None:
+        capability = getattr(self.access, "follow_actions", None)
+        return capability if isinstance(capability, om.FollowActions) else None
+
+    async def table_state(self, table_id: str) -> tuple[bool | None, bool]:
         evidence = self.access.evidence
         if "table" not in self.access.verified & evidence.following:
             raise om.unavailable()
@@ -278,6 +291,17 @@ class MyData:
             self.scope.followed_tables is None or table_id not in self.scope.followed_tables
         ):
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
+        if self.actions:
+            try:
+                allowed = await self.actions.view_basic(self.ctx, table_id)
+            except TimeoutError as exc:
+                raise ContextureError(
+                    "mydata.timeout", "查看权限核实超时", status_code=504
+                ) from exc
+            if allowed is False:
+                raise ContextureError("mydata.denied", "无权查看此表", status_code=403)
+            if allowed is not True:
+                raise om.unavailable()
         entity = await self._read("/tables/" + table_id, {"fields": "followers,owners,domains"})
         if entity.get("entityType", "table") != "table":
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404)
@@ -285,12 +309,27 @@ class MyData:
         try:
             om.verify_entity(entity, self.scope, "table", table_id)
             actual = om.direct_follow(entity, self.scope)
-            if actual is not True and (
-                "table" not in evidence.ownership or not om.owned_by_scope(entity, self.scope)
-            ):
+            owned = "table" in evidence.ownership and om.owned_by_scope(entity, self.scope)
+            if actual is not True and not owned:
                 raise om.unavailable()
         except ContextureError as exc:
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404) from exc
+        return actual, owned
+
+    async def before_change(self, table_id: str, target: bool) -> bool:
+        actual, owned = await self.table_state(table_id)
+        if actual is None:
+            raise om.unavailable()
+        if actual != target and not owned:
+            # 当前直接关注可读，但取消后的范围尚无受信证明。
+            raise ContextureError("mydata.denied", "无法核实变更后的查看范围", status_code=403)
+        return actual
+
+    async def relation(self, table_id: str) -> dict[str, Any]:
+        actual, _ = await self.table_state(table_id)
+        return await self.compare_index(table_id, actual)
+
+    async def compare_index(self, table_id: str, actual: bool | None) -> dict[str, Any]:
         if actual is None:
             return {"following": None, "indexStatus": "unknown"}
         try:
