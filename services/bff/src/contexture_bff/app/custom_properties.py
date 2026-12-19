@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from hashlib import sha256
 from time import perf_counter
 from typing import Annotated, Any, Literal, NoReturn, Protocol
@@ -311,6 +312,61 @@ def editable_definition(items: list[dict[str, Any]], name: str) -> dict[str, Any
     return prop
 
 
+@dataclass(frozen=True)
+class EditBaseline:
+    tag: EntityTag = field(repr=False)
+    revision: str = field(repr=False)
+    properties: list[dict[str, Any]] = field(repr=False)
+    extension: dict[str, Any] | None = field(repr=False)
+
+
+async def edit_baseline(
+    reader: PropertyReader, category: Category, type_id: UUID, user_id: UUID | None = None
+) -> EditBaseline:
+    """仅供核权后的单体读。本人值同时绑定定义 UUID、版本、原键及完整配置。"""
+    raw, tag = await reader.versioned("type", type_id)
+    if tag is None or raw.get("name") != category:
+        blocked()
+    rows = raw["customProperties"]
+    definitions(rows)
+    projection = {"definitions": rows, "typeId": str(type_id), "typeVersion": tag.version}
+    extension = None
+    if user_id is not None:
+        if category != "user":
+            blocked()
+        user, tag = await reader.versioned("user", user_id)
+        if tag is None:
+            blocked()
+        extension = user["extension"]
+        projection["extension"] = extension
+    return EditBaseline(tag, edit_revision(reader, tag, category, projection), rows, extension)
+
+
+def matches_definitions(before: list[dict[str, Any]], after: object, draft: PropertyEdit) -> bool:
+    """按原键比对独立读回，允许排序变化，保留类型、配置与邻项。"""
+    try:
+        editable_definition(definitions(before), draft.name)
+        definitions(after)
+        assert isinstance(after, list)
+        expected = {row["name"]: dict(row) for row in before}
+        actual = {row["name"]: dict(row) for row in after}
+        if draft.name not in actual:
+            return False
+        expected[draft.name].update(
+            draft.model_dump(
+                by_alias=True, exclude_unset=True, include={"description", "display_name"}
+            )
+        )
+        for index in (expected, actual):
+            if not index[draft.name].get("displayName"):
+                index[draft.name].pop("displayName", None)
+        return json.dumps(expected, sort_keys=True, allow_nan=False) == json.dumps(
+            actual, sort_keys=True, allow_nan=False
+        )
+    except (ContextureError, ValueError, TypeError):
+        return False
+
+
 class PersonalAccess(Protocol):
     """045 管理入口仅核权。本人资料另需返回已核实的 OM 用户 UUID。"""
 
@@ -393,6 +449,12 @@ class CustomProperties:
             current = user["extension"].get(draft.name)
             if (
                 draft.name == "password"
+                or draft.name.startswith("roles")
+                or (
+                    prop["fieldType"] == "string"
+                    and current is not None
+                    and not isinstance(current, str)
+                )
                 or value_row(prop, user["extension"])["state"] == "unrepresentable"
             ):
                 forbidden()

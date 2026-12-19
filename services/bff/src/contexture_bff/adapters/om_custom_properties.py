@@ -99,7 +99,7 @@ class PropertyReader:
                 not isinstance(body, dict)
                 or body.get("deleted")
                 or body.get("id") != str(uid)
-                or fields not in body
+                or not isinstance(body.get(fields), dict if resource == "user" else list)
             ):
                 raise ContextureError(
                     "properties.invalid_response", "无法核实编辑基线", status_code=502
