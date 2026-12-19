@@ -144,9 +144,13 @@ def edit_revision(
     return sha256(encoded.encode()).hexdigest()
 
 
+def conflict() -> NoReturn:
+    raise ContextureError("properties.conflict", "属性已变化，请重新读取", status_code=409)
+
+
 def check_revision(submitted: str, current: str) -> None:
     if not current or submitted != current:
-        raise ContextureError("properties.conflict", "属性已变化，请重新读取", status_code=409)
+        conflict()
 
 
 def matches_extension(
@@ -401,13 +405,22 @@ async def authorized_baseline(
         for op, fallback in (("ViewCustomFields", "ViewAll"), ("EditCustomFields", "EditAll")):
             if not rules.get(op, rules.get(fallback, False)):
                 forbidden()
-        return await edit_baseline(reader, category, type_id, user_id)
-    if (await access.resolve_access(reader.ctx))["properties"] != "visible":
-        forbidden()
-    rules = grants(await reader.permissions("type", type_id), "type")
-    if not rules.get("EditAll") or (operation == "append" and not rules.get("Create")):
-        forbidden()
-    return await edit_baseline(reader, category, type_id)
+    else:
+        if (await access.resolve_access(reader.ctx))["properties"] != "visible":
+            forbidden()
+        rules = grants(await reader.permissions("type", type_id), "type")
+        if not rules.get("EditAll") or (operation == "append" and not rules.get("Create")):
+            forbidden()
+    # 按类别的 GET 执行 ViewCustomFields 检查，不能拿 UUID 版本读取替代。
+    category_view = await reader.definitions(category)
+    if entity_id(category_view) != type_id or category_view.get("name") != category:
+        conflict()
+    rows = category_view.get("customProperties")
+    definitions(rows)
+    base = await edit_baseline(reader, category, type_id, user_id if operation == "value" else None)
+    if json.dumps(rows, sort_keys=True) != json.dumps(base.properties, sort_keys=True):
+        conflict()
+    return base
 
 
 async def check_and_submit(
@@ -444,9 +457,7 @@ async def check_and_submit(
         body, outcome = await reader.conditional(operation, uid, before.tag, patch)
     except ContextureError as exc:
         if exc.code == "om.precondition_failed" and exc.status_code in (409, 412):
-            raise ContextureError(
-                "properties.conflict", "属性已变化，请重新读取", status_code=409
-            ) from None
+            conflict()
         if exc.status_code >= 500 and exc.code != "om.conditional_write_unavailable":
             unconfirmed()
         raise

@@ -14,19 +14,16 @@ from contexture_bff.app.custom_properties import (
     Category,
     EditBaseline,
     PropertyEdit,
+    authorized_baseline,
     blocked,
     check_revision,
     confirm_result,
     definitions,
-    edit_baseline,
     editable_definition,
-    forbidden,
-    grants,
     matches_definitions,
     matches_extension,
     parse_value,
 )
-from contexture_bff.app.settings_access import SettingsAccessService
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
@@ -86,24 +83,12 @@ class Probe:
         ):
             blocked()
         reader = PropertyReader(self.om, self.ctx)
-        access = SettingsAccessService(self.om)
-        user = await access.require_personal(self.ctx)
-        if user["id"] != str(self.user_id):
-            forbidden()
-        management = action in MANAGEMENT
-        if management:
-            if (await access.resolve_access(self.ctx))["properties"] != "visible":
-                forbidden()
-            rules = grants(await reader.permissions("type", self.type_id), "type")
-            if not rules.get("EditAll") or (action == "append" and not rules.get("Create")):
-                forbidden()
-        else:
-            rules = grants(await reader.permissions("user", self.user_id), "user")
-            for op, fallback in (("ViewCustomFields", "ViewAll"), ("EditCustomFields", "EditAll")):
-                if not rules.get(op, rules.get(fallback, False)):
-                    forbidden()
-        base = await edit_baseline(
-            reader, self.category, self.type_id, None if management else self.user_id
+        base = await authorized_baseline(
+            reader,
+            self.category,
+            self.type_id,
+            self.user_id,
+            "edit" if action == "edit" else "append" if action == "append" else "value",
         )
         refs = await reader.field_types()
         return base, refs
@@ -183,6 +168,8 @@ class Probe:
                 if e.status_code == 403
                 else "conflict"
                 if e.status_code == 409
+                and e.code
+                in ("om.precondition_failed", "properties.conflict", "properties.name_conflict")
                 else "failed"
             )
             raise

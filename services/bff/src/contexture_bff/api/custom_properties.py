@@ -48,6 +48,16 @@ class PropertyRoute(APIRoute):
                     exc = ContextureError(
                         "properties.conflict", "属性已变化，请重新读取", status_code=409
                     )
+                if (
+                    exc.status_code == 409
+                    and exc.code
+                    in (
+                        "properties.conflict",
+                        "properties.name_conflict",
+                    )
+                    and (current := stats.get())
+                ):
+                    current.outcome = "conflict"
                 message = (
                     exc.message
                     if exc.code.startswith(("properties.", "om.conditional_write"))
@@ -71,7 +81,7 @@ class PropertyRoute(APIRoute):
                 response = await respond(request)
                 if response.status_code in (401, 403):
                     outcome = "denied"
-                elif response.status_code == 409:
+                elif response.status_code == 409 and current.outcome == "conflict":
                     outcome = "conflict"
                 elif response.status_code == 200:
                     outcome = (
