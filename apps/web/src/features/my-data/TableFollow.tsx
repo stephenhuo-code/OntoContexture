@@ -51,6 +51,18 @@ function afterReceipt(
   };
 }
 
+function afterRecheck(old: Entry, relation: Relation): Entry {
+  if (
+    typeof relation.following !== "boolean" ||
+    (old.expected !== undefined && relation.following !== old.expected) ||
+    !["synced", "lagging", "unknown"].includes(relation.indexStatus)
+  )
+    return { ...old, check: true };
+  if (relation.indexStatus !== "synced")
+    return { ...old, value: relation.following, check: true };
+  return { value: relation.following };
+}
+
 export function useFollow(
   port: FollowPort | undefined,
   signal: AbortSignal,
@@ -88,15 +100,7 @@ export function useFollow(
     try {
       if (target === undefined) {
         const relation = await port.read(id, signal);
-        if (
-          typeof relation.following !== "boolean" ||
-          (old.expected !== undefined && relation.following !== old.expected) ||
-          !["synced", "lagging", "unknown"].includes(relation.indexStatus)
-        ) {
-          save(id, { ...old, check: true });
-        } else if (relation.indexStatus !== "synced") {
-          save(id, { ...old, value: relation.following, check: true });
-        } else save(id, { value: relation.following });
+        save(id, afterRecheck(old, relation));
         return;
       }
       const receipt = await port.changeOwned(id, target, signal);
