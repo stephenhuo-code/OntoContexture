@@ -27,6 +27,7 @@ export type SectionContext = {
   open: (target: Target) => void;
   back: () => void;
   close: () => void;
+  refreshPersonas?: (signal: AbortSignal) => Promise<void>;
   openMember: (userId: string) => void;
   pushLayer: (dismiss: () => void) => () => void;
   remember: (state: unknown) => void;
