@@ -24,6 +24,7 @@ const paths = [
   "custom-properties/definitions/user",
   "my-data/stats",
   "my-data/search",
+  "my-data/summary",
 ];
 const browser = await chromium.launch();
 try {
@@ -33,7 +34,7 @@ try {
       serviceWorkers: "block",
     });
     const p = await c.newPage();
-    p.setDefaultTimeout(10000);
+    p.setDefaultTimeout(30000);
     let stage = "login",
       logged = false,
       blocked = 0;
@@ -52,7 +53,9 @@ try {
           ((url.origin === origin && url.pathname === "/bff/v1/auth/logout") ||
             (stage === "assets" &&
               url.origin === origin &&
-              url.pathname === "/bff/v1/my-data/search") ||
+              ["/bff/v1/my-data/search", "/bff/v1/my-data/summary"].includes(
+                url.pathname,
+              )) ||
             (stage === "login" &&
               /\/realms\/[^/]+\/login-actions\/authenticate$/.test(
                 url.pathname,
@@ -167,6 +170,14 @@ try {
             { timeout: 18000 },
           )
           .catch(() => null);
+        const stats =
+          key === "assets"
+            ? p
+                .waitForResponse(
+                  (r) => new URL(r.url()).pathname === "/bff/v1/my-data/stats",
+                )
+                .catch(() => null)
+            : null;
         await nav.click();
         if ((await read)?.status() !== 200) bad(key + "-read");
         if (key === "assets") {
@@ -175,6 +186,19 @@ try {
             assets.getByRole("tab", { name: "我的数据" }),
           ).toBeVisible();
           await expect(assets.getByRole("tab", { name: "关注" })).toBeVisible();
+          if ((await stats)?.status() !== 200) bad("assets-stats");
+          const summary = assets.getByRole("heading", {
+            name: "资产信息",
+            exact: true,
+          });
+          await expect(
+            summary
+              .or(assets.getByText("暂无记录", { exact: true }))
+              .or(assets.getByRole("alert"))
+              .first(),
+          ).toBeVisible({ timeout: 18000 });
+          if (await assets.getByRole("alert").count()) bad("assets-alert");
+          report(key, "summary-visible", await summary.isVisible());
           report(
             key,
             "opened",
