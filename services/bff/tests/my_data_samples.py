@@ -8,6 +8,10 @@ from fastapi.testclient import TestClient
 from om_fake import FakeOM
 from shell_helpers import make_shell
 
+from contexture_bff.adapters.om_my_data import Evidence, Scope
+from contexture_core.auth import RequestContext
+from contexture_core.errors import ContextureError
+
 BASE = "/bff/v1/my-data"
 ME, GROUP, OTHER = (str(UUID(int=i)) for i in (90001, 90002, 90003))
 TABLE = str(UUID(int=1))
@@ -87,3 +91,72 @@ def team_fixture(group_id: str = GROUP) -> dict[str, dict[str, Any]]:
 
 EXPECTED_GROUP_IN_A = ("group", "both", "noDomainPage")
 EXPECTED_OWNED_IN_A = ("group", "mine", "both", "noDomainPage")
+
+
+class TrustedRead:
+    """测试组合点。仅返回当前请求已核实的作用域及授权投影。"""
+
+    def __init__(self) -> None:
+        self.scope = Scope(ME, (GROUP,), frozenset(), None)
+        self.verified = frozenset(TYPES)
+        self.evidence = Evidence(
+            ownership=self.verified,
+            following=self.verified,
+            summary=self.verified,
+            counts=self.verified,
+            mixed=True,
+        )
+        self.row = hit(1)
+        self.params: list[dict[str, Any]] = []
+        self.entity: dict[str, Any] = {
+            **self.row["_source"],
+            "description": "<b>visible</b>",
+            "owners": [
+                {"type": "user", "id": ME, "email": "private"},
+                {"type": "team", "id": GROUP},
+            ],
+            "followers": [],
+        }
+        self.denied = False
+
+    async def authorize(self, ctx: RequestContext) -> Scope:
+        assert ctx.user_id == "user-1-id"
+        if self.denied:
+            raise ContextureError("mydata.denied", "无权", status_code=403)
+        return self.scope
+
+    async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
+        self.params.append(params)
+        if path == "/search/query":
+            if params["size"] == 0:
+                return response(total=0)
+            return response(self.row)
+        if path == "/search/entityTypeCounts":
+            return response(total=10001) | {
+                "aggregations": {"entityType": {"buckets": [{"key": "table", "doc_count": 10001}]}}
+            }
+        if path.startswith("/tables/"):
+            return self.entity
+        raise AssertionError(path)
+
+
+def type_manifest() -> tuple[
+    list[dict[str, Any]], list[tuple[str, str]], list[str], dict[str, Any]
+]:
+    """全部域、无实际组。按契约顺序独立列出拥有键与本人直接关注 ID。"""
+    rows: list[dict[str, Any]] = []
+    owned: list[tuple[str, str]] = []
+    following: list[str] = []
+    for i, kind in enumerate(TYPES, start=100):
+        number = 1 if kind == "table" else i
+        key = str(UUID(int=number))
+        row = hit(number, kind, followers=[ME])
+        if kind == "tableColumn":
+            row = cases()["column"]
+            key = "svc.db.schema.item1.x"
+        if kind not in {"tableColumn", "glossaryTerm", "tag", "apiCollection"}:
+            following.append(key)
+        rows.append(row)
+        owned.append((kind, key))
+    placeholder = hit(500, owners=[{"type": "team", "id": OTHER, "name": "Organization"}])
+    return rows, owned, following, placeholder

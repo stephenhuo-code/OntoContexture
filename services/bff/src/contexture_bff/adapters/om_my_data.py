@@ -69,7 +69,12 @@ def _membership(raw: Any, team_types: Mapping[str, str] | None) -> tuple[str, ..
         return None
     members: set[str] = set()
     for ref in raw:
-        if not isinstance(ref, dict) or ref.get("type") != "team" or not valid_uuid(ref.get("id")):
+        if (
+            not isinstance(ref, dict)
+            or type(ref.get("deleted", False)) is not bool
+            or ref.get("type") != "team"
+            or not valid_uuid(ref.get("id"))
+        ):
             return None
         team = ref["id"]
         kind = team_types.get(team)
@@ -85,7 +90,13 @@ def _table_ids(raw: Any) -> frozenset[str] | None:
         return None
     tables: set[str] = set()
     for ref in raw:
-        if not isinstance(ref, dict) or not ref.get("type") or not valid_uuid(ref.get("id")):
+        if (
+            not isinstance(ref, dict)
+            or type(ref.get("deleted", False)) is not bool
+            or not isinstance(ref.get("type"), str)
+            or not ref.get("type")
+            or not valid_uuid(ref.get("id"))
+        ):
             return None
         if ref["type"] == "table" and not ref.get("deleted"):
             tables.add(ref["id"])
@@ -242,11 +253,18 @@ def _healthy(body: dict[str, Any]) -> bool:
         not isinstance(shards, dict)
         or body.get("timed_out") is not False
         or body.get("terminated_early")
+        or body.get("error")
+        or shards.get("failures")
     ):
         return False
     total = _count(shards.get("total"))
+    skipped = _count(shards.get("skipped", 0))
     return bool(
-        total and _count(shards.get("successful")) == total and _count(shards.get("failed")) == 0
+        total
+        and skipped is not None
+        and skipped <= total
+        and _count(shards.get("successful")) == total
+        and _count(shards.get("failed")) == 0
     )
 
 
@@ -362,7 +380,7 @@ def owned_by_scope(src: dict[str, Any], scope: Scope) -> bool:
         return False
     return any(
         isinstance(o, dict)
-        and not o.get("deleted")
+        and o.get("deleted", False) is False
         and (
             (o.get("type") == "user" and o.get("id") == scope.user)
             or (o.get("type") == "team" and o.get("id") in scope.teams)
@@ -565,7 +583,11 @@ def index_follow(body: dict[str, Any], table_id: str, scope: Scope) -> bool | No
 
 def public_references(entity: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     refs = governance(
-        {k: entity[k] for k in ("owners", "domains") if isinstance(entity.get(k), list)}
+        {
+            k: [r for r in entity[k] if isinstance(r, dict) and r.get("deleted", False) is False]
+            for k in ("owners", "domains")
+            if isinstance(entity.get(k), list)
+        }
     )
     missing: list[str] = []
     for field, allowed in (("owners", {"user", "team"}), ("domains", {"domain"})):
@@ -593,7 +615,12 @@ async def _team_types(om: OmClient, ctx: RequestContext, refs: Any) -> dict[str,
         return None
     verified: dict[str, str] = {}
     for ref in refs:
-        if not isinstance(ref, dict) or ref.get("type") != "team" or not valid_uuid(ref.get("id")):
+        if (
+            not isinstance(ref, dict)
+            or type(ref.get("deleted", False)) is not bool
+            or ref.get("type") != "team"
+            or not valid_uuid(ref.get("id"))
+        ):
             return None
         key = str(ref["id"])
         if key in verified or ref.get("deleted"):
@@ -630,6 +657,18 @@ def _allowed_read(path: str) -> bool:
 
 
 @dataclass(frozen=True)
+class Evidence:
+    """逐项核实的服务端能力。单一检索命中不能证明其他字段或跨索引正确性。"""
+
+    ownership: frozenset[str] = frozenset()
+    following: frozenset[str] = frozenset()
+    summary: frozenset[str] = frozenset()
+    counts: frozenset[str] = frozenset()
+    mixed: bool = False
+    follow_filter_limit: int | None = None
+
+
+@dataclass(frozen=True)
 class OmReads:
     """供公共装配使用。需注入经过公共审计的本人门禁，返回核实过的 OM UUID。
 
@@ -641,6 +680,7 @@ class OmReads:
     require_personal: Callable[[RequestContext], Awaitable[str]]
     verified: frozenset[str] = frozenset()
     complete_follows: bool = False
+    evidence: Evidence = Evidence()
 
     async def authorize(self, ctx: RequestContext) -> Scope:
         user = await self.require_personal(ctx)

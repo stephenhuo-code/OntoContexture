@@ -3,51 +3,11 @@ from typing import Any, cast
 import pytest
 from contract_helpers import check
 from fastapi import FastAPI
-from my_data_samples import BASE, GROUP, ME, TABLE, TYPES, cases, client, hit, response
+from my_data_samples import BASE, ME, TABLE, TYPES, TrustedRead, cases, client, hit, response
 
 from contexture_bff.adapters.om_my_data import Scope
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
-
-
-class TrustedRead:
-    """测试组合点。仅返回当前请求已核实的作用域及授权投影。"""
-
-    def __init__(self) -> None:
-        self.scope = Scope(ME, (GROUP,), frozenset(), None)
-        self.verified = frozenset(TYPES)
-        self.row = hit(1)
-        self.params: list[dict[str, Any]] = []
-        self.entity: dict[str, Any] = {
-            **self.row["_source"],
-            "description": "<b>visible</b>",
-            "owners": [
-                {"type": "user", "id": ME, "email": "private"},
-                {"type": "team", "id": GROUP},
-            ],
-            "followers": [],
-        }
-        self.denied = False
-
-    async def authorize(self, ctx: RequestContext) -> Scope:
-        assert ctx.user_id == "user-1-id"
-        if self.denied:
-            raise ContextureError("mydata.denied", "无权", status_code=403)
-        return self.scope
-
-    async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
-        self.params.append(params)
-        if path == "/search/query":
-            if params["size"] == 0:
-                return response(total=0)
-            return response(self.row)
-        if path == "/search/entityTypeCounts":
-            return response(total=10001) | {
-                "aggregations": {"entityType": {"buckets": [{"key": "table", "doc_count": 10001}]}}
-            }
-        if path.startswith("/tables/"):
-            return self.entity
-        raise AssertionError(path)
 
 
 def test_bound_reads_and_revocation() -> None:
@@ -197,3 +157,133 @@ async def test_unverified_types_not_silently_omitted() -> None:
     blocked = await reader.search(Search(tab="following", page=1, type="tag"))
     assert blocked["issues"] == [{"type": "tag", "reason": "unsupported"}]
     assert not gate.params
+
+
+@pytest.mark.parametrize("kind", TYPES)
+async def test_search_evidence_is_not_ownership_or_follow(kind: str) -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.adapters.om_my_data import NO_FOLLOW, Evidence
+    from contexture_bff.app.my_data import MyData, Search
+
+    gate = TrustedRead()
+    gate.row = cases()["column"] if kind == "tableColumn" else hit(1, kind, followers=[ME])
+    gate.evidence = Evidence()
+    reader = MyData(gate, user_context(), gate.scope)
+    owned = Search(tab="owned", page=1, type=kind)
+    with pytest.raises(ContextureError, match="核实"):
+        await reader.search(owned)
+    assert not gate.params
+    gate.evidence = Evidence(ownership=frozenset({kind}))
+    result = await reader.search(owned)
+    assert result["items"][0]["follow"] == ("unsupported" if kind in NO_FOLLOW else "unknown")
+    if kind not in NO_FOLLOW:
+        with pytest.raises(ContextureError):
+            await reader.search(Search(tab="following", page=1, type=kind))
+    assert len(gate.params) == 1
+
+
+async def test_mixed_summary_stats_and_follow_require_independent_evidence() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.adapters.om_my_data import Evidence
+    from contexture_bff.app.my_data import MyData, Search, Selection
+
+    gate = TrustedRead()
+    gate.evidence = Evidence(ownership=frozenset(TYPES))
+    reader = MyData(gate, user_context(), gate.scope)
+    query = Search(tab="owned", page=1, type="table")
+    ref = (await reader.search(query))["items"][0]["asset"]
+    with pytest.raises(ContextureError):
+        await reader.search(Search(tab="owned", page=1))
+    with pytest.raises(ContextureError):
+        await reader.summary(Selection(search=query, asset=ref))
+    with pytest.raises(ContextureError):
+        await reader.relation(TABLE)
+    assert await reader.stats() == dict.fromkeys(["total", "table", "database"])
+    assert len(gate.params) == 1
+
+
+@pytest.mark.parametrize("kind", TYPES)
+async def test_each_summary_rechecks_reference_and_redacts(kind: str) -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.adapters.om_assets import COLLECTIONS
+    from contexture_bff.app.my_data import MyData, Search, Selection
+
+    class Projection(TrustedRead):
+        async def read(
+            self, ctx: RequestContext, path: str, params: dict[str, Any]
+        ) -> dict[str, Any]:
+            if path == "/search/query":
+                return response(self.row)
+            if kind == "tableColumn":
+                assert path == "/tables/" + TABLE
+                return {
+                    **self.entity,
+                    "columns": [
+                        {
+                            "name": "x",
+                            "fullyQualifiedName": "svc.db.schema.item1.x",
+                            "description": "visible",
+                        }
+                    ],
+                }
+            assert path == COLLECTIONS[kind] + "/name/svc.db.schema.item1"
+            return self.entity
+
+    gate = Projection()
+    if kind == "tableColumn":
+        gate.row = cases()["column"]
+    else:
+        gate.row = hit(1, kind)
+        gate.entity["entityType"] = kind
+    reader = MyData(gate, user_context(), gate.scope)
+    query = Search(tab="owned", page=1, type=kind)
+    item = (await reader.search(query))["items"][0]
+    selection = Selection(search=query, asset=item["asset"])
+    data = await reader.summary(selection)
+    check(data, "MyDataSummary")
+    assert data["item"] == item and data["description"] == "visible"
+    assert not data["canChangeFollow"] and "private" not in str(data)
+    gate.entity["id"] = ME
+    with pytest.raises(ContextureError, match="资产已变更"):
+        await reader.summary(selection)
+
+
+async def test_quoted_nested_column_rename_and_ambiguous_path() -> None:
+    from bff_fakes import user_context
+
+    from contexture_bff.app.my_data import MyData, Search, Selection
+
+    gate = TrustedRead()
+    parent = 'svc.db."sales.eu".records'
+    path = parent + '."order.item".code'
+    gate.row = cases()["column"]
+    gate.row["_source"]["fullyQualifiedName"] = path
+    gate.row["_source"]["table"]["fullyQualifiedName"] = parent
+    gate.entity["fullyQualifiedName"] = parent
+    leaf = {"fullyQualifiedName": path, "name": "code", "description": "correct"}
+    gate.entity["columns"] = [
+        {
+            "name": "other",
+            "children": [
+                {**leaf, "fullyQualifiedName": parent + ".other.code", "description": "wrong"}
+            ],
+        },
+        {"name": "order.item", "children": [leaf]},
+    ]
+    reader = MyData(gate, user_context(), gate.scope)
+    query = Search(tab="owned", page=1, type="tableColumn")
+    ref = (await reader.search(query))["items"][0]["asset"]
+    selection = Selection(search=query, asset=ref)
+    data = await reader.summary(selection)
+    assert data["description"] == "correct" and data["item"]["follow"] == "unsupported"
+    assert gate.params[-1]["fields"] == "owners,domains,columns"
+    gate.entity["columns"].append({**leaf})
+    with pytest.raises(ContextureError, match="资产已变更"):
+        await reader.summary(selection)
+    gate.entity["columns"].pop()
+    gate.entity["fullyQualifiedName"] = parent + "2"
+    with pytest.raises(ContextureError, match="资产已变更"):
+        await reader.summary(selection)

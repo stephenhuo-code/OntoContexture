@@ -1,20 +1,47 @@
 """048 浏览器边界。仅接受本人的 Web 会话与固定结构的检索条件。"""
 
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from time import perf_counter
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Request, Response
 from fastapi.routing import APIRoute
+from pydantic import model_validator
 
+from contexture_bff.adapters.om_client import WriteOutcome
 from contexture_bff.api.deps import require_settings_context, services, session_row, settings
-from contexture_bff.app.my_data import MyData, Search, Selection, Stats, observe, unconfigured
+from contexture_bff.app.my_data import (
+    ClosedModel,
+    MyData,
+    Search,
+    Selection,
+    Stats,
+    observe,
+    unconfigured,
+)
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
-from contexture_core.errors import ContextureError
+from contexture_core.errors import ContextureError, InvalidToken
 
 WebContext = Annotated[RequestContext, Depends(require_settings_context)]
+
+
+class Relation(ClosedModel):
+    following: bool | None
+    index_status: Literal["synced", "lagging", "unknown"]
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if self.following is None and self.index_status != "unknown":
+            raise ValueError("本人关系未知，无法确认索引同步状态")
+        return self
+
+
+class Receipt(ClosedModel):
+    outcome: WriteOutcome
+    relation: Relation
 
 
 class MyDataRoute(APIRoute):
@@ -27,6 +54,14 @@ class MyDataRoute(APIRoute):
             outcome = "failed"
             try:
                 result = await handle(request)
+                # session_row 命中请求内缓存。返回前再向会话存储核实身份与范围。
+                current = await services(request).sessions.get_session(state.session_id)
+                if current is None:
+                    raise InvalidToken()
+                if current != state.my_data_session:
+                    raise ContextureError(
+                        "mydata.denied", "会话已变化，请重新进入", status_code=403
+                    )
                 outcome = getattr(state, "audit_outcome", "completed")
                 return result
             except ContextureError as exc:
@@ -57,6 +92,7 @@ async def require_session(request: Request, ctx: WebContext) -> None:
     # 045 已验证受信主体、租户和会话。048 的 POST 与变更还必须明确给出同源 Origin。
     if not ctx.user_id:
         raise ContextureError("mydata.denied", "无权访问", status_code=403)
+    request.state.my_data_session = replace(request.state.session)
     cfg = settings(request)
     origin = request.headers.get("origin")
     if (
@@ -144,9 +180,18 @@ async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[st
     return data
 
 
-@router.get("/tables/{tableId}/follow", operation_id="getMyDataFollow")
+@router.get(
+    "/tables/{tableId}/follow",
+    operation_id="getMyDataFollow",
+    response_model=Relation,
+    response_model_exclude_unset=True,
+)
 async def follow_state(
-    request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
+    request: Request,
+    ctx: WebContext,
+    table_id: Annotated[UUID, Path(alias="tableId")],
+    # 未具备签发和校验能力。此头不作授权依据，只按当前关系核实。
+    _recheck: Annotated[str | None, Header(alias="X-My-Data-Recheck", min_length=1)] = None,
 ) -> dict[str, Any]:
     reader = await authorized(request, ctx)
     request.state.audit_target = f"table.{table_id}.following.indexStatus"
@@ -156,8 +201,18 @@ async def follow_state(
     return relation
 
 
-@router.put("/tables/{tableId}/follow", operation_id="followMyDataTable")
-@router.delete("/tables/{tableId}/follow", operation_id="unfollowMyDataTable")
+@router.put(
+    "/tables/{tableId}/follow",
+    operation_id="followMyDataTable",
+    response_model=Receipt,
+    response_model_exclude_unset=True,
+)
+@router.delete(
+    "/tables/{tableId}/follow",
+    operation_id="unfollowMyDataTable",
+    response_model=Receipt,
+    response_model_exclude_unset=True,
+)
 async def change_follow(
     request: Request, ctx: WebContext, table_id: Annotated[UUID, Path(alias="tableId")]
 ) -> dict[str, Any]:

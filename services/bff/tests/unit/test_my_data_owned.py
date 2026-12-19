@@ -136,11 +136,12 @@ def test_tied_prefix_rejects_shifts(change: str) -> None:
 async def test_unverified_cross_index_uniqueness_blocks_window_and_aggregate() -> None:
     from bff_fakes import user_context
 
-    from contexture_bff.adapters.om_my_data import Scope
+    from contexture_bff.adapters.om_my_data import Evidence, Scope
     from contexture_bff.app.my_data import MyData, Search
 
     class Isolated:
         verified = frozenset({"table"})
+        evidence = Evidence(ownership=verified, counts=verified)
 
         async def authorize(self, ctx: Any) -> Scope:
             return Scope(ME, (), frozenset(), None)
@@ -179,3 +180,54 @@ def test_team_sample_matches_group_subset_without_extending_membership() -> None
         with pytest.raises(ContextureError):
             page_result(response(fixture[name]), current)
     assert page_result(response(fixture["outsideTag"]), current, kind="tag")["items"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"error": "partial"},
+        {"_shards": {"failures": [{}]}},
+        {"_shards": {"skipped": 4}},
+        {"_shards": {"skipped": False}},
+    ],
+)
+def test_partial_execution_never_proves_empty(bad: dict[str, Any]) -> None:
+    from contexture_bff.adapters.om_my_data import Scope, exact_stats, page_result
+
+    raw = response()
+    raw["_shards"].update(bad.get("_shards", {}))
+    if "error" in bad:
+        raw["error"] = bad["error"]
+    result = page_result(raw, Scope(ME, (), None, None))
+    assert result["pageState"] == "interrupted"
+    assert exact_stats(raw, {"table": raw, "database": raw}) == dict.fromkeys(
+        ["total", "table", "database"]
+    )
+
+
+@pytest.mark.parametrize("value", [None, 0, "false"])
+def test_malformed_owner_status_never_proves_ownership(value: Any) -> None:
+    from contexture_bff.adapters.om_my_data import Scope, owned_by_scope
+
+    row = hit(1, owners=[{"id": ME, "type": "user", "deleted": value}])
+    assert not owned_by_scope(row["_source"], Scope(ME, (), None, None))
+
+
+def test_independent_manifest() -> None:
+    from my_data_samples import TABLE, type_manifest
+
+    from contexture_bff.adapters.om_my_data import Scope, page_result
+
+    rows, owned, following, organization = type_manifest()
+    assert len(rows) == len(owned) == 24 and len(following) == 20
+    assert len({row["_source"]["entityType"] for row in rows}) == 24
+    scope = Scope(ME, (), frozenset({TABLE}), None)
+    page = page_result(response(*rows), scope)
+    assert [(x["asset"]["entityType"], x["asset"]["id"]) for x in page["items"]] == owned
+    assert [x["asset"]["id"] for x in page["items"] if x["follow"] == "following"] == following
+    direct = [r for r in rows if r["_source"]["id"] in following]
+    assert [
+        x["asset"]["id"] for x in page_result(response(*direct), scope, tab="following")["items"]
+    ] == following
+    with pytest.raises(ContextureError):
+        page_result(response(organization), scope)

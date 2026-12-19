@@ -127,3 +127,99 @@ it("revokes the whole panel if a stats retry loses access", async () => {
   );
   expect(screen.queryByText("财务部")).toBeNull();
 });
+
+it("筛选保留仍有效的选择，失效才回到首项，统计不重取", async () => {
+  const other = {
+    ...item,
+    name: "成本",
+    asset: {
+      ...item.asset,
+      id: "00000000-0000-4000-a000-000000000002",
+      fqn: "s.d.b",
+    },
+  };
+  const stats = vi.fn(() => Response.json(count));
+  vi.stubGlobal("fetch", async (req: Request) => {
+    if (req.url.endsWith("stats")) return stats();
+    const body = await req.json();
+    if (req.url.endsWith("summary")) {
+      const selected = body.asset.id === other.asset.id ? other : item;
+      return Response.json({
+        ...brief,
+        item: selected,
+        description: selected.name + "摘要",
+      });
+    }
+    return Response.json({
+      ...end,
+      items: body.keyword === "收入" ? [item] : [item, other],
+    });
+  });
+  mount();
+  await screen.findByText("收入摘要");
+  fireEvent.click(screen.getByText("成本"));
+  await screen.findByText("成本摘要");
+  fireEvent.change(screen.getByRole("combobox"), {
+    target: { value: "table" },
+  });
+  await screen.findByText("成本摘要");
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "收入" },
+  });
+  await screen.findByText("收入摘要");
+  expect(screen.queryByText("成本摘要")).toBeNull();
+  expect(stats).toHaveBeenCalledTimes(1);
+});
+
+it("摘要同 ID 但类型或全名不一致时清空并提示重查", async () => {
+  vi.stubGlobal("fetch", async (req: Request) => {
+    if (req.url.endsWith("stats")) return Response.json(count);
+    if (req.url.endsWith("summary"))
+      return Response.json({
+        ...brief,
+        item: { ...item, asset: { ...item.asset, fqn: "renamed" } },
+      });
+    return Response.json(end);
+  });
+  mount();
+  await screen.findByText("资产已变更");
+  expect(screen.queryByText("财务部")).toBeNull();
+  expect(screen.getByText("重新检索")).toBeEnabled();
+});
+
+it("中断保留旧页并能重启首页，无能力与空集分开提示", async () => {
+  const queries: Search[] = [];
+  vi.stubGlobal("fetch", async (req: Request) => {
+    if (req.url.endsWith("stats")) return Response.json(count);
+    if (req.url.endsWith("summary")) return Response.json(brief);
+    const q: Search = await req.json();
+    queries.push(q);
+    if (q.page === 2)
+      return Response.json({
+        ...end,
+        items: [],
+        pageState: "interrupted",
+        stopReason: "drift",
+        overflow: null,
+      });
+    if (q.type === "tag")
+      return Response.json({
+        ...end,
+        items: [],
+        issues: [{ type: "tag", reason: "unsupported" }],
+      });
+    return Response.json({ ...end, more: true, pageState: "next", prefix });
+  });
+  mount();
+  await screen.findByText("财务部");
+  fireEvent.click(screen.getByText("下一页"));
+  await screen.findByText(/结果顺序已变化/);
+  expect(screen.getByText("财务部")).toBeVisible();
+  fireEvent.click(screen.getByText("重新检索"));
+  await screen.findByText("财务部");
+  expect(queries.at(-1)).toEqual({ tab: "owned", page: 1 });
+  fireEvent.click(screen.getByRole("tab", { name: "关注" }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "tag" } });
+  await screen.findByText(/不支持读取关注关系/);
+  expect(screen.queryByText("无匹配结果")).toBeNull();
+});

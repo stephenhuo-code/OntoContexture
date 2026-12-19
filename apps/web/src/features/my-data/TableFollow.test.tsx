@@ -165,3 +165,29 @@ it("没有写端口时，刷新只按真实摘要重读", async () => {
   expect(query).toHaveBeenCalledTimes(2);
   expect(read).not.toHaveBeenCalled();
 });
+
+it.each([
+  {
+    outcome: { status: "completed" },
+    relation: { following: true, indexStatus: "invalid" },
+  },
+  {
+    outcome: { status: "invalid" },
+    relation: { following: true, indexStatus: "synced" },
+  },
+  {
+    outcome: { status: "completed" },
+    relation: { following: null, indexStatus: "unknown" },
+  },
+])("无效或不确定回执只允许核对 %#", async (receipt) => {
+  const { changeOwned, read } = view();
+  changeOwned.mockResolvedValueOnce(receipt);
+  fireEvent.click(await button("关注"));
+  await screen.findByText(/待核对/);
+  expect(screen.queryByLabelText("已关注")).toBeNull();
+  read.mockResolvedValueOnce({ indexStatus: "synced" });
+  fireEvent.click(await button("重新核对"));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("button", { name: "关注" })).toBeNull();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+});

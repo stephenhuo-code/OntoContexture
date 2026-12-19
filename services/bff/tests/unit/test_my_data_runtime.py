@@ -238,3 +238,33 @@ def test_missing_page_domains_cannot_prove_unassigned(missing: bool) -> None:
         md.verify_entity(page, scope, "page", page["id"])
     assert exc.value.code == "mydata.unverified"
     assert not md.in_domain(page, scope, None)
+
+
+@pytest.mark.parametrize("change", ["logout", "domain", "persona", "user", "refresh"])
+def test_scope_changed_before_response(change: str, caplog: pytest.LogCaptureFixture) -> None:
+    from dataclasses import replace
+
+    from shell_helpers import SESSION_ID
+
+    class Changed(Personal):
+        def _logged_in_user(self, fields: str) -> dict[str, Any]:
+            if fields == "teams,follows":
+                old = sessions.sessions.pop(SESSION_ID)
+                if change != "logout":
+                    sessions.sessions[SESSION_ID] = {
+                        "domain": replace(old, domain_fqn="next"),
+                        "persona": replace(old, persona_id=GROUP),
+                        "user": replace(old, user_id="other"),
+                        "refresh": replace(old, access_token="replacement"),
+                    }[change]
+            return super()._logged_in_user(fields)
+
+    c, sessions = make_shell(Changed())
+    svc: Services = cast(FastAPI, c.app).state.services
+    svc.bind_settings_reads()
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    result = c.get(BASE + "/stats")
+    assert result.status_code == (401 if change == "logout" else 403)
+    assert "total" not in result.json()
+    assert events(caplog)[-1]["result_summary"]["outcome"] == "denied"
+    assert "replacement" not in caplog.text

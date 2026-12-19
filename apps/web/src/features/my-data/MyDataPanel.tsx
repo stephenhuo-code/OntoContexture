@@ -1,5 +1,5 @@
 import { useFollow, FollowNotice, type FollowPort } from "./TableFollow";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@contexture/ui";
 import { TYPE_LABEL } from "../assets/labels";
 import { AssetBrowser } from "./AssetBrowser";
@@ -79,7 +79,11 @@ function Panel({
   const [revoked, setRevoked] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [problem, setProblem] = useState("");
-  const reset = (tab: Resume["tab"]) => setSelection({ tab });
+  const preferred = useRef<string | undefined>(undefined);
+  const reset = (tab: Resume["tab"]) => {
+    preferred.current = undefined;
+    setSelection({ tab });
+  };
   const revoke = useCallback(() => setRevoked(true), []);
   const follow = useFollow(followPort, signal, revoke);
   const keyword = selection.keyword?.trim() ?? "";
@@ -147,9 +151,11 @@ function Panel({
           type="search"
           placeholder="搜索资产"
           value={selection.keyword ?? ""}
-          onChange={(event) =>
-            setSelection({ ...selection, keyword: event.target.value })
-          }
+          onChange={(event) => {
+            if (Array.from(event.target.value.trim()).length > 200)
+              preferred.current = undefined;
+            setSelection({ ...selection, keyword: event.target.value });
+          }}
         />
         <select
           aria-label="资产类型"
@@ -175,6 +181,7 @@ function Panel({
       ) : (
         <AssetBrowser
           key={JSON.stringify(filters)}
+          preferred={preferred}
           filters={filters}
           follow={follow}
           signal={signal}

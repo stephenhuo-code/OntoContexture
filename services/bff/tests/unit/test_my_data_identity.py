@@ -141,7 +141,11 @@ async def test_om_projection_uses_delegated_identity_and_never_writes() -> None:
     token = current_om_scope.set(OmScope(domain_fqn="a"))
     try:
         reads = OmReads(
-            cast(OmClient, lookup), approved, verified=frozenset({"table"}), complete_follows=True
+            cast(OmClient, lookup),
+            approved,
+            verified=frozenset({"table"}),
+            evidence=om.Evidence(ownership=frozenset({"table"})),
+            complete_follows=True,
         )
         scope = await reads.authorize(ctx)
         result = await MyData(reads, ctx, scope).search(Search(tab="owned", page=1, type="table"))
@@ -189,5 +193,27 @@ async def test_om_gate_before_person_and_organization_excluded() -> None:
         assert scope.teams == (GROUP,)
         assert scope.followed_tables is None
         assert lookup.request.await_args_list[-1].args == (ctx, "GET", f"/teams/{OTHER}")
+    finally:
+        current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("flag", [0, None, "false", 1])
+async def test_ambiguous_deleted_flag_does_not_define_membership_or_follows(flag: Any) -> None:
+    lookup = AsyncMock()
+    lookup.request.return_value = {
+        "id": ME,
+        "teams": [{"type": "team", "id": GROUP, "deleted": flag}],
+        "follows": [{"type": "table", "id": TABLE, "deleted": flag}],
+    }
+    token = current_om_scope.set(OmScope())
+    try:
+        scope = await om.read_scope(
+            cast(OmClient, lookup),
+            user_context(),
+            user=ME,
+            team_types={GROUP: "Group"},
+            complete_follows=True,
+        )
+        assert scope.teams is None and scope.followed_tables is None
     finally:
         current_om_scope.reset(token)
