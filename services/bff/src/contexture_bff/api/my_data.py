@@ -86,6 +86,7 @@ class MyDataRoute(APIRoute):
                     target=getattr(state, "audit_target", self.path),
                     action="write" if request.method in ("PUT", "DELETE") else "read",
                     outcome=outcome,
+                    row_count=getattr(state, "my_data_rows", None),
                 )
 
         return audited
@@ -163,6 +164,9 @@ async def search(body: Search, request: Request, ctx: WebContext) -> dict[str, A
     )
     reader = await authorized(request, ctx)
     data = await reader.search(body)
+    # 未支持或中断不能算作已证实的空集。只计实际交付的页，不计内部前缀。
+    if data["pageState"] != "interrupted" and (data["items"] or not data["issues"]):
+        request.state.my_data_rows = len(data["items"])
     if data["pageState"] == "interrupted" or data["issues"]:
         request.state.audit_outcome = "partial"
     return data
@@ -173,6 +177,8 @@ async def stats(request: Request, ctx: WebContext) -> dict[str, Any]:
     request.state.audit_target = "owned.stats.total.table.database"
     reader = await authorized(request, ctx)
     counts = await reader.stats()
+    known = [key for key in ("total", "table", "database") if counts[key] is not None]
+    request.state.audit_target = "owned.stats." + (".".join(known) or "unknown")
     if None in counts.values():
         request.state.audit_outcome = "partial"
     return counts
@@ -186,6 +192,11 @@ async def summary(body: Selection, request: Request, ctx: WebContext) -> dict[st
     request.state.audit_target = f"{body.search.tab}.{ref.entity_type}.{target}.{fields}"
     reader = await authorized(request, ctx)
     data = await reader.summary(body)
+    request.state.my_data_rows = 1
+    visible = [field for field in fields.split(".") if field not in data["unavailable"]]
+    request.state.audit_target = ".".join(
+        [body.search.tab, ref.entity_type, target, "asset", *visible]
+    )
     if data["unavailable"]:
         request.state.audit_outcome = "partial"
     return data
@@ -207,6 +218,8 @@ async def follow_state(
     request.state.audit_target = f"table.{table_id}.following.indexStatus"
     reader = await authorized(request, ctx)
     relation = await reader.relation(str(table_id))
+    if relation["following"] is not None:
+        request.state.my_data_rows = 1
     if relation["indexStatus"] == "unknown":
         request.state.audit_outcome = "partial"
     return relation
