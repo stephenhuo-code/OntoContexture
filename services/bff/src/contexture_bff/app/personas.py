@@ -121,6 +121,7 @@ async def detail(om: OmClient, ctx: RequestContext, key: str) -> dict[str, Any]:
             domain_rule="none",
         )
     )
+    default_row([row])
     if any(row.get(k) != original.get(k) for k in ("id", "name", "displayName", "default")):
         raise incomplete()
     return project(row, collisions(rows), detail=True)
