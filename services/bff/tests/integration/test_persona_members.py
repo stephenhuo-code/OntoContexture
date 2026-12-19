@@ -46,3 +46,16 @@ def test_membership_conflicts(persona_lab: Lab, order: str) -> None:
         assert actions[1 - winner]().status_code == 409
     members = row.members - {lab.remove} if winner else row.members | {lab.add}
     lab.verify(before, {key: replace(row, members=members)})
+
+
+@pytest.mark.parametrize("failure", ["lost-authorization", "deleted-candidate"])
+def test_candidate_rechecked_before_commit(persona_lab: Lab, failure: str) -> None:
+    lab = persona_lab
+    before = lab.before()
+    key = lab.targets[0]
+    assert lab.add not in before[key].members
+    attempt = change(lab.first, key, add=[user(lab.add)], remove=[])
+    lab.stage(failure)
+    reply = attempt()
+    assert reply.status_code in ({403} if failure == "lost-authorization" else {404, 409, 422})
+    lab.verify(before, {})

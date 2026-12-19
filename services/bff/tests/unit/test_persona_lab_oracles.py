@@ -2,16 +2,18 @@
 
 import httpx
 import pytest
+from persona_probe import Body
 
 from services.bff.tests.integration.test_persona_context_access import AccessLab, Subject, observe
 from services.bff.tests.integration.test_persona_navigation import reordered
 
 
 def test_probe_preserves_unknown_neighbors_and_does_not_submit_them() -> None:
-    lead, home, x, explore, y, more = raw = [
+    raw: list[Body] = [
         {"id": k, "isHidden": False}
         for k in ("t046-start", "home", "t046-x", "explore", "t046-y", "more")
     ]
+    lead, home, x, explore, y, more = raw
     more["children"] = [{"id": "govern"}, {"id": "t046-nested"}]
     edited, expected = reordered(raw)
     assert expected == [lead, explore, y, home, x, more]

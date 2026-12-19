@@ -116,3 +116,29 @@ it.each([
     });
   },
 );
+
+it("rejects a different target and hides conflicting names for one user id", async () => {
+  const persona = {
+    id: "p",
+    name: "fixed",
+    baseline: "v",
+    canManageMembers: true,
+    directCount: 2,
+    directMembers: ["alice", "other"].map((name) => ({
+      type: "user",
+      id: "u",
+      name,
+    })),
+  };
+  vi.stubGlobal("fetch", async () => Response.json(persona));
+  await expect(
+    loadPersona("another", new AbortController().signal),
+  ).rejects.toMatchObject({ status: 502 });
+  await expect(
+    loadPersona("p", new AbortController().signal),
+  ).resolves.toMatchObject({
+    directMembers: null,
+    directCount: null,
+    canManageMembers: false,
+  });
+});
