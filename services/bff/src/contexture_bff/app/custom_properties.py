@@ -568,11 +568,14 @@ class CustomProperties:
         perms = grants(await reader.permissions("user", uid), "user")
         require_value_permissions(perms, editing=draft is not None)
         _, items = await read_type(reader, "user")
+        # 已核权且明确无定义时，没有可投影的行，OM 可以省略空 extension。
+        if not items and draft is None:
+            return {"items": [], "unavailable": "editProtection"}
+        prop = editable_definition(items, draft.name) if draft is not None else None
         user = await reader.user(uid)
         if entity_id(user) != uid or not isinstance(user.get("extension"), dict):
             malformed()
-        if draft:
-            prop = editable_definition(items, draft.name)
+        if draft is not None and prop is not None:
             checked_value(prop, user["extension"], draft)
             blocked()
         return {
