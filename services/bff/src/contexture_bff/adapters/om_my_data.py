@@ -738,6 +738,19 @@ class OmReads:
     complete_follows: bool = False
     evidence: Evidence = Evidence()
 
+    reconcile_tables: bool = False
+
+    def can_reconcile(self, scope: Scope) -> bool:
+        shell = current_om_scope.get()
+        return (
+            self.reconcile_tables
+            and scope.domain is None
+            and scope.teams is not None
+            and shell is not None
+            and shell.domain_fqn is None
+            and shell.persona_id is None
+        )
+
     async def authorize(self, ctx: RequestContext) -> Scope:
         user = await self.require_personal(ctx)
         return await read_scope(
@@ -750,7 +763,10 @@ class OmReads:
         )
 
     async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
-        if not _allowed_read(path):
+        if path == "/tables" and self.reconcile_tables:
+            if params != {"fields": "owners,domains", "limit": INVENTORY_LIMIT}:
+                raise unavailable()
+        elif not _allowed_read(path):
             raise unavailable()
         raw = await self.om.request(ctx, "GET", path, params=params)
         if not isinstance(raw, dict):
@@ -770,4 +786,70 @@ def build_my_data(om: OmClient) -> OmReads:
             raise unavailable()
         return str(user["id"])
 
-    return OmReads(om, require_user)
+    return OmReads(om, require_user, reconcile_tables=True)
+
+
+# 只允许一次独立实体清单与一个完整结果页核对，不延伸游标。
+INVENTORY_LIMIT = 100
+
+
+def reconcile_tables(
+    inventory: dict[str, Any],
+    index: dict[str, Any],
+    scope: Scope,
+    *,
+    narrowed: dict[str, Any] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    data, paging = inventory.get("data"), inventory.get("paging")
+    if (
+        not isinstance(data, list)
+        or not isinstance(paging, dict)
+        or _count(paging.get("total")) != len(data)
+        or len(data) > INVENTORY_LIMIT
+        or paging.get("after") is not None
+        or paging.get("before") is not None
+    ):
+        raise unavailable()
+    seen: set[str] = set()
+    owned: dict[str, str] = {}
+    for entity in data:
+        if not isinstance(entity, dict):
+            raise unavailable()
+        key, fqn = entity.get("id"), entity.get("fullyQualifiedName")
+        owners = entity.get("owners")
+        if (
+            not valid_uuid(key)
+            or key in seen
+            or not isinstance(fqn, str)
+            or not fqn.strip()
+            or entity.get("entityType", "table") != "table"
+            or entity.get("deleted") is not False
+            or not isinstance(owners, list)
+            or any(
+                not isinstance(o, dict)
+                or not valid_uuid(o.get("id"))
+                or o.get("type") not in ("user", "team")
+                or type(o.get("deleted", False)) is not bool
+                for o in owners
+            )
+        ):
+            raise unavailable()
+        seen.add(key)
+        if owned_by_scope(entity, scope):
+            owned[key] = fqn
+
+    def checked(body: dict[str, Any]) -> dict[str, Any]:
+        total = _total(body)
+        if total is None or total > PAGE_SIZE:
+            raise unavailable()
+        page = page_result(body, scope, kind="table")
+        if page["pageState"] != "end" or (body is index and total != len(owned)):
+            raise unavailable()
+        for item in page["items"]:
+            asset = item["asset"]
+            if owned.get(asset["id"]) != asset["fqn"]:
+                raise unavailable()
+        return page
+
+    complete = checked(index)
+    return len(owned), complete if narrowed is None else checked(narrowed)
