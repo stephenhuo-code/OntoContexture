@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { account, fixture, scheduled } from "./helpers/settings";
-import { login } from "./helpers/login";
+import { APP_ORIGIN, login } from "./helpers/login";
 
 // 每个用例使用新的隔离快照。只有对应路径单独获准且生产门禁已通过后才运行。
 test.use({ trace: "off", video: "off", screenshot: "off" });
@@ -154,17 +154,108 @@ for (const width of [1280, 390]) {
           .getByLabel("描述")
           .fill(section === first ? "first" : "second");
       }
-      await save(first.getByRole("dialog"));
-      await button(second, "保存").click();
-      await expect(second.getByRole("alert")).toContainText(/已存在|冲突/);
-      await expect(second.getByLabel("描述")).toHaveValue("second");
+      const send = async (tab: Page, section: Locator) => {
+        const response = tab.waitForResponse(
+          (r) =>
+            r.request().method() === "POST" &&
+            new URL(r.url()).pathname ===
+              "/bff/v1/custom-properties/definitions/user",
+        );
+        await button(section, "保存").click();
+        return (await response).status();
+      };
+      const statuses = await Promise.all([
+        send(page, first),
+        send(other, second),
+      ]);
+      expect([...statuses].sort()).toEqual([200, 409]);
+      const firstWon = statuses[0] === 200;
+      const loser = firstWon ? second : first;
+      await expect((firstWon ? first : second).getByRole("dialog")).toHaveCount(
+        0,
+      );
+      await expect(loser.getByRole("alert")).toContainText(/已存在|冲突/);
+      await expect(loser.getByLabel("描述")).toHaveValue(
+        firstWon ? "second" : "first",
+      );
       await other.close();
       await page.reload();
       const rows = (await open(page, true))
         .getByRole("listitem")
         .filter({ hasText: "t049.new" });
       await expect(rows).toHaveCount(1);
-      await expect(rows).toContainText("first");
+      await expect(rows).toContainText(firstWon ? "first" : "second");
+    });
+    test("US2 单项清空保留邻项和另一人，047 详情无写入口", async ({
+      page,
+      browser,
+    }) => {
+      gate("VALUE");
+      test.skip(process.env.CTX_E2E_047 !== "1", "等待 047 专项身份");
+      const actor = fixture("CP_VALUE_EDIT"),
+        target = fixture("CP_VALUE_OTHER");
+      expect(actor).not.toBe(target);
+      const other = await browser.newPage({
+        baseURL: APP_ORIGIN,
+        ignoreHTTPSErrors: true,
+        viewport: { width, height: 844 },
+      });
+      try {
+        await login(other, target);
+        const snapshot = async () => {
+          const response = await other.request.get(
+            "/bff/v1/custom-properties/me/values",
+          );
+          expect(response.status()).toBe(200);
+          return (await response.json()).items;
+        };
+        const before = await snapshot();
+        expect(before.length).toBeGreaterThan(0);
+        await login(page, actor);
+        const section = await open(page, false);
+        const neighbor = section
+          .getByRole("listitem")
+          .filter({ hasText: number });
+        const unchanged = await neighbor.textContent();
+        const dialog = await editor(section, key);
+        await expect(dialog.getByRole("textbox")).not.toHaveValue("");
+        await dialog.getByRole("textbox").fill("  ");
+        await save(dialog);
+        await expect(
+          section.getByRole("listitem").filter({ hasText: key }),
+        ).toContainText("未填写");
+        expect(await neighbor.textContent()).toBe(unchanged);
+        expect(await snapshot()).toEqual(before);
+        await page.keyboard.press("Escape");
+        await page.reload();
+        const panel = await account(page, "设置");
+        if (width === 390) await button(panel, "打开导航").click();
+        const requests: string[] = [];
+        page.on("request", (r) => {
+          const path = new URL(r.url()).pathname;
+          if (
+            path.startsWith("/bff/v1/custom-properties/") ||
+            (path.startsWith("/bff/v1/members/") && r.method() !== "GET")
+          )
+            requests.push(r.method());
+        });
+        await button(panel, "成员与团队").click();
+        const search = panel.getByRole("searchbox", {
+          name: "搜索姓名或用户名",
+        });
+        await search.fill(target);
+        await panel.getByText(target, { exact: true }).first().click();
+        const detail = page.getByRole("dialog", { name: "成员详情" });
+        await expect(detail.getByText(target, { exact: true })).toBeVisible();
+        await expect(
+          detail.getByRole("button", { name: /编辑|保存|清空/ }),
+        ).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(search).toHaveValue(target);
+        expect(requests).toEqual([]);
+      } finally {
+        await other.close();
+      }
     });
     test("US2 末项清空、重填零与整数边界", async ({ page }) => {
       gate("VALUE");
