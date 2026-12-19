@@ -631,6 +631,12 @@ async def test_joint_runtime(
     own_events = [e for e in events if e["result_summary"]["caller"] == "members"]
     assert {e["result_summary"]["outcome"] for e in own_events} == {"failed", "completed", "denied"}
     for event in own_events:
+        summary = event["result_summary"]
+        if summary["outcome"] == "completed":
+            expected_rows = 0 if event["resource"]["ref"] == "listMemberUsers" else 1
+            assert summary["row_count"] == expected_rows
+        else:
+            assert "row_count" not in summary
         jsonschema.validate(event, schema)
         assert event["resource"]["ref"] != "redacted"
         assert event["user_id"] == user_context().user_id and event["policy_refs"]
