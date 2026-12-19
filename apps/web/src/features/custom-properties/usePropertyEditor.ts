@@ -16,10 +16,12 @@ export type Editing = Partial<
   Pick<ProfileExtensionProps, "pushLayer" | "invalidateSelf">
 > & {
   invalidateDefinitions?: (category: Category) => void;
-  write?: (
+  write?: ((
     submission: Submission,
     signal: AbortSignal,
-  ) => Promise<WriteOutcome>;
+  ) => Promise<WriteOutcome>) & {
+    permits?: (kind: Submission["kind"]) => boolean;
+  };
 };
 export type EditorProps = Editing & {
   signal: AbortSignal;
@@ -28,14 +30,18 @@ export type EditorProps = Editing & {
   reload: () => void;
 };
 function inconsistent(outcome: WriteOutcome) {
-  const count = outcome.pendingChangeCount ?? 0;
+  const count =
+    outcome.pendingChangeCount === undefined ? 0 : outcome.pendingChangeCount;
   return (
+    !["completed", "pending_approval", "in_progress"].includes(
+      outcome.status,
+    ) ||
     !Number.isSafeInteger(count) ||
     count < 0 ||
     (outcome.status === "pending_approval" &&
       !outcome.changeRequestId?.trim()) ||
     (outcome.status === "completed" &&
-      (outcome.jobId != null || outcome.changeRequestId != null))
+      (outcome.jobId !== undefined || outcome.changeRequestId !== undefined))
   );
 }
 

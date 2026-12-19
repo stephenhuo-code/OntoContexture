@@ -1,3 +1,4 @@
+import { browserWriter } from "./write";
 import { useState, useCallback } from "react";
 import { ValueEditor, editable } from "./ValueEditor";
 import type { Editing } from "./usePropertyEditor";
@@ -13,8 +14,10 @@ function Values(props: Scope & Editing) {
   const close = useCallback(() => select(undefined), []);
   const { data, failure, retry } = useRead(props, values);
   if (props.signal.aborted) return null;
+  const write = props.write ?? browserWriter();
   const revision =
-    props.write &&
+    write &&
+    write.permits?.("value") !== false &&
     data?.unavailable === undefined &&
     typeof data?.revision === "string" &&
     data.revision.trim()
@@ -26,6 +29,7 @@ function Values(props: Scope & Editing) {
       {row && revision && editable(row) && (
         <ValueEditor
           {...props}
+          write={write}
           row={row}
           revision={revision}
           reload={retry}

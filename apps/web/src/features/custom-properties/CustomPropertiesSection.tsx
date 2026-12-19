@@ -1,3 +1,4 @@
+import { browserWriter } from "./write";
 import { DefinitionEditor } from "./DefinitionEditor";
 import type { Editing } from "./usePropertyEditor";
 import { Button, TextInput } from "@contexture/ui";
@@ -68,18 +69,21 @@ function Catalog({
     remember(next);
   }
   if (signal.aborted) return null;
-  const unavailable = data?.unavailable ?? [];
+  const unavailable = data?.unavailable === undefined ? [] : data.unavailable;
+  const write = editing.write ?? browserWriter();
   const revision =
-    editing.write &&
+    write &&
     Array.isArray(unavailable) &&
-    !unavailable.includes("permissions") &&
-    !unavailable.includes("configuration") &&
+    unavailable.every((reason) =>
+      ["fieldTypes", "editProtection", "createProtection"].includes(reason),
+    ) &&
     typeof data?.revision === "string" &&
     data.revision.trim()
       ? data.revision
       : undefined;
   const create =
     revision &&
+    write?.permits?.("create") !== false &&
     !unavailable.includes("fieldTypes") &&
     !unavailable.includes("createProtection") &&
     data?.canCreate === true &&
@@ -88,6 +92,7 @@ function Catalog({
     data.createTypes.every((t) => t === "string" || t === "integer");
   const edit =
     revision &&
+    write?.permits?.("edit") !== false &&
     !unavailable.includes("editProtection") &&
     data?.canEdit === true;
   const item = data?.items.find((x) => x.name === selected);
@@ -117,6 +122,7 @@ function Catalog({
         (selected === null ? create : edit && item?.supported) && (
           <DefinitionEditor
             {...editing}
+            write={write}
             signal={signal}
             revision={revision}
             data={data}
