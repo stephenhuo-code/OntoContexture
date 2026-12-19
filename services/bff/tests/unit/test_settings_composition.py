@@ -16,10 +16,9 @@ def test_bind_member_visibility(monkeypatch: pytest.MonkeyPatch) -> None:
 
     om = AdminOM()
 
-    def factory(read_self: Any, get: Any) -> Any:
-        async def lookup(ctx: Any) -> tuple[bool, None]:
-            me = await read_self(ctx)
-            assert me["id"] == om.me["id"]
+    def factory(get: Any) -> Any:
+        async def lookup(ctx: Any, om_admin: bool) -> tuple[bool, None]:
+            assert om_admin is True
             return True, None
 
         return lookup

@@ -38,15 +38,13 @@ async def test_settings_callback_preserves_unknown() -> None:
     factory = member_access.member_visibility
     assert callable(factory), "045 requires a tuple callback"
     ctx = user_context()
-    read_self = AsyncMock(return_value={"isAdmin": False})
     get = AsyncMock(
         side_effect=[
             {"resource": "user", "permissions": [{"operation": "ViewAll", "access": "allow"}]},
             UpstreamUnavailable(),
         ]
     )
-    callback = factory(read_self, get)
-    assert await callback(ctx) == (True, None)
-    read_self.return_value = {"isAdmin": True}
-    assert await callback(ctx) == (True, True)
+    callback = factory(get)
+    assert await callback(ctx, False) == (True, None)
+    assert await callback(ctx, True) == (True, True)
     assert get.await_count == 2
