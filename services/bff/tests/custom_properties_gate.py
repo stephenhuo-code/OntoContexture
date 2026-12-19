@@ -259,6 +259,43 @@ def measure_reads(om: OmClient) -> Iterator[ReadTraffic]:
         hooks.remove(traffic.observe)
 
 
+async def check_collection(probe: Probe, case: str) -> None:
+    """只观测已授权类别读取，确认是预期快照，不能凭 502 认定缺根。"""
+    expected_path = httpx.URL(probe.om.base + "/metadata/types/name/" + probe.category).path
+    observed = False
+
+    async def inspect(response: httpx.Response) -> None:
+        nonlocal observed
+        if response.request.url.path != expected_path or response.status_code != 200:
+            return
+        await response.aread()
+        data = response.json()
+        assert data.get("id") == str(probe.type_id) and data.get("name") == probe.category
+        if case == "missing_root":
+            assert "customProperties" not in data
+        elif case == "duplicate":
+            assert any(row["name"] == NEW.upper() for row in data["customProperties"])
+        else:
+            assert case == "empty_array" and data["customProperties"] == []
+        observed = True
+
+    hooks = probe.om.http.event_hooks["response"]
+    with measure_reads(probe.om):
+        hooks.append(inspect)
+        try:
+            base = await probe.prepare("append")
+        except ContextureError as exc:
+            assert (exc.status_code, exc.code) == {
+                "missing_root": (502, "properties.invalid_response"),
+                "duplicate": (409, "properties.name_conflict"),
+            }[case]
+        else:
+            assert case == "empty_array" and base.properties == []
+        finally:
+            hooks.remove(inspect)
+    assert observed
+
+
 async def verify_filtering(env: Isolation, traffic: ReadTraffic, keys: list[str]) -> None:
     """页面预先打开表类别且已加载。操作真实搜索框后读取实际可见原键。"""
     assert keys and ("/metadata/types/name/table", "customProperties") in traffic.reads

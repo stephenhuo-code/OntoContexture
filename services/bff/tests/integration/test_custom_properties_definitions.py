@@ -76,3 +76,14 @@ async def test_definitions(cp049: Window, case: str, status: int) -> None:
 async def test_upstream_gate_type(cp049: Window, action: str, case: str) -> None:
     async with cp049.open(action + "_" + case, "table") as env:
         await exercise(env, action, case)
+
+
+@pytest.mark.parametrize("case", ["missing_root", "empty_array", "duplicate"])
+async def test_upstream_gate_type_collection(cp049: Window, case: str) -> None:
+    from custom_properties_gate import check_collection
+
+    async with cp049.open("append_" + case, "table") as env:
+        assert "append_" + case in env.authorized and env.primary.category == "table"
+        await check_collection(env.primary, case)
+        evidence = await env.evidence()
+        assert evidence.audited and evidence.writes == evidence.commits == 0
