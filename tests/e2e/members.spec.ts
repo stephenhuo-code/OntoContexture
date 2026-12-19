@@ -454,7 +454,7 @@ test("046 直接成员与两条 047 入口共用详情，移除后仍继承，�
   if (!Number.isSafeInteger(windowMs) || windowMs <= 0)
     throw Error("缺少批准的联验窗口");
   test.setTimeout(windowMs);
-  await login(page, fixture("OM_ADMIN"));
+  await login(page, fixture("CHANGE_ADMIN"));
   const { writes } = watch(page);
   const id = uuidList("SUBJECT_ID")[0];
   const path = "/users/" + id;
@@ -774,4 +774,29 @@ for (const role of ["BOTH", "OM_ADMIN", "TEAMS"]) {
       expect(writes).toEqual([]);
     },
   );
+}
+
+for (const role of ["TEAM_CYCLE", "STALLED_CURSOR"]) {
+  test(role + " 授权树异常停止并提示失败，不能伪空", async ({ page }) => {
+    await login(page, fixture(role));
+    const { reads, writes } = watch(page);
+    const panel = await direct(page);
+    await expect(panel.getByRole("tab", { name: "用户" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const response = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === root + "/teams",
+    );
+    await panel.getByRole("tab", { name: "团队" }).click();
+    const result = await response;
+    expect(result.status()).toBe(502);
+    expect(await result.json()).not.toHaveProperty("items");
+    const tree = panel.getByRole("navigation", { name: "团队树" });
+    await expect(tree.getByRole("alert")).toContainText("加载失败");
+    await expect(tree.getByRole("button", { name: "重试" })).toBeVisible();
+    await expect(tree.getByText("暂无可见团队")).toHaveCount(0);
+    expect(reads.filter((path) => path === root + "/teams")).toHaveLength(1);
+    expect(writes).toEqual([]);
+  });
 }
