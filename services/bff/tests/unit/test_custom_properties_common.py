@@ -844,9 +844,20 @@ async def test_live_measurement_fixture(case: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "action,category", [("edit", "user"), ("append", "glossaryTerm"), ("clear", "table")]
+    "action,category,case",
+    [
+        ("edit", "user", "race"),
+        ("append", "glossaryTerm", "race"),
+        ("clear", "table", "race"),
+        ("edit", "table", "last"),
+        ("append", "table", "display"),
+        ("zero", "user", "case_race"),
+        ("unknown", "user", "race"),
+    ],
 )
-async def test_gate_rejects_unapproved_target_before_io(action: str, category: Any) -> None:
+async def test_gate_rejects_unapproved_target_before_io(
+    action: str, category: Any, case: str
+) -> None:
     from dataclasses import replace
     from types import SimpleNamespace
     from uuid import UUID
@@ -861,9 +872,9 @@ async def test_gate_rejects_unapproved_target_before_io(action: str, category: A
     def actor() -> Probe:
         return Probe(transport(unexpected), ctx, UUID(TYPE), UUID(USER), category)
 
-    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_race"})
+    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_" + case})
     with pytest.raises(ContextureError) as exc:
-        await exercise(env, action, "race")
+        await exercise(env, action, case)
     assert exc.value.status_code == 503
 
 
@@ -969,3 +980,14 @@ async def test_management_race(case: str, caplog: pytest.LogCaptureFixture) -> N
         with pytest.raises((ContextureError, AssertionError)):
             await exercise(env, action, scenario)
     assert sorted(writes) == ([TEXT] if case == "display" else sorted([NEW, NEW.upper()]))
+    verified = [
+        json.loads(r.message)["result_summary"]["outcome"]
+        for r in caplog.records
+        if r.name == "contexture_bff.audit"
+        and json.loads(r.message)["result_summary"]["caller"] == "049.gate.verify"
+    ]
+    assert verified == (
+        []
+        if case == "both_success"
+        else ["completed" if case in ("case_race", "display") else "failed"]
+    )
