@@ -57,6 +57,7 @@ class Scope:
     teams: tuple[str, ...] | None
     followed_tables: frozenset[str] | None
     domain: str | None
+    explicit_empty_follows: bool = False
 
 
 def unavailable() -> ContextureError:
@@ -141,6 +142,7 @@ async def read_scope(
         _membership(record.get("teams"), team_types),
         _table_ids(record.get("follows")) if complete_follows else None,
         shell.domain_fqn,
+        record.get("follows") == [] and "paging" not in record,
     )
 
 
@@ -763,8 +765,11 @@ class OmReads:
         )
 
     async def read(self, ctx: RequestContext, path: str, params: dict[str, Any]) -> dict[str, Any]:
-        if path == "/tables" and self.reconcile_tables:
-            if params != {"fields": "owners,domains", "limit": INVENTORY_LIMIT}:
+        if path in ("/tables", "/databases") and self.reconcile_tables:
+            if params != {"fields": "owners,domains", "limit": INVENTORY_LIMIT} and not (
+                path == "/tables"
+                and params == {"fields": "owners,domains,followers", "limit": INVENTORY_LIMIT}
+            ):
                 raise unavailable()
         elif not _allowed_read(path):
             raise unavailable()
@@ -796,10 +801,11 @@ INVENTORY_LIMIT = 100
 MIXED_LIMIT = 200
 
 
-def owned_tables(inventory: dict[str, Any], scope: Scope) -> dict[str, dict[str, Any]]:
+def checked_inventory(inventory: dict[str, Any], kind: str) -> list[dict[str, Any]]:
     data, paging = inventory.get("data"), inventory.get("paging")
     if (
         not isinstance(data, list)
+        or not data
         or not isinstance(paging, dict)
         or _count(paging.get("total")) != len(data)
         or len(data) > INVENTORY_LIMIT
@@ -808,7 +814,6 @@ def owned_tables(inventory: dict[str, Any], scope: Scope) -> dict[str, dict[str,
     ):
         raise unavailable()
     seen: set[str] = set()
-    owned: dict[str, dict[str, Any]] = {}
     for entity in data:
         if not isinstance(entity, dict):
             raise unavailable()
@@ -820,7 +825,7 @@ def owned_tables(inventory: dict[str, Any], scope: Scope) -> dict[str, dict[str,
             or key in seen
             or not isinstance(fqn, str)
             or not fqn.strip()
-            or entity.get("entityType", "table") != "table"
+            or entity.get("entityType", kind) != kind
             or entity.get("deleted") is not False
             or not isinstance(owners, list)
             or any(
@@ -833,8 +838,11 @@ def owned_tables(inventory: dict[str, Any], scope: Scope) -> dict[str, dict[str,
         ):
             raise unavailable()
         seen.add(key)
-        if owned_by_scope(entity, scope):
-            owned[key] = entity
+    return data
+
+
+def owned_tables(inventory: dict[str, Any], scope: Scope) -> dict[str, dict[str, Any]]:
+    owned = {e["id"]: e for e in checked_inventory(inventory, "table") if owned_by_scope(e, scope)}
 
     if not owned:
         raise unavailable()
@@ -929,3 +937,33 @@ def reconciled_page(
         raise unavailable()
     prefix = {**body, "hits": {**body["hits"], "hits": rows[: page * PAGE_SIZE]}}
     return page_result(prefix, scope, kind=kind, page=page, prior=prior)
+
+
+def empty_index(body: dict[str, Any]) -> bool:
+    return _total(body) == 0 and body["hits"].get("hits") == []
+
+
+def raw_follow_params(scope: Scope, kind: str | None) -> dict[str, Any]:
+    # 不能使用 F 修正后的 match_none 自证为空。直接按委托用户查询原始关系。
+    kinds = target_types("following", kind)
+    return {
+        "index": ",".join(INDEXES[t] for t in kinds),
+        "q": "*",
+        "from": 0,
+        "size": 1,
+        "track_total_hits": "true",
+        "deleted": "false",
+        "query_filter": json.dumps(
+            {
+                "query": {
+                    "bool": {
+                        "filter": [
+                            {"term": {"deleted": False}},
+                            {"terms": {"entityType": kinds}},
+                            {"term": {"followers": scope.user}},
+                        ]
+                    }
+                }
+            }
+        ),
+    }
