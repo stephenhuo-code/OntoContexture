@@ -101,6 +101,7 @@ class TrustedRead:
         self.verified = frozenset(TYPES)
         self.evidence = Evidence(
             ownership=self.verified,
+            stable=self.verified,
             following=self.verified,
             summary=self.verified,
             counts=self.verified,

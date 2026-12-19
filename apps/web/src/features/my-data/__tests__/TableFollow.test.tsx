@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, it, vi, expect } from "vitest";
-import { MyDataPanel } from "./MyDataPanel";
-import type { Summary } from "./api";
+import { MyDataPanel } from "../MyDataPanel";
+import type { Summary } from "../api";
 
 afterEach(() => vi.unstubAllGlobals());
 const id = "988ced25-0491-4a72-a952-85bce49f7410";
@@ -189,5 +189,99 @@ it.each([
   fireEvent.click(await button("重新核对"));
   await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("button", { name: "关注" })).toBeNull();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+});
+
+it("已确认取消后旧关系即使显示同步也不能恢复行或解锁", async () => {
+  const { changeOwned, read } = view(true);
+  changeOwned.mockResolvedValueOnce({
+    ...saved,
+    relation: { following: false, indexStatus: "lagging" },
+  });
+  fireEvent.click(await button("取消关注"));
+  await screen.findByText("暂无记录");
+  fireEvent.click(await button("重新核对"));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText("资产信息")).toBeNull();
+  expect(screen.getByText("关注变更已保存，列表同步中")).toBeInTheDocument();
+  read.mockResolvedValueOnce({ following: false, indexStatus: "synced" });
+  fireEvent.click(await button("重新核对"));
+  await waitFor(() => expect(screen.queryByText(/列表同步中/)).toBeNull());
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+});
+
+it("待核对期间失去端口时清除提示和旧星标", async () => {
+  const { replace, read } = view();
+  fireEvent.click(await button("关注"));
+  await screen.findByText(/列表同步中/);
+  replace("u", false);
+  await screen.findByText("资产信息");
+  expect(screen.queryByLabelText("已关注")).toBeNull();
+  expect(screen.queryByText(/列表同步中|重新核对/)).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("审批处理中仅读回旧关系不允许再次提交", async () => {
+  const { changeOwned, read } = view();
+  changeOwned.mockResolvedValueOnce({
+    ...saved,
+    outcome: { status: "pending_approval" },
+  });
+  read.mockResolvedValueOnce({ following: false, indexStatus: "synced" });
+  fireEvent.click(await button("关注"));
+  await screen.findByText(/等待审批/);
+  fireEvent.click(await button("重新核对"));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("button", { name: "关注" })).toBeNull();
+  expect(screen.getByText(/等待审批/)).toBeInTheDocument();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+});
+
+it("取消后页最后一行时保留关键词并从首页重读，丢弃旧前缀", async () => {
+  const { changeOwned } = view(true);
+  await button("取消关注");
+  const queries: unknown[] = [];
+  const first = {
+    ...target,
+    id: "00000000-0000-4000-a000-000000000002",
+    fqn: "x.other",
+  };
+  const prefix = "a".repeat(64);
+  let removed = false;
+  vi.stubGlobal("fetch", async (req: Request) => {
+    const body = await req.json();
+    const asset = (body.search ?? body).page === 1 ? first : target;
+    const item = { asset, name: asset.fqn, follow: "following" };
+    if (req.url.endsWith("summary"))
+      return Response.json({
+        item,
+        owners: [],
+        domains: [],
+        unavailable: [],
+        canChangeFollow: true,
+      });
+    queries.push(body);
+    const more = body.page === 1 && !removed;
+    return Response.json({
+      items: [item],
+      issues: [],
+      more,
+      overflow: false,
+      pageState: more ? "next" : "end",
+      ...(more ? { prefix } : {}),
+    });
+  });
+  changeOwned.mockImplementationOnce(async () => {
+    removed = true;
+    return { ...saved, relation: { following: false, indexStatus: "synced" } };
+  });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "x" } });
+  fireEvent.click(await button("下一页"));
+  await screen.findByText("第 2 页");
+  fireEvent.click(await button("取消关注"));
+  await screen.findByText("已取消关注");
+  await waitFor(() => expect(queries).toHaveLength(3));
+  expect(queries[2]).toEqual({ tab: "following", keyword: "x", page: 1 });
+  expect((await screen.findByRole("article")).textContent).toContain("x.other");
   expect(changeOwned).toHaveBeenCalledTimes(1);
 });

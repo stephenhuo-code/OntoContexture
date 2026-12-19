@@ -55,3 +55,30 @@ A、B 各自从表摘要关注，再到关注取消并重进。比对两次成�
 2. V4 制造第 25/26 项与第 9,999/10,000 项重复、跨索引窗口外重复、同分换序、插删漂移、错误前缀和分片超时。重算前缀并与独立清单比较。中断显示原因且只能从首页重查，保留仍获准的已核页，不显示正常末页或虚假空集。实测最末页前缀成本和全局唯一依据，无法保证则阻断 G3。
 3. V5 在不同 BFF 副本重取两标签，取消后旧索引仍有表，新关注尚未进入 followers。验证完整 F 只返回符合条件项，F 裁剪、请求过大或索引缺表时不得报告同步完成。检查任意 UUID、无证明、错表、过期、跨域、换人、撤权均不透露范围外状态。无可信证明能力时验证非拥有表取消被前后端拒绝，保留未通过记录。能力核准后再测合法只读核对和完整闭环。
 4. 仅在实施期保留分组与全量测试证据。完成所有自动化后按 T060 编写完整验收文档，随后按 T061 独立评审和负责人手验。
+
+## B1-R4 定向离线复核
+
+Web 六个测试文件位于 `apps/web/src/features/my-data/__tests__/`。从仓库根目录运行下列命令，重型项目共用同一把锁。使用现有离线依赖和本树 PYTHONPATH。覆盖率工具按 LCOV 文件上两级解析相对路径，保留报告原件。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests"
+lock=/tmp/onto-phase2-b1-heavy.lock
+flock "$lock" python -m pytest -q services/bff/tests/{contract,unit}/test_my_data*.py \
+  services/bff/tests/unit/test_{members_asset_pages,members_asset_scope,members_paging,settings_batch,settings_audit}.py \
+  --cov=contexture_bff.api.my_data --cov=contexture_bff.app.my_data \
+  --cov=contexture_bff.adapters.om_my_data --cov-report=json:.venv/048-r4.json
+(cd apps/web && flock "$lock" node_modules/.bin/vitest run src/features/my-data/__tests__ \
+  --maxWorkers=1 --coverage --coverage.include='src/features/my-data/**/*.{ts,tsx}' \
+  --coverage.reportsDirectory=coverage/048-r4)
+cp apps/web/coverage/048-r4/lcov.info apps/web/coverage/048-r4.info
+python tools/coverage_gate.py --base c4f4f2a --python .venv/048-r4.json --lcov apps/web/coverage/048-r4.info
+node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --list --project=chromium 'my-data-.*spec.ts'
+```
+
+仅针对本轮基线。正式门禁仍须使用实施前基线与完整报告。Playwright 命令只列用例。
+
+### V5 预约与独立对账
+
+- `my-data-follow.spec.ts` 默认跳过。经授权后才提供隔离标记 CTX_E2E_048 和 045 的 ADMIN、MEMBER 两个不同专用账号。只读用例要求 ADMIN 可见并拥有全部非表类型样本。CTX_E2E_048_GROUP_PATH 为 047 团队树逐层唯一显示名，以斜杠分隔，每层在首批可见。CTX_E2E_048_TABLE_FQN 是该组资产首批的目标全名。
+- 写用例还要求独立核准 G4 与 CTX_E2E_048_G4=approved。标记只控制测试选择，不能开启生产能力。CTX_E2E_048_TABLE_ID 对应两人均拥有且初始都未关注的唯一可见表。每次写后夹具应令原索引滞后，第一次 GET 核对返回临时失败，再次 GET 已同步。测试不会设置故障、发起自动重写或请求任何范围外对象。成功闭环恢复双方初态，异常时暂停，由隔离夹具负责人按原始关系人工核查与恢复，未恢复不得验收。
+- `python services/bff/tests/my_data_reconcile.py --follow < 脱敏记录.json` 仅读标准输入。字段见 `services/bff/tests/unit/test_my_data_reconcile.py` 的 follow_log。记录 A 关注、B 关注、A 取消、B 取消四个步骤。每步 writes 为该段全部写入的动作、主体和表标识。direct、following 分别从两人的直接关系与列表独立提取，counts 与 before 按总数、表、数据库排列。index 和 locked 分别记录滞后、读取失败、收敛时的原索引状态及按钮锁定情况。命令只检查独立记录间一致性，不读取凭据、不采集环境数据、不证明证据来源。禁止以测试样例充当现场结果。

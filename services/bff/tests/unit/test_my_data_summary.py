@@ -174,7 +174,7 @@ async def test_search_evidence_is_not_ownership_or_follow(kind: str) -> None:
     with pytest.raises(ContextureError, match="核实"):
         await reader.search(owned)
     assert not gate.params
-    gate.evidence = Evidence(ownership=frozenset({kind}))
+    gate.evidence = Evidence(ownership=frozenset({kind}), stable=frozenset({kind}))
     result = await reader.search(owned)
     assert result["items"][0]["follow"] == ("unsupported" if kind in NO_FOLLOW else "unknown")
     if kind not in NO_FOLLOW:
@@ -190,7 +190,7 @@ async def test_mixed_summary_stats_and_follow_require_independent_evidence() -> 
     from contexture_bff.app.my_data import MyData, Search, Selection
 
     gate = TrustedRead()
-    gate.evidence = Evidence(ownership=frozenset(TYPES))
+    gate.evidence = Evidence(ownership=frozenset(TYPES), stable=frozenset({"table"}))
     reader = MyData(gate, user_context(), gate.scope)
     query = Search(tab="owned", page=1, type="table")
     ref = (await reader.search(query))["items"][0]["asset"]

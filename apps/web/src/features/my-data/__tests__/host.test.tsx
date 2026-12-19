@@ -1,8 +1,8 @@
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { browser } from "../../shell/browser";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
+import { browser } from "../../../shell/browser";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -109,4 +109,36 @@ it.each(
     expect(next.some((c) => c.path.includes("/my-data/"))).toBe(false);
   }
   expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
+});
+
+it("头像进入后逐层退出，返回与再次进入不恢复旧筛选", async () => {
+  history.replaceState(null, "", "/home");
+  host();
+  await openShell();
+  const enter = async () => {
+    await userEvent.click(await screen.findByLabelText(/当前账号：/));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "我的数据与关注" }),
+    );
+    return within(
+      await screen.findByRole("region", { name: "我的数据与关注" }),
+    );
+  };
+  const panel = await enter();
+  const before = history.length;
+  fireEvent.change(panel.getByRole("searchbox"), {
+    target: { value: "旧范围" },
+  });
+  await userEvent.click(panel.getByRole("button", { name: "全部领域" }));
+  await screen.findByText("新域");
+  await userEvent.keyboard("{Escape}");
+  expect(panel.getByRole("searchbox")).toHaveValue("旧范围");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "我的数据与关注" })).toBeNull(),
+  );
+  expect(location.hash).toBe("");
+  expect(history.length).toBe(before);
+  expect(JSON.stringify(history.state)).not.toContain("旧范围");
+  expect((await enter()).getByRole("searchbox")).toHaveValue("");
 });

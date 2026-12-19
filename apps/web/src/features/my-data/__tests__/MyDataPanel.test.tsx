@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { MyDataPanel } from "./MyDataPanel";
+import { MyDataPanel } from "../MyDataPanel";
 
 const scope = {
   session: "a",

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { AssetSummary } from "./AssetSummary";
+import { AssetSummary } from "../AssetSummary";
 
 it("retains known public references when some labels cannot be verified", () => {
   render(

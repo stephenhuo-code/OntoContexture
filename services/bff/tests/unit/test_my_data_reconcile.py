@@ -128,3 +128,58 @@ def test_matrix_must_agree_with_observed_pages(cause: str) -> None:
         window["expected"][0][1] = " "
     with pytest.raises(ValueError):
         verify(data)
+
+
+def follow_log() -> dict[str, Any]:
+    # A 加关注、B 加关注、A 取消、B 取消。每次独立读取两主体的直接关系。
+    current = {"a": False, "b": False}
+    steps = []
+    for actor in ("a", "b", "a", "b"):
+        current[actor] = not current[actor]
+        target = current[actor]
+        steps.append(
+            {
+                "subject": actor,
+                "writes": [["PUT" if target else "DELETE", actor, "table1"]],
+                "direct": current.copy(),
+                "following": current.copy(),
+                "counts": {"a": [2, 1, 0], "b": [1, 1, 0]},
+                "index": [not target, None, target],
+                "locked": [True, True, False],
+            }
+        )
+    return {"table": "table1", "before": {"a": [2, 1, 0], "b": [1, 1, 0]}, "steps": steps}
+
+
+def test_two_subject_delayed_index() -> None:
+    from my_data_reconcile import verify_follow
+
+    verify_follow(follow_log())
+
+
+@pytest.mark.parametrize(
+    "invalid", ["replay", "proxy", "other", "index", "unlock", "counts", "incomplete", "stale"]
+)
+def test_follow_evidence_cannot_hide_cross_subject_or_retry(invalid: str) -> None:
+    from my_data_reconcile import verify_follow
+
+    data = follow_log()
+    step = data["steps"][2]
+    if invalid == "replay":
+        step["writes"] *= 2
+    if invalid == "proxy":
+        step["writes"][0][1] = "b"
+    if invalid == "other":
+        step["direct"]["b"] = False
+    if invalid == "index":
+        step["index"][-1] = None
+    if invalid == "unlock":
+        step["locked"][1] = False
+    if invalid == "counts":
+        step["counts"]["a"][0] += 1
+    if invalid == "incomplete":
+        data["steps"].pop()
+    if invalid == "stale":
+        step["following"]["a"] = True
+    with pytest.raises(ValueError):
+        verify_follow(data)

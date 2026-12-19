@@ -67,7 +67,7 @@ def _membership(raw: Any, team_types: Mapping[str, str] | None) -> tuple[str, ..
     # team_types 必须来自同次、已证明完整的团队读取，不能由浏览器提供。
     if team_types is None or not isinstance(raw, list):
         return None
-    members: set[str] = set()
+    members: dict[str, bool] = {}
     for ref in raw:
         if (
             not isinstance(ref, dict)
@@ -80,15 +80,16 @@ def _membership(raw: Any, team_types: Mapping[str, str] | None) -> tuple[str, ..
         kind = team_types.get(team)
         if not kind:
             return None
-        if kind != "Organization" and not ref.get("deleted"):
-            members.add(team)
-    return tuple(sorted(members))
+        active = kind != "Organization" and not ref.get("deleted")
+        if members.setdefault(team, active) != active:
+            return None
+    return tuple(sorted(team for team, active in members.items() if active))
 
 
 def _table_ids(raw: Any) -> frozenset[str] | None:
     if not isinstance(raw, list):
         return None
-    tables: set[str] = set()
+    tables: dict[str, bool] = {}
     for ref in raw:
         if (
             not isinstance(ref, dict)
@@ -98,9 +99,11 @@ def _table_ids(raw: Any) -> frozenset[str] | None:
             or not valid_uuid(ref.get("id"))
         ):
             return None
-        if ref["type"] == "table" and not ref.get("deleted"):
-            tables.add(ref["id"])
-    return frozenset(tables)
+        if ref["type"] == "table":
+            active = not ref.get("deleted")
+            if tables.setdefault(ref["id"], active) != active:
+                return None
+    return frozenset(key for key, active in tables.items() if active)
 
 
 async def read_scope(
@@ -128,7 +131,7 @@ async def read_scope(
         not isinstance(record, dict)
         or not valid_uuid(user)
         or record.get("id") != user
-        or record.get("deleted")
+        or record.get("deleted", False) is not False
     ):
         raise unavailable()
     if verify_teams:
@@ -296,7 +299,8 @@ def _verified_buckets(body: dict[str, Any], total: int | None) -> dict[str, int]
         name = bucket.get("key")
         value = _count(bucket.get("doc_count"))
         if (
-            name not in ENTITY_TYPES
+            not isinstance(name, str)
+            or name not in ENTITY_TYPES
             or name == COLUMN
             or name in seen
             or value is None
@@ -307,6 +311,8 @@ def _verified_buckets(body: dict[str, Any], total: int | None) -> dict[str, int]
         remaining -= value
         if not bucket.get("doc_count_error_upper_bound"):
             verified[name] = value
+    if "sum_other_doc_count" in agg and _count(agg["sum_other_doc_count"]) != remaining:
+        return None
     return verified
 
 
@@ -633,7 +639,11 @@ async def _team_types(om: OmClient, ctx: RequestContext, refs: Any) -> dict[str,
             if exc.status_code in (401, 403):
                 raise
             return None
-        if not isinstance(team, dict) or team.get("id") != key or team.get("deleted"):
+        if (
+            not isinstance(team, dict)
+            or team.get("id") != key
+            or team.get("deleted", False) is not False
+        ):
             return None
         kind = team.get("teamType")
         if not isinstance(kind, str) or not kind:
@@ -666,8 +676,14 @@ class Evidence:
     following: frozenset[str] = frozenset()
     summary: frozenset[str] = frozenset()
     counts: frozenset[str] = frozenset()
+    # 必须验证同分排序补键、全局唯一及窗口完整性，计数不依赖排序。
+    stable: frozenset[str] = frozenset()
     mixed: bool = False
+    mixed_domain: bool = False
     follow_filter_limit: int | None = None
+
+    def allows_mixed(self, scope: Scope) -> bool:
+        return self.mixed and (scope.domain is None or self.mixed_domain)
 
 
 @dataclass(frozen=True)
@@ -712,7 +728,7 @@ def build_my_data(om: OmClient) -> OmReads:
 
     async def require_user(ctx: RequestContext) -> str:
         user = await personal.require_personal(ctx)
-        if not valid_uuid(user.get("id")) or user.get("deleted"):
+        if not valid_uuid(user.get("id")) or user.get("deleted", False) is not False:
             raise unavailable()
         return str(user["id"])
 
