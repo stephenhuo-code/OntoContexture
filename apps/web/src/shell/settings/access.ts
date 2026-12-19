@@ -15,14 +15,17 @@ export async function readAccess(signal: AbortSignal) {
   return data;
 }
 export function useMenuAccess() {
-  const [access, set] = useState<SettingsAccess>();
+  // null 表示仍在核权。请求结束后即使失败也保留 042 独立导航的授权判断。
+  const [access, set] = useState<SettingsAccess | undefined | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     void readAccess(controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) set(data);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) set(undefined);
+      });
     return () => controller.abort();
   }, []);
   return access;

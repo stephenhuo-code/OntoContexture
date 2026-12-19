@@ -113,6 +113,8 @@ try {
         "ready",
         "extension-alert",
         await region.getByRole("alert").count(),
+        "extension-empty",
+        await region.getByText("暂无自定义属性", { exact: true }).isVisible(),
       );
       stage = "permissions";
       await button("查看权限").click();

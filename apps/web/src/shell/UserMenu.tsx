@@ -139,7 +139,10 @@ export function UserMenu({
               我的数据与关注
             </button>
           )}
-        {(personal || (session.isAdmin && access?.navigation !== "denied")) && (
+        {(personal ||
+          (session.isAdmin &&
+            access !== null &&
+            access?.navigation !== "denied")) && (
           <button
             type="button"
             role="menuitem"
