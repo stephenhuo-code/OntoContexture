@@ -47,26 +47,29 @@ for (const role of [
     }
   });
 }
-test("SC-004 三次点击内切换到已定制侧栏", async ({ page }) => {
-  await login(page, user("switch"));
-  const nav = page
-    .getByRole("navigation", { name: /^一级导航/ })
-    .getByRole("list", { name: "导航" });
-  const link = nav.getByRole("link", { name: "连接", exact: true });
-  await expect(link).toBeVisible();
-  let clicks = 0;
-  await page.getByLabel(/当前账号：/).click();
-  clicks++;
-  await page.getByRole("menuitem", { name: /当前 Persona/ }).click();
-  clicks++;
-  const radio = page.getByRole("menuitemradio", { name: label("b") });
-  const start = Date.now();
-  await radio.click();
-  clicks++;
-  await expect(link).toHaveCount(0, { timeout: 2000 });
-  await expect(button(nav, "更多")).toBeVisible({ timeout: 2000 });
-  expect(Date.now() - start).toBeLessThanOrEqual(2000);
-  expect(clicks).toBeLessThanOrEqual(3);
+test.describe("已核准本人偏好变更", () => {
+  suite(true);
+  test("SC-004 三次点击内切换到已定制侧栏", async ({ page }) => {
+    await login(page, user("switch"));
+    const nav = page
+      .getByRole("navigation", { name: /^一级导航/ })
+      .getByRole("list", { name: "导航" });
+    const link = nav.getByRole("link", { name: "连接", exact: true });
+    await expect(link).toBeVisible();
+    let clicks = 0;
+    await page.getByLabel(/当前账号：/).click();
+    clicks++;
+    await page.getByRole("menuitem", { name: /当前 Persona/ }).click();
+    clicks++;
+    const radio = page.getByRole("menuitemradio", { name: label("b") });
+    const start = Date.now();
+    await radio.click();
+    clicks++;
+    await expect(link).toHaveCount(0, { timeout: 2000 });
+    await expect(button(nav, "更多")).toBeVisible({ timeout: 2000 });
+    expect(Date.now() - start).toBeLessThanOrEqual(2000);
+    expect(clicks).toBeLessThanOrEqual(3);
+  });
 });
 test.describe("已核准导航写入", () => {
   suite(true);

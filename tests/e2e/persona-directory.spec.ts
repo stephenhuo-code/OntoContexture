@@ -62,47 +62,53 @@ for (const width of [390, 1280])
       await expect(panel).toBeHidden();
     });
   }
-test("全目录、跨页重名、领域隔离和搜索", async ({ page }) => {
-  await login(page, user("dual"));
-  const ids = async () => {
+test.describe("已核准本人偏好变更", () => {
+  suite(true);
+  test("全目录、跨页重名、领域隔离和搜索", async ({ page }) => {
+    await login(page, user("dual"));
+    const ids = async () => {
+      const all = await catalog(page);
+      const expected = Number(process.env.CTX_E2E_046_COUNT);
+      expect([100, 101, 200, 201]).toContain(expected);
+      expect(all).toHaveLength(expected);
+      const refs = (
+        await read<{ personas: { id: string }[] }>(
+          page,
+          "/bff/v1/shell/personas",
+        )
+      ).personas;
+      const result = all.map((p) => p.id).sort();
+      expect(refs.map((p) => p.id).sort()).toEqual(result);
+      return result;
+    };
+    const before = await ids();
+    await page.getByLabel(/当前账号：/).click();
+    await page.getByRole("menuitem", { name: /当前领域/ }).click();
+    const picker = page.getByRole("dialog", { name: "选择当前领域" });
+    await picker
+      .getByRole("treeitem", { name: "t046-domain", exact: true })
+      .click();
+    await button(picker, "应用").click();
+    await expect(page.getByLabel(/当前账号：/)).toContainText("t046-domain");
+    expect(await ids()).toEqual(before);
     const all = await catalog(page);
-    const expected = Number(process.env.CTX_E2E_046_COUNT);
-    expect([100, 101, 200, 201]).toContain(expected);
-    expect(all).toHaveLength(expected);
-    const refs = (
-      await read<{ personas: { id: string }[] }>(page, "/bff/v1/shell/personas")
-    ).personas;
-    const result = all.map((p) => p.id).sort();
-    expect(refs.map((p) => p.id).sort()).toEqual(result);
-    return result;
-  };
-  const before = await ids();
-  await page.getByLabel(/当前账号：/).click();
-  await page.getByRole("menuitem", { name: /当前领域/ }).click();
-  const picker = page.getByRole("dialog", { name: "选择当前领域" });
-  await picker
-    .getByRole("treeitem", { name: "t046-domain", exact: true })
-    .click();
-  await button(picker, "应用").click();
-  await expect(page.getByLabel(/当前账号：/)).toContainText("t046-domain");
-  expect(await ids()).toEqual(before);
-  const all = await catalog(page);
-  for (const q of [
-    " T046-A ",
-    "同名",
-    "t046-description-only",
-    "t046-no-match",
-  ]) {
-    const expected = all.filter((p) =>
-      [p.name, p.displayName, p.description].some((s) =>
-        s?.toLowerCase().includes(q.trim().toLowerCase()),
-      ),
-    );
-    expect(expected.length > 0).toBe(!q.endsWith("no-match"));
-    expect((await catalog(page, q)).map((p) => p.id).sort()).toEqual(
-      expected.map((p) => p.id).sort(),
-    );
-  }
+    for (const q of [
+      " T046-A ",
+      "同名",
+      "t046-description-only",
+      "t046-no-match",
+    ]) {
+      const expected = all.filter((p) =>
+        [p.name, p.displayName, p.description].some((s) =>
+          s?.toLowerCase().includes(q.trim().toLowerCase()),
+        ),
+      );
+      expect(expected.length > 0).toBe(!q.endsWith("no-match"));
+      expect((await catalog(page, q)).map((p) => p.id).sort()).toEqual(
+        expected.map((p) => p.id).sort(),
+      );
+    }
+  });
 });
 test("首次选择、头像及本人资料消歧", async ({ page }) => {
   await login(page, user("chooser"), "/home", { persona: "keep" });
