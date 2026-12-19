@@ -131,3 +131,13 @@ async def test_type_timeout_keeps_independent_members() -> None:
     assert result["properties"] == "unknown"
     assert result["memberUsers"] == "denied"
     assert result["memberTeams"] == result["members"] == "visible"
+
+
+async def test_failed_member_callback_preserves_type_access() -> None:
+    async def unavailable(ctx: RequestContext, om_admin: bool) -> tuple[None, None]:
+        raise ContextureError("settings.access_unknown", "暂时无法核实权限", status_code=503)
+
+    svc = SettingsAccessService(Reads(), member_visibility=unavailable)
+    result = await svc.resolve_access(user_context())
+    assert result["members"] == result["memberUsers"] == result["memberTeams"] == "unknown"
+    assert result["properties"] == "visible"
