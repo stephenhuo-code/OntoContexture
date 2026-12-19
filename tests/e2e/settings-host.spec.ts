@@ -1,10 +1,16 @@
 import { test, expect } from "@playwright/test";
-import { login } from "./helpers/login";
-import { account, fixture, scheduled } from "./helpers/settings";
+import { login } from "./helpers/settings-login";
+import { account, scheduled } from "./helpers/settings";
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  ignoreHTTPSErrors: false,
+});
 test.skip(!scheduled, "045 隔离夹具待预约，未运行不计验收");
 for (const role of ["ADMIN", "MEMBER"]) {
   test(role + " 从头像进入资料、权限及偏好，保留工作页面", async ({ page }) => {
-    await login(page, fixture(role), "/assets");
+    await login(page, role, "/assets");
     const snapshot = () =>
       page.evaluate(() => ({
         path: location.pathname + location.search,
@@ -43,7 +49,7 @@ for (const role of ["ADMIN", "MEMBER"]) {
   });
 }
 test("仅织境管理员无本人 ViewAll，独立导航不携带其他入口", async ({ page }) => {
-  await login(page, fixture("NAV_ONLY"));
+  await login(page, "NAV_ONLY");
   const panel = await account(page, "设置");
   await expect(
     panel.getByRole("heading", { name: "Persona 导航" }),
@@ -71,7 +77,7 @@ test("仅织境管理员无本人 ViewAll，独立导航不携带其他入口", 
 test("头像菜单键盘逐层退出，首次服务端退出失败重试后才结束会话", async ({
   page,
 }) => {
-  await login(page, fixture("LOGOUT_RETRY"));
+  await login(page, "LOGOUT_RETRY");
   const avatar = page.getByLabel(/当前账号：/);
   await avatar.focus();
   await page.keyboard.press("Enter");
@@ -111,7 +117,7 @@ test("独立导航读取获准但本人 OM 写入被拒时不误报，保留原�
     process.env.CTX_E2E_045_NAV_DENY !== "1",
     "需隔离只读目标与写拒绝验证授权",
   );
-  await login(page, fixture("NAV_READ"));
+  await login(page, "NAV_READ");
   const list = page.waitForResponse((r) => r.url().endsWith("/shell/personas"));
   const panel = await account(page, "设置");
   const catalog = await (await list).json();

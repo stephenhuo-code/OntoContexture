@@ -178,3 +178,25 @@ T069 需本地已有 Chromium 及动态库。本轮用 LD_LIBRARY_PATH=/tmp/ctx-
 | T074 049 | custom-properties-edit.spec.ts 与 test_custom_properties_values.py 对照清空及整数零，核实另一用户、邻项、简介不变，重新登录独立读回。 |
 
 T075 的正式验收文档须等自动化结束后按 US、SC、实测版本与逐步预期编写。T076 再登记负责人手验、复验与联合 PR 的评审及 CI 记录。以上索引不代表已执行。
+
+## 第七轮现场分窗准备（未执行）
+
+首窗只核对头像入口、关闭后焦点和页面保留，以及仅织境管理员的分区拒绝。确认 Web/BFF 同构建（本轮起点 9155e31）、Keycloak 回调登记、浏览器信任证书链、本人委托可用、Chromium 已安装。用独立进程安全注入 CTX_E2E_BASE_URL（HTTPS 源，无尾斜杠）及 CTX_E2E_045_<角色> 和对应的 CTX_E2E_045_<角色>_PASSWORD。三个专用 t045- 主体分别是 MEMBER（织境工程师，有本人 ViewAll）、ADMIN（双管理员，有本人 ViewAll）、NAV_ONLY（仅织境管理员，无本人 ViewAll）。不要在命令行、调试日志、报告或仓库写入口令。禁用浏览器调试日志、录制与凭据导出。
+
+仅获分配窗口后在根目录执行。预检只检查输入，不登录，不判断实际授权。无 CTX_E2E_045=1 时六个文件默认跳过。单独开启总开关会选中部分需要配合改数据的场景，必须保留文件与标题筛选。
+
+```bash
+CTX_E2E_045=1 node --experimental-strip-types tests/e2e/settings-preflight.mjs MEMBER ADMIN NAV_ONLY &&
+CTX_E2E_045=1 corepack pnpm exec playwright test -c tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 --trace=off settings-host.spec.ts -g '从头像进入|仅织境管理员'
+```
+
+首窗不修改业务数据。登录可能创建会话及触发首次同步，出现首次 Persona 选择时仅点稍后。用例结束销毁隔离浏览器上下文，窗口负责人回收测试会话及临时凭据。发生异常先停，记录脱敏用例名、构建和结果，不重试写请求。其余角色、开关与操作员同步见第五轮。撤权、默认、持有关系、切域、导航、简介及扩展值另排窗口。每项先由夹具负责人登记隔离对象及原状态，用例结束或异常时按批准的恢复流程还原并换会话独立读回。发现并发变化、结果未知或恢复失败就隔离对象，禁止强行覆盖。无法恢复的用例只用可销毁夹具。
+
+BFF 默认排除 cluster。下列命令要求已批准的外部 pytest 插件提供 settings045，按窗口分别运行，插件模块名由现场负责人指定。第一组需要 web、om、both、member 以及撤权与恢复控制。第二组仅限 V7 专项，需同构建隔离设施和事务观察，不能在普通只读窗口试写。收集通过不证明夹具存在。
+
+```bash
+python -m pytest -p "${APPROVED_PLUGIN:?}" -m cluster -q services/bff/tests/integration/test_settings_scope.py
+python -m pytest -p "${APPROVED_PLUGIN:?}" -m cluster -q services/bff/tests/integration/test_om_conditional.py services/bff/tests/integration/test_settings_bio.py
+```
+
+第七轮离线准备已核对预检单测 2 例、严格类型、ESLint 和 Prettier。Playwright 收集 17 例，首窗准确命中 3 例。pytest 收集 17 例。尚未运行任何现场场景，未改变写入门禁或任务状态。

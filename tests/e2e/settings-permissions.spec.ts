@@ -1,10 +1,16 @@
 import { test, expect } from "@playwright/test";
-import { login } from "./helpers/login";
-import { account, fixture, scheduled, waitForAccess } from "./helpers/settings";
+import { login } from "./helpers/settings-login";
+import { account, scheduled, waitForAccess } from "./helpers/settings";
 import type { SettingsPermissions } from "../../packages/ts-api/src/index";
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  ignoreHTTPSErrors: false,
+});
 test.skip(!scheduled, "045 权限来源专用夹具待预约");
 test("直接与继承来源、返回和直接链接对应同一份本人授权", async ({ page }) => {
-  await login(page, fixture("GRANTS"));
+  await login(page, "GRANTS");
   const panel = await account(page, "个人资料");
   for (const route of ["返回栈", "直达"]) {
     const read = page.waitForResponse((r) =>
@@ -51,7 +57,7 @@ test("撤销本人权限后清空摘要与来源，返回不复用旧授权，�
   page,
 }) => {
   test.setTimeout(180000);
-  await login(page, fixture("GRANTS_REVOKE"));
+  await login(page, "GRANTS_REVOKE");
   const panel = await account(page, "个人资料");
   const previous = page.waitForResponse((r) =>
     r.url().endsWith("/settings/permissions"),

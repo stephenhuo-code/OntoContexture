@@ -1,12 +1,18 @@
 import { test, expect } from "@playwright/test";
-import { login, logout } from "./helpers/login";
-import { account, fixture, scheduled, changeDomain } from "./helpers/settings";
+import { login, logout } from "./helpers/settings-login";
+import { account, scheduled, changeDomain } from "./helpers/settings";
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  ignoreHTTPSErrors: false,
+});
 test.skip(!scheduled, "045 偏好跨账号复验待预约");
 test("同一浏览器两个主体刷新与断点隔离", async ({ page }) => {
   test.setTimeout(180000);
   const toggle = page.getByRole("switch", { name: "紧凑侧栏" });
   for (const [index, key] of ["MEMBER", "SECOND", "MEMBER"].entries()) {
-    await login(page, fixture(key));
+    await login(page, key);
     await account(page, "设置");
     if (index === 0 && !(await toggle.isChecked())) await toggle.click();
     if (key === "SECOND") await expect(toggle).not.toBeChecked();
@@ -23,7 +29,7 @@ test("同一浏览器两个主体刷新与断点隔离", async ({ page }) => {
   }
 });
 test("存储拒绝时开关仍即时生效并明确告知", async ({ page }) => {
-  await login(page, fixture("MEMBER"));
+  await login(page, "MEMBER");
   await account(page, "设置");
   await page.evaluate(() => {
     const write = Storage.prototype.setItem;
@@ -43,7 +49,7 @@ test("存储拒绝时开关仍即时生效并明确告知", async ({ page }) => 
 });
 
 test("紧凑偏好跨领域重载，主栏与二级栏不同时展开", async ({ page }) => {
-  await login(page, fixture("PREF_DOMAIN"), "/assets");
+  await login(page, "PREF_DOMAIN", "/assets");
   const toggle = page.getByRole("switch", { name: "紧凑侧栏" });
   await account(page, "设置");
   if (!(await toggle.isChecked())) await toggle.click();

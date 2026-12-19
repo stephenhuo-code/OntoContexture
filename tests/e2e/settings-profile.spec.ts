@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { login, logout } from "./helpers/login";
-import { account, fixture, scheduled, waitForAccess } from "./helpers/settings";
+import { login, logout } from "./helpers/settings-login";
+import { account, scheduled, waitForAccess } from "./helpers/settings";
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  ignoreHTTPSErrors: false,
+});
 test.skip(
   !scheduled || process.env.CTX_E2E_045_BIO !== "1",
   "仅 V7 验证通过并单独授权后使用可丢弃简介夹具",
@@ -9,7 +15,7 @@ for (const clear of [false, true]) {
   test(
     "双窗口拒绝过期" + (clear ? "清空" : "更新") + "，重读须主动丢稿",
     async ({ page, context }) => {
-      await login(page, fixture("BIO_USER"));
+      await login(page, "BIO_USER");
       const other = await context.newPage();
       await other.goto(page.url());
       for (const tab of [page, other]) {
@@ -46,8 +52,7 @@ test("简介和 049 分别保存，重登复读，撤权时关闭编辑层并清
     "须同时通过 045 和 049 个人值写入门禁",
   );
   test.setTimeout(180000);
-  const username = fixture("BIO_EXTENSION");
-  await login(page, username);
+  await login(page, "BIO_EXTENSION");
   const panel = await account(page, "个人资料");
   const marker = crypto.randomUUID();
   const bio = "简介-" + marker;
@@ -79,7 +84,7 @@ test("简介和 049 分别保存，重登复读，撤权时关闭编辑层并清
   await expect(values).toContainText(extension);
   await page.keyboard.press("Escape");
   await logout(page);
-  await login(page, username);
+  await login(page, "BIO_EXTENSION");
   await account(page, "个人资料");
   await expect(values).toContainText(extension);
   await expect(panel.getByText(bio, { exact: true })).toBeVisible();
