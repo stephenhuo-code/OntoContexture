@@ -142,7 +142,30 @@ class MyData:
         except TimeoutError as exc:
             raise ContextureError("mydata.timeout", "资产读取超时", status_code=504) from exc
 
+    def _reconcile_tables(self) -> bool:
+        return isinstance(self.access, om.OmReads) and self.access.can_reconcile(self.scope)
+
+    async def _owned_tables(self, keyword: str = "") -> tuple[int, dict[str, Any]]:
+        inventory = await self._read(
+            "/tables", {"fields": "owners,domains", "limit": om.INVENTORY_LIMIT}
+        )
+
+        async def query(term: str) -> dict[str, Any]:
+            return await self._read(
+                "/search/query", om.search_params(self.scope, "owned", "table", term, 1)
+            )
+
+        index = await query("")
+        return om.reconcile_tables(
+            inventory, index, self.scope, narrowed=await query(keyword) if keyword else None
+        )
+
     async def search(self, q: Search) -> dict[str, Any]:
+        if q.tab == "owned" and q.type == "table" and self._reconcile_tables():
+            if q.page != 1:
+                raise om.changed()
+            _, result = await self._owned_tables(q.keyword)
+            return result
         targets = set(om.target_types(q.tab, q.type))
         issues: list[dict[str, str]] = []
         if q.tab == "following":
@@ -209,6 +232,14 @@ class MyData:
             raise
 
     async def stats(self) -> dict[str, int | None]:
+        if self._reconcile_tables():
+            count = None
+            try:
+                count, _ = await self._owned_tables()
+            except ContextureError as exc:
+                if exc.status_code not in (502, 503, 504):
+                    raise
+            return {"total": None, "table": count, "database": None}
         body = await self._counts(None)
         initial = om.exact_stats(body, {})
         missing = [k for k in ("table", "database") if initial[k] is None]
@@ -217,7 +248,13 @@ class MyData:
 
     async def summary(self, selection: Selection) -> dict[str, Any]:
         asset = selection.asset
-        if asset.entity_type not in self.access.evidence.summary:
+        dynamic = (
+            asset.entity_type == "table"
+            and selection.search.type == "table"
+            and selection.search.tab == "owned"
+            and self._reconcile_tables()
+        )
+        if not dynamic and asset.entity_type not in self.access.evidence.summary:
             raise om.unavailable()
         ref = asset.model_dump(by_alias=True, exclude_none=True)
         page = await self.search(selection.search)
@@ -226,7 +263,9 @@ class MyData:
             raise om.changed()
         entity_type = asset.entity_type
         parent_id = asset.parent_table_id
-        if parent_id:
+        if dynamic:
+            path = f"/tables/{asset.id}"
+        elif parent_id:
             path = f"/tables/{parent_id}"
         else:
             path = COLLECTIONS[entity_type] + "/name/" + quote(asset.fqn, safe="")
