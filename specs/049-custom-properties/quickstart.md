@@ -54,7 +54,7 @@ PY
 
 ## 2. 实施后的工程验证
 
-前置条件为已按锁文件准备 Python 3.12、uv、Node 22、pnpm 11.20.0 及本地依赖，045 已提供外壳注册、公共审计与条件写能力，049 契约已合入主契约。以下 -k 名称和浏览器用例名为预定测试命名，未落地前不可据此报告通过。依赖安装只使用经批准的来源。
+前置条件为已按锁文件准备 Python 3.12、uv、Node 22、pnpm 11.20.0 及本地依赖，045 已提供外壳注册、公共审计与条件写能力，049 契约已合入主契约。用例收集和类型检查不计实际运行通过。依赖安装只使用经批准的来源。
 
 ```bash
 uv sync --all-packages --frozen
@@ -74,7 +74,7 @@ make lint
 使用统一安排的隔离 OM 2.1.1、Keycloak 和部署流水线构建的同提交 Web/BFF。准备不同 Type 授权与本人字段授权的测试身份、隔离用户和表单、预置其他类型及精确超范围值，记录初始版本和读回快照，禁止把凭据写进仓库。定义作用于整个类型，只能在专用隔离实例验证新增。测试数据清理由环境负责人按隔离实例生命周期处理。以下为最终全套回归命令，须先完成下节独立门禁验证和对应故事实现。
 
 ```bash
-uv run pytest services/bff/tests/integration -k custom_properties
+uv run pytest -m cluster services/bff/tests/integration/test_custom_properties_*.py -k "not upstream_gate"
 pnpm exec playwright test -c tests/e2e/playwright.config.ts --project=chromium custom-properties.spec.ts
 make test
 pnpm --filter @contexture/web test:coverage
@@ -100,12 +100,30 @@ env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test --list -
 
 以下只在后续获准的隔离窗口运行。前置为 ADR、本人授权及 045 公共审计和条件写均已核定。先证明读取、写回、授权拒绝都有可关联的主体、调用方、令牌来源、授权依据、目标范围及结果，日志不含凭据、原值或版本标记。审计缺失则停止。
 
-在 services/bff/tests/integration/test_custom_properties_definitions.py 和 test_custom_properties_values.py 分别建立名含 upstream_gate 的测试。针对产品行为先确认并提交失败测试。独立上游能力用例仅取证，在测试范围内使用隔离会话 WebContext、045 审计接口及 request_versioned / request_write_if_match，限定专用 Type 或本人 User UUID 和预审单项补丁。测试不经过 049 生产写路由，不直接访问数据库，不接受自定义头或提权。按路径分别执行，再复验正式路由，不用测试夹具的成功代替产品成功。
+services/bff/tests/integration/test_custom_properties_definitions.py 和 test_custom_properties_values.py 已分别包含名为 upstream_gate 的专项测试。针对产品行为先确认并提交失败测试。独立上游能力用例仅取证，在测试范围内使用隔离会话 WebContext、045 审计接口及 request_versioned / request_write_if_match，限定专用 Type 或本人 User UUID 和预审单项补丁。测试不经过 049 生产写路由，不直接访问数据库，不接受自定义头或提权。按路径分别执行，再复验正式路由，不用测试夹具的成功代替产品成功。
 
 ```bash
-uv run pytest services/bff/tests/integration/test_custom_properties_definitions.py -k upstream_gate
-uv run pytest services/bff/tests/integration/test_custom_properties_values.py -k upstream_gate
+uv run pytest -m cluster services/bff/tests/integration/test_custom_properties_definitions.py -k upstream_gate
+uv run pytest -m cluster services/bff/tests/integration/test_custom_properties_values.py -k upstream_gate
 ```
+
+### 第四轮脚本与隔离窗口交接
+
+只收集用例时，在工作树根目录执行以下命令。pytest 默认排除 cluster，必须显式指定标记。浏览器列表按文件名核对，不能以整个工程收集数代替专项数量。
+
+```bash
+uv run --offline --no-sync pytest --collect-only -m cluster services/bff/tests/integration/test_custom_properties_*.py
+env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test --list --project=chromium -c tests/e2e/playwright.config.ts | grep 'custom-properties'
+```
+
+**预约前置** 现场负责方需通过专用 pytest 插件提供名为 cp049 的函数级夹具，接口见 services/bff/tests/custom_properties_gate.py 的 Window、Isolation 和 Evidence。仓内没有真实登录、撤权、故障注入或审计汇聚插件。未提供夹具不得执行，缺失即报错。收集和内存自检只证明脚本结构与判定逻辑。禁止将单测替身用于现场。每个 case 独立恢复可丢弃快照，不能在共享实例运行或用删除定义清理。
+
+- open(case, target) 提供同源 browser 客户端，匿名组无会话。创建组按 glossary 和 glossaryTerm 分别准备 basic、empty、form_only、unknown、anonymous、revoked。basic 和 empty 仅拥有 Type.ViewBasic，前者只有对应的 target.key，后者无定义。form_only 仅有表单查看，unknown 为无法确认授权。revoked 首次可见，transition("revoke") 后同会话必须被拒绝。rights 为夹具核对的相关授权集合，不能从被测响应倒推。接口样例中的 intakeForm.ViewBasic 仅是验证侧的表单查看标识。
+- table 管理组按 hidden、restricted、read、create_only、edit_only、both 准备。仅 Create 身份预置 t049.key，不存在 t049.new。仅在禁写版本核验 POST 拒绝，OM 写计数必须为零。只读浏览器用例独立核对搜索、清筛选不多发 BFF 请求，现场按 trace 再对账 OM。user 组按 missing_field（无字段条目且 ViewAll 允许）、field_deny、deleted、masked、roles 准备。first_extension_reads 只计首次本人 GET 的完整 extension 请求数。
+- 独立门禁的 authorized 仅含本次已单独批准的 action_case。primary 和 replica 为同一隔离登录经 045 require_settings_context 验证的委托上下文与两个独立 OmClient，分别指向预审副本，限定同一类别、Type UUID、本人 UUID。管理使用 table，edit 要求 EditAll，append 同时要求 Create 与 EditAll。只允许编辑已有 t049.key 的非空描述或向已存在的数组追加唯一 t049.new。缺根、仅 Create、重复键和类型目录未能核实均不得发送写请求。任何门禁失败即停止该路径，不能将脚本挂到运行时。
+- 本人组预置文本 t049.key、整数 t049.a~/0、超限邻项 t049.huge = 9007199254740993。zero 初值非零，clear 必须已填写，text 初值与保存内容不同。last 使用单键快照，clear 后必须独立读回空对象。race 两个请求均完成重读后放行，必须一条成功、一条 412，审计确认一次有效变更。rollback 要求 transition 在事务写入后、提交前触发真实失败，确认回滚且两端快照未变。revoked 在首次读取后撤销相应编辑权。bio 由已另行核准的 045 操作更新简介，旧属性稿不得提交。不得仅模拟 HTTP 错误。
+- evidence 只返回核准的脱敏计数和核查结果。audited 表示读、写和拒绝事件所需字段均已核对。writes 和 commits 只统计本用例 049 发往 OM 的写请求与生效次数，排除 045 简介和夹具控制。rollback、relations_intact、bio_intact 需有独立事务证据、缓存与关系读回、简介核验。无法取得时不得标真。测试失败禁止上传响应内容、凭证和版本摘要。
+- 浏览器写回归独立放在 tests/e2e/custom-properties-edit.spec.ts。每次只选一个用例和视口，CTX_E2E_045=1，且对应能力 CTX_E2E_049_EDIT、CTX_E2E_049_APPEND 或 CTX_E2E_049_VALUE 已单独获准为 1，简介另需 CTX_E2E_045_BIO=1。沿用 CP_ 前缀身份，编辑组无显示别名，预置 t049.key、t049.neighbor、t049.a~/0，末项组仅有非零整数值。EDIT_RETRY 和 VALUE_RETRY 在隔离依赖中首次保存返回可修正的 422，REORDER 和 REMOVED 在读后切换预置快照，禁止真实删除。BOTH 的初始快照没有 t049.new。使用同一浏览器上下文开双窗，按提交次序验证旧稿，双权同名追加并行点击并检查一条 200、一条 409。真正抵达 OM 时的交错另由 race 验证。047 用例另需 CTX_E2E_047=1、CP_VALUE_EDIT 可查成员、不同的 CP_VALUE_OTHER 可查看本人值。前者的文本非空且整数可见，另一账号使用独立浏览器上下文。不得复用管理员凭据。
 
 ### 版本验证先于写能力放行
 
