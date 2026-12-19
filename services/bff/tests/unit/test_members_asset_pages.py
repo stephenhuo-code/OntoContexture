@@ -404,3 +404,18 @@ async def test_mixed_wire_scope_and_continuation(domain: str | None) -> None:
             assert len(search.queries) == 2
     finally:
         current_om_scope.reset(token)
+
+
+def test_source_preserves_live_domains_and_rejects_invalid_ids() -> None:
+    from contexture_bff.app.member_assets import Incomplete, verified_source
+
+    domain = {"id": G, "type": "domain", "fullyQualifiedName": "D"}
+    raw = dict(ASSET, domains=[domain])
+    assert verified_source(raw) == raw
+    for invalid in (
+        [],
+        dict(raw, domains=[dict(domain, id="invalid")]),
+        dict(raw, domains=[dict(domain, deleted=True)]),
+    ):
+        with pytest.raises(Incomplete):
+            verified_source(invalid)
