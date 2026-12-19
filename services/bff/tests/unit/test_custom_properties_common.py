@@ -694,3 +694,53 @@ async def test_baseline_disallows_other_type_and_missing_user_version(category: 
             PropertyReader(transport(respond), user_context()), category, UUID(TYPE), UUID(USER)
         )
     assert refusal.value.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "case", ["ok", "extra_search", "extra_clear", "wrong_category", "empty", "write"]
+)
+async def test_live_measurement_fixture(case: str) -> None:
+    from types import SimpleNamespace
+
+    from custom_properties_gate import measure_reads, verify_filtering
+
+    forwarded = []
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        forwarded.append(r.method)
+        return httpx.Response(200, json=[])
+
+    om = transport(respond)
+
+    async def query(text: str) -> list[str]:
+        if (case == "extra_search" and text) or (case == "extra_clear" and not text):
+            await om.http.get(om.base + "/metadata/types/name/table")
+        return [] if text else ["t049.key", "t049.other"]
+
+    def feed() -> Any:
+        return SimpleNamespace(search_table=query)
+
+    async with om.http:
+        original = list(om.http.event_hooks["request"])
+        with measure_reads(om) as calls:
+            if case == "write":
+                with pytest.raises(AssertionError):
+                    await om.http.post(om.base + "/metadata/types")
+                assert not forwarded
+            elif case in ("wrong_category", "empty"):
+                if case != "empty":
+                    await om.http.get(om.base + "/metadata/types/name/glossary/customProperties")
+                with pytest.raises(AssertionError):
+                    calls.assert_creation("glossaryTerm")
+            else:
+                await om.http.get(om.base + "/metadata/types/name/glossaryTerm/customProperties")
+                calls.assert_creation("glossaryTerm")
+                await om.http.get(
+                    om.base + "/metadata/types/name/table", params={"fields": "customProperties"}
+                )
+                if case == "ok":
+                    await verify_filtering(feed(), calls, ["t049.key", "t049.other"])
+                else:
+                    with pytest.raises(AssertionError):
+                        await verify_filtering(feed(), calls, ["t049.key", "t049.other"])
+        assert om.http.event_hooks["request"] == original
