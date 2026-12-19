@@ -321,12 +321,13 @@ def test_denied_personal_scope_has_auditable_target(caplog: pytest.LogCaptureFix
 @pytest.mark.parametrize("tab", ["owned", "following", "counts"])
 def test_joint_explicit_indexes_keep_only_unassigned_pages(tab: str) -> None:
     from contexture_bff.adapters.om_client import apply_domain_rule
+    from contexture_bff.adapters.om_search import ENTITY_TYPES
 
     scope = md.Scope(ME, (GROUP,), frozenset({TABLE}), "a")
     stats = tab == "counts"
     params = md.search_params(scope, "owned" if stats else tab, None, "", 1, stats=stats)
     path = "/search/query"
-    kinds = set(md.ENTITY_TYPES)
+    kinds = set(ENTITY_TYPES)
     if stats:
         path = "/search/entityTypeCounts"
         params = {key: params[key] for key in ("index", "q", "query_filter")}
