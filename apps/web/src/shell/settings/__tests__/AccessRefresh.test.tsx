@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { shellSession } from "../../../__tests__/shell-fixtures";
+import { QE, shellSession } from "../../../__tests__/shell-fixtures";
 import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 
 afterEach(() => {
@@ -161,4 +161,39 @@ it("后台重核中关闭并重开，旧响应不得覆盖新准入", async () =
   release();
   await screen.findByRole("switch");
   expect(count("/settings/access")).toBe(2);
+});
+
+it("复核在途切换不复用旧准入，撤权后不加载目标业务", async () => {
+  const { access, count } = await start();
+  const { release, started } = hold("/settings/access");
+  fireEvent.focus(window);
+  await waitFor(() => expect(started).toHaveBeenCalledTimes(1));
+  access.personal = "denied";
+  go("权限");
+  release();
+  await screen.findByText("无权访问此分区");
+  expect(count("/settings/permissions")).toBe(0);
+  expect(count("/settings/access")).toBe(2);
+});
+it("同一登录当前 Persona 变化时撤销准入复用", async () => {
+  const { session, access, count } = await start();
+  session.currentPersona = { state: "selected", persona: QE };
+  access.personal = "denied";
+  go("权限");
+  await screen.findByText("无权访问此分区");
+  expect(count("/settings/permissions")).toBe(0);
+});
+it("权限页恢复立即移除旧摘要，合并三个事件后只重读一次", async () => {
+  const { count } = await start();
+  go("权限");
+  await permissions();
+  const { release } = hold("/settings/access");
+  fireEvent.focus(window);
+  expect(screen.queryByText("无权查看权限摘要")).toBeNull();
+  fireEvent(window, new Event("pageshow"));
+  fireEvent(document, new Event("visibilitychange"));
+  release();
+  await permissions();
+  expect(count("/settings/permissions")).toBe(2);
+  expect(count("/settings/access")).toBe(1);
 });
