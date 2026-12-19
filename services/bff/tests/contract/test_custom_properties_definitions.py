@@ -146,7 +146,9 @@ async def test_browser_preconditions_rejected(method: str, header: str) -> None:
     from unittest.mock import AsyncMock
 
     service = AsyncMock()
-    service.catalog.side_effect = ContextureError("upstream.unavailable", "unexpected", status_code=503)
+    service.catalog.side_effect = ContextureError(
+        "upstream.unavailable", "unexpected", status_code=503
+    )
     body = {"name": "x", "description": "description", "revision": "v"}
     if method == "post":
         body["fieldType"] = "string"
