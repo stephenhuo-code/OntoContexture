@@ -385,3 +385,40 @@ it("撤权时中止同范围在途读取，隐藏旧提示及统计", async () =
   expect(changeOwned).toHaveBeenCalledTimes(1);
   expect(read.mock.calls[0][1].aborted).toBe(true);
 });
+
+it("服务端撤下写能力后明确提示未配置，不把未发出的写入当作待核对", async () => {
+  const { changeOwned, read } = view();
+  changeOwned.mockRejectedValueOnce(
+    new ApiFailure(503, {
+      code: "mydata.unconfigured",
+      message: "未配置",
+      trace_id: "trace",
+      details: {},
+    }),
+  );
+  fireEvent.click(await button("关注"));
+  await screen.findByText("我的数据与关注尚未配置");
+  expect(screen.queryByRole("button", { name: "关注" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "重新核对" })).toBeNull();
+  expect(screen.queryByLabelText("已关注")).toBeNull();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("确认后下一次结果未知时保留上一次已确认的星标和互斥", async () => {
+  const { changeOwned, read } = view();
+  changeOwned.mockResolvedValueOnce({
+    ...saved,
+    relation: { following: true, indexStatus: "synced" },
+  });
+  fireEvent.click(await button("关注"));
+  await screen.findByText("已关注");
+  changeOwned.mockRejectedValueOnce(new ApiFailure(504));
+  fireEvent.click(await button("取消关注"));
+  await screen.findByText("关注结果待核对");
+  expect(screen.getByLabelText("已关注")).toBeInTheDocument();
+  read.mockResolvedValueOnce({ following: false, indexStatus: "synced" });
+  fireEvent.click(await button("重新核对"));
+  expect(await button("关注")).toBeEnabled();
+  expect(changeOwned).toHaveBeenCalledTimes(2);
+});
