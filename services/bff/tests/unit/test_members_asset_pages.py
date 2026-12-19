@@ -24,6 +24,27 @@ ASSET = {
 ACCESS: Access = {"memberUsers": "denied", "memberTeams": "visible"}
 
 
+def assert_group_filter(clauses: list[dict[str, Any]]) -> None:
+    # 同一条嵌套引用必须同时满足类型与 UUID，不能再附加顶层 owners.id。
+    owners = [clause for clause in clauses if "owners" in str(clause)]
+    assert owners == [
+        {
+            "nested": {
+                "path": "owners",
+                "query": {
+                    "bool": {
+                        "filter": [
+                            {"term": {"owners.type": "team"}},
+                            {"terms": {"owners.id": [G]}},
+                        ]
+                    }
+                },
+            }
+        }
+    ]
+    assert clauses.count({"term": {"deleted": False}}) == 1
+
+
 def response(*assets: dict[str, Any]) -> dict[str, Any]:
     return {
         "timed_out": False,
@@ -264,7 +285,7 @@ async def test_data_asset_replays_group_pages_before_claiming_end(fault: str) ->
     assert [p["index"] for p in search.queries] == ["dataAsset"] * 2
     for params in search.queries:
         clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
-        assert clauses.count({"term": {"owners.id": G}}) == 1
+        assert_group_filter(clauses)
         assert "domains.fullyQualifiedName" not in params["query_filter"]
         assert params["sort_field"] == "id.keyword"
     assert search.queries[1]["search_after"] == [A]
@@ -368,7 +389,7 @@ async def test_mixed_wire_scope_and_continuation(domain: str | None) -> None:
             assert params["sort_field"] == "id.keyword" and params["sort_order"] == "asc"
             assert params.get_list("search_after") == ([A] if search.queries else [])
             clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
-            assert clauses.count({"term": {"owners.id": G}}) == 1
+            assert_group_filter(clauses)
             assert clauses.count({"terms": {"entityType": sorted(KINDS)}}) == 1
             filters = [
                 c["bool"]["should"]
