@@ -268,3 +268,51 @@ def test_scope_changed_before_response(change: str, caplog: pytest.LogCaptureFix
     assert "total" not in result.json()
     assert events(caplog)[-1]["result_summary"]["outcome"] == "denied"
     assert "replacement" not in caplog.text
+
+
+@pytest.mark.parametrize("invalid", ["user", "team", "persona", "timeout"])
+def test_invalid_grant_never_starts_search(invalid: str) -> None:
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.adapters.om_client import OmScope, current_om_scope
+    from contexture_core.auth import RequestContext
+
+    class BadGrant(TrustedRead):
+        async def authorize(self, ctx: RequestContext) -> md.Scope:
+            if invalid == "timeout":
+                raise TimeoutError
+            if invalid == "persona":
+                current_om_scope.set(OmScope(persona_id=GROUP))
+            return md.Scope(
+                "bad" if invalid == "user" else ME,
+                ("bad",) if invalid == "team" else (),
+                frozenset(),
+                None,
+            )
+
+    c = client()
+    gate = BadGrant()
+    cast(FastAPI, c.app).state.services.my_data = gate
+    result = c.post(BASE + "/search", json={"tab": "owned", "page": 1})
+    assert result.status_code == {"timeout": 504, "persona": 403}.get(invalid, 503)
+    assert not gate.params and "items" not in result.json()
+
+
+def test_denied_personal_scope_has_auditable_target(caplog: pytest.LogCaptureFixture) -> None:
+    from my_data_samples import TrustedRead
+
+    c = client()
+    gate = TrustedRead()
+    gate.denied = True
+    cast(FastAPI, c.app).state.services.my_data = gate
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    for method in ["GET", "DELETE", "PUT"]:
+        result = c.request(method, BASE + f"/tables/{TABLE}/follow")
+        assert result.status_code == 403
+        event = events(caplog)[-1]
+        assert event["policy_refs"] == ["user.personal"]
+        assert TABLE in event["resource"]["ref"] and event["decision"] == "deny"
+    query = {"tab": "owned", "type": "table", "keyword": "secret-query", "page": 1}
+    assert c.post(BASE + "/search", json=query).status_code == 403
+    assert "owned.table.page.1" in events(caplog)[-1]["resource"]["ref"]
+    assert "secret-query" not in caplog.text and not gate.params
