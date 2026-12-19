@@ -39,6 +39,15 @@ TEXT = "t049.key"
 NUMBER = "t049.a~/0"
 NEW = "t049.new"
 MANAGEMENT = {"edit", "append"}
+COMMON_CASES = {"race", "rollback", "revoked"}
+VALUE_CASES = COMMON_CASES | {"bio", "last"}
+CASES = {
+    "append": COMMON_CASES | {"case_race"},
+    "edit": COMMON_CASES | {"display"},
+    "zero": VALUE_CASES,
+    "text": VALUE_CASES,
+    "clear": VALUE_CASES | {"ordinary", "pending", "unknown"},
+}
 
 
 @dataclass(frozen=True, repr=False)
@@ -49,11 +58,13 @@ class Probe:
     user_id: UUID
     category: Category = "user"
 
-    def record(self, action: str, operation: str, outcome: str) -> None:
+    def record(
+        self, action: str, operation: str, outcome: str, *, verification: bool = False
+    ) -> None:
         management = action in MANAGEMENT
         audit_operation(
             self.ctx,
-            caller="049.gate",
+            caller="049.gate.verify" if verification else "049.gate",
             token_source="session",
             basis={"edit": "type.EditAll", "append": "type.Create.EditAll"}.get(
                 action, "user.self.EditCustomFields"
@@ -378,7 +389,8 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
     """只在专用、按用例授权的夹具中执行。证据计数只统计本用例 049 的 OM 写入。"""
     a, b = env.primary, env.replica
     if (
-        action + "_" + case not in env.authorized
+        case not in CASES.get(action, set())
+        or env.authorized != {action + "_" + case}
         or a.category != ("table" if action in MANAGEMENT else "user")
         or not a.ctx.session_id
         or a.om is b.om
@@ -549,8 +561,15 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
                 )
         return len(revisions) == 1
 
-    confirmation = await confirm_result(body, outcome, verify, expected_id=UUID(base.tag.entity_id))
-    assert confirmation["status"] == "completed"
-    result = await env.evidence()
-    assert result.audited and result.commits == 1 and result.writes == (2 if race else 1)
-    assert result.relations_intact and result.bio_intact
+    verified = "failed"
+    try:
+        confirmation = await confirm_result(
+            body, outcome, verify, expected_id=UUID(base.tag.entity_id)
+        )
+        assert confirmation["status"] == "completed"
+        result = await env.evidence()
+        assert result.audited and result.commits == 1 and result.writes == (2 if race else 1)
+        assert result.relations_intact and result.bio_intact
+        verified = "completed"
+    finally:
+        a.record(action, "read", verified, verification=True)
