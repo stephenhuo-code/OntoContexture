@@ -38,9 +38,17 @@ def test_directory(path: str) -> None:
         ("GET", "/search/entityTypeCounts", "query_filter"),
     ],
 )
-def test_mixed(method: str, path: str, key: str) -> None:
+@pytest.mark.parametrize(
+    "index",
+    [
+        "knowledge_page_search_index,table_search_index",
+        "dataAsset",
+        "dataAsset,knowledge_page_search_index",
+    ],
+)
+def test_mixed(method: str, path: str, key: str, index: str) -> None:
     q = {
-        "index": "knowledge_page_search_index,table_search_index",
+        "index": index,
         key: '{"query":{"bool":{"should":[{"term":{"x":1}}]}}}',
     }
     p, b = apply_domain_rule(method, path, q, q, "d", "auto")
@@ -48,6 +56,7 @@ def test_mixed(method: str, path: str, key: str) -> None:
     assert result
     data = json.loads(result[key])["query"]["bool"]
     assert data["minimum_should_match"] == 1
+    assert len(data["must"][-1]["bool"]["should"]) == 3
     assert data["must"][-1]["bool"]["should"][-1]["bool"]["must"] == [
         {"term": {"entityType": "page"}}
     ]

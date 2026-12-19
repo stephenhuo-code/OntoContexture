@@ -1,11 +1,11 @@
-import type { Target, ProfileExtensionProps } from "./registry";
+import type { Target, ProfileExtensionProps } from "../registry";
 import { expectTypeOf } from "vitest";
 import { expect, it, vi } from "vitest";
 import {
   registerSettingsSection,
   registerProfileExtension,
   settingsRegistry,
-} from "./index";
+} from "../index";
 
 it("keeps registrations isolated and removes only their owner", () => {
   const Section = vi.fn(() => null);
@@ -53,7 +53,7 @@ it("目标互斥，八个分区不预取，本人插槽不接受主体参数", (
 });
 
 it("跨区参数只接受合法 OM UUID，拒绝混合类型与登录标识，不向分区透传额外键", async () => {
-  const { checkedTarget } = await import("./registry");
+  const { checkedTarget } = await import("../registry");
   const id = "b14c2095-2747-47ba-b707-22874600e6d3";
   expect(checkedTarget({ section: "members", userId: id })).toEqual({
     section: "members",

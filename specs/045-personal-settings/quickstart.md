@@ -41,7 +41,7 @@ flock /tmp/onto-phase2-b1-heavy.lock python -m pytest -q \
   services/bff/tests/unit/test_shell_*.py services/bff/tests/contract/test_shell_contract.py \
   services/bff/tests/unit/test_persona_current.py services/bff/tests/unit/test_persona_directory.py
 flock /tmp/onto-phase2-b1-heavy.lock pnpm --filter @contexture/web test \
-  src/shell/settings src/__tests__/shell-persona src/__tests__/shell-nav-editor \
+  src/shell/settings/__tests__ src/__tests__/shell-persona src/__tests__/shell-nav-editor \
   src/__tests__/shell-usermenu --maxWorkers=1 --no-fsModuleCache --testTimeout=15000
 ```
 
@@ -117,3 +117,19 @@ make e2e
 - V6。分别测试同一会话正常令牌刷新、同账号重新登录、遗漏跨标签通知、会话在应用前或重载中变化、无标记和存储拒绝。有效连续性比较仅在第一种通过。确认新旧客户端兼容，不同实例不恢复，应用前不一致不写。伪造可见标记不能扩大 048 范围或读取非自有表。对照有域与全部领域下的成员目录、/permissions/type、category=field 翻页均无 domain，普通列表仍带域。混合搜索包含符合原条件的无域知识页，排除无域普通表和不满足原 should 的页面。对 GET、POST、聚合及实体类型计数分别断言。
 - V7 证据链。045 负责记录经批准的构建、依赖版本、用例、时间、脱敏 trace_id、前后版本与公开读回。先以旧条件验证预检 412。再由相应实体负责人提供同构建上游真实事务测试证据，标明两个写请求均已通过版本预检、条件更新前的同步屏障、影响行数及事务提交或回滚。若路径先锁定再校验，记录锁获取顺序和锁内版本拒绝，不能伪称命中零行分支。另在授权的事务测试中验证发生副作用后提交前失败，核对主记录、历史、关系及扩展无部分残留。公开读回和错误码只作佐证。不可定位竞争阶段或无回滚证据时该路径禁写且验收阻塞，不改上游、不直查数据库。
 - 证据分段。故事阶段只跑对应本地测试，留下红测提交、转绿结果及待预约项。公共审计先通过读、写、拒绝、异常、脱敏测试。真实验证时先按实体做 V7 分项准入，跨区只补版本差异及相互影响，最终一次全套回归仍须执行。同一构建同一用例复用证据索引，范围或版本变化重测。全套自动化结束后才编写 acceptance.md，之后交负责人手验。
+
+## 第四轮离线复核
+
+从根目录用项目 Python 运行以下检查。输入仅限隔离留存的脱敏 JSON，禁止提交真实样本、凭据、原始请求、条件头和个人资料。
+
+```bash
+python -m pytest -q services/bff/tests/unit/test_settings_{bio_evidence,profile,outbound,audit,domain_scope}.py
+python services/bff/tests/settings_bio_evidence.py < "$BIO_EVIDENCE"
+corepack pnpm --filter @contexture/web exec vitest run --maxWorkers=1 src/shell/settings/__tests__/ src/features/my-data/host.test.tsx src/__tests__/shell-{usermenu,persona,domain,nav-editor}.test.tsx
+```
+
+第二条仅在取得证据后单独运行。输入形状见 services/bff/tests/unit/test_settings_bio_evidence.py 的 example()，该夹具只用于检查脚本本身。
+
+- 根字段 build 为 69b4f421，actor 和 target 均以 self 表示已核对的本人。cases 包含 add、edit、clear、stale、stale_clear、race、extension、rollback、approval，每案使用独立 trace 代号。before、after、readback 包含数值 version、bio（空值为 null）和 extension、other_fields、other_user、history、relations、effects 的等价性代号。以独立读回核对最终快照。
+- condition 为从同次读取版本归一化的弱条件示意值（如 W/"1.2"），submitted 为输入代号或清空的 null。新增、修改和清空核对 completed。旧稿与过期清空核对 precheck 冲突。并发、扩展交错与审批核对 zero_rows 或 locked_reject，所有 conflict 都需提供 winner。审批另核对 queued 与 before 相等。rollback 要求 after_update 阶段 failed 且完整快照不变。
+- 脚本只核对材料内部一致性。仍须预约同构建真实事务、审批与独立读回验证，核实条件进入存储、失败回滚及副作用。不能以脚本通过启用写入或替代 T009、T035、T038、T072。

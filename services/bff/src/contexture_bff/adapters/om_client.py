@@ -17,6 +17,7 @@
 """
 
 import json
+import logging
 import math
 import re
 from contextvars import ContextVar
@@ -24,6 +25,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 import httpx
+from opentelemetry import trace
+from opentelemetry.instrumentation.utils import suppress_http_instrumentation
 from pydantic import BaseModel
 
 from contexture_core import telemetry
@@ -151,7 +154,7 @@ def scope_search_filter(raw: Any, domain: str, indexes: list[str]) -> str:
         {"term": {field: domain}},
         {"prefix": {field: f"{domain}."}},
     ]
-    if "knowledge_page_search_index" in indexes:
+    if {"knowledge_page_search_index", "dataAsset"}.intersection(indexes):
         should.append(
             {
                 "bool": {
@@ -281,6 +284,17 @@ def _om_message(resp: httpx.Response) -> str:
     if isinstance(body, dict) and isinstance(body.get("message"), str):
         return str(body["message"])
     return resp.text[:300]
+
+
+# HTTPX 的 INFO 日志带原始 URL。只过滤当前任务中的 OM 调用，其他客户端不受影响。
+_om_outbound = ContextVar("om_outbound", default=False)
+
+
+def _outside_om(record: logging.LogRecord) -> bool:
+    return not _om_outbound.get()
+
+
+logging.getLogger("httpx").addFilter(_outside_om)
 
 
 class OmClient:
@@ -440,19 +454,38 @@ class OmClient:
         if patch is not None:
             headers["Content-Type"] = "application/json-patch+json"
             content = json.dumps(patch).encode()
-        try:
-            return await self.http.request(
-                method,
-                f"{self.base}{path}",
-                params=params,
-                json=json_body if patch is None else None,
-                content=content,
-                headers=headers,
-            )
-        except httpx.HTTPError as exc:
-            raise UpstreamUnavailable(
-                "OpenMetadata 不可用", details={"upstream": "openmetadata"}
-            ) from exc
+        # 自动插桩采集完整 URL、异常及可配置请求头。仅传播关联上下文，
+        # 手动记录方法、状态和耗时，保留一次请求一个子 span。
+        with trace.get_tracer(__name__).start_as_current_span(
+            "openmetadata.request",
+            kind=trace.SpanKind.CLIENT,
+            record_exception=False,
+            set_status_on_exception=False,
+        ) as span:
+            span.set_attribute("http.request.method", method)
+            telemetry.inject_headers(headers)
+            marker = _om_outbound.set(True)
+            try:
+                with suppress_http_instrumentation():
+                    response = await self.http.request(
+                        method,
+                        f"{self.base}{path}",
+                        params=params,
+                        json=json_body if patch is None else None,
+                        content=content,
+                        headers=headers,
+                    )
+                span.set_attribute("http.response.status_code", response.status_code)
+                if response.is_error:
+                    span.set_status(trace.StatusCode.ERROR)
+                return response
+            except httpx.HTTPError:
+                span.set_status(trace.StatusCode.ERROR)
+                raise UpstreamUnavailable(
+                    "OpenMetadata 不可用", details={"upstream": "openmetadata"}
+                ) from None
+            finally:
+                _om_outbound.reset(marker)
 
     @staticmethod
     def _body(resp: httpx.Response, *, allow_404: bool) -> Any:

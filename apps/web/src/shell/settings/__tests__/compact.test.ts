@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { readCompact, writeCompact } from "./compact";
+import { readCompact, writeCompact } from "../compact";
 it("隔离主体和租户，非法值回退", () => {
   const a = { tenant_id: "a", user_id: "1" };
   expect(writeCompact(a, true)).toBe(true);

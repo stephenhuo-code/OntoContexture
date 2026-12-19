@@ -59,6 +59,19 @@ def domain_clause(field: str = "domains.fullyQualifiedName") -> dict[str, Any]:
     return {"bool": {"should": [{"term": {field: D}}, {"prefix": {field: f"{D}."}}]}}
 
 
+def mixed_clause() -> dict[str, Any]:
+    result = domain_clause()
+    result["bool"]["should"].append(
+        {
+            "bool": {
+                "must": [{"term": {"entityType": "page"}}],
+                "must_not": {"exists": {"field": "domains.fullyQualifiedName"}},
+            }
+        }
+    )
+    return result
+
+
 CTX = user_context()
 
 # ---------- 第 2 节：Persona 请求头 ----------
@@ -197,7 +210,7 @@ async def test_row7_search_query_merges_into_must(
         params={"index": "dataAsset", "query_filter": json.dumps(original)},
     )
     got = rec.filter()["query"]["bool"]
-    assert got["must"] == [{"term": {"deleted": False}}, domain_clause()]
+    assert got["must"] == [{"term": {"deleted": False}}, mixed_clause()]
     assert got["should"] == [{"term": {"tier": "T1"}}]
     assert got["must_not"] == [{"term": {"entityType": "tag"}}]
 
@@ -237,14 +250,14 @@ async def test_row7_post_search_query_body(client: OmClient, rec: Recorder, scop
     await client.request(CTX, "POST", "/search/query", json_body=body)
     sent = json.loads(rec.last.content)
     assert sent["q"] == "x"
-    assert json.loads(sent["queryFilter"])["query"]["bool"]["must"] == [domain_clause()]
+    assert json.loads(sent["queryFilter"])["query"]["bool"]["must"] == [mixed_clause()]
 
 
 async def test_row7_entity_type_counts(client: OmClient, rec: Recorder, scoped: None) -> None:
     await client.request(
         CTX, "GET", "/search/entityTypeCounts", params={"index": "dataAsset", "query_filter": "{}"}
     )
-    assert rec.filter()["query"]["bool"]["must"] == [domain_clause()]
+    assert rec.filter()["query"]["bool"]["must"] == [mixed_clause()]
 
 
 async def test_row7_aggregate_filter_in_q(client: OmClient, rec: Recorder, scoped: None) -> None:

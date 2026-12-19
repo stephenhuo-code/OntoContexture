@@ -1,10 +1,10 @@
-import { App } from "../../App";
+import { App } from "../../../App";
 import { MemoryRouter } from "react-router";
 import { render } from "@testing-library/react";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, it, expect, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -1,9 +1,9 @@
 import { act, renderHook, fireEvent } from "@testing-library/react";
-import { useCollapse } from "../useCollapse";
+import { useCollapse } from "../../useCollapse";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, afterEach, expect, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

@@ -135,35 +135,45 @@ function assetAdapter(Panel: ComponentType<AssetProps>) {
           remove();
           set(false);
           resolve(choice);
-          if (origin instanceof HTMLElement) origin.focus();
+          if (origin instanceof HTMLElement)
+            requestAnimationFrame(() => {
+              if (!ctx.signal.aborted && !pending.current) origin.focus();
+            });
         };
       });
     }
     if (!session.loginInstance) return <p role="alert">无法核实当前登录会话</p>;
     return (
       <>
-        <Panel
-          signal={ctx.signal}
-          restored={restored(ctx)}
-          pickDomain={pick}
-          scope={{
-            session: session.loginInstance,
-            tenant: session.user.tenant_id,
-            user: session.user.user_id,
-            persona: session.currentPersona.persona?.id ?? null,
-            domain: session.currentDomain?.fqn ?? null,
-            // 只用于当前视图失效，不能证明成员关系或授权。每个请求仍由 048 核实。
-            membership: String(ctx.epoch),
-            authorization: JSON.stringify(access),
-            epoch: ctx.epoch,
+        <div
+          style={{ display: "contents" }}
+          ref={(el) => {
+            el?.toggleAttribute("inert", picking);
           }}
-          applyDomain={(domain, filters) =>
-            ctx.applyDomain(domain, {
-              ...filters,
-              keyword: filters.keyword ?? "",
-            })
-          }
-        />
+        >
+          <Panel
+            signal={ctx.signal}
+            restored={restored(ctx)}
+            pickDomain={pick}
+            scope={{
+              session: session.loginInstance,
+              tenant: session.user.tenant_id,
+              user: session.user.user_id,
+              persona: session.currentPersona.persona?.id ?? null,
+              domain: session.currentDomain?.fqn ?? null,
+              // 只用于当前视图失效，不能证明成员关系或授权。每个请求仍由 048 核实。
+              membership: String(ctx.epoch),
+              authorization: JSON.stringify(access),
+              epoch: ctx.epoch,
+            }}
+            applyDomain={(domain, filters) =>
+              ctx.applyDomain(domain, {
+                ...filters,
+                keyword: filters.keyword ?? "",
+              })
+            }
+          />
+        </div>
         {picking && (
           <DomainPicker
             onClose={() => pending.current?.()}

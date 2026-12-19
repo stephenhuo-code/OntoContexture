@@ -18,6 +18,7 @@ import {
 } from "react";
 import type { SettingsAccess } from "@contexture/ts-api";
 import { useShellSession } from "../ShellSessionProvider";
+import { ApiFailure } from "../../api";
 import { useSession } from "../../auth/SessionProvider";
 import { applyDomain, loadShellSession } from "../api";
 import { reloadWithoutPaging } from "../browser";
@@ -91,14 +92,23 @@ function Container({ children }: { children: ReactNode }) {
     restoreFocus.current = true;
   }
   async function sameLogin(signal: AbortSignal, current = () => true) {
-    const latest = await loadShellSession(signal);
+    const latest = await loadShellSession(signal).catch((error: unknown) => {
+      if (
+        !signal.aborted &&
+        current() &&
+        error instanceof ApiFailure &&
+        error.status === 401
+      )
+        window.dispatchEvent(new Event("settings-expired"));
+      throw error;
+    });
     if (signal.aborted || !current()) return false;
     if (
       session.loginInstance
         ? matches(session, latest)
         : scope(session) === scope(latest)
     )
-      return true;
+      return latest;
     layers.current = [];
     close();
     recheck();
@@ -125,7 +135,11 @@ function Container({ children }: { children: ReactNode }) {
         const result = await readAccess(signal);
         if (signal.aborted) return;
         // 权限请求期间 Cookie 可能被另一标签替换，确认连续性后才挂载分区。
-        if (session.loginInstance && !(await sameLogin(signal))) return;
+        if (session.loginInstance) {
+          const verified = await sameLogin(signal);
+          if (!verified || signal.aborted) return;
+          update(verified);
+        }
         if (
           resume &&
           (result?.assets !== "visible" || result.personal !== "visible")
@@ -177,7 +191,13 @@ function Container({ children }: { children: ReactNode }) {
     session.currentPersona.needsChoice &&
     session.currentPersona.state === "unselected";
   useEffect(() => {
-    if (first) return;
+    if (first) {
+      // 会话重核后可能重新要求首次选择。只保留锚点，选择完成后再核权。
+      clear();
+      historyStack.current = [];
+      set(undefined);
+      return;
+    }
     // 等待挂载稳定后再消费一次性意图，避免 StrictMode 首次清理吞掉筛选。
     let disposed = false;
     queueMicrotask(() => {
@@ -274,11 +294,12 @@ function Container({ children }: { children: ReactNode }) {
         const valid = () => request === latest && !current.signal.aborted;
         if (!(await sameLogin(current.signal, valid))) return;
         const next = await readAccess(current.signal);
-        if (
-          !valid() ||
-          (session.loginInstance && !(await sameLogin(current.signal, valid)))
-        )
-          return;
+        if (!valid()) return;
+        if (session.loginInstance) {
+          const verified = await sameLogin(current.signal, valid);
+          if (!verified || !valid()) return;
+          update(verified);
+        }
         if (!next || JSON.stringify(next) !== JSON.stringify(current.access))
           show({ target: current.target });
       })().catch(() => {
@@ -356,7 +377,7 @@ function Container({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-      {view && page && target && (
+      {!first && view && page && target && (
         <div
           className="account-shade"
           onClick={(e) => {
@@ -486,9 +507,24 @@ function Container({ children }: { children: ReactNode }) {
                         const result = await applyDomain(
                           domain,
                           session.loginInstance,
-                        );
+                        ).catch((error: unknown) => {
+                          if (
+                            !view.signal.aborted &&
+                            error instanceof ApiFailure &&
+                            (error.status === 401 ||
+                              (error.status === 409 &&
+                                error.error.code ===
+                                  "settings.session_changed"))
+                          )
+                            window.dispatchEvent(new Event("settings-expired"));
+                          throw error;
+                        });
                         if (view.signal.aborted) return;
-                        if ((result?.fqn ?? null) !== domain)
+                        if (
+                          domain === null
+                            ? result !== null
+                            : result?.fqn !== domain
+                        )
                           throw Error("领域切换未确认");
                         if (!rememberDomain(session, domain, resume))
                           notify("领域已切换，无法保留筛选");

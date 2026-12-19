@@ -1,17 +1,17 @@
-import { shellSession } from "../../__tests__/shell-fixtures";
-import { rememberDomain } from "./domainResume";
+import { shellSession } from "../../../__tests__/shell-fixtures";
+import { rememberDomain } from "../domainResume";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
-import { App } from "../../App";
+import { App } from "../../../App";
 import type { SettingsAccess } from "@contexture/ts-api";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { browser } from "../browser";
-import { settingsRegistry } from "./registry";
-import * as batch from "./batch";
-import type { AssetProps, Batch } from "./batch";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
+import { browser } from "../../browser";
+import { settingsRegistry } from "../registry";
+import * as batch from "../batch";
+import type { AssetProps, Batch } from "../batch";
 
 // 只替换指定模块的加载器，注册与撤回始终由 ProtectedShell 的同一次挂载管理。
 function stubLoaders(loaders: Batch) {
@@ -137,7 +137,10 @@ it("资产以现有选择器切域，取消不写，成功只保存标签与筛�
   const trigger = await screen.findByText("选择领域 subject-1");
   await userEvent.click(trigger);
   await screen.findByText("新域");
+  expect(trigger.closest("[inert]")).not.toBeNull();
   await userEvent.keyboard("{Escape}");
+  expect(trigger.closest("[inert]")).toBeNull();
+  await waitFor(() => expect(trigger).toHaveFocus());
   expect(calls.some((c) => c.method === "PUT")).toBe(false);
   await userEvent.click(trigger);
   await userEvent.click(await screen.findByText("新域"));
@@ -276,3 +279,104 @@ for (const tab of ["owned", "following"] as const) {
     },
   );
 }
+
+it.each(["取消", "关闭", "子遮罩", "Esc"])(
+  "领域选择%s 后丢弃修改并返回触发按钮",
+  async (how) => {
+    function Panel({ pickDomain }: AssetProps) {
+      return <button onClick={() => void pickDomain()}>选域</button>;
+    }
+    stubLoaders({
+      assets: async () => ({
+        assetsSection: { section: "assets", component: Panel },
+      }),
+    });
+    history.replaceState(null, "", "#assets");
+    const calls = stubShellApi(
+      { loginInstance },
+      {
+        "GET /bff/v1/settings/access": () => ({ body: access }),
+        "GET /bff/v1/shell/domains": () => ({
+          body: { domains: [{ name: "新域", fqn: "new", children: [] }] },
+        }),
+      },
+    );
+    await openShell();
+    const trigger = await screen.findByText("选域");
+    await userEvent.click(trigger);
+    const modal = await screen.findByRole("dialog", { name: "选择当前领域" });
+    await userEvent.click(await within(modal).findByText("新域"));
+    expect(within(modal).getByRole("button", { name: "应用" })).toBeEnabled();
+    if (how === "Esc") await userEvent.keyboard("{Escape}");
+    else if (how === "子遮罩") await userEvent.click(modal.parentElement!);
+    else
+      await userEvent.click(within(modal).getByRole("button", { name: how }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(location.hash).toBe("#assets");
+    await userEvent.click(trigger);
+    await screen.findByText("新域");
+    expect(screen.getByRole("button", { name: "应用" })).toBeDisabled();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  },
+);
+
+it("普通头像菜单切域不创建资产恢复意图", async () => {
+  const replace = vi.spyOn(browser, "replace").mockImplementation(() => {});
+  const domain = { name: "目标域", fqn: "destination", children: [] };
+  stubShellApi(
+    { loginInstance },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: access }),
+      "GET /bff/v1/shell/domains": () => ({ body: { domains: [domain] } }),
+      "PUT /bff/v1/shell/domain": () => ({ body: { currentDomain: domain } }),
+    },
+  );
+  await openShell();
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: /当前领域/ }),
+  );
+  await userEvent.click(await screen.findByText("目标域"));
+  await userEvent.click(screen.getByRole("button", { name: "应用" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
+});
+
+it.each(["owned", "following"] as const)(
+  "切域恢复 %s 时另一标签注销且未收到通知，强制复核拒绝伪造权限和旧选择",
+  async (tab) => {
+    const identity = { loginInstance: "a".repeat(64) };
+    const current = shellSession(identity);
+    expect(rememberDomain(current, null, { tab, keyword: "旧检索" })).toBe(
+      true,
+    );
+    const key = "settings.assetResume";
+    const saved = JSON.parse(sessionStorage.getItem(key)!);
+    saved.access = { personal: "visible", assets: "visible" };
+    saved.filters.page = 5;
+    saved.filters.selected = "旧值";
+    sessionStorage.setItem(key, JSON.stringify(saved));
+    let expired = false;
+    const calls = stubShellApi(identity, {
+      "GET /bff/v1/shell/session": () =>
+        expired
+          ? { status: 401, body: { code: "auth.invalid_token" } }
+          : { body: current },
+      "GET /bff/v1/settings/access": () => {
+        expired = true;
+        return { body: { personal: "visible", assets: "visible" } };
+      },
+    });
+    await openShell();
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path === "/bff/v1/me").length,
+      ).toBeGreaterThan(1),
+    );
+    expect(expired).toBe(true);
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(calls.some((c) => c.path.includes("/my-data/"))).toBe(false);
+    expect(screen.queryByDisplayValue("旧检索")).toBeNull();
+    expect(location.hash).toBe("");
+  },
+);

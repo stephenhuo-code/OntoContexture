@@ -1,8 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { QE, DEFAULT_NAV } from "../../__tests__/shell-fixtures";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+import { QE, DEFAULT_NAV } from "../../../__tests__/shell-fixtures";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 
 afterEach(() => {
   vi.unstubAllGlobals();

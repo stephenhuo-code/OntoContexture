@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Any
 from uuid import uuid4
@@ -104,3 +105,67 @@ async def test_bio_checks_latest_subject_and_original_before_writing(mode: str) 
             await save_bio(om, user_context(), uid, None, "new", verified=True)
     assert exc.value.status_code == {"subject": 403, "unknown": 503, "reread": 502}[mode]
     assert calls == (["GET", "PATCH", "GET"] if mode == "reread" else ["GET"])
+
+
+@pytest.mark.parametrize("interleave", ["bio", "extension"])
+async def test_concurrent_bio_snapshot(interleave: str) -> None:
+    """仅验证 BFF 在受控交错下的请求与反馈，无法证明上游原子性。"""
+    uid = str(uuid4())
+    state: dict[str, Any] = {
+        "id": uid,
+        "name": "user1",
+        "version": 1.2,
+        "description": "old",
+        "extension": {"k": "old"},
+    }
+    ready = asyncio.Barrier(2)
+    attempts: list[str] = []
+
+    async def handle(req: httpx.Request) -> httpx.Response:
+        if "/permissions/" in req.url.path:
+            return httpx.Response(
+                200,
+                json={
+                    "resource": "user",
+                    "permissions": [{"operation": "EditDescription", "access": "allow"}],
+                },
+            )
+        if req.method == "GET":
+            return httpx.Response(200, json=state)
+        assert req.method == "PATCH" and req.url.path.endswith("/users/" + uid)
+        attempts.append(req.headers["if-match"])
+        if interleave == "extension":
+            state.update(version=1.3, extension={"k": "new"})
+        else:
+            async with asyncio.timeout(5):
+                await ready.wait()
+        if state["version"] != 1.2:
+            return httpx.Response(412)
+        ops = json.loads(req.content)
+        assert ops == [{"op": "replace", "path": "/description", "value": ops[0]["value"]}]
+        state.update(version=1.3, description=ops[0]["value"])
+        return httpx.Response(200, json=state)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        om = OmClient(om_url="http://om", exchanger=FakeExchanger(), http=http)
+
+        async def submit(value: str) -> str:
+            try:
+                result = await save_bio(om, user_context(), uid, "old", value, verified=True)
+            except ContextureError as exc:
+                assert exc.code == "settings.bio_conflict" and exc.status_code == 409
+                return "conflict"
+            assert result["description"] == value == state["description"]
+            return result["outcome"]["status"]
+
+        if interleave == "bio":
+            results = await asyncio.gather(submit("new"), submit("other"))
+            assert sorted(results) == ["completed", "conflict"]
+            assert state["extension"] == {"k": "old"}
+            assert await submit("") == "conflict"
+            assert state["description"] in ("new", "other")
+            assert attempts == ['W/"1.2"'] * 2
+        else:
+            assert await submit("new") == "conflict"
+            assert state["description"] == "old" and state["extension"] == {"k": "new"}
+            assert attempts == ['W/"1.2"']
