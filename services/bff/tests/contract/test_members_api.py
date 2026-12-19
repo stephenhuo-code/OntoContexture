@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
 from contexture_bff.adapters.sessions import SessionRecord
-from contexture_bff.api.deps import current_context
+from contexture_bff.api.deps import current_context, session_row
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -322,7 +322,6 @@ async def test_disconnect_cancels_read(
     started = asyncio.Event()
     stopped = asyncio.Event()
     extra = Mock()
-    original = members.session_row
 
     async def receive() -> dict[str, Any]:
         await started.wait()
@@ -330,7 +329,7 @@ async def test_disconnect_cancels_read(
 
     async def install(request: Request) -> Any:
         monkeypatch.setattr(request, "_receive", receive)
-        return await original(request)
+        return await session_row(request)
 
     async def slow(*args: Any) -> Any:
         started.set()
@@ -360,11 +359,10 @@ async def test_expired_trusted_deadline_stops_before_personal(
     from contexture_bff.api import members
 
     client, rt = session
-    original = members.session_row
 
     async def install(request: Request) -> Any:
         request.state.member_deadline = asyncio.get_running_loop().time() - 1
-        return await original(request)
+        return await session_row(request)
 
     monkeypatch.setattr(members, "session_row", install)
     rt.read.return_value = {"items": []}
