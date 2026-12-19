@@ -54,17 +54,7 @@ class MyDataRoute(APIRoute):
             outcome = "failed"
             try:
                 result = await handle(request)
-                # session_row 命中请求内缓存。返回前再向会话存储核实身份与范围。
-                current = await services(request).sessions.get_session(state.session_id)
-                if current is None:
-                    raise InvalidToken()
-                if (
-                    current != state.my_data_session
-                    or current_om_scope.get() != state.my_data_shell
-                ):
-                    raise ContextureError(
-                        "mydata.denied", "会话已变化，请重新进入", status_code=403
-                    )
+                await check_session(request)
                 outcome = getattr(state, "audit_outcome", "completed")
                 return result
             except ContextureError as exc:
@@ -79,6 +69,9 @@ class MyDataRoute(APIRoute):
                     outcome = "conflict"
                 raise
             finally:
+                # 取消及非业务异常也可能发生在提交后。未返回可验证结果时不能断言失败。
+                if outcome == "failed" and getattr(state, "my_data_dispatched", False):
+                    outcome = "unknown"
                 observe(self.operation_id or self.name, outcome, started)
                 audit_operation(
                     getattr(state, "settings_actor", None),
@@ -92,6 +85,16 @@ class MyDataRoute(APIRoute):
                 )
 
         return audited
+
+
+async def check_session(request: Request) -> None:
+    # session_row 有请求内缓存。写前、提交后重读前和响应前必须直接核实存储。
+    state = request.state
+    current = await services(request).sessions.get_session(state.session_id)
+    if current is None:
+        raise InvalidToken()
+    if current != state.my_data_session or current_om_scope.get() != state.my_data_shell:
+        raise ContextureError("mydata.denied", "会话已变化，请重新进入", status_code=403)
 
 
 async def require_session(request: Request, ctx: WebContext) -> None:
@@ -259,12 +262,7 @@ async def change_follow(
             "relation": await reader.compare_index(key, actual),
         }
 
-    current = await services(request).sessions.get_session(request.state.session_id)
-    if (
-        current != request.state.my_data_session
-        or current_om_scope.get() != request.state.my_data_shell
-    ):
-        raise ContextureError("mydata.denied", "会话已变化，请重新进入", status_code=403)
+    await check_session(request)
     request.state.my_data_dispatched = True
     try:
         outcome = await actions.change(ctx, key, reader.scope, target)
@@ -285,6 +283,7 @@ async def change_follow(
 
     # 每次重新取完整本人集合。旧范围、写回执和修正后的列表均不能证明同步。
     try:
+        await check_session(request)
         fresh = await authorized(request, ctx)
         if (
             fresh.scope.user != reader.scope.user
@@ -296,6 +295,8 @@ async def change_follow(
     except ContextureError as exc:
         if exc.status_code in (401, 403, 404):
             raise
+        raise uncertain(502) from exc
+    except Exception as exc:
         raise uncertain(502) from exc
     if status == "completed" and relation["following"] is not target:
         raise uncertain(502)

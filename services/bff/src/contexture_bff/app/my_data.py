@@ -260,14 +260,18 @@ class MyData:
             "unavailable": missing,
             "canChangeFollow": False,
         }
-        if entity_type == "table" and self.actions and item["follow"] in ("following", "absent"):
-            try:
-                actual, owned = await self.table_state(asset.id)
-                result["canChangeFollow"] = owned and actual is (item["follow"] == "following")
-            except ContextureError as exc:
-                if exc.status_code in (401, 404):
-                    raise
-                # 无法核实写资格时仅保留按原查看范围已获准的摘要。
+        if entity_type == "table" and self.actions:
+            actual, owned = await self.table_state(asset.id)
+            if (
+                actual is None
+                or item["follow"] == "unknown"
+                or actual != (item["follow"] == "following")
+            ):
+                result["item"] = {**item, "follow": "unknown"}
+                if "follow" not in missing:
+                    missing.append("follow")
+            else:
+                result["canChangeFollow"] = owned
         if "description" not in description_src:
             missing.append("description")
         elif description_src["description"]:
