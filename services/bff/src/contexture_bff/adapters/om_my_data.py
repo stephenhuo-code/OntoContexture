@@ -748,7 +748,7 @@ class OmReads:
             and scope.teams is not None
             and shell is not None
             and shell.domain_fqn is None
-            and shell.persona_id is None
+            and (shell.persona_id is None or valid_uuid(shell.persona_id))
         )
 
     async def authorize(self, ctx: RequestContext) -> Scope:

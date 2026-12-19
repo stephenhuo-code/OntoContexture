@@ -239,3 +239,34 @@ def test_mixed_not_a_table_only_fallback(fault: str) -> None:
     c = mounted(om)
     assert c.post(BASE + "/search", json=MIXED).status_code == 503
     assert c.get(BASE + "/stats").json() == {"total": None, "table": 2, "database": None}
+
+
+def test_same_persona_all_reads_and_reject_domain() -> None:
+    from dataclasses import replace
+
+    from shell_helpers import SESSION_ID
+
+    from contexture_bff.adapters.om_client import PERSONA_HEADER
+
+    class Scoped(Mixed):
+        def _handle(self, req: httpx.Request) -> httpx.Response:
+            if req.url.path.endswith(("/tables", "/search/query", "/tables/" + TABLE)):
+                assert req.headers.get(PERSONA_HEADER) == OTHER
+            return super()._handle(req)
+
+    om = Scoped()
+    c, sessions = make_shell(om)
+    svc: Services = cast(FastAPI, c.app).state.services
+    svc.bind_settings_reads()
+    c.headers["Origin"] = "http://testserver"
+    active = replace(sessions.sessions[SESSION_ID], persona_id=OTHER)
+    sessions.sessions[SESSION_ID] = active
+    assert c.get(BASE + "/stats").json()["total"] == 2
+    first = c.post(BASE + "/search", json=MIXED)
+    assert first.status_code == 200
+    selection = {"search": MIXED, "asset": first.json()["items"][0]["asset"]}
+    assert c.post(BASE + "/summary", json=selection).status_code == 200
+    sessions.sessions[SESSION_ID] = replace(active, domain_fqn="D")
+    assert c.get(BASE + "/stats").json()["table"] is None
+    assert c.post(BASE + "/search", json=MIXED).status_code == 503
+    assert c.post(BASE + "/summary", json=selection).status_code == 503
