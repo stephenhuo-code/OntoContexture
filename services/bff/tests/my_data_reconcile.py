@@ -87,9 +87,62 @@ def verify(data: dict[str, Any]) -> None:
         )
 
 
+def verify_follow(data: dict[str, Any]) -> None:
+    """V5 专用夹具。两人初始均未关注同一张自有表，依次加入，再依次取消。"""
+    table, before, steps = data["table"], data["before"], data["steps"]
+    require(isinstance(table, str) and bool(table.strip()), "缺少表")
+    require(
+        isinstance(before, dict) and len(before) == 2 and all(x.strip() for x in before),
+        "需两个独立主体",
+    )
+    require(isinstance(steps, list) and len(steps) == 4, "两人均需完成闭环")
+    current = dict.fromkeys(before, False)
+    first = steps[0]["subject"]
+    require(first in current, "未知主体")
+    second = next(x for x in current if x != first)
+    for actor, step in zip((first, second, first, second), steps, strict=True):
+        target = not current[actor]
+        current[actor] = target
+        require(step["subject"] == actor, "操作顺序错误")
+        require(
+            step["writes"] == [["PUT" if target else "DELETE", actor, table]], "写入目标或次数错误"
+        )
+        for key in ("direct", "following"):
+            actual = step[key]
+            require(
+                actual.keys() == current.keys() and all(actual[k] is v for k, v in current.items()),
+                "本人关系或列表不一致",
+            )
+        # 记录旧索引、核对读取失败和最终一致三个时刻，未知阶段不能解除互斥。
+        for key, expected in (
+            ("index", [not target, None, target]),
+            ("locked", [True, True, False]),
+        ):
+            values = step[key]
+            require(
+                isinstance(values, list)
+                and len(values) == 3
+                and all(a is b for a, b in zip(values, expected, strict=True)),
+                "收敛或互斥证据错误",
+            )
+        require(step["counts"] == before, "拥有统计发生变化")
+        for snapshot in (before, step["counts"]):
+            for counts in snapshot.values():
+                require(
+                    isinstance(counts, list)
+                    and len(counts) == 3
+                    and all(type(v) is int and v >= 0 for v in counts)
+                    and counts[0] >= counts[1] + counts[2]
+                    and counts[1] >= 1,
+                    "缺少自有表精确统计",
+                )
+
+
 if __name__ == "__main__":
     try:
-        verify(json.load(sys.stdin))
+        require(sys.argv[1:] in ([], ["--follow"]), "未知对账模式")
+        check = verify_follow if sys.argv[1:] else verify
+        check(json.load(sys.stdin))
     except (TypeError, KeyError, ValueError, AttributeError):
         sys.exit("对账失败，请核对脱敏证据与独立清单")
     print("输入清单一致，仍需独立确认来源、授权、能力和边界证据")
