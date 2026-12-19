@@ -8,6 +8,7 @@ from typing import Any, cast
 import httpx
 import pytest
 from bff_fakes import user_context
+from custom_properties_helpers import item
 from fastapi import FastAPI
 from om_fake import FakeOM
 from shell_helpers import SESSION_ID, make_shell, session_record
@@ -125,7 +126,8 @@ def test_member_detail_uses_verified_directory_and_current_permission() -> None:
     assert ("GET", "/users/" + om.me["id"]) not in om.calls
 
 
-def test_private_reads_are_request_scoped_without_domain_injection() -> None:
+@pytest.mark.parametrize("has_definition", [False, True], ids=["no-definition", "defined"])
+def test_private_reads_are_request_scoped_without_domain_injection(has_definition: bool) -> None:
     class PrivateOM(AdminOM):
         allowed = True
 
@@ -140,11 +142,11 @@ def test_private_reads_are_request_scoped_without_domain_injection() -> None:
                     {
                         "id": "31060cab-5a2c-474e-bab1-0b35831570c4",
                         "name": "user",
-                        "customProperties": [],
+                        "customProperties": [item("office")] if has_definition else [],
                     }
                 )
             if path == "/users/" + self.me["id"]:
-                return self._ok({"id": self.me["id"], "extension": {}})
+                return self._ok({"id": self.me["id"], "extension": {"office": "sample office"}})
             return super()._shell(req, path, q, body)
 
     om = PrivateOM()
@@ -155,15 +157,27 @@ def test_private_reads_are_request_scoped_without_domain_injection() -> None:
     path = "/bff/v1/custom-properties/me/values"
     first = client.get(path)
     assert first.status_code == 200, first.text
-    assert first.json()["items"] == []
-    assert ("GET", "/metadata/types/name/user") in om.calls
-    assert ("GET", "/users/" + om.me["id"]) in om.calls
+    permission = ("GET", "/permissions/user/" + om.me["id"])
+    definitions = ("GET", "/metadata/types/name/user")
+    values = ("GET", "/users/" + om.me["id"])
+    assert om.calls.index(permission) < om.calls.index(definitions)
+    rows = first.json()["items"]
+    if has_definition:
+        assert om.calls.index(definitions) < om.calls.index(values)
+        assert len(rows) == 1
+        assert rows[0]["definition"]["name"] == "office"
+        assert rows[0]["state"] == "present"
+        assert rows[0]["displayValue"] == "sample office"
+    else:
+        assert rows == []
+        assert values not in om.calls
     assert services.custom_properties is None
     om.allowed = False
     om.calls.clear()
     assert client.get(path).status_code == 403
-    assert ("GET", "/users/" + om.me["id"]) not in om.calls
-    assert ("GET", "/metadata/types/name/user") not in om.calls
+    assert permission in om.calls
+    assert values not in om.calls
+    assert definitions not in om.calls
 
     stats = client.get("/bff/v1/my-data/stats")
     assert stats.status_code == 200, stats.text
