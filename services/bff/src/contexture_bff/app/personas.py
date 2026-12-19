@@ -25,11 +25,13 @@ def direct_users(row: dict[str, Any]) -> list[dict[str, Any]] | None:
             return None
         if ref.get("type") != "user" or ref.get("deleted"):
             return None
-        unique[ref["id"]] = {
+        projected = {
             k: ref[k]
             for k in ("id", "type", "name", "displayName", "fullyQualifiedName")
             if ref.get(k) is not None
         }
+        if unique.setdefault(ref["id"], projected) != projected:
+            return None
     return list(unique.values())
 
 

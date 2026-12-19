@@ -14,7 +14,12 @@ def incomplete() -> ContextureError:
 
 
 def checked_entity(value: Any) -> dict[str, Any]:
-    if not isinstance(value, dict) or not isinstance(value.get("name"), str) or not value["name"]:
+    if (
+        not isinstance(value, dict)
+        or not isinstance(value.get("name"), str)
+        or not value["name"].strip()
+        or value.get("deleted")
+    ):
         raise incomplete()
     try:
         key = str(UUID(str(value.get("id"))))
