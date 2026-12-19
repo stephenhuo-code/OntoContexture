@@ -445,6 +445,7 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         rows,
     ]:
         assert not matches_definitions(rows, bad, draft)
+    assert not matches_definitions(rows, [rows[0]], draft)
     rows[1]["config"] = {"n": 1}
     with pytest.raises(ContextureError) as conflict:
         check_revision(
@@ -456,7 +457,18 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
 
 
 @pytest.mark.parametrize(
-    "case", ["edit", "append", "clear", "zero", "revoked", "duplicate", "create_only", "stale"]
+    "case",
+    [
+        "edit",
+        "append",
+        "clear",
+        "zero",
+        "revoked",
+        "duplicate",
+        "create_only",
+        "stale",
+        "same_after_change",
+    ],
 )
 async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> None:
     from uuid import UUID
@@ -469,7 +481,7 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
     version = 1
     key = "t049.a~/0"
     action = "append" if case in ("append", "duplicate", "create_only") else case
-    if action in ("revoked", "stale"):
+    if action in ("revoked", "stale", "same_after_change"):
         action = "zero"
 
     def respond(r: httpx.Request) -> httpx.Response:
@@ -513,7 +525,11 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
                     "name": "user",
                     "customProperties": rows,
                 },
-                f"/users/{USER}": {"id": USER, "version": version, "extension": {key: 5}},
+                f"/users/{USER}": {
+                    "id": USER,
+                    "version": version,
+                    "extension": {key: 0 if case == "same_after_change" and version == 2 else 5},
+                },
             }[path],
         )
 
@@ -525,13 +541,14 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         assert not calls
         return
     start = await probe.prepare(action)
+    assert sum('"caller": "049.gate"' in rec.getMessage() for rec in caplog.records) == 1
     if case == "revoked":
         allowed = False
-    if case == "stale":
+    if case in ("stale", "same_after_change"):
         version = 2
     with pytest.raises(ContextureError) as err:
         await probe.attempt(action, start.revision)
-    if case in ("revoked", "stale"):
+    if case in ("revoked", "stale", "same_after_change"):
         assert not calls and err.value.status_code == (403 if case == "revoked" else 409)
     else:
         assert err.value.code == "om.precondition_failed" and len(calls) == 1
@@ -653,3 +670,22 @@ async def test_gate_driver_in_memory(case: str) -> None:
         assert writes == (0 if case == "unapproved" else 2)
     else:
         await exercise(env, "clear", scenario)
+
+
+@pytest.mark.parametrize("category", ["table", "user"])
+async def test_baseline_disallows_other_type_and_missing_user_version(category: Any) -> None:
+    from uuid import UUID
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        if r.url.path.endswith(USER):
+            assert category == "user"
+            return httpx.Response(200, json={"id": USER, "extension": {}})
+        return httpx.Response(
+            200, json={"id": TYPE, "version": 1, "name": category, "customProperties": []}
+        )
+
+    with pytest.raises(ContextureError) as refusal:
+        await custom_properties.edit_baseline(
+            PropertyReader(transport(respond), user_context()), category, UUID(TYPE), UUID(USER)
+        )
+    assert refusal.value.status_code == 503
