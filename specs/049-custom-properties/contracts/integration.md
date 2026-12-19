@@ -19,7 +19,7 @@
 | GET /definitions/{category} | 类别 user、table、glossaryTerm。GET /metadata/types/name/{category}?fields=customProperties 取得完整数组和 Type id，再 GET /permissions/type/{id}。入口按 /permissions/type 的 ViewBasic 或 ViewAll。typeRef.type 固定 type，id 必须对得上类别。支持性独立于编辑权 |
 | POST /definitions/{category} | 重新核 Type.Create、基线、全量同名、field 引用。当前 PUT 路径禁用。仅 G2 通过后按下节实施安全追加。不能把已存在的定义当成功，也不开放通用 Type 创建 |
 | PATCH /definitions/{category} | 重核 Type.EditAll，按 name 精确找到唯一原定义，复核类型。条件 PATCH /metadata/types/{id}，先 test 对应 /customProperties/{index}/name，再只对变化的 displayName、description 作 add、replace 或清除显示名。清除后确认回退。不得移除定义或变更 config |
-| GET /me/values | 由 045 核实本人 UUID，GET /permissions/user/{id}，按字段优先判定查看与写入。按名称读取 user 类型定义，GET /users/{id}?fields=extension 读取本人完整值。缺失投影不能当作已确认空值。用户定义读取与设置入口分权 |
+| GET /me/values | 由 045 核实本人 UUID，GET /permissions/user/{id}，按字段优先判定查看与写入。按名称读取 user 类型定义。已核权且定义明确为空数组时直接返回空行列表，不取扩展。存在定义时 GET /users/{id}?fields=extension 读取本人完整值。缺失投影不能当作已确认空值。用户定义读取与设置入口分权 |
 | PATCH /me/values | 同上重核本人、定义与值。条件 PATCH /users/{id}。只改 /extension/{escapedName}。父级确实不存在时按已核实形态 add /extension 单项对象。清空已有项 remove 该键，最后一项重读可为空对象或已确认无扩展。原本未填的清空直接确认无变更。禁止用 PUT 或整个 extension 替换 |
 | GET /creation/{target} | 仅 glossary、glossaryTerm，GET /metadata/types/name/{target}/customProperties。200 数组有效才投影，空数组成功。403 明确拒绝，404 与畸形响应按依赖异常处理。无表单含义、无编辑权。033 自行读取 OM 已有表单并决定必填性。050 暂缓 |
 
