@@ -24,6 +24,9 @@ DEFAULT_MODULES = ("home", "explore", "connections", "govern", "context-center")
 
 def persona_ref(p: dict[str, Any]) -> dict[str, Any]:
     """OM EntityReference → 契约 PersonaRef。"""
+    fqn = p.get("fullyQualifiedName")
+    if not isinstance(fqn, str) or not fqn.strip():
+        raise ContextureError("upstream.rejected", "Persona 缺少有效的完整限定名", status_code=502)
     return {
         **(
             {"fixedName": p["name"], "disambiguate": p["_held_duplicate"]}
@@ -31,7 +34,7 @@ def persona_ref(p: dict[str, Any]) -> dict[str, Any]:
             else {}
         ),
         "id": p["id"],
-        "fqn": p.get("fullyQualifiedName") or p["name"],
+        "fqn": fqn,
         "name": p.get("displayName") or p["name"],
     }
 
@@ -436,7 +439,8 @@ class ShellService:
         entity = await self.om.request(
             ctx, "GET", f"/personas/{persona_id}", persona=False, domain_rule="none"
         )
-        fqn = entity.get("fullyQualifiedName") or entity["name"]
+        persona = persona_ref(entity)
+        fqn = persona["fqn"]
         doc = await self.om.request(
             ctx,
             "GET",
@@ -470,7 +474,7 @@ class ShellService:
             audit_write(ctx, method="POST", path="openmetadata:/docStore")
             _, outcome = await self.om.request_write(ctx, "POST", "/docStore", json_body=body)
         # 只返回本人读到的实际配置。等待审批和异步结果保留当时生效值。
-        navigation = await self.read_navigation(ctx, persona_ref(entity))
+        navigation = await self.read_navigation(ctx, persona)
         if outcome.status == "completed" and (
             navigation.get("source") != "persona" or navigation.get("raw") != merged
         ):
