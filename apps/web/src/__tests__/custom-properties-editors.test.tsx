@@ -579,3 +579,66 @@ it.each(["user", "table", "glossaryTerm"] as const)(
     expect(invalidateSelf).toHaveBeenCalledTimes(category === "user" ? 1 : 0);
   },
 );
+
+it.each(["catalog", "string"])(
+  "明确的普通 409 不冒充版本冲突，原稿可修正并只在确认后刷新 %s",
+  async (kind) => {
+    const { write, get, invalidateSelf, invalidateDefinitions } = setup(kind);
+    write.mockRejectedValueOnce(
+      new ApiFailure(409, {
+        code: "upstream.rejected",
+        message: "private",
+        trace_id: "",
+      }),
+    );
+    await edit();
+    const input =
+      kind === "catalog"
+        ? screen.getByLabelText("描述")
+        : screen.getByRole("textbox");
+    change(input, "  draft  ");
+    save();
+    const notice = await screen.findByRole("alert");
+    expect(notice).not.toHaveTextContent(/冲突|未确认|private/);
+    expect(input).toHaveValue("  draft  ");
+    expect(input).toBeEnabled();
+    expect(get).toHaveBeenCalledOnce();
+    expect(invalidateSelf).not.toHaveBeenCalled();
+    expect(invalidateDefinitions).not.toHaveBeenCalled();
+    change(input, "  corrected  ");
+    save();
+    await waitFor(() => expect(invalidateSelf).toHaveBeenCalledOnce());
+    expect(invalidateDefinitions).toHaveBeenCalledTimes(
+      kind === "catalog" ? 1 : 0,
+    );
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[1][0].body).toEqual({
+      name: "a.b",
+      revision: "base",
+      [kind === "catalog" ? "description" : "value"]: "corrected",
+    });
+  },
+);
+it.each([
+  ["catalog", "原说明"],
+  ["integer", "-000"],
+  ["string", " 原值 "],
+])("等值提交不产生写入和关联刷新 %s", async (kind, text) => {
+  const { write, get, invalidateSelf, invalidateDefinitions } = setup(
+    kind,
+    kind === "integer" ? "0" : "原值",
+  );
+  await edit();
+  change(
+    kind === "catalog"
+      ? screen.getByLabelText("描述")
+      : screen.getByRole("textbox"),
+    text,
+  );
+  save();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(write).not.toHaveBeenCalled();
+  expect(get).toHaveBeenCalledOnce();
+  expect(invalidateSelf).not.toHaveBeenCalled();
+  expect(invalidateDefinitions).not.toHaveBeenCalled();
+});
