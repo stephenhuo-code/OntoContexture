@@ -263,3 +263,22 @@ it("范围证据不足时明确提示并可重读，不误报无结果", async (
   await screen.findByText("财务部");
   expect(reads).toBe(2);
 });
+
+it("关注混合范围已核实为空时同时说明不支持的类型", async () => {
+  vi.stubGlobal("fetch", async (req: Request) => {
+    if (req.url.endsWith("stats")) return Response.json(count);
+    if (req.url.endsWith("summary")) return Response.json(brief);
+    const q = (await req.json()) as Search;
+    if (q.tab === "owned") return Response.json(end);
+    return Response.json({
+      ...end,
+      items: [],
+      issues: [{ type: "tag", reason: "unsupported" }],
+    });
+  });
+  mount();
+  await screen.findByText("财务部");
+  fireEvent.click(screen.getByRole("tab", { name: "关注" }));
+  await screen.findByText(/不支持读取关注关系/);
+  expect(screen.getByText("暂无记录")).toBeInTheDocument();
+});
