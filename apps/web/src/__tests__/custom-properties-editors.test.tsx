@@ -33,6 +33,7 @@ function setup(
   const controller = new AbortController();
   const write = vi.fn().mockResolvedValue(done),
     invalidateSelf = vi.fn(),
+    invalidateDefinitions = vi.fn(),
     unregister = vi.fn(),
     pushLayer = vi.fn((_dismiss: () => void) => unregister);
   const props = {
@@ -41,6 +42,7 @@ function setup(
     write: active ? write : undefined,
     pushLayer,
     invalidateSelf,
+    invalidateDefinitions,
     remember: vi.fn(),
   };
   const data =
@@ -77,7 +79,15 @@ function setup(
       )}
     </MemoryRouter>,
   );
-  return { write, get, controller, pushLayer, unregister, invalidateSelf };
+  return {
+    write,
+    get,
+    controller,
+    pushLayer,
+    unregister,
+    invalidateSelf,
+    invalidateDefinitions,
+  };
 }
 function change(field: HTMLElement, value: string) {
   fireEvent.change(field, { target: { value } });
@@ -530,3 +540,42 @@ it.each([
   await screen.findByText("原名");
   expect(screen.queryByRole("button", { name: /编辑/ })).toBeNull();
 });
+
+it.each(["user", "table", "glossaryTerm"] as const)(
+  "定义读回完成后仅失效相应类别及关联本人 %s",
+  async (category) => {
+    const { write, invalidateDefinitions, invalidateSelf, get } =
+      setup("catalog");
+    if (category !== "user") {
+      await screen.findByText("原名");
+      get.mockResolvedValue(
+        Response.json({
+          category,
+          typeRef: { type: "type", id: "id" },
+          revision: "v",
+          canCreate: false,
+          canEdit: true,
+          items: [definition],
+          createTypes: [],
+        }),
+      );
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: category === "table" ? "表" : "术语",
+        }),
+      );
+    }
+    await edit();
+    const field = screen.getByLabelText("描述");
+    change(field, "changed");
+    write.mockRejectedValueOnce(new ApiFailure(422));
+    save();
+    await screen.findByRole("alert");
+    expect(field).toHaveValue("changed");
+    expect(invalidateDefinitions).not.toHaveBeenCalled();
+    save();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(invalidateDefinitions).toHaveBeenCalledExactlyOnceWith(category);
+    expect(invalidateSelf).toHaveBeenCalledTimes(category === "user" ? 1 : 0);
+  },
+);
