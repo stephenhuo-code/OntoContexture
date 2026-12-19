@@ -116,3 +116,18 @@ def test_navigation_rejects_total_drift_even_if_last_page_matches() -> None:
     rejected = client.get(ROOT + "/personas")
     assert rejected.status_code == 502
     assert rejected.json()["code"] == "persona.incomplete"
+
+
+@pytest.mark.parametrize("fqn", [None, "", "   "])
+def test_missing_fqn_never_probes_or_creates_a_guessed_document(fqn: str | None) -> None:
+    om = PersonaOM(1, admin=False)
+    om.view_all = False
+    p = next(iter(om.personas.values()))
+    p["fullyQualifiedName"] = fqn
+    client, _ = make_shell(om, roles=("admin",))
+    path = ROOT + "/navigation/" + p["id"]
+    assert client.get(path).status_code == 502
+    body = {"items": [{"id": "home", "title": "home", "pageId": "home", "isHidden": False}]}
+    assert client.put(path, json=body).status_code == 502
+    assert not any("/docStore" in path for _, path in om.calls)
+    assert not om.documents

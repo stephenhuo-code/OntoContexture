@@ -39,3 +39,35 @@ def test_select_system_then_relogin(has_old: bool) -> None:
     assert fresh.put(CHOOSE, json={"action": "select", "personaId": b["id"]}).status_code == 409
     om.assign()
     assert fresh.get(SESSION).json()["currentPersona"] == {"state": "none"}
+
+
+def test_recheck_same_session_overlap_loss_and_regrant() -> None:
+    om = PersonaOM(3)
+    a, b, c = om.personas.values()
+    om.assign(a, b, inherited=(a, c))
+    om.set_default(b)
+    client, _ = make_shell(om)
+    start = client.get(SESSION).json()
+    assert [p["id"] for p in start["personas"]] == [a["id"], b["id"], c["id"]]
+    assert [p["fixedName"] for p in start["personas"] if p["disambiguate"]] == ["P000", "P002"]
+    assert start["currentPersona"]["persona"]["id"] == b["id"]
+    assert client.put(CHOOSE, json={"action": "select", "personaId": a["id"]}).status_code == 200
+    om.assign(b, inherited=(a, c))
+    om.set_default(b)
+    assert client.get(SESSION).json()["currentPersona"]["persona"]["id"] == a["id"]
+    om.assign(b, inherited=(c,))
+    lost = client.get(SESSION).json()
+    assert lost["currentPersona"]["persona"]["id"] == b["id"]
+    assert not any(p["disambiguate"] for p in lost["personas"])
+    before = len(om.calls)
+    assert client.put(CHOOSE, json={"action": "select", "personaId": a["id"]}).status_code == 409
+    assert all(method == "GET" for method, _ in om.calls[before:])
+    b["default"] = True
+    assert client.get(SESSION).json()["currentPersona"] == {
+        "state": "unselected",
+        "needsChoice": True,
+    }
+    om.assign(inherited=(c,))
+    assert client.get(SESSION).json()["currentPersona"]["persona"]["id"] == c["id"]
+    om.assign()
+    assert client.get(SESSION).json()["currentPersona"] == {"state": "none"}

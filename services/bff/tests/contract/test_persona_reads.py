@@ -68,3 +68,25 @@ def test_failed_page_and_retry() -> None:
     assert client.get(BASE).status_code == 502
     om.failure = ""
     assert client.get(BASE).status_code == 200
+
+
+def test_conflicting_references_do_not_publish_arbitrary_members() -> None:
+    om = PersonaOM(1)
+    client, _ = make_shell(om)
+    row = next(iter(om.personas.values()))
+    member = {"type": "user", "name": "alice", "id": om.me["id"]}
+    row["users"] = [member, dict(member, name="bob")]
+    assert client.get(BASE).json()["items"][0]["directCount"] is None
+    result = client.get(BASE + "/" + row["id"]).json()
+    assert result["directMembers"] is None and result["directCount"] is None
+    assert result["canManageMembers"] is False
+
+
+@pytest.mark.parametrize("patch", [{"deleted": True}, {"name": "   "}])
+def test_invalid_persona_never_enters_any_authorized_projection(patch: dict[str, object]) -> None:
+    om = PersonaOM(101)
+    client, _ = make_shell(om, roles=("admin",))
+    row = list(om.personas.values())[-1]
+    row.update(patch)
+    for url in (BASE, BASE + "/" + row["id"], BASE + "/system-default", "/bff/v1/shell/personas"):
+        assert client.get(url).status_code == 502
