@@ -1,8 +1,8 @@
-import { shellSession } from "../../__tests__/shell-fixtures";
+import { shellSession } from "../../../__tests__/shell-fixtures";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, afterEach, expect, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 afterEach(() => {
   vi.unstubAllGlobals();
   history.replaceState(null, "", "/");

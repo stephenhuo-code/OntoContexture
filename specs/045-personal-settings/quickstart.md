@@ -41,7 +41,7 @@ flock /tmp/onto-phase2-b1-heavy.lock python -m pytest -q \
   services/bff/tests/unit/test_shell_*.py services/bff/tests/contract/test_shell_contract.py \
   services/bff/tests/unit/test_persona_current.py services/bff/tests/unit/test_persona_directory.py
 flock /tmp/onto-phase2-b1-heavy.lock pnpm --filter @contexture/web test \
-  src/shell/settings src/__tests__/shell-persona src/__tests__/shell-nav-editor \
+  src/shell/settings/__tests__ src/__tests__/shell-persona src/__tests__/shell-nav-editor \
   src/__tests__/shell-usermenu --maxWorkers=1 --no-fsModuleCache --testTimeout=15000
 ```
 

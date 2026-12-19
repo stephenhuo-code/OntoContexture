@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { rememberDomain, takeDomain } from "./domainResume";
-import { shellSession } from "../../__tests__/shell-fixtures";
+import { rememberDomain, takeDomain } from "../domainResume";
+import { shellSession } from "../../../__tests__/shell-fixtures";
 it.each(["owned", "following"] as const)("只恢复一次当前会话筛选 %s", (tab) => {
   const s = shellSession({ loginInstance: "a".repeat(64) });
   const filters = { tab, keyword: "abc", type: "table" };

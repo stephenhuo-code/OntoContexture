@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, it, expect, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 import {
   shellSession,
   QE,
   SQE,
   DEFAULT_NAV,
-} from "../../__tests__/shell-fixtures";
+} from "../../../__tests__/shell-fixtures";
 
 afterEach(() => {
   vi.unstubAllGlobals();

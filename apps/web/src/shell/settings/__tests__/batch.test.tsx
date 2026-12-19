@@ -1,17 +1,17 @@
-import { shellSession } from "../../__tests__/shell-fixtures";
-import { rememberDomain } from "./domainResume";
+import { shellSession } from "../../../__tests__/shell-fixtures";
+import { rememberDomain } from "../domainResume";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
-import { App } from "../../App";
+import { App } from "../../../App";
 import type { SettingsAccess } from "@contexture/ts-api";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { browser } from "../browser";
-import { settingsRegistry } from "./registry";
-import * as batch from "./batch";
-import type { AssetProps, Batch } from "./batch";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
+import { browser } from "../../browser";
+import { settingsRegistry } from "../registry";
+import * as batch from "../batch";
+import type { AssetProps, Batch } from "../batch";
 
 // 只替换指定模块的加载器，注册与撤回始终由 ProtectedShell 的同一次挂载管理。
 function stubLoaders(loaders: Batch) {
