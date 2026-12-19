@@ -96,3 +96,12 @@
 - 045 宿主传入的 epoch、signal 已在 MembersSection 传给用户目录、团队名单和详情。046 请将 PersonaForm 的同一对参数经 DirectMembers 传入 MemberCandidateList，保留稳定的 onReadyChange。可选参数仅用于独立挂载，省略 epoch 的调用限于默认代次 0。基线尚缺 046 的透传，集成时复核实际表单。
 - 046 已确认变更时等待 invalidateMemberDetails(epoch, userIds?)。传非空 UUID 集合重取命中详情和本代全部活动成员页，即使变更用户此前不在当前页。省略集合刷新本代全部，空数组表示无变更。保留查询、所选团队路径和页游标，页失效按 409 提示重读。重读前废弃旧结果，取消旧请求，失败不回退。候选保留受控草稿，未就绪时由 046 禁止保存。宿主取消移除监听并清空，旧响应不得覆盖。树结构和团队资产不因 Persona 变更重取。关闭页面下次挂载重新核权。
 - 默认 Services 装配 timeout=None、mixed_verified=False。BFF 源内无生产 member_deadline 赋值端。目录和权限走 OmClient 默认规则，不给资产自行豁免。公共 dataAsset 查询已含无域 page 条件，仍缺真实权限、筛选、精确总量、分片和排序续页证据。045 待受信聚合上限及独立检索证据核准后分别装配。047 不接受前端预算，不推导秒数。048 只按同一主体、组 UUID、类型和领域对账，排除列和其他归属。
+
+## B1-R6 受信时限与混合检索
+
+联审批准 045 在现有 BFF 进程配置注入可选聚合上限。0991a13 的组合点仍固定传 None。已离线组合 045 的 3c74430 与 047 的 160a20c。以下约定取代第五轮待接入说明。
+
+- `packages/py-core/src/contexture_core/config.py` 的 CoreSettings 前缀为 CTX_，load_settings(BffSettings) 对应 **CTX_MEMBER_AGGREGATE_TIMEOUT_SECONDS**。045 的 `settings.py` 声明 member_aggregate_timeout_seconds，`main.py` 的 Services.bind_settings_reads 将其传入 create_runtime(timeout=…, mixed_verified=False)。缺省 None，无默认秒数。仅接受有限正秒数，严格小于 deploy/charts/bff/values.yaml 的 requestTimeout 60s，非法配置在加载阶段失败。网关若缩短，需另验实际可用窗口。秒数待测待批，本轮不设值。
+- 七个 GET 共用 MemberRoute。路由准入时记录单调时钟起点和受信 ASGI state.member_deadline 绝对秒数，取入口期限与起点加上限的较早者。会话刷新只能收紧。本人资格、权限、目录、Persona 判重、路径、重放分页、搜索和摘要共用剩余时间。未提供任一来源时有效会话返回 503 members.not_configured，零 OM 业务读取。已过期或执行超时返回 504 members.timeout，断连取消在途工作。保留会话与授权拒绝优先级。拒收浏览器预算、单请求超时推算和伪造请求头。预算 span 属性 budget.source 为 ingress 或 runtime，budget.seconds 为有效总秒数，upstream.calls 是受控读取次数，底层重试与取消后调用数仍需上游记录交叉核对。
+- 预算与混合能力分别授权。仅内存测试显式注入 mixed_verified=True。正式默认禁止 dataAsset。分片缺证时列表 unverified、摘要 502，明确失败 502，检索 timed_out 为 504。当前域完整校验所有域引用，摘要先核验原始 FQN、归属、删除和领域证据，再由 006 投影。缺失 domains 不能证明无域，已删除的组引用不能证明当前归属。
+- 0991a13 已有 PersonaForm → DirectMembers → MemberCandidateList 的 epoch、signal 透传。沿用第五轮失效协议，实际写后重取仍须 T065 验证。

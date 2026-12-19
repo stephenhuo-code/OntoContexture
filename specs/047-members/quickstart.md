@@ -261,3 +261,26 @@ node --experimental-strip-types tests/e2e/members.offline.mjs
 3. PATH_A 与 PATH_B 从两个不同顶层经同一部门到同一组。各层名称在当前分支唯一且位于首屏。GROUP_LABEL 为该组可访问名，SUBJECT 在成员首页且跨组。ONE_PARENT 仅 A 可见，NO_PARENT 两条皆不可见但仍有该组对象权限。DEPARTMENT_PATH 的直属可见组按原始顺序给出 VISIBLE_CHILDREN，DEPARTMENT_USERS 为跨组唯一用户集合。TEAM_CYCLE、STALLED_CURSOR 有用户及团队查看权。故障由隔离窗口提供，脚本只读。如无法安全提供，记录阻塞。
 4. LARGE_PATH 对应独立大组，LARGE_ASSETS_FILE 为核验人提供的完整可见清单，每行一个 UUID，避免长环境变量截断。OUTSIDE_ASSETS 为已确认不属于该组的 UUID。PARTIAL_SHARDS、MISSING_SHARDS、SEARCH_TIMEOUT 仅用于对应故障隔离窗口，核实实际故障来源。查询整体 504 不能当作局部 timed_out。EMPTY_PATH 需同时满足空成员与真实空资产。另按 V5 改变浏览域分别核实 D、D.sub、D2、无域页面与非页面、标签及列。
 5. T065 先按用例单独排演，再按仓库要求串行联验。确保 046 写入门禁另获放行并有夹具恢复安排，CHANGE_MS 必须覆盖两阶段观察及恢复前的只读检查。无法执行真实变化时不得通过。BOTH 和 OM_ADMIN 需属于指定组，分别准备 BOTH_GROUP_TABLES、BOTH_OTHER_TABLES、OM_ADMIN_GROUP_TABLES、OM_ADMIN_OTHER_TABLES，前者为该组可见表，后者为组外独立归属差集。048 在同一身份和领域通过只读 POST /bff/v1/my-data/search 逐页读取，遇不完整、超出窗口或未核实即阻断。对账夹具须在可完整核对的窗口内，跨万排序另由 T051 执行。所有现场变更均由授权人员按窗口还原，独立保留完整前后快照。
+
+## 第六轮离线复核与现场计量
+
+本轮只验证内存组合。无部署变更，禁止从测试参数选择生产值。配置入口与错误边界见 [第六轮契约](contracts/integration.md#b1-r6-受信时限与混合检索)。
+
+1. 联合树合入 045 配置后，在无真实凭据的测试进程使用 load_settings(BffSettings)。仅设置夹具租户与组织，CTX_SECRETS_DIR 指向不存在的测试目录。先删除 CTX_MEMBER_AGGREGATE_TIMEOUT_SECONDS，再依次传空串、0、负数、NaN、inf、true、带单位值、60、超过 60 的值。首例为 None，后九例须报字段 ValidationError，不得依赖路由返回。有限区间内的测试值应原样传给运行时。用 045 test_settings_batch.py 的 invalid_member_budget、member_budget_lifespan、member_budget_earlier_ingress_wins 复核启动链。
+2. 本轮仅读取 045 3c74430 的 contexture_bff.settings 和 main 两个模块，在独立 Python 进程中按模块名加载，其余使用本树代码。对齐 FakeSessions 与 user_context 的 local 租户，复用 Services.bind_settings_reads(cfg)、create_app、ASGITransport 和 OmClient 的 MockTransport。配置缺省且伪造头时 GET users 返回 503、无 OM 请求。注入合法测试秒数后依次读取本人、本人单体权限、用户权限、团队权限和用户目录，返回 200。租户不匹配先拒绝 403。另跑 12 项配置检查及 29 项 budget、deadline、admission_limit、services_default、joint_runtime 路由回归。未连接外部服务。
+3. 本树复验命令如下。全量与实际 CI 由主协调安排。
+
+```bash
+flock /tmp/onto-phase2-b1-heavy.lock python -m pytest -q --no-cov services/bff/tests/{contract,unit}/test_members*.py
+python -m pytest -q --no-cov -m cluster --collect-only services/bff/tests/integration/test_members*.py
+node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --list --project=chromium '/members\.spec\.ts$'
+(cd apps/web && node_modules/.bin/vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx src/shell/settings/__tests__/{batch,JointSections}.test.tsx --maxWorkers=1)
+```
+
+### T064 现场脚本新增前置
+
+沿用第五轮隔离窗口和命名规则。仅获批后以 pytest -s 串行运行。下列值均由现场核准，禁止填写预录结论。未经授权仅收集。
+
+- test_observed_replay_costs 使用 BOTH、DIRECTORY、PATH_A、PATH_B，新增 CTX_E2E_047_DEEP_PATH 为比 A 更深的完整可见路径，CTX_E2E_047_SAMPLES 为批准的正整数重复数。保持目录稳定，确保独立清单有多页。按本次 traceparent 关联 members.read、BFF 入口耗时与同一进程峰值。输入来源、有效预算秒、BFF 耗秒、调用数、峰值字节。保留同一时基的入口时间加有效预算所得截止点、上游实数与脱敏样本，分别汇总首末页、无匹配、双路径和深层定位的客户端秒数最近秩 p50/p95、最大调用数、峰值和最小 BFF 余量。采集不到任一原始证据则阻断。
+- test_observed_stop 使用 CTX_E2E_047_SESSION_SLOW 对应的隔离慢读夹具。CTX_E2E_047_DISCONNECT_SECONDS 为已批准的客户端断读间隔，须晚于上游首次调用且早于有效时限。正常 CLIENT_SECONDS 应足够观察 BFF 的 504。分别核对客户端断读及聚合超时的同 trace 入口、停止点与后续上游记录，停止前须有调用，停止后新增为零。核对 504 来源及差距。此故障演练独立于正常规模测量，后者任何超时均阻断。
+- PARTIAL_SHARDS 需明确 failed 分片，列表及摘要均为 502 upstream.unavailable。MISSING_SHARDS 列表 unverified、摘要同一 502。SEARCH_TIMEOUT 需证实搜索返回 timed_out，列表及摘要均为 504 members.timeout。禁止用入口超时替代。手动核对同一 trace 的底座证据，保留脱敏结果。
