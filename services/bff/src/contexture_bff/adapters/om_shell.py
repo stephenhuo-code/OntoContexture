@@ -323,6 +323,7 @@ class ShellService:
         if (
             not isinstance(doc, dict)
             or doc.get("fullyQualifiedName") != f"persona.{fqn}"
+            or doc.get("entityType", "page") != "page"
             or doc.get("deleted")
         ):
             raise ContextureError("upstream.rejected", "导航文档与请求目标不符", status_code=502)

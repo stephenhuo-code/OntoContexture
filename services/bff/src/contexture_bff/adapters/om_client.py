@@ -103,6 +103,10 @@ class EntityTag:
     _context: RequestContext = field(repr=False)
     _issuer: object = field(repr=False)
 
+    def advanced_by(self, raw_version: object) -> bool:
+        version = _version_number(raw_version)
+        return version is not None and version > self.version
+
     def belongs_to(self, issuer: object, ctx: RequestContext) -> bool:
         return self._issuer is issuer and self._context is ctx
 
@@ -489,6 +493,8 @@ class OmClient:
 
     @staticmethod
     def _body(resp: httpx.Response, *, allow_404: bool) -> Any:
+        if 300 <= resp.status_code < 400:
+            raise ContextureError("upstream.rejected", "无法核实重定向响应", status_code=502)
         if resp.status_code >= 500:
             raise UpstreamUnavailable(
                 "OpenMetadata 不可用",
