@@ -104,13 +104,14 @@ class Services:
     # 049 生产路径按请求构造，保留个人审计目标和管理门禁。
     custom_properties: CustomProperties | None = None
 
-    def bind_settings_reads(self) -> None:
+    def bind_settings_reads(self, settings: BffSettings | None = None) -> None:
         if self.shell is None:
             return
         om = self.shell.om
         if self.members is None:
-            # 由成员工厂在判重前逐项核权，仅接受受信截止点。
-            self.members = member_api.create_runtime(om, timeout=None, mixed_verified=False)
+            # 由成员工厂在判重前逐项核权，仅接受受信进程配置或更早的入口截止点。
+            timeout = settings.member_aggregate_timeout_seconds if settings else None
+            self.members = member_api.create_runtime(om, timeout=timeout, mixed_verified=False)
         if self.my_data is None:
             self.my_data = build_my_data(om)
 
@@ -182,7 +183,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
             asset_reader=AssetReader(om_client),
             shell=ShellService(om_client),
         )
-        app.state.services.bind_settings_reads()
+        app.state.services.bind_settings_reads(cfg)
         cleanup = asyncio.create_task(_cleanup_loop(store, cfg.session_cleanup_interval_seconds))
         try:
             yield

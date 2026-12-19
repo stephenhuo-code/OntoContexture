@@ -275,3 +275,79 @@ def test_restricted_workspace_admin_and_revocation_audit(caplog: pytest.LogCaptu
             "caller": "update_bio" if write else target.split(".")[-1],
         }
     assert SESSION_ID not in caplog.text
+
+
+@pytest.mark.parametrize("value", ["", "0", "-1", "60", "60.001", "nan", "inf", "true", "5s"])
+def test_invalid_member_budget(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    from pydantic import ValidationError
+
+    from contexture_bff.settings import BffSettings
+    from contexture_core.config import load_settings
+
+    monkeypatch.setenv("CTX_TENANT_ID", "local")
+    monkeypatch.setenv("CTX_KEYCLOAK_ORGANIZATION", "demo-factory")
+    monkeypatch.setenv("CTX_MEMBER_AGGREGATE_TIMEOUT_SECONDS", value)
+    with pytest.raises(ValidationError) as exc:
+        load_settings(BffSettings)
+    assert exc.value.errors()[0]["loc"] == ("member_aggregate_timeout_seconds",)
+
+
+@pytest.mark.parametrize("budget", [None, 1.25, 59.999])
+async def test_member_budget_lifespan(
+    monkeypatch: pytest.MonkeyPatch, budget: float | None
+) -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from contexture_bff import main
+    from contexture_bff.settings import BffSettings
+    from contexture_core.config import load_settings
+
+    monkeypatch.setenv("CTX_TENANT_ID", "local")
+    monkeypatch.setenv("CTX_KEYCLOAK_ORGANIZATION", "demo-factory")
+    key = "CTX_MEMBER_AGGREGATE_TIMEOUT_SECONDS"
+    monkeypatch.delenv(key, raising=False)
+    if budget is not None:
+        monkeypatch.setenv(key, str(budget))
+    cfg = load_settings(BffSettings)
+    assert cfg.member_aggregate_timeout_seconds == budget
+    monkeypatch.setattr(main, "create_async_engine", Mock(return_value=AsyncMock()))
+    monkeypatch.setattr(main, "_cleanup_loop", AsyncMock())
+    original = main.member_api.create_runtime
+    factory = Mock(wraps=original)
+    monkeypatch.setattr(main.member_api, "create_runtime", factory)
+    app = main.create_app(cfg)
+    async with app.router.lifespan_context(app):
+        services: Services = app.state.services
+        assert services.shell is not None
+        factory.assert_called_once_with(services.shell.om, timeout=budget, mixed_verified=False)
+        assert services.members is not None and services.members.timeout == budget
+
+
+def test_member_budget_earlier_ingress_wins() -> None:
+    om = AdminOM()
+    client, _ = make_shell(om)
+    app = cast(FastAPI, client.app)
+    services: Services = app.state.services
+    cfg = app.state.settings.model_copy(update={"member_aggregate_timeout_seconds": 5.0})
+    services.bind_settings_reads(cfg)
+    client.app_state["member_deadline"] = monotonic() - 1
+    response = client.get("/bff/v1/members/users", headers={"x-member-deadline": "999999999"})
+    assert response.status_code == 504
+    assert response.json()["code"] == "members.timeout"
+    assert not om.requests
+
+
+def test_member_budget_rejects_boolean() -> None:
+    from pydantic import ValidationError
+
+    from contexture_bff.settings import BffSettings
+
+    with pytest.raises(ValidationError) as exc:
+        BffSettings.model_validate(
+            {
+                "tenant_id": "local",
+                "keycloak_organization": "demo",
+                "member_aggregate_timeout_seconds": True,
+            }
+        )
+    assert exc.value.errors()[0]["loc"] == ("member_aggregate_timeout_seconds",)

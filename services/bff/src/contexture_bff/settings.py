@@ -1,5 +1,7 @@
 """bff 配置：在公共库配置之上增加会话与登录相关字段。"""
 
+from pydantic import Field, field_validator
+
 from contexture_core.config import CoreSettings
 
 
@@ -16,6 +18,10 @@ class BffSettings(CoreSettings):
     session_ttl_seconds: int = 8 * 3600
     login_ttl_seconds: int = 600
     session_cleanup_interval_seconds: int = 600
+    # 受信进程配置。必须早于 /bff/ 的 60s 路由上限，部署缩短时另行核准。
+    member_aggregate_timeout_seconds: float | None = Field(
+        default=None, gt=0, lt=60, allow_inf_nan=False
+    )
     # 005：以用户委托令牌调用 OpenMetadata 的受众（research R5）
     om_audience: str = "contexture-openmetadata"
     # 005 research R13：登录与会话刷新时在 OM 建档用户并同步团队（OM 不可用则登录失败）。
@@ -24,6 +30,13 @@ class BffSettings(CoreSettings):
     # 044：本部署对应的 Keycloak 组织别名（必填，所有环境；spec FR-008）。
     # 登录只请求 organization:<别名>，令牌中没有该组织即拒绝登录
     keycloak_organization: str
+
+    @field_validator("member_aggregate_timeout_seconds", mode="before")
+    @classmethod
+    def validate_member_timeout(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("成员聚合时限不能是布尔值")
+        return value
 
     @property
     def redirect_uri(self) -> str:
