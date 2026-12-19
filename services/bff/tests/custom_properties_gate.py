@@ -1,6 +1,7 @@
 """049 预约隔离验证。固定对象与操作，不接受 URL、请求头或补丁输入。"""
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass, replace
@@ -106,7 +107,12 @@ class Probe:
         return base, refs
 
     async def _plan(
-        self, action: str, revision: str | None = None
+        self,
+        action: str,
+        revision: str | None = None,
+        *,
+        uppercase: bool = False,
+        display: bool = False,
     ) -> tuple[EditBaseline, list[dict[str, Any]]]:
         base, refs = await self.snapshot(action)
         if revision is not None:
@@ -125,7 +131,11 @@ class Probe:
                 {
                     "op": "add",
                     "path": "/customProperties/-",
-                    "value": {"name": NEW, "description": "t049", "propertyType": refs["string"]},
+                    "value": {
+                        "name": NEW.upper() if uppercase else NEW,
+                        "description": "t049",
+                        "propertyType": refs["string"],
+                    },
                 }
             ]
         name = TEXT if action in ("edit", "text") else NUMBER
@@ -138,10 +148,22 @@ class Probe:
             if not prop.get("description") or prop["description"] == "t049-edited":
                 blocked()
             root = f"/customProperties/{idx}"
-            return base, [
-                {"op": "test", "path": root + "/name", "value": name},
-                {"op": "replace", "path": root + "/description", "value": "t049-edited"},
-            ]
+            patch: list[dict[str, Any]] = [{"op": "test", "path": root + "/name", "value": name}]
+            if display:
+                if rows[idx].get("displayName") == "t049 display":
+                    blocked()
+                patch.append(
+                    {
+                        "op": "replace" if "displayName" in rows[idx] else "add",
+                        "path": root + "/displayName",
+                        "value": "t049 display",
+                    }
+                )
+            else:
+                patch.append(
+                    {"op": "replace", "path": root + "/description", "value": "t049-edited"}
+                )
+            return base, patch
         values = base.extension
         if values is None:
             blocked()
@@ -177,11 +199,13 @@ class Probe:
         revision: str,
         barrier: asyncio.Barrier | None = None,
         *,
+        uppercase: bool = False,
+        display: bool = False,
         before_send: Callable[[str], Awaitable[None]] | None = None,
     ) -> tuple[Any, WriteOutcome]:
         outcome = "failed"
         try:
-            base, patch = await self._plan(action, revision)
+            base, patch = await self._plan(action, revision, uppercase=uppercase, display=display)
             if before_send:
                 await before_send("ordinary")
             if barrier:
@@ -449,10 +473,16 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
             and result.relations_intact
         )
         return
-    if case == "race":
+    winner = NEW
+    race = case in ("race", "case_race")
+    if race:
+        if case == "case_race" and action != "append":
+            blocked()
         barrier = asyncio.Barrier(2)
         replies = await asyncio.gather(
-            *(s.attempt(action, base.revision, barrier) for s in (a, b)), return_exceptions=True
+            a.attempt(action, base.revision, barrier),
+            b.attempt(action, base.revision, barrier, uppercase=case == "case_race"),
+            return_exceptions=True,
         )
         successes = [x for x in replies if isinstance(x, tuple)]
         assert (
@@ -464,6 +494,10 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
             == 1
         )
         body, outcome = successes[0]
+        if case == "case_race" and isinstance(replies[1], tuple):
+            winner = NEW.upper()
+    elif case == "display" and action == "edit":
+        body, outcome = await a.attempt(action, base.revision, display=True)
     elif case == "last":
         body, outcome = await a.attempt(action, base.revision)
     else:
@@ -477,19 +511,35 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
             revisions.add(current.revision)
             rows = current.properties
             if action == "edit":
-                draft = PropertyEdit(name=TEXT, description="t049-edited", revision=base.revision)
+                draft = PropertyEdit.model_validate(
+                    {
+                        "name": TEXT,
+                        "revision": base.revision,
+                        **(
+                            {"displayName": "t049 display"}
+                            if case == "display"
+                            else {"description": "t049-edited"}
+                        ),
+                    }
+                )
                 assert matches_definitions(base.properties, rows, draft)
             elif action == "append":
-                added = [r for r in rows if r["name"].lower() == NEW]
+                added = [r for r in rows if r["name"].rstrip(" ").lower() == NEW]
                 assert (
                     len(added) == 1
-                    and added[0]["name"] == NEW
+                    and added[0]["name"] == winner
                     and added[0]["description"] == "t049"
                 )
                 assert added[0]["propertyType"]["id"] == refs["string"]["id"]
-                assert [r for r in rows if r["name"] != NEW] == base.properties
+                assert added[0]["propertyType"]["name"] == "string"
+                assert json.dumps(
+                    [r for r in rows if r["name"] != winner], sort_keys=True
+                ) == json.dumps(base.properties, sort_keys=True)
             else:
-                assert rows == base.properties and base.extension is not None
+                assert (
+                    json.dumps(rows, sort_keys=True) == json.dumps(base.properties, sort_keys=True)
+                    and base.extension is not None
+                )
                 name = TEXT if action == "text" else NUMBER
                 assert matches_extension(
                     base.extension,
@@ -502,5 +552,5 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
     confirmation = await confirm_result(body, outcome, verify, expected_id=UUID(base.tag.entity_id))
     assert confirmation["status"] == "completed"
     result = await env.evidence()
-    assert result.audited and result.commits == 1 and result.writes == (2 if case == "race" else 1)
+    assert result.audited and result.commits == 1 and result.writes == (2 if race else 1)
     assert result.relations_intact and result.bio_intact
