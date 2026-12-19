@@ -6,7 +6,7 @@ import { WriteOutcomeNotice } from "../../shell/feedback/WriteOutcomeNotice";
 import { invalidateMemberDetails, type UserRef } from "../members";
 import { directChanges, refreshMembers } from "./directMembers";
 import { DirectMembers } from "./DirectMembers";
-import { verificationMessage } from "./api";
+import { isPending, verificationMessage } from "./api";
 
 type Schema = components["schemas"];
 type Command =
@@ -278,7 +278,7 @@ export function PersonaForm({
       )}
       {issue && <p role="alert">{issue}</p>}
       {result &&
-        (result.outcome.status === "completed" ? (
+        (!isPending(result.outcome.status) ? (
           <p role="status">
             {verificationMessage(result.outcome.status, result.verification)}
           </p>

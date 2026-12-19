@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import type { components } from "@contexture/ts-api/src/bff";
 import { ApiFailure } from "../../api";
 import { WriteOutcomeNotice } from "../../shell/feedback/WriteOutcomeNotice";
-import { loadSystemDefault } from "./api";
+import { isPending, loadSystemDefault } from "./api";
 import { refreshConfirmation } from "./defaults";
 import { personaLabel } from "./label";
 
@@ -133,10 +133,10 @@ export function SystemDefault({
       {!obsolete && (!canChange || !baseline) && (
         <p role="alert">更改系统默认暂不可用</p>
       )}
-      {result && result.outcome.status !== "completed" && (
+      {result && isPending(result.outcome.status) && (
         <WriteOutcomeNotice outcome={result.outcome} />
       )}
-      {(failedWrite || result?.outcome.status === "completed") && (
+      {(failedWrite || (result && !isPending(result.outcome.status))) && (
         <p role="alert">结果未核实，请重新查看</p>
       )}
       {closed || failedWrite ? (
