@@ -1,6 +1,7 @@
 """047 会话只读路由。未注入受信权限、审计和完整读取能力时关闭。"""
 
 import asyncio
+import inspect
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
@@ -109,11 +110,16 @@ def build_runtime(
             ctx, permissions, om_admin=identity.get("isAdmin") is True
         )
 
+    # 联合基线的旧回调不接受行数。绑定时检查一次，避免失败后重试产生双份审计。
+    supports_count = "row_count" in inspect.signature(audit_operation).parameters
+
     async def audit(ctx: RequestContext, event: Row) -> None:
         status = event["status"]
         outcome = "denied" if status in (401, 403) else "completed" if status == 200 else "failed"
         if event.get("unverified"):
             outcome = "unverified"
+        count = event.get("count")
+        confirmed = supports_count and outcome == "completed" and type(count) is int and count >= 0
         audit_operation(
             ctx,
             caller="members",
@@ -122,6 +128,7 @@ def build_runtime(
             target="/".join([event["operation"], *event["targets"].values()]),
             action="read",
             outcome=outcome,
+            **({"row_count": count} if confirmed else {}),
         )
 
     return MemberRuntime(
