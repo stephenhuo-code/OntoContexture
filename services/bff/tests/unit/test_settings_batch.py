@@ -335,3 +335,19 @@ def test_member_budget_earlier_ingress_wins() -> None:
     assert response.status_code == 504
     assert response.json()["code"] == "members.timeout"
     assert not om.requests
+
+
+def test_member_budget_rejects_boolean() -> None:
+    from pydantic import ValidationError
+
+    from contexture_bff.settings import BffSettings
+
+    with pytest.raises(ValidationError) as exc:
+        BffSettings.model_validate(
+            {
+                "tenant_id": "local",
+                "keycloak_organization": "demo",
+                "member_aggregate_timeout_seconds": True,
+            }
+        )
+    assert exc.value.errors()[0]["loc"] == ("member_aggregate_timeout_seconds",)
