@@ -545,7 +545,7 @@ async def test_production_group_pages_recheck_permissions_and_domain() -> None:
     from contexture_bff.main import Services
     from contexture_bff.settings import BffSettings
 
-    items = [
+    items: list[dict[str, Any]] = [
         dict(ASSET, id=str(UUID(int=i)), name=f"n{i}", fullyQualifiedName=f"s.n{i}")
         for i in range(2, 9)
     ]
