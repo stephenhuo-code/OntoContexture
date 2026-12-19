@@ -90,6 +90,9 @@ def test_default_snapshot_tracks_empty_target_and_version_but_put_stays_closed()
         assert state["canChange"] is False
         return str(state["baseline"])
 
+    assert "baseline" not in client.get(path).json()
+    first.update(version=0.9)
+    second.update(version=0.9)
     empty = read()
     first.update(default=True, version=1.0)
     a = read()

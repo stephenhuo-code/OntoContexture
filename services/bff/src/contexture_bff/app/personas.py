@@ -46,16 +46,15 @@ def reference(row: dict[str, Any], duplicates: set[str]) -> dict[str, Any]:
     }
 
 
-def project(row: dict[str, Any], duplicates: set[str], *, detail: bool = False) -> dict[str, Any]:
-    users = direct_users(row)
+def project(
+    row: dict[str, Any], duplicates: set[str], users: list[dict[str, Any]] | None
+) -> dict[str, Any]:
     result = reference(row, duplicates)
     result.update(
         description=row.get("description"),
         systemDefault=row["default"],
         directCount=len(users) if users is not None else None,
     )
-    if detail:
-        result.update(directMembers=users, canEdit=False, canManageMembers=False)
     return result
 
 
@@ -74,17 +73,27 @@ def management_page(
     default_row(rows)
     duplicates = collisions(rows)
     term = q.strip().lower()
-    hits = [
-        project(row, duplicates)
-        for row in rows
-        if any(term in (row.get(k) or "").lower() for k in ("name", "displayName", "description"))
-    ]
-    hits.sort(key=lambda r: (r["name"], r["id"]))
-    # Recompute the boundary against this principal's complete projection on every request.
-    state = json.dumps(
-        [ctx.tenant_id, ctx.user_id, term, limit, hits], sort_keys=True, ensure_ascii=False
+    matching = sorted(
+        (
+            row
+            for row in rows
+            if any(
+                term in (row.get(k) or "").lower() for k in ("name", "displayName", "description")
+            )
+        ),
+        key=lambda row: (row["name"], row["id"]),
     )
-    scope = hashlib.sha256(state.encode()).digest()
+    hits = []
+    snapshots = []
+    for row in matching:
+        users = direct_users(row)
+        item = project(row, duplicates, users)
+        hits.append(item)
+        snapshots.append(
+            [item, sorted(user["id"] for user in users) if users is not None else None]
+        )
+    # A replacement may change the direct roster without changing the count.
+    scope = digest(ctx, "directory", term, limit, snapshots).encode()
 
     def cursor(index: int) -> str:
         return hashlib.sha256(scope + str(index).encode()).hexdigest()
@@ -105,26 +114,75 @@ def management_page(
     return result
 
 
+def digest(ctx: RequestContext, scope: str, *values: object) -> str:
+    """Comparison only. Never an authorization credential or an OM condition."""
+    state = json.dumps(
+        [ctx.tenant_id, ctx.user_id, scope, *values], sort_keys=True, ensure_ascii=False
+    )
+    return hashlib.sha256(state.encode()).hexdigest()
+
+
+async def checked_single(
+    om: OmClient, ctx: RequestContext, original: dict[str, Any], *, members: bool
+) -> tuple[dict[str, Any], float | None]:
+    raw, tag = await om.request_versioned(
+        ctx,
+        f"/personas/{original['id']}",
+        params={"fields": "users"} if members else None,
+        persona=False,
+        domain_rule="none",
+    )
+    row = checked_entity(raw)
+    default_row([row])
+    if any(
+        row.get(k) != original.get(k) for k in ("id", "name", "displayName", "default", "version")
+    ):
+        raise incomplete()
+    return row, tag.version if tag else None
+
+
+async def system_state(om: OmClient, ctx: RequestContext) -> dict[str, Any]:
+    rows = await directory(om, ctx)
+    original = default_row(rows)
+    state: dict[str, Any] = {"current": None, "canChange": False}
+    if original is None:
+        # A missing version is not evidence of a stable empty selection.
+        if rows and all(
+            type(row.get("version")) in (int, float) and 0 <= row["version"] < 1e7 for row in rows
+        ):
+            versions = sorted((row["id"], row["version"]) for row in rows)
+            state["baseline"] = digest(ctx, "system-default", None, versions)
+    else:
+        row, version = await checked_single(om, ctx, original, members=False)
+        state["current"] = reference(row, collisions(rows))
+        if version is not None:
+            state["baseline"] = digest(ctx, "system-default", state["current"], version)
+    return state
+
+
 async def detail(om: OmClient, ctx: RequestContext, key: str) -> dict[str, Any]:
     rows = await directory(om, ctx)
     default_row(rows)
     original = next((row for row in rows if row["id"] == key), None)
     if original is None:
         raise ContextureError("persona.not_found", "找不到该 Persona", status_code=404)
-    row = checked_entity(
-        await om.request(
+    row, version = await checked_single(om, ctx, original, members=True)
+    users = direct_users(row)
+    result = project(row, collisions(rows), users)
+    result.update(directMembers=users, canEdit=False, canManageMembers=False)
+    if version is not None and users is not None:
+        result["baseline"] = digest(
             ctx,
-            "GET",
-            f"/personas/{key}",
-            params={"fields": "users"},
-            persona=False,
-            domain_rule="none",
+            "detail",
+            key,
+            version,
+            row["name"],
+            row.get("displayName"),
+            row.get("description"),
+            row["default"],
+            sorted(user["id"] for user in users),
         )
-    )
-    default_row([row])
-    if any(row.get(k) != original.get(k) for k in ("id", "name", "displayName", "default")):
-        raise incomplete()
-    return project(row, collisions(rows), detail=True)
+    return result
 
 
 async def member_target(
