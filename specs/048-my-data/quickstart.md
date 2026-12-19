@@ -151,3 +151,23 @@ node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --proj
 python -m pytest --no-cov -m cluster -qx --tb=no "$I/test_my_data_follow.py"
 node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 --max-failures=1 --trace=off my-data-follow.spec.ts -g '两人先后关注'
 ```
+
+### 共享演示环境只读冒烟
+
+与专用夹具完全分离。仅在主协调再次确认部署版本并授权窗口后，由开发方在仓库根执行。禁止调试日志、截图、浏览器追踪、录像和连接复用。未指定显式参数时拒绝启动。脚本只使用本次指定的两个演示账号，通过现有登录助手保留当前 Persona，禁止操作默认偏好、领域、关注、故障注入和任何其他业务写入。登录退出之外只允许检索和摘要的只读 POST。仅输出枚举与核对结果。逐个场次执行，不要用作负载测试。
+
+```bash
+export CTX_E2E_BASE_URL=https://ctx.stephenwebsite.net
+export LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu
+node tests/e2e/my-data.readonly.mjs --approved-read-only --scope-only
+node tests/e2e/my-data.readonly.mjs --approved-read-only --owned
+node tests/e2e/my-data.readonly.mjs --approved-read-only --relations
+```
+
+第一条仅核实活动 Persona 和领域状态类别。第二条至多 8 页，复核混合结果前缀、总数、表数和表与列的摘要引用及独立表集合。第三条仅在已部署 63f2256 且当前样本仍满足独立零值前提时验证数据库、表与混合关注。省略最后一项选择器的只读诊断模式额外抽查 006 正桶中最多六类的首屏与摘要，不能代替专用验收。会话结束应见两次 logout-ok。未确认退出、超时或身份变化均立即报告，不自动重跑。
+
+如另获授权核对真实界面，使用上节相同的 HTTPS 配置执行下列命令。工程师账号 1440 像素，管理员账号 390 像素。仅在两者拥有数据均超过一页且当前关注已核实为空时适用。检查首项摘要、第二页、统计不变及切到关注后的空态。不会点击变更按钮。
+
+```bash
+node tests/e2e/my-data.readonly.mjs --approved-read-only --panel
+```
