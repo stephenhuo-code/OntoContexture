@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from hashlib import sha256
 from time import perf_counter
 from typing import Annotated, Any, Literal, NoReturn, Protocol
@@ -312,12 +312,12 @@ def editable_definition(items: list[dict[str, Any]], name: str) -> dict[str, Any
     return prop
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class EditBaseline:
-    tag: EntityTag = field(repr=False)
-    revision: str = field(repr=False)
-    properties: list[dict[str, Any]] = field(repr=False)
-    extension: dict[str, Any] | None = field(repr=False)
+    tag: EntityTag
+    revision: str
+    properties: list[dict[str, Any]]
+    extension: dict[str, Any] | None
 
 
 async def edit_baseline(
@@ -346,8 +346,9 @@ def matches_definitions(before: list[dict[str, Any]], after: object, draft: Prop
     """按原键比对独立读回，允许排序变化，保留类型、配置与邻项。"""
     try:
         editable_definition(definitions(before), draft.name)
+        if not isinstance(after, list):
+            return False
         definitions(after)
-        assert isinstance(after, list)
         expected = {row["name"]: dict(row) for row in before}
         actual = {row["name"]: dict(row) for row in after}
         if draft.name not in actual:

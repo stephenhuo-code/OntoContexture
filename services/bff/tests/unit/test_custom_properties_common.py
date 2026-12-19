@@ -445,6 +445,7 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         rows,
     ]:
         assert not matches_definitions(rows, bad, draft)
+    assert not matches_definitions(rows, None, draft)
     assert not matches_definitions(rows, [rows[0]], draft)
     rows[1]["config"] = {"n": 1}
     with pytest.raises(ContextureError) as conflict:
