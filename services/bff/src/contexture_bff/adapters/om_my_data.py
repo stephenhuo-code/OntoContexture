@@ -369,7 +369,9 @@ def in_domain(src: dict[str, Any], scope: Scope, kind: str | None) -> bool:
         return src["entityType"] == "page"
     for d in domains:
         name = d.get("fullyQualifiedName") if isinstance(d, dict) else None
-        if isinstance(name, str) and (name == scope.domain or name.startswith(scope.domain + ".")):
+        if not isinstance(name, str) or not name.strip() or name.rstrip().endswith("."):
+            return False
+        if name == scope.domain or name.startswith(scope.domain + "."):
             return True
     return False
 

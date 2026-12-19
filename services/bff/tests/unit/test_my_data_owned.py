@@ -231,3 +231,48 @@ def test_independent_manifest() -> None:
     ] == following
     with pytest.raises(ContextureError):
         page_result(response(organization), scope)
+
+
+@pytest.mark.parametrize("name", ["", "  ", "D.", "D.  ", "D.sub."])
+def test_incomplete_domain_evidence(name: str) -> None:
+    from contexture_bff.adapters import om_my_data as md
+
+    scope = md.Scope(ME, (), frozenset(), "D")
+    row = hit(1, domains=[{"fullyQualifiedName": name}], followers=[])
+    src = row["_source"]
+    assert not md.in_domain(src, scope, None)
+    with pytest.raises(ContextureError, match="暂时无法核实") as error:
+        md.page_result(response(row), scope)
+    assert error.value.code == "mydata.unverified"
+    with pytest.raises(ContextureError) as error:
+        md.verify_entity(src, scope, "table", src["id"])
+    assert error.value.code == "mydata.unverified"
+    with pytest.raises(ContextureError) as error:
+        md.index_follow(response(row), src["id"], scope)
+    assert error.value.code == "mydata.unverified"
+
+
+@pytest.mark.parametrize(
+    ("kind", "names", "expected"),
+    [
+        ("table", ["D"], True),
+        ("table", ["D.sub.deep"], True),
+        ("table", ["D2", "D.sub"], True),
+        ("table", ["D2"], False),
+        ("table", [], False),
+        ("page", [], True),
+        ("page", ["D2"], False),
+        ("page", ["D."], False),
+        ("page", ["  "], False),
+        ("page", None, False),
+        ("tag", [], False),
+    ],
+)
+def test_domain_boundary(kind: str, names: list[str] | None, expected: bool) -> None:
+    from contexture_bff.adapters import om_my_data as md
+
+    scope = md.Scope(ME, (), frozenset(), "D")
+    domains = None if names is None else [{"fullyQualifiedName": n} for n in names]
+    src = hit(1, kind, domains=domains)["_source"]
+    assert md.in_domain(src, scope, None) is expected
+    assert md.in_domain(src, scope, kind) is (expected or kind == "tag")
