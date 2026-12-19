@@ -143,7 +143,7 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 ## B1-R4-049 离线复核
 
-按[第三轮审核](../Phase2-第一批第三轮集成与功能可用性审核.md)从 c4f4f2a 开始。以下勾选限投影、脚本编写与离线检查。真实写入、现场验证及手验均未批准。五个 Web 测试文件原已位于 apps/web/src/__tests__/，无待迁移文件。
+按[第三轮审核](../Phase2-第一批第三轮集成与功能可用性审核.md)从 c4f4f2a 开始。本轮勾选 T012、T037、T055，累计 37/60，仅对应投影、脚本编写与离线检查。真实写入、现场验证及手验均未批准。五个 Web 测试文件原已位于 apps/web/src/__tests__/，无待迁移文件。
 
 | 范围 | 本地证据 |
 | --- | --- |
@@ -154,6 +154,8 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 - 定向 BFF 297 项通过，包含 049、公共 OmClient、领域和 WriteOutcome。后续公共文件单测 56 项和失权 4 项另跑，存在重叠不累加。049 与 045 联合 Web 8 个文件 103 项通过。冻结锁离线安装、生成客户端一致性检查、Web 构建、定向 Ruff 和 Prettier 通过。
 - 以 git diff -U0 c4f4f2a 的生产变更行与 coverage JSON 和 Vitest V8 lcov 行号相交，BFF 41/41、Web 8/8。多行表达式中工具没有单列的行不计入分母。不能替代 T057 的 PR 全量门禁。
+- T054 交叉复跑通过 295 项，范围为 049 单元和契约、042 shell 契约与 Persona 单元、006 浏览和搜索契约，包含六操作与 FastAPI 对照。此前沙箱中 006 suggestions 在 Starlette TestClient 跨线程等待挂起，已停止本树对应进程，用同一组内存夹具在沙箱外加超时复跑。未运行完整随机生成契约，未调整空白关键词断言。Web 全套 74 文件 560 项通过，独立 pnpm lint 通过。
+- make lint 改用工作树 UV_CACHE_DIR、禁同步与版本检查，主仓解释器按本树 PYTHONPATH 解析。Ruff 检查与格式通过，Pyright 全库 2 错误、1031 警告。services/bff/tests/contract/test_members_api.py:324、362 访问 members.session_row 触发 reportPrivateImportUsage，services/bff/src/contexture_bff/api/members.py:23 从 deps 导入该符号。两份文件均与 c4f4f2a 相同，交 047 与主协调复核。本区未修改跨区文件或规则，T054 不勾选。
 - T013、T014、T029、T030、T043、T044 保留阻断。真实生产只读，条件写只在测试目录。T001 待 ADR 裁定，禁止覆盖式新增、借权和缺根追加。T023 待核对真实搜索清除的 OM 次数。T024、T038、T049 的现场产品红测仍待专用窗口，T028、T034、T042、T047、T053、T056–T059 未验。T060 与 033 另约，不以 050 交付为前提。
 
 ## 依赖与并行示例
