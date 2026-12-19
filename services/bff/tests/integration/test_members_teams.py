@@ -94,7 +94,8 @@ def test_observed_replay_costs() -> None:
             elapsed = time.monotonic() - start
             assert reply.status_code == 200 and "no-store" in reply.headers["cache-control"]
             values = input(
-                f"{label} {trace} 核对本次 members.read，输入来源、有效秒数、BFF耗秒、上游调用数、同期进程峰值字节（空格分隔）："
+                f"{label} {trace} 核对本次 members.read，输入来源、有效秒数、"
+                "BFF耗秒、上游调用数、同期进程峰值字节（空格分隔）："
             ).split()
             source, budget, duration, calls, peak = values
             sample = Sample(elapsed, source, float(budget), float(duration), int(calls), int(peak))
@@ -155,7 +156,8 @@ def test_observed_stop(disconnect: bool) -> None:
             assert reply.status_code == 504 and reply.json()["code"] == "members.timeout"
             assert reply.json()["trace_id"] == trace and "items" not in reply.json()
         source, seconds, elapsed, before, after = input(
-            f"{trace} 核对本次入口与上游记录，输入来源、有效秒数、停止耗秒、停止前与停止后新增调用数："
+            f"{trace} 核对本次入口与上游记录，输入来源、有效秒数、"
+            "停止耗秒、停止前与停止后新增调用数："
         ).split()
         budget, duration = float(seconds), float(elapsed)
         assert source in {"runtime", "ingress"}
