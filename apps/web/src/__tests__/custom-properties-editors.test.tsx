@@ -770,3 +770,28 @@ it("未准入及跨操作的写请求均不发送", async () => {
   ).rejects.toThrow();
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["catalog", {}],
+  ["catalog", "configuration"],
+  ["catalog", [{}]],
+  ["catalog", ["configuration"]],
+  ["string", {}],
+  ["string", ["configuration"]],
+  ["string", "configuration"],
+  ["string", "unexpected"],
+  ["string", null],
+] as const)(
+  "异常限制响应保持只读且不猜测配置 %s %j",
+  async (kind, unavailable) => {
+    const { write } = setup(kind, "原值", true, { unavailable });
+    expect(await screen.findByText("原名")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /新增|编辑/ })).toBeNull();
+    const configuration =
+      kind === "catalog"
+        ? Array.isArray(unavailable) && unavailable[0] === "configuration"
+        : unavailable === "configuration";
+    expect(!!screen.queryByText(/尚未配置/)).toBe(configuration);
+    expect(write).not.toHaveBeenCalled();
+  },
+);
