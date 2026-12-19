@@ -216,3 +216,18 @@ async def test_stale_index_is_filtered_by_direct_ids_before_keyword_and_paging()
     assert len(last["items"]) == 2 and not last["more"]
     assert [i["asset"]["id"] for i in items] == sorted(current)
     assert all(i["follow"] == "following" for i in items)
+
+
+@pytest.mark.parametrize("kind", ["table", None])
+async def test_missing_follow_evidence_is_not_index_lag(kind: str | None) -> None:
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData, Search
+
+    gate = TrustedRead()
+    scope = Scope(ME, (), None, None)
+    reader = MyData(gate, user_context(), scope)
+    page = await reader.search(Search(tab="following", type=kind, page=1))
+    assert page["pageState"] == "interrupted" and page["stopReason"] == "incomplete"
+    assert page["overflow"] is None and not page["items"] and not gate.params

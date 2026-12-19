@@ -243,3 +243,23 @@ it("未配置可重试，重试期间显示加载，失权清除内容", async (
   expect(screen.queryByRole("searchbox")).toBeNull();
   expect(screen.queryByText("10001")).toBeNull();
 });
+
+it("范围证据不足时明确提示并可重读，不误报无结果", async () => {
+  let reads = 0;
+  vi.stubGlobal("fetch", async (req: Request) => {
+    if (req.url.endsWith("stats")) return Response.json(count);
+    if (req.url.endsWith("summary")) return Response.json(brief);
+    return ++reads === 1
+      ? Response.json(
+          { code: "mydata.unverified", message: "不透传" },
+          { status: 503 },
+        )
+      : Response.json(end);
+  });
+  mount();
+  await screen.findByText("暂时无法核实资产范围");
+  expect(screen.queryByText(/无匹配|不透传/)).toBeNull();
+  fireEvent.click(screen.getByText("重试"));
+  await screen.findByText("财务部");
+  expect(reads).toBe(2);
+});
