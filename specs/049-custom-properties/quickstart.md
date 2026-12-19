@@ -131,10 +131,19 @@ env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test --list -
 
 - open(case, target) 提供同源 browser 客户端，匿名组无会话。创建组按 glossary 和 glossaryTerm 分别准备 basic、empty、form_only、unknown、anonymous、revoked。basic 和 empty 仅拥有 Type.ViewBasic，前者只有对应的 target.key，后者无定义。form_only 仅有表单查看，unknown 为无法确认授权。revoked 首次可见，transition("revoke") 后同会话必须被拒绝。rights 为夹具核对的相关授权集合，不能从被测响应倒推。接口样例中的 intakeForm.ViewBasic 仅是验证侧的表单查看标识。
 - table 管理组按 hidden、restricted、read、create_only、edit_only、both 准备。四组可见身份预置 t049.key，不存在 t049.new。仅在禁写版本核验 POST 拒绝，OM 写计数必须为零。只读浏览器用例独立核对搜索、清筛选不多发 BFF 请求，现场按 trace 再对账 OM。user 组按 missing_field（无字段条目且 ViewAll 允许）、field_deny、deleted、masked、roles 准备。first_extension_reads 只计首次本人 GET 的完整 extension 请求数。
-- 独立门禁的 authorized 仅含本次已单独批准的 action_case。primary 和 replica 为同一隔离登录经 045 require_settings_context 验证的委托上下文与两个独立 OmClient，分别指向预审副本，限定同一类别、Type UUID、本人 UUID。管理使用 table，edit 要求 EditAll，append 同时要求 Create 与 EditAll。只允许编辑已有 t049.key 的非空描述或向已存在的数组追加唯一 t049.new。缺根、仅 Create、重复键和类型目录未能核实均不得发送写请求。任何门禁失败即停止该路径，不能将脚本挂到运行时。
+- 独立门禁的 authorized 仅含本次已单独批准的 action_case。primary 和 replica 为同一隔离登录经 045 require_settings_context 验证的委托上下文与两个独立 OmClient，分别指向预审副本，限定同一类别、Type UUID、本人 UUID。管理使用 table，edit 要求 EditAll，append 同时要求 Create 与 EditAll。只允许编辑已有 t049.key 的非空描述或显示名，或向已存在的数组追加唯一 t049.new（大小写竞争组包含其全大写形式）。缺根、仅 Create、重复键和类型目录未能核实均不得发送写请求。任何门禁失败即停止该路径，不能将脚本挂到运行时。
 - 本人组预置文本 t049.key、整数 t049.a~/0、超限邻项 t049.huge = 9007199254740993。zero 初值非零，clear 必须已填写，text 初值与保存内容不同。last 使用单键快照，clear 后必须独立读回空对象。race 两个请求均完成重读后放行，必须一条成功、一条 412，审计确认一次有效变更。rollback 要求 transition 在事务写入后、提交前触发真实失败，确认回滚且两端快照未变。revoked 在首次读取后撤销相应编辑权。bio 由已另行核准的 045 操作更新简介，旧属性稿不得提交。不得仅模拟 HTTP 错误。
 - evidence 只返回核准的脱敏计数和核查结果。audited 表示读、写和拒绝事件所需字段均已核对。writes 和 commits 只统计本用例 049 发往 OM 的写请求与生效次数，排除 045 简介和夹具控制。rollback、relations_intact、bio_intact 需有独立事务证据、缓存与关系读回、简介核验。无法取得时不得标真。测试失败禁止上传响应内容、凭证和版本摘要。
 - 浏览器写回归独立放在 tests/e2e/custom-properties-edit.spec.ts。每次只选一个用例和视口，CTX_E2E_045=1，且对应能力 CTX_E2E_049_EDIT、CTX_E2E_049_APPEND 或 CTX_E2E_049_VALUE 已单独获准为 1，简介另需 CTX_E2E_045_BIO=1。沿用 CP_ 前缀身份，编辑组无显示别名，预置 t049.key、t049.neighbor、t049.a~/0，末项组仅有非零整数值。EDIT_RETRY 和 VALUE_RETRY 在隔离依赖中首次保存返回可修正的 422，REORDER 和 REMOVED 在读后切换预置快照，禁止真实删除。BOTH 的初始快照没有 t049.new。使用同一浏览器上下文开双窗，按提交次序验证旧稿，双权同名追加并行点击并检查一条 200、一条 409。真正抵达 OM 时的交错另由 race 验证。047 用例另需 CTX_E2E_047=1、CP_VALUE_EDIT 可查成员、不同的 CP_VALUE_OTHER 可查看本人值。前者的文本非空且整数可见，另一账号使用独立浏览器上下文。不得复用管理员凭据。
+
+#### 第六轮新增预约条件
+
+本树仅离线收集 52 项（定义 17、本人值 23、创建读取 12）。每次只允许一个已审的 action_case，两个副本不得共用 HTTP 客户端。以下均须先确认隔离授权和快照，不能用内存自测替代。
+
+- edit_display 预置非空描述和不同于 t049 display 的显示名或无显示名。先 test 原键，只改显示名。append_case_race 在两个副本分别追加 t049.new、T049.NEW。只接受一个成功和一个条件冲突，双端保留实际胜者的精确名称、描述与 string 引用。字段目录身份变化须阻断旧稿。两组均逐项核对未改内容。
+- clear_ordinary 预置非 73 的合法整数。049 完成最后一次读取后，transition("ordinary") 由独立获准的普通非条件写入者把 t049.a~/0 改成 73。049 必须收到条件冲突，双端版本已推进且只保留普通写入，049 一次请求、零提交。该写入者不得由 049 代行。
+- clear_pending 需真实审批挂起并返回非空申请标识，clear_unknown 需无可确认结果且未提交的响应。各有一次请求、零提交，双端版本和内容不变，不自动重试。若现场无法产生相应状态，保留阻塞。禁止记录申请标识、版本或内容。
+- 049.gate 的 submitted 只代表已提交请求。成功路径另核对 049.gate.verify 读回审计，须在两端版本、内容、操作计数、邻项和关联证据通过后才记 completed，核验不通过记 failed。待审批和未确认不得计为成功。该调用方只用于测试目录内验证。
 
 #### 预约驱动与断言（B1-R5）
 
