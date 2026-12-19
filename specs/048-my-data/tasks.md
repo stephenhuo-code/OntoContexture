@@ -17,9 +17,9 @@
 - [X] T004 在 `contracts/openapi/bff.yaml` 按草案增量合入六个操作及 MyData*，重定位公共引用，逐操作指定 security 为 session 单选，拒绝根级 Bearer 备选。核对 operationId、权限错误、Error 与 WriteOutcome，保持 042/006 兼容，单独提交契约。各故事按下列顺序接通路由。
 - [X] T005 [P] 在 `services/bff/tests/contract/test_my_data_schema.py` 分开编写六操作静态契约校验和 FastAPI 路由行为失败断言。静态组核对引用、session 单选、枚举与前缀/中断互斥。行为组分为 owned、summary、follow，分别对应 T023、T036、T051。
 - [ ] T006 [P] 在 `services/bff/tests/unit/test_my_data_access.py` 写 WebContext、仅 Bearer、伪造身份、跨租户、错把织境管理员当 OM 管理员、资格未知、字段失权与审计脱敏失败测试。 先断言 045 公共审计对读取、写入、拒绝和未知均记录受信主体、tenant_id、调用方、令牌来源、授权依据、实际目标范围和结果，凭据及证明不落日志。
-- [ ] T007 [P] 在 `apps/web/src/features/my-data/__tests__/scope.test.ts` 写访问范围键、请求取消、身份切换清理缓存、在途响应、提示与返回历史的失败测试。
+- [X] T007 [P] 在 `apps/web/src/features/my-data/__tests__/scope.test.ts` 写访问范围键、请求取消、身份切换清理缓存、在途响应、提示与返回历史的失败测试。
 - [X] T008 先按 T004 验证 T005 静态组通过，记录其行为组及 T006–T007 预期失败，先提交失败测试。在 `packages/ts-api/src/bff.d.ts` 通过 `pnpm --filter @contexture/ts-api generate` 重新生成，执行 `pnpm --filter @contexture/ts-api check`，冲突时从合并后的正式契约重生成。后续故事如契约变更须重走此顺序。
-- [ ] T009 在 `services/bff/src/contexture_bff/app/my_data.py` 定义“tenant_id、会话代次、主体、OM user UUID、0..n 个实际 team UUID、shell_scope、授权代次”，复用 WebContext、045 require_personal 和 042 本人委托，限定签名租户、有效会话、Web 角色及 OM 管理员或本人 ViewAll，拒绝不确定资格。
+- [X] T009 在 `services/bff/src/contexture_bff/app/my_data.py` 定义“tenant_id、会话代次、主体、OM user UUID、0..n 个实际 team UUID、shell_scope、授权代次”，复用 WebContext、045 require_personal 和 042 本人委托，限定签名租户、有效会话、Web 角色及 OM 管理员或本人 ViewAll，拒绝不确定资格。
 - [ ] T010 在 `services/bff/src/contexture_bff/api/my_data.py` 实现统一请求准入、无正文操作校验、同源防跨站、private/no-store 及 401/403/404/409/422/502/503/504 映射。先接入 045 公共审计，逐次记录受信主体、tenant_id、调用方及 Agent 身份（适用时）、令牌来源类别、授权依据、目标 ID 或查询范围与实际字段范围、动作、结果、时间和 trace_id。拒绝和未知同样记录，未认证主体标未知，禁记凭据、查询原文和证明。
 - [X] T011 在 `apps/web/src/features/my-data/scope.ts` 以会话、租户、主体、授权、领域和归属代次隔离查询，绑定 045 signal/epoch，退出、换人、失权时终止读取并销毁旧状态。通过 T006–T007 后提交最小实现，提取公共守卫并回归。
 
@@ -34,7 +34,7 @@
 - [X] T012 [P] [US1] 在 `services/bff/tests/contract/test_my_data_search.py` 写 POST /bff/v1/my-data/search（searchMyData）失败测试，覆盖两个 tab、页界、非法关键词与类型、注入身份、items 上限、more、overflow 三态、issues 及权限和上游错误。 覆盖 priorPrefix 缺失、漂移和 next/end/interrupted 互斥及 stopReason。
 - [X] T013 [P] [US1] 在 `services/bff/tests/contract/test_my_data_stats.py` 写 GET /bff/v1/my-data/stats（getMyDataStats）失败测试，拒绝局部参数，校验三个必填字段、独立 null、负数拒绝、失权和超时。
 - [X] T014 [P] [US1] 在 `services/bff/tests/unit/test_my_data_owned.py` 写归属、领域与统计失败测试，覆盖 nested 同一引用、同名错配、组织占位、成员读取失败、无域例外、零分片、缺桶、重复文档及超窗排序。 构造第 25/26、9,999/10,000 项重复、窗口外跨索引重复、相同排序值、插删及前缀不足。
-- [ ] T015 [P] [US1] 在 `apps/web/src/features/my-data/__tests__/MyDataPanel.test.tsx` 写菜单和 #assets、逐层 Esc、加载/配置/空/拒绝、后页失败、独立统计重试、旧请求及切域成功/失败/失权失败测试。 断言中断不显示末页或空集，保留可见有效页并从首页重查。
+- [X] T015 [P] [US1] 在 `apps/web/src/features/my-data/__tests__/MyDataPanel.test.tsx` 写菜单和 #assets、逐层 Esc、加载/配置/空/拒绝、后页失败、独立统计重试、旧请求及切域成功/失败/失权失败测试。 断言中断不显示末页或空集，保留可见有效页并从首页重查。
 - [ ] T016 [P] [US1] 在 `services/bff/tests/integration/test_my_data_owned.py` 编写真实委托与计数对账用例，验证本人、团队、角色交叉、全部/父/子域、授权差异及窗口外精确值，执行待预约。
 - [ ] T017 [P] [US1] 在 `tests/e2e/my-data-owned.spec.ts` 编写 V1、V2、V6 拥有页进入、返回、清域、切域和身份切换路径，执行待预约。
 
@@ -44,8 +44,8 @@
 
 - [X] T018 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 定义搜索及统计模型，约束“owned 或 following，去端空白，按 Unicode 码点最多 200，空为全部，类型限 006，页 1..400。固定 25 条”。total、table、database 必填，“三项分别为精确非负整数或 null”。 续页和对应摘要必须带 priorPrefix，首页禁传，限制 64 位小写十六进制。
 - [X] T019 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 从 loggedInUser 获取实际团队，识别 Organization 占位。区分无团队和未知。复用 006 转义与类型白名单，query_filter 合取未删除、可见性及本人或当前团队 type+UUID，禁止扩展祖先。按 R3 组合精确域与点前缀，纯 tag 豁免，混合仅 page 允许无域。
-- [ ] T020 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 contracts/integration.md 连续分页约定先核全局唯一、授权、稳定补键，单次取至多 10,000 项前缀，验证分片、精确总数、键唯一和前缀摘要再切页。禁止裸 offset、重复跳行及估算 overflow。无证据时关闭受影响能力，返回 interrupted 和原因或按权限拒绝。
-- [ ] T021 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 以 entityTypeCounts 查询全混合 23 个非列目标，排除局部筛选，检查超时、分片、权限一致与跨索引唯一性。缺桶按 R4 独立精确回查，无法证明的项返回 null，不用窗口或近似值。
+- [X] T020 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 按 contracts/integration.md 连续分页约定先核全局唯一、授权、稳定补键，单次取至多 10,000 项前缀，验证分片、精确总数、键唯一和前缀摘要再切页。禁止裸 offset、重复跳行及估算 overflow。无证据时关闭受影响能力，返回 interrupted 和原因或按权限拒绝。
+- [X] T021 [US1] 在 `services/bff/src/contexture_bff/adapters/om_my_data.py` 以 entityTypeCounts 查询全混合 23 个非列目标，排除局部筛选，检查超时、分片、权限一致与跨索引唯一性。缺桶按 R4 独立精确回查，无法证明的项返回 null，不用窗口或近似值。
 - [X] T022 [US1] 在 `services/bff/src/contexture_bff/app/my_data.py` 组合授权、拥有检索与独立统计，处理关系未知、部分失败和不可证范围。仅向当前身份返回安全投影，未接入的关系不得伪造为空。
 - [X] T023 [US1] 在 `services/bff/src/contexture_bff/api/my_data.py` 接通 searchMyData 和 getMyDataStats，仅提供 `services/bff/src/contexture_bff/main.py` 所需的 048 增量装配供主协调串行集成，复用现有会话和 OM 客户端。
 - [X] T024 [US1] 在 `apps/web/src/features/my-data/MyDataPanel.tsx` 用生成客户端展示默认拥有列表、首选项、翻页及三卡。统计键排除搜索、类型、页和关注。区分“暂时无法核实”、零、部分失败与失权，保留后页失败前的有效行，超限按 FR-012 原文提示。 仅 next 传 prefix 为下一页 priorPrefix，end 显示正常终点。interrupted 解释重复、漂移、证据不足或同步中，禁止续页，重查从首页开始。
@@ -89,7 +89,7 @@
 - [ ] T043 [P] [US3] 在 `services/bff/tests/unit/test_my_data_follow.py` 写写前核权、直接关系裁剪、超时已写/未写、变更后旧索引、过滤和分页前差异合并、权限收回及审计失败测试。 增加 F 缺失、裁剪、超限、取消后换副本和刷新丢失证明的正反用例。
 - [X] T044 [P] [US3] 在 `apps/web/src/features/my-data/__tests__/TableFollow.test.tsx` 写双击互斥、非表禁写、审批提示、待核对、同步中、最后一项移除、重新进入与切人清理失败测试。 禁用时无非拥有表取消入口，刷新只按真实本人关系重取。
 - [ ] T045 [P] [US3] 在 `services/bff/tests/integration/test_my_data_follow.py` 编写真实 OM 两主体委托、本人直接关系与索引双向收敛、拒绝审计及夹具恢复测试，执行待预约。
-- [ ] T046 [P] [US3] 在 `tests/e2e/my-data-follow.spec.ts` 编写两用户独立闭环、非表 23 类和 047 只读、切标签后核对与统计不变路径，执行待预约。
+- [X] T046 [P] [US3] 在 `tests/e2e/my-data-follow.spec.ts` 编写两用户独立闭环、非表 23 类和 047 只读、切标签后核对与统计不变路径，执行待预约。
 
 **红灯检查点** 汇合 T040–T046 后确认离线红灯并提交。
 
