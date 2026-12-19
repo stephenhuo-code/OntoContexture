@@ -12,6 +12,10 @@ afterEach(() => {
 
 for (const fromDetail of [true, false]) {
   it.each([
+    "expiredList",
+    "expiredRead",
+    "expiredWrite",
+    "expiredReread",
     "saved",
     "missing",
     "mismatch",
@@ -36,6 +40,10 @@ for (const fromDetail of [true, false]) {
     };
     const path = "/bff/v1/shell/navigation/" + SQE.id;
     let saved: NavigationItem[] | undefined;
+    const expired = {
+      status: 401,
+      body: { code: "auth.invalid_token", message: "需要重新登录" },
+    };
     const denied = {
       status: 403,
       body: { code: "auth.om_forbidden", message: "目标拒绝" },
@@ -60,10 +68,15 @@ for (const fromDetail of [true, false]) {
         ["GET /bff/v1/personas/" + SQE.id]: () => ({
           body: { ...persona, directMembers: [] },
         }),
-        "GET /bff/v1/shell/personas": () => ({
-          body: { personas: fromDetail ? [QE, SQE] : [SQE] },
-        }),
+        "GET /bff/v1/shell/personas": () =>
+          mode === "expiredList"
+            ? expired
+            : {
+                body: { personas: fromDetail ? [QE, SQE] : [SQE] },
+              },
         ["GET " + path]: () => {
+          if (mode === "expiredRead" || (mode === "expiredReread" && saved))
+            return expired;
           if (!saved) return { body: { ...DEFAULT_NAV, raw: [] } };
           if (mode === "readDenied") return denied;
           if (mode === "fallbackDenied")
@@ -90,6 +103,7 @@ for (const fromDetail of [true, false]) {
           return { body: { ...DEFAULT_NAV, source: "persona", raw } };
         },
         ["PUT " + path]: (body) => {
+          if (mode === "expiredWrite") return expired;
           if (mode === "writeDenied") return denied;
           saved = (body as { items: NavigationItem[] }).items;
           const status = [
@@ -109,6 +123,28 @@ for (const fromDetail of [true, false]) {
         await screen.findByText(SQE.fqn, {}, { timeout: 8000 }),
       );
       await userEvent.click(await screen.findByText("定制导航"));
+    }
+    if (mode.startsWith("expired")) {
+      if (mode === "expiredWrite" || mode === "expiredReread") {
+        await screen.findByText("使用默认导航", {}, { timeout: 8000 });
+        await userEvent.click(screen.getByRole("button", { name: "保存" }));
+      }
+      await waitFor(() => expect(location.hash).toBe(""));
+      expect(document.querySelector("fieldset")).toBeNull();
+      expect(screen.queryByText(/已保存。该 Persona/)).toBeNull();
+      const requests = calls
+        .filter((c) => c.path === path)
+        .map((c) => c.method);
+      expect(requests).toEqual(
+        mode === "expiredList"
+          ? []
+          : mode === "expiredRead"
+            ? ["GET"]
+            : mode === "expiredWrite"
+              ? ["GET", "PUT"]
+              : ["GET", "PUT", "GET"],
+      );
+      return;
     }
     await screen.findByText("使用默认导航", {}, { timeout: 8000 });
     expect(screen.getByRole("combobox", { name: "Persona" })).toHaveValue(
