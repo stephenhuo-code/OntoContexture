@@ -1020,3 +1020,22 @@ async def test_admission_limit_survives_session_refresh(
     span = [s for s in spans.get_finished_spans() if s.name == "members.read"][-1]
     assert span.attributes["budget.source"] == "ingress"
     assert 0 < span.attributes["budget.seconds"] <= 2
+
+
+async def test_services_default_requires_trusted_budget(session: tuple[LocalClient, Any]) -> None:
+    from dataclasses import replace
+
+    client, _ = session
+    om = Mock(request=AsyncMock())
+    svc = replace(
+        client.app.state.services, shell=Mock(om=om), members=None, member_visibility=None
+    )
+    svc.bind_settings_reads()
+    client.app.state.services = svc
+    assert svc.members is not None and svc.members.timeout is None
+    for path in CASES:
+        reply = await client.get(
+            url(path), headers={"X-Deadline": "999999999", "X-Request-Timeout": "30"}
+        )
+        assert reply.status_code == 503 and reply.json()["code"] == "members.not_configured"
+    om.request.assert_not_awaited()
