@@ -95,6 +95,37 @@ make coverage-check DIFF_BASE="$(git merge-base HEAD main)"
 
 浏览器套件由统一环境提供目标地址和登录条件，必须核准目标后运行。覆盖率基线以 PR 实际合并基点复核，新增和修改行至少 80%。集成与关键 E2E 必须有真实依赖，跳过、空收集及只用模拟数据均不能签收。
 
+### 第七轮分窗执行
+
+主协调确认部署提交、可查审计、窗口范围后才执行所选命令。每次从仓库根新开独立子进程，仅注入本窗口所需的变量。CTX_E2E_BASE_URL 必须是获批的 HTTPS 源，不含尾斜杠、用户名、口令、路径或查询串。禁止打印环境、登录响应、原值、版本、Cookie 或完整日志。以下 Python 命令沿用本机已有解释器和本树代码。浏览器使用 §2 的本机离线动态库和 headless shell。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src"
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+py049=/root/src/OntoContexture/.venv/bin/python
+```
+
+1. 匿名 GET 窗口无需账号、预置数据或插件。固定核对 user/table/glossaryTerm 定义、本人值及 glossary/glossaryTerm 创建读取。独立客户端不跟随重定向、不继承代理或 Cookie。预期 6 项均返回 401、no-store 及标准未登录错误。对账 045 拒绝审计。未给开关时显式选择执行会失败，pytest 默认排除 cluster。
+
+```bash
+CTX_E2E_045=1 CTX_E2E_049_READ=1 "$py049" -m pytest -p pytest_asyncio.plugin -m cluster -q --tb=short -x services/bff/tests/integration/test_custom_properties_anonymous.py
+```
+
+2. 无管理入口窗口要有 CTX_E2E_045_CP_HIDDEN，具备 Web 和个人设置访问资格，属性分区为 denied。无需定义。只读脚本的登录助手默认使用隔离账号同名口令，若不符合现场登录规则须先与 045 协调。此命令只选两个视口，预期入口隐藏、直达拒绝、零属性请求。两开关缺一会跳过，账号缺失或格式不符会失败。两项都要通过。
+
+```bash
+: "${CTX_E2E_BASE_URL:?需要预约源}"
+CTX_E2E_045=1 CTX_E2E_049_READ=1 node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 custom-properties.spec.ts -g 'US1 定义读取与禁写 HIDDEN$'
+```
+
+3. 其余 52 个 cluster 用例需要现场提供函数级 cp049 插件。不得只用远程 BFF 地址替代同一客户端内的请求观测。下例仅选 T053 的 basic/glossary，CP049_PLUGIN 是现场明确交付且审查过的 Python 模块名。命令中的 node id 先通过 --collect-only 比对。禁写版定义和本人值的部分测试会向 BFF 发拒绝验证 POST/PATCH，须另获窗口，不能放入纯 GET 组。
+
+```bash
+"$py049" -m pytest -p pytest_asyncio.plugin -p "${CP049_PLUGIN:?需要预约插件}" -m cluster -q -x --tb=short 'services/bff/tests/integration/test_custom_properties_creation.py::test_creation[basic-200-glossary]'
+```
+
+4. 写入窗口依 §3 下述 G2–G4 顺序，按 node id 逐个执行。先由现场负责人确认可丢弃快照、两个副本、故障撤销及身份权限恢复方案，未确认不得开写。异常立即停止，保留脱敏审计，结果未知不重试。由夹具负责人解除故障、恢复权限并回收隔离实例，重建下一用例的独立快照，核对两端基线。禁止删除定义、回写整份扩展或还原共享环境。只读窗口结束时关闭隔离浏览器上下文、由身份负责人回收会话，无属性数据恢复操作。
+
 ### 本轮只读验收脚本
 
 tests/e2e/custom-properties.spec.ts 使用现有 045 专用隔离身份选择器。仅收集可执行下列命令，不加载现场变量。
@@ -138,7 +169,7 @@ env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test --list -
 
 #### 第六轮新增预约条件
 
-本树仅离线收集 52 项（定义 17、本人值 23、创建读取 12）。每次只允许一个已审的 action_case，两个副本不得共用 HTTP 客户端。以下均须先确认隔离授权和快照，不能用内存自测替代。
+第六轮仅离线收集 52 项（定义 17、本人值 23、创建读取 12）。每次只允许一个已审的 action_case，两个副本不得共用 HTTP 客户端。以下均须先确认隔离授权和快照，不能用内存自测替代。
 
 - edit_display 预置非空描述和不同于 t049 display 的显示名或无显示名。先 test 原键，只改显示名。append_case_race 在两个副本分别追加 t049.new、T049.NEW。只接受一个成功和一个条件冲突，双端保留实际胜者的精确名称、描述与 string 引用。字段目录身份变化须阻断旧稿。两组均逐项核对未改内容。
 - clear_ordinary 预置非 73 的合法整数。049 完成最后一次读取后，transition("ordinary") 由独立获准的普通非条件写入者把 t049.a~/0 改成 73。049 必须收到条件冲突，双端版本已推进且只保留普通写入，049 一次请求、零提交。该写入者不得由 049 代行。
