@@ -17,6 +17,7 @@ export interface FollowPort {
   read: (id: string, signal: AbortSignal) => Promise<Relation>;
 }
 type Entry = {
+  label?: string;
   value?: boolean;
   // 已保存或待审批的目标。相反的旧状态即便与索引一致也不能解锁。
   expected?: boolean;
@@ -67,12 +68,15 @@ export function useFollow(
   }, []);
   function save(id: string, value: Entry) {
     if (!live.current || signal.aborted) return;
-    entries.current.set(id, value);
+    entries.current.set(id, {
+      label: entries.current.get(id)?.label,
+      ...value,
+    });
     select(id);
     update((n) => n + 1);
   }
-  async function run(id: string, target?: boolean) {
-    const old = entries.current.get(id) ?? {};
+  async function run(id: string, target?: boolean, label?: string) {
+    const old = entries.current.get(id) ?? { label };
     if (
       !port ||
       signal.aborted ||
@@ -87,9 +91,11 @@ export function useFollow(
         if (
           typeof relation.following !== "boolean" ||
           (old.expected !== undefined && relation.following !== old.expected) ||
-          relation.indexStatus !== "synced"
+          !["synced", "lagging", "unknown"].includes(relation.indexStatus)
         ) {
           save(id, { ...old, check: true });
+        } else if (relation.indexStatus !== "synced") {
+          save(id, { ...old, value: relation.following, check: true });
         } else save(id, { value: relation.following });
         return;
       }
@@ -104,7 +110,11 @@ export function useFollow(
         return revoke();
       if (target === undefined) return save(id, old);
       if (error instanceof ApiFailure && [409, 422].includes(error.status))
-        return save(id, { ...old, notice: "关注变更失败，请重新读取资产" });
+        return save(id, {
+          ...old,
+          notice: "关注变更失败，请重新读取资产",
+          check: true,
+        });
       save(id, { ...old, notice: uncertain, check: true });
     }
   }
@@ -117,26 +127,32 @@ export function useFollow(
     port,
     run,
     current,
-    active: entries.current.get(active),
-    id: active,
+    notices: [...entries.current].filter(
+      ([id, entry]) => entry.check || (id === active && entry.notice),
+    ),
   };
 }
 export type FollowState = ReturnType<typeof useFollow>;
 
 export function FollowNotice({ state }: { state: FollowState }) {
-  const entry = state.active;
-  if (!entry) return null;
-  return (
-    <>
+  return state.notices.map(([id, entry]) => (
+    <div key={id}>
+      {state.notices.length > 1 && <span>{entry.label}</span>}
       {entry.outcome && <WriteOutcomeNotice outcome={entry.outcome} />}
       {entry.notice && <p role="status">{entry.notice}</p>}
       {entry.check && (
-        <Button busy={entry.busy} onClick={() => void state.run(state.id)}>
+        <Button
+          busy={entry.busy}
+          aria-label={
+            state.notices.length > 1 ? "重新核对 " + entry.label : undefined
+          }
+          onClick={() => void state.run(id)}
+        >
           重新核对
         </Button>
       )}
-    </>
-  );
+    </div>
+  ));
 }
 export function TableFollow({
   summary,
@@ -157,16 +173,11 @@ export function TableFollow({
     return null;
   const entry = state.current(item);
   const following = entry?.value ?? item.follow === "following";
-  if (entry?.check)
-    return state.id === item.asset.id ? null : (
-      <Button busy={entry.busy} onClick={() => void state.run(item.asset.id)}>
-        重新核对
-      </Button>
-    );
+  if (entry?.check) return null;
   return (
     <Button
       busy={entry?.busy}
-      onClick={() => void state.run(item.asset.id, !following)}
+      onClick={() => void state.run(item.asset.id, !following, item.asset.fqn)}
     >
       {following ? "取消关注" : "关注"}
     </Button>

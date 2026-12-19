@@ -67,7 +67,7 @@ function Counts({
 
 function Panel({
   scope,
-  signal,
+  signal: hostSignal,
   restored,
   followPort,
   pickDomain,
@@ -75,6 +75,11 @@ function Panel({
 }: MyDataPanelProps) {
   const [selection, setSelection] = useState<Resume>(
     restored ?? { tab: "owned" },
+  );
+  const [access] = useState(() => new AbortController());
+  const signal = useMemo(
+    () => AbortSignal.any([hostSignal, access.signal]),
+    [hostSignal, access],
   );
   const [revoked, setRevoked] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -84,7 +89,10 @@ function Panel({
     preferred.current = undefined;
     setSelection({ tab });
   };
-  const revoke = useCallback(() => setRevoked(true), []);
+  const revoke = useCallback(() => {
+    access.abort();
+    setRevoked(true);
+  }, [access]);
   const follow = useFollow(followPort, signal, revoke);
   const keyword = selection.keyword?.trim() ?? "";
   const type = selection.type,
@@ -94,9 +102,9 @@ function Panel({
     [keyword, type, tab],
   );
   useEffect(() => {
-    signal.addEventListener("abort", revoke);
-    return () => signal.removeEventListener("abort", revoke);
-  }, [signal, revoke]);
+    hostSignal.addEventListener("abort", revoke);
+    return () => hostSignal.removeEventListener("abort", revoke);
+  }, [hostSignal, revoke]);
   if (signal.aborted || revoked) return <p role="alert">无权查看当前内容</p>;
   async function selectDomain() {
     setSwitching(true);
