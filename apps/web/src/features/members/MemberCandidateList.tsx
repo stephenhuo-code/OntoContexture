@@ -1,11 +1,14 @@
+import type { MemberScope } from "./detailInvalidation";
 import type { UserRef } from "@contexture/ts-api";
 import { MemberLabel, UserList } from "./MemberDirectory";
 export function MemberCandidateList({
+  epoch,
+  signal,
   selected,
   onChange,
   disabled,
   onReadyChange,
-}: {
+}: MemberScope & {
   selected: readonly UserRef[];
   onChange: (next: UserRef[]) => void;
   disabled?: boolean;
@@ -13,6 +16,8 @@ export function MemberCandidateList({
 }) {
   return (
     <UserList
+      epoch={epoch}
+      signal={signal}
       disabled={disabled}
       onReadyChange={onReadyChange}
       renderRow={(row) => {

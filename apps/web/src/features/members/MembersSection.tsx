@@ -203,6 +203,8 @@ export function MembersSection(props: Props) {
         </div>
         {tab === "用户" ? (
           <MemberDirectory
+            epoch={epoch}
+            signal={signal}
             openMember={show}
             restoreFocus={restoreFocus}
             initial={position?.tab === "用户" ? position.value : undefined}
@@ -210,6 +212,8 @@ export function MembersSection(props: Props) {
           />
         ) : (
           <TeamDirectory
+            epoch={epoch}
+            signal={signal}
             initial={position?.tab === "团队" ? position.value : undefined}
             save={(value) => remember({ tab: "团队", value })}
             initialTeamId={target.initialTeamId}

@@ -3,13 +3,15 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
+  useCallback,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { ApiError, MemberRow } from "@contexture/ts-api";
-import { bff, toApiError } from "../../api";
+import type { MemberScope } from "./detailInvalidation";
+import { useTeamRead } from "./teamQuery";
+import { bff } from "../../api";
 
 export function Failure({
   error,
@@ -72,18 +74,14 @@ export function MemberLabel({ row }: { row: MemberRow }) {
     </>
   );
 }
-type Result = {
-  key: object;
-  rows: MemberRow[];
-  next?: string;
-  error?: ApiError;
-};
 export type SearchPosition = { input: string; pages: string[] };
-type PositionProps = {
+type PositionProps = MemberScope & {
   initial?: SearchPosition;
   save?: (position: SearchPosition) => void;
 };
 export function UserList({
+  epoch,
+  signal,
   initial,
   save,
   renderRow,
@@ -99,40 +97,26 @@ export function UserList({
   const [q, setQuery] = useState(initial?.input.trim() ?? "");
   const [pages, setPages] = useState<string[]>(initial?.pages ?? []);
   useEffect(() => save?.({ input, pages }), [input, pages, save]);
-  const [attempt, retry] = useState(0);
-  const [result, setResult] = useState<Result>();
   const after = pages.at(-1);
-  const key = useMemo(() => ({ q, after, attempt }), [q, after, attempt]);
   function search(value: string) {
     setQuery(value.trim());
     setPages([]);
   }
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    bff
-      .GET("/bff/v1/members/users", {
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      bff.GET("/bff/v1/members/users", {
         params: { query: { q: q || undefined, after } },
         signal,
-      })
-      .then(({ data, error, response }) => {
-        if (signal.aborted) return;
-        if (data) setResult({ key, rows: data.items, next: data.next });
-        else
-          setResult({
-            key,
-            rows: [],
-            error: toApiError(error, response.status),
-          });
-      })
-      .catch(() => {
-        if (!signal.aborted)
-          setResult({ key, rows: [], error: toApiError(null, 0) });
-      });
-    return () => controller.abort();
-  }, [q, after, key]);
-  const current = result?.key === key ? result : undefined;
-  const ready = !!current && !current.error;
+      }),
+    [q, after],
+  );
+  const { value, error, retry } = useTeamRead(
+    JSON.stringify([q, after]),
+    load,
+    undefined,
+    { epoch, signal },
+  );
+  const ready = !!value;
   useLayoutEffect(() => {
     onReadyChange?.(ready);
   }, [ready, onReadyChange]);
@@ -158,11 +142,11 @@ export function UserList({
           if (!composing.current) search(e.target.value);
         }}
       />
-      {!current ? (
+      {!value && !error ? (
         <p role="status">加载中…</p>
-      ) : current.error ? (
+      ) : error ? (
         <Failure
-          error={current.error}
+          error={error}
           retry={() => {
             if (
               [
@@ -172,17 +156,17 @@ export function UserList({
                 "auth.om_forbidden",
                 "auth.invalid_token",
                 "members.not_configured",
-              ].includes(current.error?.code ?? "")
+              ].includes(error?.code ?? "")
             )
               setPages([]);
-            retry((n) => n + 1);
+            retry();
           }}
         />
       ) : (
         <>
-          {current.rows.length ? (
+          {value!.items.length ? (
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {current.rows.map((row) => (
+              {value!.items.map((row) => (
                 <li key={row.user.id}>{renderRow(row)}</li>
               ))}
             </ul>
@@ -199,11 +183,11 @@ export function UserList({
                 上一页
               </button>
             )}
-            {current.next && (
+            {value!.next && (
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() => setPages([...pages, current.next!])}
+                onClick={() => setPages([...pages, value!.next!])}
               >
                 下一页
               </button>
