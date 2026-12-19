@@ -989,3 +989,34 @@ async def test_formal_audit_across_routes(
         assert summary["outcome"] == "unverified" and "row_count" not in summary
     else:
         assert summary["row_count"] == len(accepted.json().get("items", [None]))
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_admission_limit_survives_session_refresh(
+    session: tuple[LocalClient, Any], path: str, spans: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from fastapi import Request
+
+    from contexture_bff.api import members
+
+    client, rt = session
+    rt.read.return_value = CASES[path]
+
+    async def ingress(scope: Any, receive: Any, send: Any) -> None:
+        scope.setdefault("state", {})["member_deadline"] = asyncio.get_running_loop().time() + 2
+        await client.app(scope, receive, send)
+
+    async def refresh(request: Request) -> Any:
+        request.state.member_deadline = asyncio.get_running_loop().time() + 10
+        return await session_row(request)
+
+    monkeypatch.setattr(members, "session_row", refresh)
+    async with AsyncClient(
+        transport=ASGITransport(app=ingress), base_url=client.base_url, cookies=client.cookies
+    ) as incoming:
+        assert (await incoming.get(url(path))).status_code == 200
+    span = [s for s in spans.get_finished_spans() if s.name == "members.read"][-1]
+    assert span.attributes["budget.source"] == "ingress"
+    assert 0 < span.attributes["budget.seconds"] <= 2

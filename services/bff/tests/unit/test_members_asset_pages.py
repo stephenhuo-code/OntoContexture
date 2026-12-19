@@ -284,3 +284,57 @@ async def test_data_asset_replays_group_pages_before_claiming_end(fault: str) ->
 async def test_unknown_owner_type_is_not_proof_of_an_empty_group(kind: str) -> None:
     malformed = dict(ASSET, owners=[dict(OWNER, type=kind)])
     assert await Search(response(malformed)).run() == {"state": "unverified"}
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [{"fullyQualifiedName": "D", "deleted": True}, {}, {"fullyQualifiedName": "D.child "}],
+)
+async def test_malformed_scope_is_not_a_positive_match(invalid: dict[str, Any]) -> None:
+    item = dict(ASSET, domains=[{"fullyQualifiedName": "D"}, invalid])
+    assert await Search(response(item)).run("D") == {"state": "unverified"}
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({}, 200),
+        ({"domains": None}, 502),
+        ({"domains": [{}]}, 502),
+        ({"fullyQualifiedName": None}, 502),
+        ({"deleted": True}, 404),
+        ({"owners": [dict(OWNER, deleted=True)]}, 404),
+        ({"owners": [OWNER, {}]}, 502),
+    ],
+)
+async def test_summary_checks_raw_page_before_projection(
+    changes: dict[str, Any], status: int
+) -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import create_runtime
+
+    page = dict(ASSET, entityType="page")
+    search = Search(response(page))
+
+    async def get(ctx: Any, method: str, path: str, **kwargs: Any) -> Any:
+        assert method == "GET"
+        if path.startswith("/contextCenter/pages/name/"):
+            return {k: v for k, v in {**page, **changes}.items() if v is not None}
+        return await search.get(ctx, path, kwargs.get("params", {}))
+
+    runtime = create_runtime(Mock(request=get), mixed_verified=True)
+    token = current_om_scope.set(OmScope(domain_fqn="D"))
+    try:
+        req = runtime.read(
+            user_context(), "getMemberTeamAsset", {"teamId": G, "path": [G], "assetId": A}, ACCESS
+        )
+        if status == 200:
+            result = await req
+            assert isinstance(result, dict) and result["asset"]["id"] == A
+        else:
+            with pytest.raises(ContextureError) as exc:
+                await req
+            assert exc.value.status_code == status
+    finally:
+        current_om_scope.reset(token)
