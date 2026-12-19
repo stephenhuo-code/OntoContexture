@@ -406,3 +406,64 @@ it("re-reads the detail on write denial without displaying the old default", asy
   await screen.findByText("无权查看 Persona");
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it.each([
+  { type: "user" },
+  { type: undefined },
+  { name: 42 },
+  { description: { value: "secret" } },
+  { nameCollision: "false" },
+  { systemDefault: "false" },
+])(
+  "rejects malformed management targets before activating write controls %o",
+  async (bad) => {
+    const fetch = serve({ ...detail, ...bad });
+    const Adapter = createPersonasAdapter(undefined, [
+      "edit",
+      "members",
+      "default",
+    ]);
+    render(<Adapter {...host()} />);
+    await screen.findByText("未加载完整，请重试");
+    expect(screen.queryByText("编辑")).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);
+it.each([false, undefined, "true"])(
+  "never sends PUT when the latest permission is %o",
+  async (canChange) => {
+    const fetch = serve(detail, { canChange, current: null, baseline: "v1" });
+    const Adapter = createPersonasAdapter(undefined, ["default"]);
+    render(<Adapter {...host()} />);
+    fireEvent.click(await screen.findByText("设为默认"));
+    await screen.findByRole("alert");
+    expect(screen.queryByText("确认")).toBeNull();
+    expect(fetch.mock.calls.map(([r]) => r.method)).toEqual(["GET", "GET"]);
+  },
+);
+it("requires confirmation of a replacement with the latest baseline and refreshes only after verification", async () => {
+  const previous = { ...detail, id: user.id, name: "other" };
+  const fetch = serve(
+    detail,
+    { canChange: true, current: null, baseline: "v1" },
+    Response.json({}, { status: 409 }),
+    { canChange: true, current: previous, baseline: "v2" },
+    success,
+    { ...detail, systemDefault: true },
+  );
+  const Adapter = createPersonasAdapter(undefined, ["default"]);
+  render(<Adapter {...host()} />);
+  fireEvent.click(await screen.findByText("设为默认"));
+  fireEvent.click(await screen.findByText("确认"));
+  await screen.findByText(/最新系统默认：other/);
+  expect(refresh).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(4);
+  fireEvent.click(screen.getByText("确认"));
+  await screen.findByText("取消默认");
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(await fetch.mock.calls[4][0].json()).toEqual({
+    expectedId: user.id,
+    targetId: id,
+    baseline: "v2",
+  });
+});
