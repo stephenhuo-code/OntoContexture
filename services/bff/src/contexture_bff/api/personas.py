@@ -1,4 +1,4 @@
-"""046 session-only management. Configuration writes stay closed at G1–G3."""
+"""046 session-only management. Configuration writes stay closed pending G2 and G3."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -18,10 +18,10 @@ from pydantic.alias_generators import to_camel
 from starlette.convertors import StringConvertor, register_url_convertor
 
 from contexture_bff.adapters.om_client import OmClient
-from contexture_bff.adapters.om_personas import collisions, directory
+from contexture_bff.adapters.om_personas import directory
 from contexture_bff.api import deps
 from contexture_bff.api.shell import shell_service
-from contexture_bff.app.personas import default_row, detail, management_page, reference
+from contexture_bff.app.personas import detail, management_page, system_state
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -87,12 +87,7 @@ async def managed(
 @router.get("/system-default", operation_id="getPersonaSystemDefault")
 async def system_default(om: Admin, ctx: WebContext) -> dict[str, Any]:
     with management_read():
-        rows = await directory(om, ctx)
-    current = default_row(rows)
-    return {
-        "current": reference(current, collisions(rows)) if current else None,
-        "canChange": False,
-    }
+        return await system_state(om, ctx)
 
 
 @router.get("/{personaId:persona_segment}", operation_id="getManagedPersona")
@@ -139,6 +134,13 @@ class Create(Payload):
 
 class Based(Payload):
     baseline: str = Field(min_length=1)
+
+    @field_validator("baseline")
+    @classmethod
+    def nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("缺少比较基线")
+        return value
 
 
 class Edit(Based):
