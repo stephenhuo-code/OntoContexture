@@ -26,6 +26,71 @@ const sections = [
 ];
 const browser = await chromium.launch();
 
+const palette = {
+  blue: "#245edc",
+  ink: "#172338",
+  muted: "#627087",
+  line: "#e4e9f1",
+  bg: "#f5f7fb",
+  soft: "#eaf1ff",
+  surface: "#fff",
+  field: "#d9e0e9",
+  hover: "#edf1f7",
+  focus: "#6292ef",
+  active: "#e6efff",
+  "primary-hover": "#194bb7",
+  tip: "#53627a",
+  plain: "#d9e0eb",
+};
+const style = (node, property) =>
+  node.evaluate(
+    (el, key) => globalThis.getComputedStyle(el).getPropertyValue(key).trim(),
+    property,
+  );
+async function color(node, property, hex) {
+  const rgb = hex
+    .slice(1)
+    .match(/../g)
+    .map((x) => Number.parseInt(x, 16))
+    .join(", ");
+  expect(await style(node, property), property + " " + hex).toBe(
+    "rgb(" + rgb + ")",
+  );
+}
+async function hostColors(page, panel) {
+  expect(await style(page.locator(".account-shade"), "background-color")).toBe(
+    "rgba(20, 38, 68, 0.33)",
+  );
+  for (const [key, value] of Object.entries(palette))
+    expect(await style(panel, "--b1-" + key), key).toBe(value);
+  for (const [key, token] of Object.entries({
+    primary: "blue",
+    "primary-hover": "primary-hover",
+    ink: "ink",
+    muted: "muted",
+    border: "line",
+    surface: "surface",
+    background: "bg",
+  }))
+    expect(await style(panel, "--ctx-" + key), key).toBe(palette[token]);
+  await color(panel, "background-color", "#ffffff");
+  await color(panel.locator(".account-body > h2"), "color", palette.ink);
+  await color(
+    panel.locator(".account-main > header"),
+    "border-bottom-color",
+    palette.line,
+  );
+  await color(
+    panel.getByRole("button", { name: "关闭", exact: true }),
+    "color",
+    "#58677e",
+  );
+  await color(
+    panel.getByRole("button", { name: "查看权限" }),
+    "color",
+    palette.blue,
+  );
+}
 async function fit(panel) {
   await expect(panel).toBeVisible();
   expect(
@@ -192,6 +257,7 @@ try {
     await rows.first().click();
     const panel = page.getByRole("dialog", { name: "设置", exact: true });
     await fit(panel);
+    await hostColors(page, panel);
     const edit = panel.getByRole("button", { name: "编辑简介", exact: true });
     await edit.click();
     const dialog = page.getByRole("dialog", { name: "编辑简介", exact: true });
@@ -233,9 +299,22 @@ try {
       await panel.getByText("打开导航").click();
     }
     await ordered(nav.locator("button:not(.account-mobile)"), sections);
-    await nav.getByText("偏好设置", { exact: true }).click();
+    await color(nav, "background-color", "#f8fafd");
+    await color(nav, "border-right-color", palette.line);
+    await color(nav.locator("small").first(), "color", "#72819a");
+    const active = nav.locator("[aria-current]");
+    await color(active, "background-color", palette.active);
+    await color(active, "color", palette.blue);
+    expect(await style(active, "font-weight")).toBe("600");
+    const pref = nav.getByText("偏好设置", { exact: true });
+    await color(pref, "color", "#37465e");
+    await pref.hover();
+    await color(pref, "background-color", palette.hover);
+    await pref.click();
     const toggle = panel.getByRole("switch", { name: "紧凑侧栏" });
+    await color(toggle, "background-color", "#aeb9ca");
     await toggle.click();
+    await color(toggle, "background-color", palette.blue);
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(check).toBeVisible();
