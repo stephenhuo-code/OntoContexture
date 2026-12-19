@@ -1,8 +1,16 @@
 // Separate from 042's beforeAll/afterAll, which provision and remove t042 accounts.
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { login } from "./helpers/login";
 import { suite, open, detail, button, label, user } from "./helpers/personas";
 suite();
+function personaPicker(panel: Locator) {
+  return panel.getByRole("combobox", { name: "Persona" });
+}
+async function chooseFromSettings(panel: Locator) {
+  await button(panel, "Persona 导航").click();
+  await personaPicker(panel).selectOption({ label: label("a") });
+}
+
 for (const role of [
   "dual",
   "platform-limited",
@@ -29,15 +37,11 @@ for (const role of [
       await expect(button(panel, "定制导航")).toHaveCount(Number(can));
       if (can) {
         await button(panel, "定制导航").click();
-        await expect(
-          panel.getByRole("combobox", { name: "Persona" }),
-        ).toHaveValue(target.id);
+        await expect(personaPicker(panel)).toHaveValue(target.id);
       }
     }
     if (can) {
-      await nav.click();
-      const picker = panel.getByRole("combobox", { name: "Persona" });
-      await picker.selectOption({ label: label("a") });
+      await chooseFromSettings(panel);
       await expect(panel.getByText("使用默认导航")).toBeVisible();
       if (role === "platform-limited") expect(profile).toEqual([]);
     }
@@ -74,14 +78,9 @@ test.describe("已核准导航写入", () => {
         await detail(page, panel, "t046-a");
         await button(panel, "定制导航").click();
       } else {
-        await button(panel, "Persona 导航").click();
-        await panel
-          .getByRole("combobox", { name: "Persona" })
-          .selectOption({ label: label("a") });
+        await chooseFromSettings(panel);
       }
-      const id = await panel
-        .getByRole("combobox", { name: "Persona" })
-        .inputValue();
+      const id = await personaPicker(panel).inputValue();
       const target = "/bff/v1/shell/navigation/" + id;
       const before = await page.request.get(target);
       expect(before.status()).toBe(200);
