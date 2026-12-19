@@ -316,3 +316,40 @@ def test_denied_personal_scope_has_auditable_target(caplog: pytest.LogCaptureFix
     assert c.post(BASE + "/search", json=query).status_code == 403
     assert "owned.table.page.1" in events(caplog)[-1]["resource"]["ref"]
     assert "secret-query" not in caplog.text and not gate.params
+
+
+@pytest.mark.parametrize("tab", ["owned", "following", "counts"])
+def test_joint_explicit_indexes_keep_only_unassigned_pages(tab: str) -> None:
+    from contexture_bff.adapters.om_client import apply_domain_rule
+
+    scope = md.Scope(ME, (GROUP,), frozenset({TABLE}), "a")
+    stats = tab == "counts"
+    params = md.search_params(scope, "owned" if stats else tab, None, "", 1, stats=stats)
+    path = "/search/query"
+    kinds = set(md.ENTITY_TYPES)
+    if stats:
+        path = "/search/entityTypeCounts"
+        params = {key: params[key] for key in ("index", "q", "query_filter")}
+        kinds = set(member_assets.KINDS)
+    if tab == "following":
+        kinds -= {"tag", "tableColumn", "apiCollection", "glossaryTerm"}
+    assert set(params["index"].split(",")) == {md.INDEXES[kind] for kind in kinds}
+    field = "domains.fullyQualifiedName"
+    original = json.loads(params["query_filter"])["query"]["bool"]["filter"]
+    actual, _ = apply_domain_rule("GET", path, params, None, "a", "auto")
+    assert actual
+    query = json.loads(actual["query_filter"])["query"]["bool"]
+    assert query["filter"] == original
+    options = query["must"][-1]["bool"]["should"]
+    assert {"term": {field: "a"}} in options
+    assert {"prefix": {field: "a."}} in options
+    assert {
+        "bool": {
+            "must": [{"term": {"entityType": "page"}}],
+            "must_not": {"exists": {"field": field}},
+        }
+    } in options
+    rows = team_fixture()
+    for name in ("noDomainPage", "outsideTag", "noDomainTable", "sibling", "group"):
+        src = rows[name]["_source"]
+        assert member_assets.in_scope(src, "a") == md.in_domain(src, scope, None)
