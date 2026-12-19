@@ -33,7 +33,7 @@ interface ShellContextValue {
   /** 切换 Persona 期间侧栏导航显示加载状态（FR-035） */
   navLoading: boolean;
   /** 选择 Persona（action = select）或“稍后”（personaId 为 null） */
-  choose: (personaId: string | null) => Promise<void>;
+  choose: (personaId: string | null, signal?: AbortSignal) => Promise<void>;
   notify: (message: string) => void;
 }
 
@@ -149,12 +149,14 @@ function useShellUi(
     timer.current = window.setTimeout(() => setToast(null), 6000);
   }, []);
   const choose = useCallback(
-    async (personaId: string | null) => {
+    async (personaId: string | null, signal?: AbortSignal) => {
       setNavLoading(true);
       try {
         const result = await choosePersona(
           personaId ? { action: "select", personaId } : { action: "defer" },
+          signal,
         );
+        if (signal?.aborted) return;
         update({
           currentPersona: result.currentPersona,
           navigation: result.navigation,
@@ -171,14 +173,19 @@ function useShellUi(
           );
         else notify(t.persona.deferred);
       } catch (error) {
+        if (signal?.aborted) return;
         const failure = error instanceof ApiFailure ? error : null;
+        if (signal && failure?.status === 401) {
+          window.dispatchEvent(new Event("settings-expired"));
+          return;
+        }
         const latest = failure?.error.details?.personas;
         if (
           failure?.error.code === "shell.persona_not_held" &&
           Array.isArray(latest)
         ) {
           await refreshIfLost(latest as ShellSession["personas"]);
-          notify(t.persona.notHeld);
+          if (!signal?.aborted) notify(t.persona.notHeld);
         } else notify(failure?.error.message ?? t.persona.failed);
       } finally {
         setNavLoading(false);

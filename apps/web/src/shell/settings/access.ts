@@ -10,7 +10,7 @@ export async function readAccess(signal: AbortSignal) {
     signal,
     cache: "no-store",
   });
-  if (response.status === 401)
+  if (!signal.aborted && response.status === 401)
     window.dispatchEvent(new Event("settings-expired"));
   return data;
 }

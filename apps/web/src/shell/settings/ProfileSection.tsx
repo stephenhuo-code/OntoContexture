@@ -125,7 +125,11 @@ export function ProfileSection(ctx: SectionContext) {
                       <button
                         key={p.id}
                         disabled={navLoading}
-                        onClick={() => void choose(p.id).then(reload)}
+                        onClick={() =>
+                          void choose(p.id, ctx.signal).then(() => {
+                            if (!ctx.signal.aborted) reload();
+                          })
+                        }
                       >
                         {personaLabel(p)}
                       </button>

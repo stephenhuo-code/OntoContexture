@@ -51,8 +51,8 @@ async function call<T>(
 export const loadShellSession = (signal?: AbortSignal) =>
   call<ShellSession>("GET", "/bff/v1/shell/session", undefined, signal);
 
-export const choosePersona = (choice: PersonaChoice) =>
-  call<PersonaChoiceResult>("PUT", "/bff/v1/shell/persona", choice);
+export const choosePersona = (choice: PersonaChoice, signal?: AbortSignal) =>
+  call<PersonaChoiceResult>("PUT", "/bff/v1/shell/persona", choice, signal);
 
 export const loadDomains = async (signal?: AbortSignal) =>
   (
