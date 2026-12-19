@@ -221,3 +221,58 @@ T=services/bff/tests
 - /tmp/b1r5.MbGTCk/results 及分项日志显示 bfffinal 1770 通过、28 未选、10 条警告，pycorefinal 56、web6 651、ui5 24 通过。build6、uibuild、五区 Chromium 最终离线检查、tscheck、tsc6、ruff6、fmt6、lint6 退出码均为 0，pyright6 为 0 错误、1119 条警告。
 - 用 tools.coverage_gate 读取 web6cov/lcov.info 与 snapcov.json，仅用 delta.json 更新 048 的 adapters/om_my_data.py、app/my_data.py 两个模块。复算 f2b0e8f 对 main（cc488f1）变更行，Web 1691/1765、BFF 3053/3230，合计 4744/4995（94.97%）。对 9f492f5 合计 267/274（97.45%）。均超过 80%。
 - components 日志确认组件和主题检查通过。补丁检查引用主协调在主工作树的通过记录，已比对工具、登记与第三方锁定提交无差异。本树没有重新检出子仓或重跑补丁检查。
+
+## B1-R6-046 离线分项复核
+
+2026-12-19，起点 0991a13。需求清单 16/16。对照已确认的 046 原型、联合稿 Q3/Q4 和规格 FR-004、007、010、014、015。仅在本地使用生成客户端、内存 fetch、真实 React 组件、TestClient 与内存 OM。没有取得 OM 写入、真实身份、部署或交付证据。下表更新第五轮遗留项。
+
+| 任务 | 已有离线证据 | 剩余条件 |
+| --- | --- | --- |
+| T010 | 本人委托、管理员与会话核验，SettingsRoute 对读、写拒绝、错误、422、游标冲突各记一次并脱敏 | 各获准写动作的真实目标授权、受理、审批、处理与读回审计须待 G2/G3 |
+| T012 | 四条生成写调用、同源、受控路径、成员创建双门禁、撤权清理、代次中止、迟到丢弃、错误映射与 042 提示，核实必须匹配 UUID | 客户端任务完成，实际启用仍属后续门禁 |
+| T020 | 三项 GET、空页能力、直接名单不完整置空、单体验证与摘要。能力全关闭 | 各路径获准后的本人正向能力和带成员创建资格联验 |
+| T023 | 完整游标、判重、搜索、同数替换触发 409，042 导航离线回归 | V1/V2 四档真实集合、切域、时延、请求数和内存 |
+| T024 | 创建编辑输入契约、边界、同名与未核实客户端分支，已有 test_persona_edit 与 test_persona_outcomes 实测用例 | 未观察真实重名 409 及已受理未核实，不用关闭 503 代替 |
+| T028 | G1 已登记，创建、含成员创建、编辑三条能力脚本已收集 | G2 同名竞争、初始成员回滚、资料条件落库及当前默认副作用逐条验证 |
+| T030 | 读取沿用 045 版本机制，未传入浏览器条件头 | 明确依赖 T028，未实现 OM 创建或 PATCH |
+| T031 | 会话、目标标识、字段白名单、非空基线、原值摘要、候选校验算法和拒绝路由 | 待 T028 后在实际写路径重算比较，接目标复核、受保护写、409 与独立读回 |
+| T033 | 归一化、取消、校验保留、创建后退出浮层再进入详情，成员选择联验 | V3 创建、编辑、审批与回滚实测 |
+| T034 | 增删互斥、完整名单、失效候选、主体拒绝、过期交互和比较基线测试 | 受保护的成员路由冲突与失效用户响应待实测 |
+| T039 | G1 与各写者竞争、审批、回滚脚本已登记 | G2 用户侧与 Persona 侧版本推进、条件入库、事务无残留 |
+| T041 | 完整差集和 047 目标复核已有独立测试，浏览器能构造契约请求 | 明确依赖 T039，未实现 OM 关系 PATCH、落库冲突和全量读回 |
+| T043 | 真实 047 活动候选、名单、详情与 046 详情重读，045 宿主刷新、换人、撤权，目录返回重读和失效游标处理 | 组件接入完成，实际双主体写后链路归 T044、T067 |
+| T044 | 选择差集、跨页、重新核对、旧响应隔离、失效重取和两侧交错脚本 | V4 双管理员与用户侧真实交错、保留未触碰关系及重选证据 |
+| T045 | 默认集合与单体冲突、无版本、空基线、禁写 503，内存 PUT 409 及最新确认 | 真实服务端过期确认 409 未获证 |
+| T053 | G1 与跨记录探针已登记 | G3 全部写者比较、清旧值、唯一性和回滚未证。SC-005 仍阻塞 |
+| T054 | 当前默认读、摘要与三种变更禁写可验证 | 明确依赖 T053，未实现跨记录写，不用单体 ETag 或先读后写代替 |
+| T055 | 默认确认、过期取消退出、替换重读再确认、失败及待处理、成功刷新已联验 | V5 真实只读与三种受保护变更实测 |
+| T063 | b88fdef 复用导航选择操作，042 与 046 的实测套件保持独立 | V6 双入口权限、三页、三次点击与 2 秒时延、读回待实测 |
+| T064 | 七操作拒绝及读取审计，四类写各七种结果的 28 项观察脚本已收集 | V7 需实际审计与写事件逐项比对，无重放和审计完整率 100% 尚未证实 |
+| T066 | 本轮定向覆盖与静态检查见下，未改正式契约或生成物 | 新联合基线全量、PR 兼容检查、镜像、SBOM、许可、漏洞及 CI 仍归联合验证 |
+| T067 | 真实依赖与浏览器用例已编写和收集，夹具条件见 quickstart | 待隔离租户、双主体、故障与审批控制、观察器、离组和恢复授权，串行执行 V1–V7 |
+| T068 | 已整理分项证据与复跑入口 | 自动化及真实集成完成后单独编写 acceptance.md |
+| T069 | 保留红绿提交历史 | 负责人独立手验、PR 评审和最终门禁未执行 |
+
+### 第六轮复验
+
+- dd5c585 → 8f0bcb6 首批 10 项红测转绿。7fea055 → aecd323 纠正 18 项异常结果、权限清理、宿主注入与创建返回状态。138be1e → d68abf1 修复 6 项错误对象和字段类型。2a25ab1 → bfb4ae1 修复浮层未释放导致创建后宿主忽略 open。复用现有生成客户端、042 WriteOutcomeNotice 与 047 失效订阅，无公开契约改动。
+- cd40f62 → 6d80fe1 的 BFF 六项红测覆盖等量替换、空白基线、版本和默认漂移。首轮回归发现无版本空选择不应返回基线，保留原断言，增加无版本负例并按版本齐全的集合验证空选择。沙箱中的 AnyIO TestClient 线程唤醒阻塞，改在获准的本地进程使用相同内存测试。
+- 隔离副本在本区源码上仅叠加 045 的 1f6dbdc 中 SettingsHost.tsx、registry.ts 和 MemberRefresh.test.tsx。初跑正常场景在第 174 行首次进入等待超时，换人与撤权通过。未调整断言或超时。对 d68abf1 按固定随机种子 42 和默认顺序分别重跑，均 3/3。真实宿主回调验证了 047 三类重读、本人会话及准入重核与 046 名单重取。045 用例注入写结果，本区 transport.test.tsx 另以生成客户端和内存拦截验证请求及刷新。无现场写入证明，冷加载等待仍有时序风险。
+- 本树 Web 8 文件 108 项通过，行覆盖 391/404。BFF 146 项通过，28 项 cluster 未执行，两个改动模块 243/245 行。按下列命令复算对 0991a13 的变更行，Web 75/75，BFF 49/49。单独收集 cluster 65 项，Playwright 5 文件 41 项。ESLint、Prettier、Ruff 检查和格式通过。Pyright 初次未识别主树虚拟环境，临时配置沿用 pyproject.toml 的 strict 规则并补入本树源码及主树只读 site-packages，命令行显式指定 3 个本区 Python 文件后 0 错误、10 警告。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src"
+PY=/root/src/OntoContexture/.venv/bin/python
+T=services/bff/tests
+(cd apps/web && node_modules/.bin/vitest run --maxWorkers=1 src/features/personas/ --coverage \
+  --coverage.include='src/features/personas/*.{ts,tsx}' --coverage.reporter=lcov \
+  --coverage.reporter=text --coverage.reportsDirectory=/tmp/046r6layercov)
+"$PY" -m pytest -q -m 'not cluster and not integration' "$T"/{unit,contract}/test_persona*.py \
+  --cov=contexture_bff.app.personas --cov=contexture_bff.api.personas \
+  --cov-report=term-missing --cov-report=json:/tmp/046r6finalbcov.json
+git diff -U0 --no-color 0991a13 HEAD | "$PY" specs/046-personas/check_changed_lines.py /tmp/046r6finalbcov.json /tmp/046r6layercov/lcov.info
+"$PY" -m pytest --no-cov -q -m cluster --collect-only "$T"/integration/test_persona_*.py "$T"/contract/test_persona_outcomes.py
+node_modules/.bin/playwright test --list tests/e2e/persona-*.spec.ts
+```
+
+Web `tsc --noEmit -p apps/web` 与 5 份 Persona 浏览器脚本的严格类型检查按共享锁串行通过，参数沿用 quickstart。未运行本批全量、真实 CI 或任何实际环境验收。
