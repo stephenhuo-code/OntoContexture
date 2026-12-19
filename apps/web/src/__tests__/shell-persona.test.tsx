@@ -41,14 +41,21 @@ it("needsChoice 时弹出首次选择：列出全部持有 Persona，未选时�
   ).toBeVisible();
 });
 
-it("首次选择确定后写入并提示已保存为默认 Persona", async () => {
+it.each([
+  [{ savedAsDefault: true }, "已切换并保存为默认 Persona"],
+  [{ savedAsDefault: false, notSavedReason: "not_persisted" }, "已切换"],
+  [
+    { savedAsDefault: false, notSavedReason: "write_failed" },
+    "已切换，默认 Persona 保存失败",
+  ],
+] as const)("首次选择确定后按读回结果提示 %j", async (outcome, message) => {
   const calls = stubShellApi(
     { ...two, currentPersona: { state: "unselected", needsChoice: true } },
     {
       "PUT /bff/v1/shell/persona": () => ({
         body: {
           currentPersona: choose("selected", SQE),
-          savedAsDefault: true,
+          ...outcome,
           navigation: DEFAULT_NAV,
         },
       }),
@@ -62,7 +69,7 @@ it("首次选择确定后写入并提示已保存为默认 Persona", async () =>
     within(dialog).getByRole("radio", { name: "供应商质量工程师" }),
   );
   await userEvent.click(within(dialog).getByRole("button", { name: "确定" }));
-  expect(await screen.findByText(/已保存为默认 Persona/)).toBeVisible();
+  expect(await screen.findByText(message, { exact: true })).toBeVisible();
   expect(
     screen.queryByRole("dialog", { name: "选择你的 Persona" }),
   ).not.toBeInTheDocument();
@@ -129,8 +136,8 @@ it("无 Persona：菜单显示“未设置”且不可点", async () => {
 });
 
 it.each([
-  [true, /已切换到 供应商质量工程师.*已保存为默认 Persona/],
-  [false, /^已切换到 供应商质量工程师，侧栏已按该 Persona 更新$/],
+  [true, "已切换并保存为默认 Persona"],
+  [false, "已切换"],
 ])(
   "子菜单切换（savedAsDefault=%s）：3 次点击内完成，侧栏先加载后刷新，页面不跳转",
   async (saved, message) => {
@@ -302,7 +309,9 @@ it("选择已生效但默认写失败时须明确提示", async () => {
   await userEvent.click(
     screen.getByRole("menuitemradio", { name: "供应商质量工程师" }),
   );
-  expect(await screen.findByText(/默认 Persona 保存失败/)).toBeVisible();
+  expect(
+    await screen.findByText("已切换，默认 Persona 保存失败", { exact: true }),
+  ).toBeVisible();
 });
 
 it("原当前项和切换目标同时失效时重新计算当前项", async () => {

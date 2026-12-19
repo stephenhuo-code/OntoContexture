@@ -626,7 +626,7 @@ it.each(["success", "denied", "expired"])(
           ),
     );
     await userEvent.tab();
-    expect(screen.queryByText(/已切换到|旧选择被拒绝/)).toBeNull();
+    expect(screen.queryByText(/已切换|旧选择被拒绝/)).toBeNull();
     expect(location.hash).toBe("#preferences");
     expect(
       calls.filter((c) => c.path.endsWith("/settings/profile")),
@@ -689,24 +689,37 @@ it("已失去持有的旧默认不能从资料引用重新出现", async () => {
   expect(screen.queryByRole("button", { name: QE.name })).toBeNull();
 });
 
-it("资料切换到系统回退只显示 046 已切换提示，保留当前项与重名判定", async () => {
-  history.replaceState(null, "", "#profile");
-  const first = { ...QE, name: "重名", fixedName: QE.fqn, disambiguate: true };
-  const second = {
-    ...SQE,
-    name: "重名",
-    fixedName: SQE.fqn,
-    disambiguate: true,
-  };
-  let switched = false;
-  stubShellApi(
-    {
-      ...session,
-      personas: [first, second],
-      currentPersona: { state: "selected", persona: first },
-    },
-    {
-      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+it.each(["资料", "菜单"])(
+  "%s 从本人默认 A 切到系统默认 B 仅提示已切换，保留当前项与重名判定",
+  async (entry) => {
+    history.replaceState(null, "", "#profile");
+    const first = {
+      ...QE,
+      name: "重名",
+      fixedName: QE.fqn,
+      disambiguate: true,
+    };
+    const second = {
+      ...SQE,
+      name: "重名",
+      fixedName: SQE.fqn,
+      disambiguate: true,
+    };
+    let switched = false;
+    stubShellApi(session, {
+      "GET /bff/v1/shell/session": () => ({
+        body: shellSession({
+          ...session,
+          personas: [first, second],
+          currentPersona: {
+            state: "selected",
+            persona: switched ? second : first,
+          },
+        }),
+      }),
+      "GET /bff/v1/settings/access": () => ({
+        body: { personal: "visible" },
+      }),
       "GET /bff/v1/settings/profile": () => ({
         body: {
           core: { status: "ready", canEditDescription: false },
@@ -731,14 +744,29 @@ it("资料切换到系统回退只显示 046 已切换提示，保留当前项�
           },
         };
       },
-    },
-  );
-  await openShell();
-  const name = "重名（" + second.fixedName + "）";
-  await userEvent.click(await screen.findByRole("button", { name }));
-  expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
-  expect(screen.getByText("已切换", { exact: true })).toBeVisible();
-  await userEvent.keyboard("{Escape}");
-  await userEvent.click(screen.getByLabelText(/当前账号：/));
-  expect(await screen.findByText(name)).toBeVisible();
-});
+    });
+    await openShell();
+    const name = "重名（" + second.fixedName + "）";
+    expect(await screen.findByText("本人默认")).toHaveTextContent(
+      "重名（" + first.fixedName + "）",
+    );
+    if (entry === "菜单") {
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByLabelText(/当前账号：/));
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: /当前 Persona/ }),
+      );
+      await userEvent.click(screen.getByRole("menuitemradio", { name }));
+      expect(await screen.findByText("已切换", { exact: true })).toBeVisible();
+      await userEvent.click(screen.getByLabelText(/当前账号：/));
+      await userEvent.click(screen.getByRole("menuitem", { name: /个人资料/ }));
+    } else {
+      await userEvent.click(await screen.findByRole("button", { name }));
+    }
+    expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+    expect(screen.getByText("已切换", { exact: true })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByLabelText(/当前账号：/));
+    expect(await screen.findByText(name)).toBeVisible();
+  },
+);

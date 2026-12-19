@@ -73,8 +73,8 @@ export default {
       submenu: "切换 Persona",
       submenuHint: "只改变侧栏导航与 AI 上下文的范围，不改变你的权限。",
       saveHint: "选择会保存为你的默认 Persona，下次登录自动使用。",
-      switched: (name: string, saved: boolean) =>
-        `已切换到 ${name}，侧栏已按该 Persona 更新${saved ? "；已保存为默认 Persona" : ""}`,
+      saved: "已切换并保存为默认 Persona",
+      saveFailed: "已切换，默认 Persona 保存失败",
       deferred: "未选择 Persona，暂用默认导航；下次进入会再次询问",
       notHeld: "所选 Persona 已不可用，可选列表已更新",
       failed: "切换 Persona 失败",

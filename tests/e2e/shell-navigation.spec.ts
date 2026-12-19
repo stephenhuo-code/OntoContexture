@@ -272,17 +272,23 @@ test("首次选择、稍后与切换 Persona（US2，SC-003、SC-004、SC-005）
   const dialog2 = page2.getByRole("dialog", { name: "选择你的 Persona" });
   await dialog2.getByRole("radio", { name: first }).check();
   await dialog2.getByRole("button", { name: "确定" }).click();
-  await expect(page2.getByText(/已保存为默认 Persona/)).toBeVisible();
+  const saved = page2.getByText("已切换并保存为默认 Persona", { exact: true });
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveCount(0, { timeout: 10000 });
 
   // 切换：从打开用户菜单起不超过 3 次点击，2 秒内更新（SC-004）
   await page2.getByLabel(/当前账号：/).click(); // 1
   await page2.getByRole("menuitem", { name: /当前 Persona/ }).click(); // 2
   const started = Date.now();
   await page2.getByRole("menuitemradio", { name: second }).click(); // 3
-  await expect(page2.getByText(new RegExp(`已切换到 ${second}`))).toBeVisible({
+  await expect(saved).toBeVisible({
     timeout: 2_000,
   });
   expect(Date.now() - started).toBeLessThanOrEqual(2_000);
+  await page2.getByLabel(/当前账号：/).click();
+  await expect(
+    page2.getByRole("menuitem", { name: /当前 Persona/ }),
+  ).toContainText(second);
   await page2.context().close();
 
   // 另一个新会话：不再弹出，当前 Persona 为刚才保存的默认值（SC-005）
