@@ -449,3 +449,105 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
     assert conflict.value.status_code == 409
     with pytest.raises(ContextureError):
         await edit_baseline(reader, "table", UUID(TYPE))
+
+
+@pytest.mark.parametrize(
+    "case", ["edit", "append", "clear", "zero", "revoked", "duplicate", "create_only", "stale"]
+)
+async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> None:
+    from uuid import UUID
+
+    from custom_properties_gate import Probe
+
+    caplog.set_level(logging.INFO, logger="contexture_bff.audit")
+    calls = []
+    allowed = True
+    version = 1
+    key = "t049.a~/0"
+    action = "append" if case in ("append", "duplicate", "create_only") else case
+    if action in ("revoked", "stale"):
+        action = "zero"
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        path = r.url.path.removeprefix("/api/v1")
+        if r.method != "GET":
+            calls.append(json.loads(r.content))
+            assert r.method == "PATCH" and r.headers["if-match"] == 'W/"1.0"'
+            return httpx.Response(412)
+        rules = permissions(
+            "user",
+            ViewAll="allow",
+            EditAll="allow",
+            EditCustomFields="allow" if allowed else "deny",
+        )
+        rows = [
+            item("t049.key") | {"propertyType": {"id": TYPE, "type": "type", "name": "string"}},
+            item(key, "integer")
+            | {"propertyType": {"id": USER, "type": "type", "name": "integer"}},
+        ]
+        if case == "duplicate":
+            rows.append(item("T049.NEW"))
+        return httpx.Response(
+            200,
+            json={
+                "/users/loggedInUser": {"id": USER, "name": "user1"},
+                f"/permissions/user/{USER}": rules,
+                "/permissions/type": permissions("type", ViewBasic="allow"),
+                f"/permissions/type/{TYPE}": permissions(
+                    "type", Create="allow", EditAll="deny" if case == "create_only" else "allow"
+                ),
+                "/metadata/types": {
+                    "data": [
+                        {"name": n, "id": i, "category": "field"}
+                        for n, i in [("integer", USER), ("string", TYPE)]
+                    ],
+                    "paging": {},
+                },
+                f"/metadata/types/{TYPE}": {
+                    "id": TYPE,
+                    "version": 1,
+                    "name": "user",
+                    "customProperties": rows,
+                },
+                f"/users/{USER}": {"id": USER, "version": version, "extension": {key: 5}},
+            }[path],
+        )
+
+    probe = Probe(transport(respond), user_context(), UUID(TYPE), UUID(USER))
+    if case in ("create_only", "duplicate"):
+        with pytest.raises(ContextureError) as rejected:
+            await probe.prepare(action)
+        assert rejected.value.status_code == (403 if case == "create_only" else 409)
+        assert not calls
+        return
+    start = await probe.prepare(action)
+    if case == "revoked":
+        allowed = False
+    if case == "stale":
+        version = 2
+    with pytest.raises(ContextureError) as err:
+        await probe.attempt(action, start.revision)
+    if case in ("revoked", "stale"):
+        assert not calls and err.value.status_code == (403 if case == "revoked" else 409)
+    else:
+        assert err.value.code == "om.precondition_failed" and len(calls) == 1
+        assert (
+            calls[0][-1]["path"]
+            == {
+                "edit": "/customProperties/0/description",
+                "append": "/customProperties/-",
+                "clear": "/extension/t049.a~0~10",
+                "zero": "/extension/t049.a~0~10",
+            }[case]
+        )
+        if case == "edit":
+            assert calls[0][0] == {
+                "op": "test",
+                "path": "/customProperties/0/name",
+                "value": "t049.key",
+            }
+        if case == "clear":
+            assert calls[0] == [{"op": "remove", "path": "/extension/t049.a~0~10"}]
+        if case == "zero":
+            assert calls[0][0]["value"] == 0
+    assert "049.gate" in caplog.text and "t049.key" not in caplog.text
