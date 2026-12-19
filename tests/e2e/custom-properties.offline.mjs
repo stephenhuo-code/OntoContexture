@@ -1,5 +1,7 @@
 // 049 离线对照。仅允许本地文件和受控 GET 夹具，禁止透传。
 import { chromium, expect } from "@playwright/test";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import console from "node:console";
 import { URL } from "node:url";
 import { shellSession } from "../../apps/web/src/__tests__/shell-fixtures.ts";
@@ -56,6 +58,142 @@ const profile = {
   affiliations: { status: "ready", teams: [], domains: [] },
   personalDefault: { status: "failed" },
 };
+// 单独打包真实编辑器，不给生产宿主提供写适配器。样式仅取自当前 dist。
+async function editorBundle() {
+  const requireWeb = createRequire(
+    new URL("../../apps/web/package.json", import.meta.url),
+  );
+  const { build } = requireWeb("vite");
+  const entry = resolve("apps/web/049-offline.jsx");
+  const result = await build({
+    root: "apps/web",
+    configFile: false,
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    logLevel: "error",
+    plugins: [
+      {
+        name: "049-offline",
+        resolveId(id) {
+          if (id === entry) return id;
+        },
+        load(id) {
+          if (id === entry)
+            return `
+      import React from "react";
+      import {createRoot} from "react-dom/client";
+      import {DefinitionEditor} from "./src/features/custom-properties/DefinitionEditor";
+      import {ValueEditor} from "./src/features/custom-properties/ValueEditor";
+      const mount=document.createElement('div');
+      document.querySelector('.cp-section').append(mount);
+      const root=createRoot(mount);
+      const props={revision:'offline',signal:new AbortController().signal,close:()=>root.render(null),reload:()=>{}};
+      const definition={name:'offline',supported:true,fieldType:'integer',description:'offline'};
+      window.showEditor=(value)=>root.render(value?
+        <ValueEditor {...props} row={{definition,state:"absent",editable:true}}/>:
+        <DefinitionEditor {...props} data={{category:'user',items:[],createTypes:['string','integer']}}/>);
+      window.showEditor(false);
+      `;
+        },
+      },
+    ],
+    build: {
+      write: false,
+      lib: { entry, name: "Offline049", formats: ["iife"] },
+    },
+  });
+  return [result].flat()[0].output.find((part) => part.type === "chunk").code;
+}
+const editors = await editorBundle();
+const differences = [];
+const transparent = "rgba(0, 0, 0, 0)";
+function rgb(hex) {
+  return (
+    "rgb(" +
+    hex
+      .match(/../g)
+      .map((v) => parseInt(v, 16))
+      .join(", ") +
+    ")"
+  );
+}
+const ink = rgb("172338"),
+  blue = rgb("245edc"),
+  muted = rgb("627087"),
+  field = rgb("d9e0e9"),
+  white = rgb("ffffff");
+async function style(node, label, expected) {
+  const actual = await node.evaluate(async (el, keys) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished));
+    const css = globalThis.getComputedStyle(el);
+    return Object.fromEntries(keys.map((k) => [k, css[k]]));
+  }, Object.keys(expected));
+  for (const [k, v] of Object.entries(expected))
+    if (actual[k] !== v)
+      differences.push(
+        [node.page().viewportSize().width, label, k, actual[k], v].join(" "),
+      );
+}
+async function tabs(where, selected, label) {
+  for (const name of categories) {
+    const active = selected === name;
+    await style(button(where, name), label + name, {
+      color: active ? blue : muted,
+      fontWeight: active ? "600" : "400",
+      backgroundColor: transparent,
+      borderBottomWidth: "2px",
+      borderBottomStyle: "solid",
+      borderBottomColor: active ? blue : transparent,
+    });
+  }
+}
+const iconColors = { color: rgb("6c49bd"), backgroundColor: rgb("f0ebff") };
+const tipColors = { color: rgb("53627a"), backgroundColor: rgb("f5f7fb") };
+const fieldColors = {
+  borderTopColor: field,
+  backgroundColor: white,
+  color: ink,
+};
+async function editorStyles(page, form, reference) {
+  const label = reference ? "原型" : "编辑器";
+  for (const tag of ["input", "select", "textarea"])
+    await style(form.locator(tag).first(), label + tag, fieldColors);
+  await form.locator("textarea").focus();
+  await style(form.locator("textarea"), label + "焦点", {
+    outlineColor: rgb("6292ef"),
+    outlineWidth: "2px",
+  });
+  const primary = button(form, "保存");
+  await style(primary, label + "保存", {
+    backgroundColor: blue,
+    borderTopColor: blue,
+    color: white,
+  });
+  await primary.hover();
+  await style(primary, label + "悬停", {
+    backgroundColor: rgb("194bb7"),
+    color: white,
+  });
+  await button(form, "取消").hover();
+  await style(button(form, "取消"), label + "取消", {
+    backgroundColor: rgb("edf1f7"),
+    color: ink,
+    borderTopColor: rgb("d9e0eb"),
+  });
+  if (reference) return;
+  await primary.click();
+  await style(form.getByRole("alert"), "校验失败", { color: rgb("c0392b") });
+  await primary.evaluate((el) => {
+    el.disabled = true;
+  });
+  await style(primary, "保存禁用", {
+    color: muted,
+    opacity: "0.56",
+    backgroundColor: transparent,
+  });
+  await button(form, "取消").click();
+  await page.evaluate(() => globalThis.showEditor(true));
+}
+
 async function fit(node) {
   await expect(node).toBeVisible();
   expect(
@@ -148,6 +286,22 @@ async function run(browser, width) {
       page.getByRole("heading", { level: 1, name: "自定义属性" }),
     ).toBeVisible();
     const search = page.getByPlaceholder("搜索属性名称");
+    if (path === "/joint") {
+      await tabs(page, "用户", "原型");
+      await style(
+        page.locator(".item .purple").first(),
+        "原型图标",
+        iconColors,
+      );
+      await style(page.locator(".tip").last(), "原型说明", tipColors);
+      await style(page.locator(".tools .search"), "原型搜索", {
+        borderTopColor: field,
+      });
+      await search.focus();
+      await style(page.locator(".tools .search"), "原型搜索焦点", {
+        borderTopColor: blue,
+      });
+    }
     for (const name of categories) {
       await button(page, name).click();
       await search.fill("offline-no-match-049");
@@ -156,6 +310,8 @@ async function run(browser, width) {
     }
     await button(page, "新增属性").click();
     await expect(page.getByText("新增术语属性", { exact: true })).toBeVisible();
+    if (path === "/joint")
+      await editorStyles(page, page.locator("#form"), true);
     await page.keyboard.press("Escape");
     await expect(page.getByText("新增术语属性", { exact: true })).toHaveCount(
       0,
@@ -214,6 +370,27 @@ async function run(browser, width) {
   for (const [i, label] of ["文本", "整数", "enum"].entries())
     await expect(rows.nth(i)).toContainText(label + " · 只读");
   const search = section.getByRole("searchbox", { name: "搜索属性名称" });
+  await page.mouse.move(0, 0);
+  await tabs(section, "用户", "构建版");
+  await button(section, "表").hover();
+  await style(button(section, "表"), "未选悬停", {
+    backgroundColor: rgb("edf1f7"),
+    color: muted,
+  });
+  await button(section, "用户").hover();
+  await style(button(section, "用户"), "选中悬停", {
+    backgroundColor: transparent,
+    color: blue,
+  });
+  await style(search, "搜索", fieldColors);
+  await search.focus();
+  await style(search, "搜索焦点", { borderTopColor: blue });
+  await style(section.locator(".cp-note"), "说明", tipColors);
+  await style(rows.first().locator(".cp-symbol"), "图标", iconColors);
+  await style(rows.first().locator(".ctx-badge"), "类型", {
+    backgroundColor: rgb("f0f3f8"),
+    color: rgb("647087"),
+  });
   const count = calls.length;
   await search.fill("offline.enum");
   await expect(rows).toHaveCount(1);
@@ -229,6 +406,7 @@ async function run(browser, width) {
   await readOnly(section);
   await button(section, "术语").click();
   await expect(section.getByText("暂无自定义属性")).toBeVisible();
+  await tabs(section, "术语", "切换后");
   await readOnly(section);
   expect(calls.filter((c) => c.startsWith("definitions/"))).toEqual([
     "definitions/user",
@@ -263,6 +441,16 @@ async function run(browser, width) {
     await readOnly(section);
     expect(calls.slice(before)).toEqual(["me/values"]);
   }
+  await page.addScriptTag({ content: editors });
+  expect(errors).toEqual([]);
+  const form = section.getByRole("dialog");
+  await editorStyles(page, form, false);
+  await expect(form).toHaveAttribute("aria-label", "编辑自定义属性");
+  await style(form.locator("input"), "本人输入", fieldColors);
+  await form.locator("input").fill("1e9");
+  await button(form, "保存").click();
+  await style(form.getByRole("alert"), "整数错误", { color: rgb("c0392b") });
+  await button(form, "取消").click();
   await context.close();
   expect(errors).toEqual([]);
   console.log(
@@ -278,3 +466,5 @@ try {
 } finally {
   await browser.close();
 }
+
+expect(differences).toEqual([]);
