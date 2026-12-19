@@ -329,3 +329,27 @@ python tools/coverage_gate.py --base 9155e31 --python .venv/048-r7.json --lcov a
 ```
 
 最终本区回归 BFF 契约和单元 392 通过，三个生产模块行覆盖 94.54%。Web 6 文件 48 通过，覆盖 244/247 行。按 9155e31 变更行 Web 3/3，BFF 150/162，合计 153/165（92.73%）。Web tsc、改动范围 ESLint、Prettier、Ruff 检查和格式均通过。定向 Pyright 0 错误、203 警告。仅为本区证据，未宣称全量 make lint、make test、make e2e、镜像或发布检查通过。
+
+## 第八轮 · 本区配色回归 · 2026-12-19
+
+依据联合原型 `specs/phase2-prototypes/batch-1/review.html`（e7298ff6）、048 分项原型和主仓 `test-results/phase2-batch1-colors-90c88cd.html`（b0ca423f）。沿用基线 a4170a7 的外壳，在本区选择器中使用 045 约定变量和回退色。联合原型另有资产选中底色、左侧标记、名称、星标及明细标签专色，分别取自 .picked、.picked b、.star、.key。没有修改原型、组件逻辑、权限或全局样式。
+
+|实测点|基线构建|修复后|
+|---|---|---|
+|两标签切换前后|选中和未选同为 #295bc0，选中字重 400、底边 0px|选中 #245edc、600、同色实线 2px，未选 #627087、400、透明实线 2px。静止背景均透明|
+|统计、搜索与提示|分隔线和输入边框共用 #dfe5ee，提示沿用正文色|统计边框 #e4e9f1，搜索和类型边框 #d9e0e9，聚焦 #6292ef。提示文字 #53627a、底色 #f5f7fb|
+|资产及明细|已选行背景透明、无左侧标记，名称沿用外壳按钮色|底色 #f1f6ff、左侧 3px #2563eb、名称 #2056ca、星标 #df9313。明细标签 #5a6980、值 #172338|
+|操作状态|悬停沿用外壳导航色，禁用透明度 0.5|未选标签和普通资产悬停 #edf1f7，主按钮悬停 #194bb7，禁用文字 #627087、透明底、透明度 0.56|
+
+- b007db9 先提交红测。用 Chromium 的 getComputedStyle 读取两份原型与实际构建，在 1440 × 844 和 390 × 844 各发现 49 个属性差异，包含切换前后重复测量。c0407e8 重新构建后两宽度差异均为零。原有键盘切换、局部统计、列摘要、空状态、撤权清除、禁写和断连后只读核对断言保留并通过。
+- 仅执行本区断网 Chromium、Vite 静态构建、ESLint、Prettier 与 git diff --check。浏览器禁用网络和服务工作线程，仅加载本地文件和内存响应，不启动服务。未合入 045 或访问 DOKS。联合构建和全量 Web 检查由主协调执行，不改变既有现场和手验门禁。
+
+在已安装依赖的本树根目录复跑，任一步失败即停止。
+
+```bash
+set -e
+(cd apps/web && flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/vite build)
+LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu node tests/e2e/my-data.offline.mjs
+node_modules/.bin/eslint tests/e2e/my-data.offline.mjs
+node_modules/.bin/prettier --check apps/web/src/features/my-data/my-data.css tests/e2e/my-data.offline.mjs
+```
