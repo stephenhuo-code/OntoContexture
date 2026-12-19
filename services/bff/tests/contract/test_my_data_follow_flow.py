@@ -213,12 +213,9 @@ def test_summary_does_not_infer_authority_from_stale_index(reason: str) -> None:
 def test_no_identity_override_with_enabled_actions(method: str) -> None:
     gate = Delegated(method == "DELETE")
     c = mounted(gate)
-    for kwargs in (
-        {"json": {"userId": OTHER}},
-        {"params": {"user": OTHER}},
-        {"headers": {"X-My-Data-Recheck": "secret-proof"}},
-    ):
-        assert c.request(method, PATH, **kwargs).status_code == 422
+    assert c.request(method, PATH, json={"userId": OTHER}).status_code == 422
+    assert c.request(method, PATH, params={"user": OTHER}).status_code == 422
+    assert c.request(method, PATH, headers={"X-My-Data-Recheck": "secret-proof"}).status_code == 422
     assert c.request(method, PATH, headers={"Origin": "https://other.invalid"}).status_code == 403
     assert not gate.sent and not gate.params
 

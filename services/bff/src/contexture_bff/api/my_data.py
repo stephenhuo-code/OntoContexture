@@ -267,16 +267,8 @@ async def change_follow(
     request.state.my_data_dispatched = True
     try:
         outcome = await actions.change(ctx, key, reader.scope, target)
-        if not isinstance(outcome, WriteOutcome):
-            raise ValueError
-        status = WriteOutcome.model_validate(outcome.model_dump()).status
-        public: dict[str, Any] = {"status": status}
-        if status == "pending_approval" and outcome.changeRequestId is not None:
-            public["changeRequestId"] = str(UUID(outcome.changeRequestId))
-        if status == "in_progress" and outcome.pendingChangeCount is not None:
-            if outcome.pendingChangeCount < 0:
-                raise ValueError
-            public["pendingChangeCount"] = outcome.pendingChangeCount
+        public = public_outcome(outcome)
+        status = outcome.status
     except ContextureError as exc:
         if exc.status_code in (401, 403, 404, 409, 422):
             request.state.my_data_dispatched = False
@@ -315,3 +307,18 @@ async def change_follow(
 
 def uncertain(status: int) -> ContextureError:
     return ContextureError("mydata.unknown", "关注结果待核对", status_code=status)
+
+
+def public_outcome(outcome: object) -> dict[str, Any]:
+    """只投影已验证的 042 状态与审批字段。"""
+    if not isinstance(outcome, WriteOutcome):
+        raise ValueError
+    status = WriteOutcome.model_validate(outcome.model_dump()).status
+    public: dict[str, Any] = {"status": status}
+    if status == "pending_approval" and outcome.changeRequestId is not None:
+        public["changeRequestId"] = str(UUID(outcome.changeRequestId))
+    if status == "in_progress" and outcome.pendingChangeCount is not None:
+        if outcome.pendingChangeCount < 0:
+            raise ValueError
+        public["pendingChangeCount"] = outcome.pendingChangeCount
+    return public
