@@ -69,3 +69,42 @@ def test_window_collector_never_certifies_bad_page(error: str) -> None:
                 {"page": 1, "tab": "owned"},
                 {"page": 2, "tab": "owned", "priorPrefix": "b" * 64},
             ]
+
+
+@pytest.mark.parametrize("fault", ["", "timeout", "conflict", "unknown"])
+def test_isolated_change_never_repeats(fault: str) -> None:
+    from my_data_window import change_once
+
+    sent: list[str] = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        assert not req.content and req.url.path.endswith(f"/tables/{TABLE}/follow")
+        sent.append(req.method)
+        if fault == "timeout":
+            raise httpx.ReadTimeout("timeout")
+        relation = {"following": fault != "conflict", "indexStatus": "lagging"}
+        if req.method == "GET":
+            return httpx.Response(
+                200,
+                json={"following": True, "indexStatus": "synced"},
+                headers={"cache-control": "private, no-store"},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "relation": relation,
+                "outcome": {"status": "unknown" if fault == "unknown" else "completed"},
+            },
+            headers={"cache-control": "private, no-store"},
+        )
+
+    with httpx.Client(
+        base_url="https://example.invalid/", transport=httpx.MockTransport(handle)
+    ) as c:
+        if fault:
+            with pytest.raises((AssertionError, httpx.ReadTimeout)):
+                change_once(c, TABLE, True, 1, 0.001)
+            assert sent == ["PUT"]
+        else:
+            assert change_once(c, TABLE, True, 1, 0.001)
+            assert sent == ["PUT", "GET"]
