@@ -40,10 +40,15 @@ export function Projection<K extends keyof Payload>({
     refetchOnWindowFocus: false,
   });
   const reload = () => void query.refetch();
-  if (query.isFetching) return <p role="status">加载中…</p>;
+  if (query.isFetching)
+    return (
+      <p className="account-message" role="status">
+        加载中…
+      </p>
+    );
   if (!query.data || query.isError)
     return (
-      <p role="alert">
+      <p className="account-message" role="alert">
         加载失败 <button onClick={reload}>重试</button>
       </p>
     );
@@ -59,7 +64,7 @@ export function Unavailable({
   reload: () => void;
 }) {
   return (
-    <p role="alert">
+    <p className="account-message" role="alert">
       {status === "denied" ? (
         "无权查看" + name
       ) : status === "unconfigured" ? (

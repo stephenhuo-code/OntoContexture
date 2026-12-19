@@ -10,7 +10,9 @@ export function PermissionsSection(ctx: SectionContext) {
     <Projection section="permissions" ctx={ctx}>
       {({ membership: m, digest: d }, reload) => (
         <>
-          <p>仅展示元数据权限来源，具体资产与数据库访问以实际授权为准。</p>
+          <p className="account-message">
+            仅展示元数据权限来源，具体资产与数据库访问以实际授权为准。
+          </p>
           {m.status === "ready" ? (
             <>
               <div className="account-row">
@@ -35,10 +37,18 @@ export function PermissionsSection(ctx: SectionContext) {
                 <strong>策略 {d.totalPolicies}</strong>
                 <strong>团队 {d.teamCount}</strong>
               </div>
-              <h3>策略与规则 · {d.totalRules}</h3>
-              <p>允许操作 {d.effectiveOperations.join("、") || "无"}</p>
-              <p>拒绝操作 {d.deniedOperations.join("、") || "无"}</p>
-              {!d.grants.length && <p>暂无授权路径</p>}
+              <h3 className="account-section-title">
+                策略与规则 · {d.totalRules}
+              </h3>
+              <p className="account-message">
+                允许操作 {d.effectiveOperations.join("、") || "无"}
+              </p>
+              <p className="account-message">
+                拒绝操作 {d.deniedOperations.join("、") || "无"}
+              </p>
+              {!d.grants.length && (
+                <p className="account-message">暂无授权路径</p>
+              )}
               {d.grants.map((g, i) => (
                 <section key={i}>
                   <h4>
@@ -55,8 +65,12 @@ export function PermissionsSection(ctx: SectionContext) {
                       <strong>
                         {display(p.policy)} · {p.ruleCount} 条规则
                       </strong>
-                      <p>允许 {p.allowedOperations.join("、") || "无"}</p>
-                      <p>拒绝 {p.deniedOperations.join("、") || "无"}</p>
+                      <p className="account-message">
+                        允许 {p.allowedOperations.join("、") || "无"}
+                      </p>
+                      <p className="account-message">
+                        拒绝 {p.deniedOperations.join("、") || "无"}
+                      </p>
                     </div>
                   ))}
                 </section>

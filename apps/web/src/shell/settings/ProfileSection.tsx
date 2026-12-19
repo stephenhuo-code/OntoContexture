@@ -67,7 +67,7 @@ export function ProfileSection(ctx: SectionContext) {
                 />
               )}
             </div>
-            <h3>基本信息</h3>
+            <h3 className="account-section-title">基本信息</h3>
             {core.status === "ready" && (
               <>
                 <div className="account-row">
@@ -117,7 +117,7 @@ export function ProfileSection(ctx: SectionContext) {
                 reload={reload}
               />
             )}
-            <h3>身份与访问</h3>
+            <h3 className="account-section-title">身份与访问</h3>
             <div className="account-row">
               持有的 Persona
               <span>
