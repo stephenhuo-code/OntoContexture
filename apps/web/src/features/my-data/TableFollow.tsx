@@ -71,6 +71,7 @@ export function useFollow(
   const entries = useRef(new Map<string, Entry>());
   const [, update] = useState(0);
   const [active, select] = useState("");
+  const [unconfigured, disableWrites] = useState(false);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -93,7 +94,7 @@ export function useFollow(
       !port ||
       signal.aborted ||
       old.busy ||
-      (target !== undefined && (old.check || old.outcome))
+      (target !== undefined && (unconfigured || old.check || old.outcome))
     )
       return;
     save(id, { ...old, busy: true });
@@ -113,6 +114,14 @@ export function useFollow(
       )
         return revoke();
       if (target === undefined) return save(id, old);
+      if (
+        error instanceof ApiFailure &&
+        error.status === 503 &&
+        error.error.code === "mydata.unconfigured"
+      ) {
+        disableWrites(true);
+        return save(id, { ...old, notice: "我的数据与关注尚未配置" });
+      }
       if (error instanceof ApiFailure && [409, 422].includes(error.status))
         return save(id, {
           ...old,
@@ -128,7 +137,7 @@ export function useFollow(
       : undefined;
   }
   return {
-    port,
+    port: unconfigured ? undefined : port,
     run,
     current,
     notices: [...entries.current].filter(
