@@ -412,6 +412,14 @@ def require_value_permissions(rules: dict[str, bool], *, editing: bool) -> None:
             forbidden()
 
 
+async def require_management_access(access: SettingsAccessService, ctx: RequestContext) -> None:
+    state = (await access.resolve_access(ctx)).get("properties")
+    if state == "denied":
+        forbidden()
+    if state != "visible":
+        raise ContextureError("settings.access_unknown", "无法确认访问权限", status_code=503)
+
+
 async def authorized_baseline(
     reader: PropertyReader, category: Category, type_id: UUID, user_id: UUID, operation: Operation
 ) -> EditBaseline:
@@ -424,8 +432,7 @@ async def authorized_baseline(
         rules = grants(await reader.permissions("user", user_id), "user")
         require_value_permissions(rules, editing=True)
     else:
-        if (await access.resolve_access(reader.ctx))["properties"] != "visible":
-            forbidden()
+        await require_management_access(access, reader.ctx)
         rules = grants(await reader.permissions("type", type_id), "type")
         if not rules.get("EditAll") or (operation == "append" and not rules.get("Create")):
             forbidden()
@@ -513,13 +520,7 @@ class CustomProperties:
             if not management:
                 user = await access.require_personal(ctx)
                 return user["id"]
-            state = (await access.resolve_access(ctx)).get("properties")
-            if state == "denied":
-                forbidden()
-            if state != "visible":
-                raise ContextureError(
-                    "settings.access_unknown", "无法确认访问权限", status_code=503
-                )
+            await require_management_access(access, ctx)
             return None
 
         return cls(om, personal)
