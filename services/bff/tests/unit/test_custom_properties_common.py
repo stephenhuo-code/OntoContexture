@@ -470,6 +470,8 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         "stale",
         "same_after_change",
         "masked_text",
+        "missing_root",
+        "empty_array",
     ],
 )
 async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> None:
@@ -487,6 +489,8 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
     action = "append" if case in ("append", "duplicate", "create_only") else case
     if case == "masked_text":
         action = "text"
+    if case in ("missing_root", "empty_array"):
+        action = "append"
     if action in ("revoked", "stale", "same_after_change"):
         action = "zero"
 
@@ -511,6 +515,8 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         ]
         if case == "duplicate":
             rows.append(item("T049.NEW"))
+        if case == "empty_array":
+            rows.clear()
         return httpx.Response(
             200,
             json={
@@ -531,7 +537,7 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
                     "id": TYPE,
                     "version": 1,
                     "name": "user",
-                    "customProperties": rows,
+                    **({} if case == "missing_root" else {"customProperties": rows}),
                 },
                 f"/users/{USER}": {
                     "id": USER,
@@ -544,10 +550,16 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         )
 
     probe = Probe(transport(respond), user_context(), UUID(TYPE), UUID(USER))
-    if case in ("create_only", "duplicate", "masked_text"):
+    if case in ("duplicate", "missing_root", "empty_array"):
+        from custom_properties_gate import check_collection
+
+        await check_collection(probe, case)
+        assert not calls
+        return
+    if case in ("create_only", "masked_text"):
         with pytest.raises(ContextureError) as rejected:
             await probe.prepare(action)
-        assert rejected.value.status_code == (409 if case == "duplicate" else 403)
+        assert rejected.value.status_code == 403
         assert not calls
         return
     start = await probe.prepare(action)
