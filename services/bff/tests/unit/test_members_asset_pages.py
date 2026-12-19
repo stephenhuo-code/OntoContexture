@@ -242,3 +242,45 @@ async def test_sort_and_identity_evidence() -> None:
             user_context(), "getMemberTeamAsset", {"teamId": G, "path": [G], "assetId": A}, ACCESS
         )
     assert exc.value.status_code == 404
+
+
+@pytest.mark.parametrize("fault", ["partial", "unstable", "wrong_sort", "good"])
+async def test_data_asset_replays_group_pages_before_claiming_end(fault: str) -> None:
+    import json
+
+    first = dict(ASSET, domains=[{"fullyQualifiedName": "D.child"}])
+    second = dict(ASSET, id=str(UUID(int=3)), entityType="page", fullyQualifiedName="page")
+    pages = [response(first), response(second)]
+    for batch in pages:
+        batch["hits"]["total"]["value"] = 2
+    if fault == "partial":
+        pages[1]["_shards"]["successful"] = 1
+    if fault == "unstable":
+        pages[1]["hits"]["total"]["value"] = 3
+    if fault == "wrong_sort":
+        pages[1]["hits"]["hits"][0]["sort"] = [A]
+    search = Search(*pages)
+    result = await search.run(domain="D", limit=1)
+    assert [p["index"] for p in search.queries] == ["dataAsset"] * 2
+    for params in search.queries:
+        clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
+        assert clauses.count({"term": {"owners.id": G}}) == 1
+        assert "domains.fullyQualifiedName" not in params["query_filter"]
+        assert params["sort_field"] == "id.keyword"
+    assert search.queries[1]["search_after"] == [A]
+    if fault != "good":
+        assert result == {"state": "unverified"}
+        return
+    assert result["items"][0]["id"] == A
+    tail = await Search(*pages).run(domain="D", limit=1, after=result["next"])
+    assert [item["id"] for item in tail["items"]] == [second["id"]]
+    assert "next" not in tail
+    with pytest.raises(ContextureError) as stale:
+        await Search(*pages).run(domain="D.child", limit=1, after=result["next"])
+    assert stale.value.status_code == 409
+
+
+@pytest.mark.parametrize("kind", ["service", "", " "])
+async def test_unknown_owner_type_is_not_proof_of_an_empty_group(kind: str) -> None:
+    malformed = dict(ASSET, owners=[dict(OWNER, type=kind)])
+    assert await Search(response(malformed)).run() == {"state": "unverified"}
