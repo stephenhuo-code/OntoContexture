@@ -470,6 +470,8 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         "stale",
         "same_after_change",
         "masked_text",
+        "field_changed",
+        "bad_reference",
         "missing_root",
         "empty_array",
     ],
@@ -489,7 +491,7 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
     action = "append" if case in ("append", "duplicate", "create_only") else case
     if case == "masked_text":
         action = "text"
-    if case in ("missing_root", "empty_array"):
+    if case in ("missing_root", "empty_array", "field_changed", "bad_reference"):
         action = "append"
     if action in ("revoked", "stale", "same_after_change"):
         action = "zero"
@@ -513,6 +515,8 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
             item(key, "integer")
             | {"propertyType": {"id": USER, "type": "type", "name": "integer"}},
         ]
+        if case == "bad_reference":
+            rows[0]["propertyType"] = {"name": "string", "type": "type", "id": USER}
         if case == "duplicate":
             rows.append(item("T049.NEW"))
         if case == "empty_array":
@@ -529,7 +533,13 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
                 "/metadata/types": {
                     "data": [
                         {"name": n, "id": i, "category": "field"}
-                        for n, i in [("integer", USER), ("string", TYPE)]
+                        for n, i in [
+                            ("integer", USER),
+                            (
+                                "string",
+                                TYPE if version == 1 else "b83b2930-7b7f-4e33-b3fb-f52a1ac21fee",
+                            ),
+                        ]
                     ],
                     "paging": {},
                 },
@@ -562,15 +572,20 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
         assert rejected.value.status_code == 403
         assert not calls
         return
+    if case == "bad_reference":
+        with pytest.raises(ContextureError) as refused:
+            await probe.prepare(action)
+        assert refused.value.status_code in (409, 503) and not calls
+        return
     start = await probe.prepare(action)
     assert sum('"caller": "049.gate"' in rec.getMessage() for rec in caplog.records) == 1
     if case == "revoked":
         allowed = False
-    if case in ("stale", "same_after_change"):
+    if case in ("stale", "same_after_change", "field_changed"):
         version = 2
     with pytest.raises(ContextureError) as err:
         await probe.attempt(action, start.revision)
-    if case in ("revoked", "stale", "same_after_change"):
+    if case in ("revoked", "stale", "same_after_change", "field_changed"):
         assert not calls and err.value.status_code == (403 if case == "revoked" else 409)
     else:
         assert err.value.code == "om.precondition_failed" and len(calls) == 1
@@ -597,9 +612,22 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
 
 
 @pytest.mark.parametrize(
-    "case", ["race", "rollback", "revoked", "bio", "last", "unapproved", "drift"]
+    "case",
+    [
+        "race",
+        "rollback",
+        "revoked",
+        "bio",
+        "last",
+        "unapproved",
+        "drift",
+        "ordinary",
+        "pending",
+        "unknown",
+        "shared_http",
+    ],
 )
-async def test_gate_driver_in_memory(case: str) -> None:
+async def test_gate_driver_in_memory(case: str, caplog: pytest.LogCaptureFixture) -> None:
     from dataclasses import replace
     from types import SimpleNamespace
     from uuid import UUID
@@ -607,6 +635,7 @@ async def test_gate_driver_in_memory(case: str) -> None:
     from custom_properties_gate import NUMBER, Evidence, Probe, exercise
 
     ctx = replace(user_context(), session_id="isolated")
+    caplog.set_level(logging.INFO, logger="contexture_bff.audit")
     version = 1
     writes = 0
     commits = 0
@@ -619,6 +648,10 @@ async def test_gate_driver_in_memory(case: str) -> None:
         nonlocal version, writes, commits
         if r.method == "PATCH":
             writes += 1
+            if case == "pending":
+                return httpx.Response(202, headers={"X-OpenMetadata-Pending-Change": TYPE})
+            if case == "unknown":
+                return httpx.Response(202)
             if case == "rollback":
                 return httpx.Response(500, json={})
             if r.headers["if-match"] != f'W/"{version}.0"':
@@ -663,6 +696,9 @@ async def test_gate_driver_in_memory(case: str) -> None:
         nonlocal field, version
         if event == "revoked":
             field = "deny"
+        elif event == "ordinary":
+            extension[NUMBER] = 73
+            version += 1
         elif event == "bio":
             version += 1
 
@@ -680,7 +716,7 @@ async def test_gate_driver_in_memory(case: str) -> None:
     def actor() -> Probe:
         return Probe(transport(respond), ctx, UUID(TYPE), UUID(USER))
 
-    scenario = "race" if case in ("unapproved", "drift") else case
+    scenario = "race" if case in ("unapproved", "drift", "shared_http") else case
     env: Any = SimpleNamespace(
         primary=actor(),
         replica=actor(),
@@ -688,12 +724,26 @@ async def test_gate_driver_in_memory(case: str) -> None:
         transition=change,
         evidence=evidence,
     )
-    if case in ("unapproved", "drift"):
+    if case == "shared_http":
+        env.replica.om.http = env.primary.om.http
+    if case in ("unapproved", "drift", "shared_http"):
         with pytest.raises((ContextureError, AssertionError)):
             await exercise(env, "clear", scenario)
-        assert writes == (0 if case == "unapproved" else 2)
+        assert writes == (2 if case == "drift" else 0)
     else:
         await exercise(env, "clear", scenario)
+        if case in ("ordinary", "pending", "unknown"):
+            assert writes == 1 and commits == 0
+            assert extension[NUMBER] == (73 if case == "ordinary" else 4)
+        results = [
+            json.loads(r.message)["result_summary"]["outcome"]
+            for r in caplog.records
+            if r.name == "contexture_bff.audit" and json.loads(r.message)["action"] == "write"
+        ]
+        if case == "pending":
+            assert results == ["pending_approval"]
+        if case == "unknown":
+            assert "completed" not in results and "failed" in results
 
 
 @pytest.mark.parametrize("category", ["table", "user"])
@@ -794,9 +844,20 @@ async def test_live_measurement_fixture(case: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "action,category", [("edit", "user"), ("append", "glossaryTerm"), ("clear", "table")]
+    "action,category,case",
+    [
+        ("edit", "user", "race"),
+        ("append", "glossaryTerm", "race"),
+        ("clear", "table", "race"),
+        ("edit", "table", "last"),
+        ("append", "table", "display"),
+        ("zero", "user", "case_race"),
+        ("unknown", "user", "race"),
+    ],
 )
-async def test_gate_rejects_unapproved_target_before_io(action: str, category: Any) -> None:
+async def test_gate_rejects_unapproved_target_before_io(
+    action: str, category: Any, case: str
+) -> None:
     from dataclasses import replace
     from types import SimpleNamespace
     from uuid import UUID
@@ -811,7 +872,146 @@ async def test_gate_rejects_unapproved_target_before_io(action: str, category: A
     def actor() -> Probe:
         return Probe(transport(unexpected), ctx, UUID(TYPE), UUID(USER), category)
 
-    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_race"})
+    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_" + case})
     with pytest.raises(ContextureError) as exc:
-        await exercise(env, action, "race")
+        await exercise(env, action, case)
     assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "case", ["case_race", "neighbor_drift", "wrong_winner", "both_success", "display"]
+)
+async def test_management_race(case: str, caplog: pytest.LogCaptureFixture) -> None:
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    from custom_properties_gate import NEW, TEXT, Evidence, Probe, exercise
+
+    caplog.set_level(logging.INFO, logger="contexture_bff.audit")
+    ctx = replace(user_context(), session_id="isolated")
+    field = {"name": "string", "id": TYPE, "type": "type"}
+    rows: list[dict[str, Any]] = [item(TEXT) | {"propertyType": field, "config": {"n": 0}}]
+    writes: list[str] = []
+    version = 1
+    action = "edit" if case == "display" else "append"
+    scenario = "display" if action == "edit" else "case_race"
+
+    def respond(req: httpx.Request) -> httpx.Response:
+        nonlocal version
+        path = req.url.path.removeprefix("/api/v1")
+        if req.method != "GET":
+            assert req.method == "PATCH" and path == f"/metadata/types/{TYPE}"
+            assert req.headers["if-match"] == 'W/"1.0"'
+            patch = json.loads(req.content)
+            if action == "edit":
+                assert patch == [
+                    {"op": "test", "path": "/customProperties/0/name", "value": TEXT},
+                    {
+                        "op": "add",
+                        "path": "/customProperties/0/displayName",
+                        "value": "t049 display",
+                    },
+                ]
+                rows[0]["displayName"] = "t049 display"
+                writes.append(TEXT)
+            else:
+                assert (
+                    len(patch) == 1
+                    and patch[0]["path"] == "/customProperties/-"
+                    and patch[0]["op"] == "add"
+                )
+                entry = patch[0]["value"]
+                assert entry["propertyType"] == {"id": TYPE, "type": "type"}
+                writes.append(entry["name"])
+                if version > 1 and case != "both_success":
+                    return httpx.Response(412)
+                if case == "wrong_winner":
+                    entry["name"] = entry["name"].swapcase()
+                rows.append(entry | {"propertyType": field})
+                if case == "neighbor_drift":
+                    rows[0]["config"]["n"] = False
+            version += 1
+            return httpx.Response(200, json={"id": TYPE})
+        if path == "/metadata/types/name/table":
+            path = f"/metadata/types/{TYPE}"
+        return httpx.Response(
+            200,
+            json={
+                "/users/loggedInUser": {"id": USER, "name": "user1"},
+                f"/permissions/user/{USER}": permissions("user", ViewAll="allow"),
+                "/permissions/type": permissions("type", ViewBasic="allow"),
+                f"/permissions/type/{TYPE}": permissions("type", Create="allow", EditAll="allow"),
+                "/metadata/types": {
+                    "data": [
+                        {"name": n, "id": i, "category": "field"}
+                        for n, i in [("string", TYPE), ("integer", USER)]
+                    ],
+                    "paging": {},
+                },
+                f"/metadata/types/{TYPE}": {
+                    "id": TYPE,
+                    "version": version,
+                    "name": "table",
+                    "customProperties": rows,
+                },
+            }[path],
+        )
+
+    def actor() -> Probe:
+        return Probe(transport(respond), ctx, UUID(TYPE), UUID(USER), "table")
+
+    async def evidence() -> Evidence:
+        return Evidence(
+            True,
+            frozenset(),
+            len(writes),
+            commits=version - 1,
+            relations_intact=True,
+            bio_intact=True,
+        )
+
+    env: Any = SimpleNamespace(
+        primary=actor(), replica=actor(), authorized={action + "_" + scenario}, evidence=evidence
+    )
+    if case in ("case_race", "display"):
+        await exercise(env, action, scenario)
+    else:
+        with pytest.raises((ContextureError, AssertionError)):
+            await exercise(env, action, scenario)
+    assert sorted(writes) == ([TEXT] if case == "display" else sorted([NEW, NEW.upper()]))
+    verified = [
+        json.loads(r.message)["result_summary"]["outcome"]
+        for r in caplog.records
+        if r.name == "contexture_bff.audit"
+        and json.loads(r.message)["result_summary"]["caller"] == "049.gate.verify"
+    ]
+    assert verified == (
+        []
+        if case == "both_success"
+        else ["completed" if case in ("case_race", "display") else "failed"]
+    )
+
+
+@pytest.mark.parametrize("operation", ["append", "edit"])
+@pytest.mark.parametrize("status,expected", [(503, 503), (403, 403)])
+async def test_management_access_on_recheck(operation: Any, status: int, expected: int) -> None:
+    from uuid import UUID
+
+    def respond(req: httpx.Request) -> httpx.Response:
+        assert req.method == "GET"
+        if req.url.path.endswith("/permissions/user/" + USER):
+            return httpx.Response(200, json=permissions("user", ViewAll="allow"))
+        if req.url.path.endswith("/permissions/type"):
+            return httpx.Response(status)
+        assert req.url.path.endswith("/users/loggedInUser")
+        return httpx.Response(200, json={"id": USER, "name": "user1"})
+
+    reader = PropertyReader(transport(respond), user_context())
+    with pytest.raises(ContextureError) as failure:
+        await custom_properties.authorized_baseline(
+            reader, "table", UUID(TYPE), UUID(USER), operation
+        )
+    assert failure.value.status_code == expected
+    if expected == 503:
+        assert failure.value.code == "settings.access_unknown"

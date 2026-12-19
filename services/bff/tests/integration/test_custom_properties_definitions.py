@@ -87,3 +87,9 @@ async def test_upstream_gate_type_collection(cp049: Window, case: str) -> None:
         await check_collection(env.primary, case)
         evidence = await env.evidence()
         assert evidence.audited and evidence.writes == evidence.commits == 0
+
+
+@pytest.mark.parametrize("action,case", [("edit", "display"), ("append", "case_race")])
+async def test_upstream_gate_type_variants(cp049: Window, action: str, case: str) -> None:
+    async with cp049.open(action + "_" + case, "table") as env:
+        await exercise(env, action, case)

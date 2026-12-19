@@ -24,6 +24,29 @@ export async function catalog(category: Category, signal: AbortSignal) {
   )
     throw new ApiFailure(502);
   checkItems(data.items);
+  const reasons = data.unavailable;
+  if (reasons !== undefined) {
+    const known = Array.isArray(reasons)
+      ? reasons.filter((reason) =>
+          [
+            "configuration",
+            "permissions",
+            "fieldTypes",
+            "createProtection",
+            "editProtection",
+          ].includes(reason),
+        )
+      : [];
+    // 未知限制保留可读内容和已知提示，拒绝沿用写能力。
+    if (!Array.isArray(reasons) || known.length !== reasons.length)
+      return {
+        ...data,
+        unavailable: known,
+        revision: undefined,
+        canCreate: false,
+        canEdit: false,
+      };
+  }
   return data;
 }
 
@@ -69,6 +92,18 @@ export async function values(signal: AbortSignal) {
     )
       throw new ApiFailure(502);
   }
+  if (
+    data.unavailable !== undefined &&
+    !["configuration", "permissions", "editProtection"].includes(
+      data.unavailable,
+    )
+  )
+    return {
+      ...data,
+      unavailable: undefined,
+      revision: undefined,
+      items: data.items.map((row) => ({ ...row, editable: false })),
+    };
   return data;
 }
 

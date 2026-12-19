@@ -69,11 +69,10 @@ function Catalog({
     remember(next);
   }
   if (signal.aborted) return null;
-  const unavailable = data?.unavailable === undefined ? [] : data.unavailable;
+  const unavailable = data?.unavailable ?? [];
   const write = editing.write ?? browserWriter();
   const revision =
     write &&
-    Array.isArray(unavailable) &&
     unavailable.every((reason) =>
       ["fieldTypes", "editProtection", "createProtection"].includes(reason),
     ) &&
@@ -138,10 +137,10 @@ function Catalog({
         value={query}
         onChange={(e) => change({ ...view, query: e.target.value, scroll: 0 })}
       />
-      {data && data.unavailable?.includes("configuration") && (
+      {data && unavailable.includes("configuration") && (
         <p role="status">自定义属性尚未配置</p>
       )}
-      {data?.unavailable?.includes("fieldTypes") && (
+      {unavailable.includes("fieldTypes") && (
         <p role="status">无法读取可用类型，暂时不能新增属性。</p>
       )}
       {failure ? (
@@ -149,7 +148,7 @@ function Catalog({
       ) : !data ? (
         <p role="status">正在加载属性定义…</p>
       ) : !data.items.length ? (
-        data.unavailable?.includes("configuration") ? null : (
+        unavailable.includes("configuration") ? null : (
           <p>暂无自定义属性</p>
         )
       ) : !filtered?.length ? (
