@@ -138,3 +138,30 @@ async def test_definition_write_contract(method: str, category: str, result: str
         assert response.status_code == 200 and response.json()["status"] == result
         check(response.json(), "WriteOutcome")
     service.catalog.assert_awaited_once()
+
+
+@pytest.mark.parametrize("method", ["patch", "post"])
+@pytest.mark.parametrize("header", ["if-none-match", "if-unmodified-since", "if-match"])
+async def test_browser_preconditions_rejected(method: str, header: str) -> None:
+    from unittest.mock import AsyncMock
+
+    service = AsyncMock()
+    service.catalog.side_effect = ContextureError(
+        "upstream.unavailable", "unexpected", status_code=503
+    )
+    body = {"name": "x", "description": "description", "revision": "v"}
+    if method == "post":
+        body["fieldType"] = "string"
+    async with property_client(service=service) as client:
+        response = await client.request(method, ROOT + "user", headers={header: "*"}, json=body)
+    assert response.status_code == 422
+    service.catalog.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["post", "patch"])
+async def test_blank_revision_never_reaches_service(method: str) -> None:
+    body = {"name": "x", "description": "ok", "revision": "  "}
+    if method == "post":
+        body["fieldType"] = "integer"
+    async with property_client() as client:
+        assert (await client.request(method, ROOT + "table", json=body)).status_code == 422

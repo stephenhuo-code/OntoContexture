@@ -21,6 +21,7 @@ from contexture_bff.app.custom_properties import (
     PropertyCreate,
     PropertyEdit,
     Target,
+    unconfirmed,
 )
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, error_body
@@ -113,7 +114,7 @@ class PropertyRoute(APIRoute):
                         token_source="session"
                         if getattr(request.state, "session", None)
                         else "unknown",
-                        basis=getattr(request.state, "audit_basis", "web.session"),
+                        basis=current.basis or getattr(request.state, "audit_basis", "web.session"),
                         target=current.target or getattr(request.state, "audit_target", self.path),
                         action="read" if request.method == "GET" else "write",
                         outcome=outcome,
@@ -133,7 +134,14 @@ async def guard(
         origin is not None and origin != settings(request).public_url.rstrip("/")
     ) or request.headers.get("sec-fetch-site") == "cross-site":
         raise ContextureError("auth.web_access_denied", "不允许跨站访问", status_code=403)
-    if request.query_params or "if-match" in request.headers:
+    if (
+        request.query_params
+        or "if-match" in request.headers
+        or (
+            request.method in ("POST", "PATCH")
+            and any(key in request.headers for key in ("if-none-match", "if-unmodified-since"))
+        )
+    ):
         raise ContextureError("properties.invalid_input", "不支持的请求参数", status_code=422)
     return ctx
 
@@ -152,6 +160,14 @@ def service(request: Request) -> CustomProperties:
     return CustomProperties.from_access(svc.shell.om, deps.settings_access(request))
 
 
+def verified_result(result: dict[str, Any]) -> dict[str, Any]:
+    """只允许当前请求内经过独立结果判定的响应离开 BFF。"""
+    current = stats.get()
+    if current is None or current.confirmed is None or current.confirmed != result:
+        unconfirmed()
+    return current.confirmed
+
+
 @router.get("/definitions/{category}", operation_id="listCustomPropertyDefinitions")
 async def catalog(request: Request, ctx: Subject, category: Category) -> dict[str, Any]:
     request.state.audit_basis = f"{category}.ViewCustomFields"
@@ -165,7 +181,7 @@ async def create(
 ) -> dict[str, Any]:
     request.state.audit_basis = "type.Create"
     request.state.audit_target = f"type/{category}/customProperties"
-    return await service(request).catalog(ctx, category, body)
+    return verified_result(await service(request).catalog(ctx, category, body))
 
 
 @router.patch("/definitions/{category}", operation_id="editCustomPropertyDefinition")
@@ -174,7 +190,7 @@ async def edit(
 ) -> dict[str, Any]:
     request.state.audit_basis = "type.EditAll"
     request.state.audit_target = f"type/{category}/customProperties"
-    return await service(request).catalog(ctx, category, body)
+    return verified_result(await service(request).catalog(ctx, category, body))
 
 
 @router.get("/me/values", operation_id="getMyCustomPropertyValues")
@@ -188,7 +204,7 @@ async def values(request: Request, ctx: Subject) -> dict[str, Any]:
 async def value(request: Request, ctx: Subject, body: MyPropertyEdit) -> dict[str, Any]:
     request.state.audit_basis = "user.EditCustomFields"
     request.state.audit_target = "user/self/extension"
-    return await service(request).values(ctx, body)
+    return verified_result(await service(request).values(ctx, body))
 
 
 @router.get("/creation/{target}", operation_id="listCreationCustomProperties")

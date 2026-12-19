@@ -282,3 +282,66 @@ async def test_audit_409_basis(monkeypatch: pytest.MonkeyPatch, code: str, resul
             ROOT + "/me/values", json={"name": "a.b", "value": "2", "revision": "old"}
         )
     assert res.status_code == 409 and record.call_args.kwargs["outcome"] == result
+
+
+@pytest.mark.parametrize("method", ["get", "patch"])
+@pytest.mark.parametrize("case", ["fallback", "explicit", "denied", "hidden"])
+async def test_actual_permission_basis(
+    monkeypatch: pytest.MonkeyPatch, method: str, case: str
+) -> None:
+    from custom_properties_helpers import configured
+
+    rules = {"ViewAll": "allow", "EditAll": "allow"}
+    if case in ("explicit", "denied"):
+        rules.update(ViewCustomFields="allow", EditCustomFields="allow")
+        if case == "denied":
+            rules["ViewCustomFields" if method == "get" else "EditCustomFields"] = "deny"
+    if case == "hidden":
+        rules["ViewCustomFields"] = "deny"
+    client, requests, _ = configured(
+        monkeypatch,
+        permissions("user", **rules),
+        {"name": "user", "id": TYPE, "customProperties": [item()]},
+        {"id": USER, "extension": {}},
+    )
+    record = Mock()
+    monkeypatch.setattr(audit, "audit_operation", record)
+    async with client:
+        response = await client.request(
+            method,
+            ROOT + "/me/values",
+            json=None
+            if method == "get"
+            else {"revision": "draft", "name": "a.b", "value": "value"},
+        )
+    denied = case in ("denied", "hidden")
+    assert response.status_code == (403 if denied else 200 if method == "get" else 503)
+    assert requests.await_count == (1 if denied else 3)
+    operation = "View" if method == "get" or case == "hidden" else "Edit"
+    expected = operation + ("All" if case == "fallback" else "CustomFields")
+    assert record.call_args.kwargs["basis"] == "user." + expected
+
+
+@pytest.mark.parametrize("action", ["create", "edit", "value"])
+async def test_unverified_success_is_never_returned(
+    monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    service = AsyncMock()
+    service.catalog.return_value = service.values.return_value = {
+        "status": "completed",
+        "message": "private",
+    }
+    record = Mock()
+    monkeypatch.setattr(audit, "audit_operation", record)
+    body = {"name": "a.b", "revision": "draft"}
+    body.update({"value": "x"} if action == "value" else {"description": "x"})
+    if action == "create":
+        body["fieldType"] = "string"
+    async with property_client(service=service) as client:
+        res = await client.request(
+            "post" if action == "create" else "patch",
+            ROOT + ("/me/values" if action == "value" else "/definitions/table"),
+            json=body,
+        )
+    assert res.status_code == 502 and res.json()["code"] == "properties.unconfirmed"
+    assert "private" not in res.text and record.call_args.kwargs["outcome"] == "failed"

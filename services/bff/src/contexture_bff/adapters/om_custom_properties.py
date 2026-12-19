@@ -19,6 +19,8 @@ class ReadStats:
     upstream_ms: float = 0
     readback_ms: float | None = None
     outcome: str | None = None
+    basis: str | None = None
+    confirmed: dict[str, Any] | None = None
 
 
 stats: ContextVar[ReadStats | None] = ContextVar("property_stats", default=None)

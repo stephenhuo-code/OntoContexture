@@ -48,6 +48,13 @@ class Draft(BaseModel):
     revision: Text
     name: Text
 
+    @field_validator("revision")
+    @classmethod
+    def nonblank_revision(cls, revision: str) -> str:
+        if not revision.strip(SPACE):
+            raise ValueError("缺少编辑基线")
+        return revision
+
 
 class DefinitionDraft(Draft):
     display_name: str | None = None
@@ -213,9 +220,11 @@ async def confirm_result(
             finally:
                 if current := stats.get():
                     current.readback_ms = (perf_counter() - start) * 1000
+    result = {**outcome.model_dump(exclude_none=True, exclude={"message"}), "status": status}
     if current := stats.get():
         current.outcome = status
-    return {**outcome.model_dump(exclude_none=True, exclude={"message"}), "status": status}
+        current.confirmed = result.copy()
+    return result
 
 
 def definitions(raw: Any) -> list[dict[str, Any]]:
@@ -392,6 +401,17 @@ def checked_value(
     return parse_value(draft.value, prop["fieldType"])
 
 
+def require_value_permissions(rules: dict[str, bool], *, editing: bool) -> None:
+    """明确字段拒绝优先，仅缺项才回退。记录实际决定本次结果的权限。"""
+    for action in ("View", "Edit") if editing else ("View",):
+        field = action + "CustomFields"
+        basis = field if field in rules else action + "All"
+        if current := stats.get():
+            current.basis = "user." + basis
+        if not rules.get(basis):
+            forbidden()
+
+
 async def authorized_baseline(
     reader: PropertyReader, category: Category, type_id: UUID, user_id: UUID, operation: Operation
 ) -> EditBaseline:
@@ -402,9 +422,7 @@ async def authorized_baseline(
         forbidden()
     if operation == "value":
         rules = grants(await reader.permissions("user", user_id), "user")
-        for op, fallback in (("ViewCustomFields", "ViewAll"), ("EditCustomFields", "EditAll")):
-            if not rules.get(op, rules.get(fallback, False)):
-                forbidden()
+        require_value_permissions(rules, editing=True)
     else:
         if (await access.resolve_access(reader.ctx))["properties"] != "visible":
             forbidden()
@@ -547,10 +565,7 @@ class CustomProperties:
         reader = PropertyReader(self.om, ctx)
         identify(f"user/{uid}/extension")
         perms = grants(await reader.permissions("user", uid), "user")
-        if not perms.get("ViewCustomFields", perms.get("ViewAll", False)):
-            forbidden()
-        if draft and not perms.get("EditCustomFields", perms.get("EditAll", False)):
-            forbidden()
+        require_value_permissions(perms, editing=draft is not None)
         _, items = await read_type(reader, "user")
         user = await reader.user(uid)
         if entity_id(user) != uid or not isinstance(user.get("extension"), dict):
