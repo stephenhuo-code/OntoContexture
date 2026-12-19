@@ -1,8 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { login, logout } from "./helpers/login";
+import { login, logout } from "./helpers/settings-login";
 import { fixture, scheduled } from "./helpers/settings";
 
 // 仅使用已预约、按固定名预置的隔离 Persona 及其直接成员。禁止在用例内提权或造数。
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  ignoreHTTPSErrors: false,
+});
 test.skip(!scheduled, "045 跨区联验待预约");
 
 test("双管理员从 Persona 核对成员、导航，返回保留搜索，换人后销毁详情", async ({
@@ -11,7 +17,7 @@ test("双管理员从 Persona 核对成员、导航，返回保留搜索，换�
   test.setTimeout(120000);
   const fixed = "t045-a";
   const member = fixture("MEMBER");
-  await login(page, fixture("ADMIN"));
+  await login(page, "ADMIN");
   await page.evaluate(() => {
     location.hash = "personas";
   });
@@ -53,7 +59,7 @@ test("双管理员从 Persona 核对成员、导航，返回保留搜索，换�
   await expect(search).toHaveValue(fixed);
   await panel.getByRole("button", { name: "关闭", exact: true }).click();
   await logout(page);
-  await login(page, member);
+  await login(page, "MEMBER");
   await page.evaluate(() => {
     location.hash = "personas";
   });
@@ -65,7 +71,7 @@ test("双管理员从 Persona 核对成员、导航，返回保留搜索，换�
 });
 
 test("本人资料和个人扩展只读取得，资产面板不复用设置侧栏", async ({ page }) => {
-  await login(page, fixture("MEMBER"));
+  await login(page, "MEMBER");
   const requests = ["settings/profile", "custom-properties/me/values"].map(
     (path) => page.waitForResponse((r) => r.url().endsWith("/bff/v1/" + path)),
   );

@@ -1,12 +1,17 @@
 import { test, expect } from "@playwright/test";
-import { login, logout } from "./helpers/login";
+import { login, logout } from "./helpers/settings-login";
 import {
-  fixture,
   scheduled,
   account,
   changeDomain,
   waitForTransition,
 } from "./helpers/settings";
+test.use({
+  trace: "off",
+  screenshot: "off",
+  video: "off",
+  ignoreHTTPSErrors: false,
+});
 test.skip(
   !scheduled || process.env.CTX_E2E_045_PERSONA !== "1",
   "需要已授权的同名 Persona 可丢弃夹具",
@@ -15,8 +20,7 @@ test("分别选同名本人默认 A 和系统默认 B，重登不得按 B 自动
   page,
 }) => {
   test.setTimeout(120000);
-  const username = fixture("PERSONA_USER");
-  await login(page, username);
+  await login(page, "PERSONA_USER");
   const dialog = await account(page, "个人资料");
   for (const fixed of ["t045-a", "t045-b"]) {
     const target = dialog.getByRole("button", {
@@ -35,7 +39,7 @@ test("分别选同名本人默认 A 和系统默认 B，重登不得按 B 自动
   }
   await page.keyboard.press("Escape");
   await logout(page);
-  await login(page, username, "/home", { persona: "keep" });
+  await login(page, "PERSONA_USER", "/home", { persona: "keep" });
   await expect(
     page.getByRole("dialog", { name: "选择你的 Persona" }),
   ).toBeVisible();
@@ -45,7 +49,7 @@ test("切域保留当前项，系统默认变更重判，失去持有的选择�
   page,
 }) => {
   test.setTimeout(180000);
-  await login(page, fixture("PERSONA_CHANGE"));
+  await login(page, "PERSONA_CHANGE");
   const panel = await account(page, "个人资料");
   const a = panel.getByRole("button", { name: /（t045-a）$/ });
   const select = page.waitForResponse(
