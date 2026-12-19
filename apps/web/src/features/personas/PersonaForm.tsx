@@ -6,7 +6,7 @@ import { WriteOutcomeNotice } from "../../shell/feedback/WriteOutcomeNotice";
 import { invalidateMemberDetails, type UserRef } from "../members";
 import { directChanges, refreshMembers } from "./directMembers";
 import { DirectMembers } from "./DirectMembers";
-import { verificationMessage } from "./api";
+import { isPending, verificationMessage } from "./api";
 
 type Schema = components["schemas"];
 type Command =
@@ -267,11 +267,7 @@ export function PersonaForm({
           <DirectMembers
             selected={users}
             onReadyChange={setCandidateReady}
-            onChange={(selected) => {
-              // 047 只允许在已核实的当前页勾选。换页及失败会重新报告未就绪。
-              setCandidateReady(true);
-              setUsers(selected);
-            }}
+            onChange={setUsers}
             disabled={blocked}
             creating={kind === "create"}
           />
@@ -282,7 +278,7 @@ export function PersonaForm({
       )}
       {issue && <p role="alert">{issue}</p>}
       {result &&
-        (result.outcome.status === "completed" ? (
+        (!isPending(result.outcome.status) ? (
           <p role="status">
             {verificationMessage(result.outcome.status, result.verification)}
           </p>

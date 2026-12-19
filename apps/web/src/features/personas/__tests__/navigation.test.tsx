@@ -1,10 +1,14 @@
 import { afterEach, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { openShell, stubShellApi } from "../../__tests__/shell-test-utils";
-import { DEFAULT_NAV, QE, SQE } from "../../__tests__/shell-fixtures";
+import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
+import { DEFAULT_NAV, QE, SQE } from "../../../__tests__/shell-fixtures";
 import { it, expect } from "vitest";
-import { anyVisible, draftFrom, itemsFrom } from "../../shell/PersonaNavEditor";
-import { navigationTarget } from "./navigation";
+import {
+  anyVisible,
+  draftFrom,
+  itemsFrom,
+} from "../../../shell/PersonaNavEditor";
+import { navigationTarget } from "../navigation";
 
 it("matches an explicit target by UUID across the complete catalog, never by name or first position", () => {
   const rows = Array.from({ length: 201 }, (_, i) => ({

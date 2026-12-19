@@ -1,6 +1,6 @@
 # 046 验证指南
 
-本轮仅静态评审。下列构建、安装与环境命令留给获准的实施阶段。对照 [规格](spec.md)、[接入约定](contracts/integration.md) 和 [门禁](plan.md)。门禁未通过时先验证安全拒绝，正向场景登记阻塞，不能计为验收通过。
+第四轮开发限离线检查，使用文末定向命令。完整构建与真实环境命令保留给获准的集成窗口。对照 [规格](spec.md)、[接入约定](contracts/integration.md) 和 [门禁](plan.md)。门禁未通过时先验证安全拒绝，正向场景登记阻塞，不能计为验收通过。
 
 ## 准备与命令
 
@@ -48,3 +48,34 @@ make e2e
 契约测试验证 045 request_versioned 读取同一实体，request_write_if_match 只使用由本人可信版本生成的 `W/"<version>"`。1 对应 1.0，1.25 不截断。GET 强标签投影变化不应误拒。缺版本、跨实体、星号、猜测值、请求头注入不能触发无条件写。确认 OM 412 转 409，无条件能力时返回 503。
 
 真实依赖中逐条对照条件传递到持久化的源码和测试证据，比较修改前后版本、完整关系和全局默认。制造条件失败和中途错误，验证事务回滚、延迟审批与多实例交错。只能观察到一次正确读回、无法证明所有写者受保护或出现版本不变均不足以放行。G3 必须有跨记录条件，单实体通过不能替代。最终在 acceptance.md 登记各项证据、未通过原因、遗留风险和负责人手验。
+
+## 第四轮离线复验
+
+测试已迁移到字面目录 `apps/web/src/features/personas/__tests__`。下列命令以本树锁定依赖为准。专项 T060 用例在 c4f4f2a 上预期复现三处失败，待 045 修复后须全部转绿。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests:$PWD"
+PY=/root/src/OntoContexture/.venv/bin/python
+T=services/bff/tests
+F=specs/046-personas
+LOCK=/tmp/onto-phase2-b1-heavy.lock
+(cd apps/web && flock "$LOCK" node_modules/.bin/vitest run --maxWorkers=1 --testTimeout=15000 \
+  src/features/personas/__tests__ src/features/members/__tests__/MemberDirectory.test.tsx \
+  src/shell/settings/JointSections.test.tsx src/__tests__/shell-{nav-editor,persona}.test.tsx \
+  --coverage --coverage.include='src/features/personas/*.{ts,tsx}' --coverage.reportsDirectory=/tmp/046r4cov)
+flock "$LOCK" "$PY" -m pytest -q "$T"/unit/test_persona_*.py "$T"/contract/test_persona*.py \
+  "$T"/unit/test_shell_persona*.py "$T"/unit/test_settings_persona.py "$T"/unit/test_navigation_*.py \
+  "$T"/contract/test_shell_contract.py --cov=contexture_bff.api.personas --cov=contexture_bff.app.personas \
+  --cov=contexture_bff.adapters.om_personas --cov-report=term-missing --cov-report=json:/tmp/046r4.json
+git diff -U0 --no-color c4f4f2a HEAD | "$PY" "$F/check_changed_lines.py" /tmp/046r4.json /tmp/046r4cov/lcov.info
+"$PY" -m pytest --collect-only --no-cov -q -m cluster "$T"/integration/test_persona_*.py
+"$PY" -m pytest --no-cov -q "$F/probe_navigation.py"
+```
+
+### 隔离夹具要求
+
+V3–V5 真实依赖测试只能在另行批准的隔离窗口运行。未提供安全测试构建、G1 范围核准及相应受保护能力时，保持关闭。上方 cluster 实跑命令也受此限制。当前仓库没有可用的双管理员隔离夹具。仅收集不执行，禁止在常规集群试跑。测试不提供开启写入的开关。
+
+授权测试运行器需以独立 pytest 插件按每个参数场景提供 `persona_lab` 夹具，返回 `services/bff/tests/persona_probe.py` 的 Lab，负责完整隔离、授权以及 finally 清理和复查。first、second 为同租户不同主体的已认证 BFF httpx.Client，各自有独立会话及防伪造配置。observer 为能完整读目标范围的本人委托 OM 只读 client，base_url 止于 /v1/。禁止向输出或 pytest 参数传凭据。所有客户端限制为隔离目标，禁重试和重定向。targets 是三个独立 Persona UUID，首项为原系统默认，empty 用例须无默认。add 和 remove 为两个有效普通用户 UUID，原直接关系含 remove、不含 add。
+
+stage 由获准的运行器实现，不能空操作。confirm-isolation-and-authorization 校验构建与租户隔离、身份和授权范围。delay-first 与 approve-and-wait-for-stale-rejection 控制第一项审批并核实过期拒绝。remove-via-user-and-wait 触发授权的用户侧移除。enter-version-merge-window、verify-version-merge-path 必须核实实际版本合并路径。fail-after-first-persistence-step 与 verify-injection-and-wait-for-rollback 必须核实真实故障点、事务结束、历史及关系无残留。任一阶段缺证直接阻塞。竞态启动屏障只同步客户端，须另附同一次运行两请求均通过初读、条件进入存储层及提交顺序的证据。不得把 HTTP 状态或重读单独作为准入证明。

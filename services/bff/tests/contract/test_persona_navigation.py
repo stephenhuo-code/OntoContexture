@@ -116,3 +116,47 @@ def test_navigation_rejects_total_drift_even_if_last_page_matches() -> None:
     rejected = client.get(ROOT + "/personas")
     assert rejected.status_code == 502
     assert rejected.json()["code"] == "persona.incomplete"
+
+
+@pytest.mark.parametrize("fqn", [None, "", "   "])
+def test_missing_fqn_never_probes_or_creates_a_guessed_document(fqn: str | None) -> None:
+    om = PersonaOM(1, admin=False)
+    om.view_all = False
+    p = next(iter(om.personas.values()))
+    p["fullyQualifiedName"] = fqn
+    client, _ = make_shell(om, roles=("admin",))
+    path = ROOT + "/navigation/" + p["id"]
+    assert client.get(path).status_code == 502
+    body = {"items": [{"id": "home", "title": "home", "pageId": "home", "isHidden": False}]}
+    assert client.put(path, json=body).status_code == 502
+    assert not any("/docStore" in path for _, path in om.calls)
+    assert not om.documents
+
+
+def test_navigation_readback_next_member_entry_and_switch() -> None:
+    admin = PersonaOM(2, admin=False)
+    admin.view_all = False
+    a, b = admin.personas.values()
+    editor, _ = make_shell(admin, roles=("admin",))
+    path = ROOT + "/navigation/" + b["id"]
+    body = {
+        "items": [{"id": "explore", "title": "explore", "pageId": "explore", "isHidden": False}]
+    }
+    saved = editor.put(path, json=body)
+    assert saved.status_code == 200
+    assert saved.json()["outcome"]["status"] == "completed"
+    nav = saved.json()["navigation"]
+    assert nav["source"] == "persona" and nav["items"][0]["id"] == "explore"
+    other = PersonaOM(admin=False)
+    other.me["id"] = "7f8400f0-78b5-451a-b0e5-185fbbe8fa46"
+    assert other.me["id"] != admin.me["id"]
+    other.personas = admin.personas.copy()
+    other.documents = admin.documents.copy()
+    other.assign(a, inherited=(b,))
+    other.set_default(a)
+    client, _ = make_shell(other)
+    assert client.get(ROOT + "/session").json()["navigation"]["source"] == "default"
+    result = client.put(ROOT + "/persona", json={"action": "select", "personaId": b["id"]})
+    assert result.json()["navigation"] == nav
+    fresh, _ = make_shell(other)
+    assert fresh.get(ROOT + "/session").json()["navigation"] == nav

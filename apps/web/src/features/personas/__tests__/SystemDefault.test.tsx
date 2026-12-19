@@ -5,14 +5,14 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { SystemDefault } from "./SystemDefault";
-import { ApiFailure } from "../../api";
+import { SystemDefault } from "../SystemDefault";
+import { ApiFailure } from "../../../api";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   personalDefault,
   switchFeedback,
   refreshConfirmation,
-} from "./defaults";
+} from "../defaults";
 const a = { id: "A", name: "audit", displayName: "同名", nameCollision: true };
 const b = { id: "B", name: "build", displayName: "同名", nameCollision: true };
 it("displays a held personal default only after a fresh successful read", () => {
@@ -156,4 +156,27 @@ it("offers only a read retry on a failed first lookup without claiming a conflic
   await screen.findByText("确认");
   expect(screen.queryByText(/本次修改未保存/)).toBeNull();
   expect(change).not.toHaveBeenCalled();
+});
+
+it("resolves old unflagged names from the latest direct and inherited UUID union", () => {
+  const one = { id: "1", name: "同名", fixedName: "audit" };
+  const two = { id: "2", name: "同名", fixedName: "build" };
+  expect(personalDefault(one, [one, one], null)).toBe("同名");
+  expect(personalDefault({ ...two, name: "旧名" }, [one, two], "1")).toBe(
+    "同名（build）",
+  );
+  expect(personalDefault(two, [one, two], "2")).toBe("未设置");
+});
+
+it("does not interpret a malformed response as processing or allow a replay", async () => {
+  const { change, close } = openDefault(false, b);
+  change.mockResolvedValueOnce({
+    outcome: { status: "unexpected" },
+    verification: "verified",
+  });
+  fireEvent.click(await screen.findByText("确认"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("结果未核实");
+  expect(screen.queryByText("确认")).toBeNull();
+  expect(close).not.toHaveBeenCalled();
+  expect(change).toHaveBeenCalledOnce();
 });

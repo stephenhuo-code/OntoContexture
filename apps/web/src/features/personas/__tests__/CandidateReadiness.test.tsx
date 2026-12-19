@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { PersonaForm } from "./PersonaForm";
-import type { UserRef } from "../members";
+import { PersonaForm } from "../PersonaForm";
+import type { UserRef } from "../../members";
 
 const user: UserRef = { id: "a", type: "user", name: "alice" };
-vi.mock("../members", () => ({
+vi.mock("../../members", () => ({
   MemberCandidateList: ({
     onChange,
     onReadyChange,

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { loadPage, loadPersona, verificationMessage } from "./api";
+import { loadPage, loadPersona, verificationMessage } from "../api";
 
 afterEach(() => vi.unstubAllGlobals());
 it("requests only the same-origin management page, passing opaque cursors unchanged", async () => {
@@ -43,4 +43,9 @@ it("only confirms a completed and verified mutation", () => {
   expect(verificationMessage("completed", "unverified")).toContain("核实");
   expect(verificationMessage("pending_approval", "deferred")).toContain("审批");
   expect(verificationMessage("in_progress", "deferred")).toContain("处理中");
+});
+
+it("never reports verification when the server returns an unknown status", () => {
+  const { status } = JSON.parse('{"status":"other"}');
+  expect(verificationMessage(status, "verified")).toContain("未核实");
 });

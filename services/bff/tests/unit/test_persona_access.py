@@ -99,3 +99,24 @@ def test_session_mismatch_and_cross_site_rejected() -> None:
         == 403
     )
     assert not om.calls
+
+
+def test_unknown_admin_flag_with_personal_admission_never_grants_read_or_write(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from contexture_bff.api import deps
+
+    om = PersonaOM(1)
+    client, _ = make_shell(om)
+    gate = AsyncMock(return_value={"id": om.me["id"], "isAdmin": "true"})
+    monkeypatch.setattr(
+        deps, "settings_access", Mock(return_value=SimpleNamespace(require_personal=gate))
+    )
+    for response in (client.get(BASE), client.post(BASE, json={"name": "private"})):
+        assert response.status_code == 503
+        assert response.json()["code"] == "persona.access_unknown"
+    assert gate.await_count == 2
+    assert not om.calls

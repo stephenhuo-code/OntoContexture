@@ -57,3 +57,10 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 - BFF `member_target(ctx, get, before, add, remove, *, member_users)` 接受完整直接 UUID 集合和两个差集，逐个复用 047 Directory.entity 核验变化用户。它不读取隐含的继承关系，不授予写权，不保证原子性。接入还需本人实时权限、与提交基线匹配的完整快照、受保护更新及独立读回。
 - 仅 completed 且 verified 后，直接关系变化按增删 UUID 通知同一 epoch 的 047 活动详情。新建和修改显示名可能改变其他 Persona 的重名展示，通知同代全部活动详情。退出旧候选视图后等待 045 refresh，再重取管理详情。系统默认也需 refresh。失败不得重放，离开原会话后不得更新新会话。047 活动名单与其他已打开候选仍需提供刷新约定，当前不能宣称全部投影已重取。
 - 046 导航目录对任何页缺失、空或纯空白 FQN 返回 502。045 需同步消除 om_shell.py 的 persona_ref 和 save_navigation 对单体 name 的回退，缺真实 FQN 时禁止按推测地址读写。保留原 042 入口和权限规则。
+
+## B1-R4-046 接入点
+
+- 045 在 `api/shell.py:get_shell_session` 可把当前 `load_user`、`resolve` 两步合为 `user, resolution = await load_current_persona(svc, ctx, persona_id=..., persona_state=...)`。从 `contexture_bff.app.personas` 导入，参数取当前会话行或 None。仅替换这两次调用，保留身份校验、审计、领域、会话回写及导航读取。沿用已注入判重的 ShellService，按最新本人记录重判。选项变更仍调用 switch_persona 重新核权，失去持有返回 409。不可将管理全量目录当作本人持有，不可为判断个人默认调用管理员接口。
+- Web 045 可从 `features/personas/defaults` 直接导入 personalDefault 和 switchFeedback，避免在外壳载入分区组件。前者接收最新个人引用、当前持有数组和已核实系统默认 UUID，null 为空，undefined 为读取失败。已由 BFF 判定的资料字段直接沿用 BFF 结论。后者在选系统项且未持久化时仅显示“已切换”。现有 ShellSessionProvider 仍用 045 自身文案，待其接入。切换失效和跨页恢复由 045 宿主处理。管理后刷新必须受同一登录实例与 AbortSignal 约束，保留未完成编辑保护。
+- 047 的 onReadyChange 已在 c4f4f2a 接入，勾选事件不再自行宣布候选加载完成。失权卸载管理成员视图，复权重新读取详情，丢弃迟到候选。核实成功才调用 invalidateMemberDetails，按 UUID 刷新活动详情，重读当前 046 名单，下次打开候选重新查询。047 的 detailInvalidation.ts 仍仅登记详情，独立活动目录与候选的作废尚待 047 配合。
+- 042 的单体 FQN 缺失已被拒绝。T060 仍需 045 在 save_navigation 和单体读取中比对返回 UUID 与请求目标，校验文档结构，只有明确 404 方可创建。当前 OmClient._body 将允许的 404 与无内容都转为 None。建议读取文档时保留默认的 404 异常，单独识别 upstream.not_found，其他空值或错误直接拒绝。复测用 [probe_navigation.py](../probe_navigation.py)。

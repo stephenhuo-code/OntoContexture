@@ -21,7 +21,7 @@ export function DirectMembers({
         <p>取消勾选只移除直接分配，团队继承仍然有效。</p>
       )}
       <MemberCandidateList
-        {...{ onReadyChange }}
+        onReadyChange={onReadyChange}
         selected={selected}
         onChange={onChange}
         disabled={disabled}

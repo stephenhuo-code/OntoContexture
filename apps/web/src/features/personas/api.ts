@@ -42,13 +42,19 @@ export function loadPersona(personaId: string, signal: AbortSignal) {
     }),
   );
 }
+export function isPending(status: WriteOutcome["status"]) {
+  return status === "pending_approval" || status === "in_progress";
+}
+
 export function verificationMessage(
   status: WriteOutcome["status"],
   verification: "verified" | "unverified" | "deferred",
 ) {
   if (status === "pending_approval") return "待审批";
   if (status === "in_progress") return "处理中";
-  return verification === "verified" ? "已生效" : "结果未核实，请重新查看";
+  return status === "completed" && verification === "verified"
+    ? "已生效"
+    : "结果未核实，请重新查看";
 }
 
 export function loadSystemDefault(signal: AbortSignal) {
