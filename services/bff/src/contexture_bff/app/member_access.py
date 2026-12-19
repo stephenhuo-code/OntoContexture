@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Literal
 
+from contexture_bff.app.access_checks import check_pair
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -43,18 +44,19 @@ async def resolve_member_access(
     ctx: RequestContext, get: GetPermission, *, om_admin: bool = False
 ) -> dict[str, Visibility]:
     """045 以本人 OM 的已验证 isAdmin 及读取函数绑定，入口、请求共用。"""
-    result: dict[str, Visibility] = {}
-    for key, resource in (("memberUsers", "user"), ("memberTeams", "team")):
-        if om_admin is True:
-            result[key] = "visible"
-            continue
+    if om_admin is True:
+        return {"memberUsers": "visible", "memberTeams": "visible"}
+
+    async def check(resource: str) -> Visibility:
         try:
-            result[key] = permission(await get(ctx, f"/permissions/{resource}"), resource)
+            return permission(await get(ctx, f"/permissions/{resource}"), resource)
         except ContextureError as exc:
-            result[key] = "denied" if exc.status_code == 403 else "unknown"
+            return "denied" if exc.status_code == 403 else "unknown"
         except TimeoutError:
-            result[key] = "unknown"
-    return result
+            return "unknown"
+
+    users, teams = await check_pair(check("user"), check("team"))
+    return {"memberUsers": users, "memberTeams": teams}
 
 
 def audit_scope(
@@ -83,13 +85,12 @@ def audit_scope(
 
 
 def member_visibility(
-    read_self: Callable[[RequestContext], Awaitable[Mapping[str, Any]]], get: GetPermission
-) -> Callable[[RequestContext], Awaitable[tuple[bool | None, bool | None]]]:
-    """045 SettingsAccessService.member_visibility，使用已校验的本人读取。"""
+    get: GetPermission,
+) -> Callable[[RequestContext, bool], Awaitable[tuple[bool | None, bool | None]]]:
+    """仅接收当前请求本人准入后验证的 OM 管理员标记。"""
 
-    async def lookup(ctx: RequestContext) -> tuple[bool | None, bool | None]:
-        user = await read_self(ctx)
-        access = await resolve_member_access(ctx, get, om_admin=user.get("isAdmin") is True)
+    async def lookup(ctx: RequestContext, om_admin: bool) -> tuple[bool | None, bool | None]:
+        access = await resolve_member_access(ctx, get, om_admin=om_admin)
         flags: dict[Visibility, bool | None] = {"visible": True, "denied": False, "unknown": None}
         return flags[access["memberUsers"]], flags[access["memberTeams"]]
 

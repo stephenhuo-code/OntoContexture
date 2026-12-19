@@ -4,11 +4,12 @@ from collections.abc import Awaitable, Callable
 from typing import Any, Literal
 
 from contexture_bff.adapters.om_settings import SettingsReader, permitted, read_self
+from contexture_bff.app.access_checks import check_pair
 from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
-MemberVisibility = Callable[[RequestContext], Awaitable[tuple[bool | None, bool | None]]]
+MemberVisibility = Callable[[RequestContext, bool], Awaitable[tuple[bool | None, bool | None]]]
 Visibility = Literal["visible", "denied", "unknown"]
 
 
@@ -82,14 +83,22 @@ class SettingsAccessService:
             )
             result["navigation"] = navigation
             return result
-        users: bool | None = None
-        teams: bool | None = None
-        if self.member_visibility:
+
+        async def member_checks() -> tuple[bool | None, bool | None]:
+            if self.member_visibility is None:
+                return None, None
             try:
-                users, teams = await self.member_visibility(ctx)
-            except ContextureError:
-                users, teams = None, None
-        props = await permitted(self.om, ctx, "type", {"ViewBasic", "ViewAll"})
+                return await self.member_visibility(ctx, user.get("isAdmin") is True)
+            except (ContextureError, TimeoutError):
+                return None, None
+
+        async def type_check() -> bool | None:
+            try:
+                return await permitted(self.om, ctx, "type", {"ViewBasic", "ViewAll"})
+            except TimeoutError:
+                return None
+
+        (users, teams), props = await check_pair(member_checks(), type_check())
         members = (
             True
             if users is True or teams is True

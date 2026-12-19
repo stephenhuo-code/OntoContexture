@@ -40,7 +40,7 @@ from contexture_bff.api import members as member_api
 from contexture_bff.api import settings as personal_settings
 from contexture_bff.app.custom_properties import CustomProperties
 from contexture_bff.app.my_data import TrustedReads
-from contexture_bff.app.settings_access import MemberVisibility, SettingsAccessService
+from contexture_bff.app.settings_access import MemberVisibility
 from contexture_bff.settings import BffSettings
 from contexture_core.auth import Authenticator, RequestContext, TokenVerifier
 from contexture_core.config import load_settings
@@ -95,9 +95,7 @@ class Services:
                     raise ContextureError("authz.denied", "不支持的成员权限目标", status_code=403)
                 return await om.request(ctx, "GET", path, persona=False)
 
-            self.member_visibility = members.member_visibility(
-                SettingsAccessService(om).require_personal, permission
-            )
+            self.member_visibility = members.member_visibility(permission)
 
     members: member_api.MemberRuntime | None = None
     my_data: TrustedReads | None = None
