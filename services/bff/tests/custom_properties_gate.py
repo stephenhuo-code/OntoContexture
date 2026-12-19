@@ -14,10 +14,12 @@ from contexture_bff.adapters.om_custom_properties import PropertyReader
 from contexture_bff.app.custom_properties import (
     Category,
     EditBaseline,
+    MyPropertyEdit,
     PropertyEdit,
     authorized_baseline,
     blocked,
     check_revision,
+    checked_value,
     confirm_result,
     definitions,
     editable_definition,
@@ -129,6 +131,15 @@ class Probe:
         values = base.extension
         if values is None:
             blocked()
+        desired = checked_value(
+            prop,
+            values,
+            MyPropertyEdit(
+                name=name,
+                revision=base.revision,
+                value={"text": "  t049  text  ", "zero": "0", "clear": None}[action],
+            ),
+        )
         old = values.get(name)
         if name in values and (
             type(old) is not (str if kind == "string" else int)
@@ -140,10 +151,11 @@ class Probe:
             if name not in values:
                 blocked()
             return base, [{"op": "remove", "path": path}]
-        value = parse_value("  t049  text  " if action == "text" else "0", kind)
-        if old == value:
+        if old == desired:
             blocked()
-        return base, [{"op": "replace" if name in values else "add", "path": path, "value": value}]
+        return base, [
+            {"op": "replace" if name in values else "add", "path": path, "value": desired}
+        ]
 
     async def attempt(
         self, action: str, revision: str, barrier: asyncio.Barrier | None = None
@@ -274,6 +286,7 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
     a, b = env.primary, env.replica
     if (
         action + "_" + case not in env.authorized
+        or a.category != ("table" if action in MANAGEMENT else "user")
         or not a.ctx.session_id
         or a.om is b.om
         or a.user_id != b.user_id
