@@ -260,3 +260,30 @@ async def test_only_verified_precondition_is_stale(status: int, code: str, expec
     assert response.status_code == 409 and response.json()["code"] == expected
     assert "privateBody" not in response.text
     service.values.assert_awaited_once()
+
+
+@pytest.mark.parametrize("draft", [False, True], ids=["read", "stale_edit"])
+async def test_no_user_definitions_need_no_extension(
+    monkeypatch: pytest.MonkeyPatch, draft: bool
+) -> None:
+    client, req, access = configured(
+        monkeypatch,
+        permissions("user", ViewAll="allow", EditAll="allow"),
+        {"name": "user", "id": TYPE, "customProperties": []},
+        {"id": USER},
+    )
+    if draft:
+        response = await client.patch(URL, json={"name": "former", "revision": "v", "value": "0"})
+        assert response.status_code == 404
+        assert response.json()["code"] == "upstream.not_found"
+    else:
+        response = await client.get(URL)
+        assert response.status_code == 200
+        check(response.json(), "MyPropertyValues")
+        assert response.json() == {"items": [], "unavailable": "editProtection"}
+    assert "no-store" in response.headers["cache-control"]
+    access.assert_awaited_once()
+    assert [(call.args[1], call.args[2]) for call in req.await_args_list] == [
+        ("GET", f"/permissions/user/{USER}"),
+        ("GET", "/metadata/types/name/user"),
+    ]
