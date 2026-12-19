@@ -1,3 +1,4 @@
+import { ApiFailure } from "../../../api";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, it, vi, expect } from "vitest";
@@ -284,4 +285,103 @@ it("取消后页最后一行时保留关键词并从首页重读，丢弃旧前�
   expect(queries[2]).toEqual({ tab: "following", keyword: "x", page: 1 });
   expect((await screen.findByRole("article")).textContent).toContain("x.other");
   expect(changeOwned).toHaveBeenCalledTimes(1);
+});
+
+it.each([409, 422])("明确失败 %s 后先重读，不能直接重发", async (status) => {
+  const { changeOwned, read } = view();
+  changeOwned.mockRejectedValueOnce(new ApiFailure(status));
+  fireEvent.click(await button("关注"));
+  await screen.findByText(/关注变更失败/);
+  expect(screen.queryByLabelText("已关注")).toBeNull();
+  expect(screen.queryByRole("button", { name: "关注" })).toBeNull();
+  read.mockResolvedValueOnce({ following: false, indexStatus: "synced" });
+  fireEvent.click(await button("重新核对"));
+  expect(await button("关注")).toBeEnabled();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+});
+
+it("取消超时后真实关系已移除，即使原索引滞后也清除旧行并继续互斥", async () => {
+  const { changeOwned, read } = view(true);
+  changeOwned.mockRejectedValueOnce(new ApiFailure(504));
+  fireEvent.click(await button("取消关注"));
+  await screen.findByText("关注结果待核对");
+  expect(screen.getByLabelText("已关注")).toBeInTheDocument();
+  read.mockResolvedValueOnce({ following: false, indexStatus: "lagging" });
+  const verify = await button("重新核对");
+  fireEvent.click(verify);
+  fireEvent.click(verify);
+  await screen.findByText("暂无记录");
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("资产信息")).toBeNull();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+  expect(await button("重新核对")).toBeEnabled();
+  expect(screen.queryByText("已取消关注")).toBeNull();
+});
+
+it("两张表跨标签分别保留待核对反馈，不因第二次操作丢失第一张表", async () => {
+  const { changeOwned, read } = view(true);
+  const second = {
+    ...target,
+    id: "00000000-0000-4000-a000-000000000008",
+    fqn: "other",
+  };
+  await button("取消关注");
+  changeOwned.mockResolvedValue({
+    ...saved,
+    relation: { following: false, indexStatus: "lagging" },
+  });
+  fireEvent.click(await button("取消关注"));
+  await screen.findByText("暂无记录");
+  const item = { asset: second, name: "第二项", follow: "following" };
+  vi.stubGlobal("fetch", async (req: Request) =>
+    Response.json(
+      req.url.endsWith("/summary")
+        ? {
+            item,
+            owners: [],
+            domains: [],
+            unavailable: [],
+            canChangeFollow: true,
+          }
+        : req.url.endsWith("/stats")
+          ? { total: 1, table: 1, database: 0 }
+          : {
+              items: [item],
+              issues: [],
+              pageState: "end",
+              more: false,
+              overflow: false,
+            },
+    ),
+  );
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "other" },
+  });
+  fireEvent.click(await button("取消关注"));
+  await screen.findByText("无匹配结果");
+  fireEvent.click(screen.getByRole("tab", { name: "我的数据" }));
+  await screen.findByText("资产信息");
+  const checks = screen.getAllByRole("button", { name: /重新核对/ });
+  expect(checks).toHaveLength(2);
+  read.mockResolvedValue({ following: false, indexStatus: "synced" });
+  fireEvent.click(checks[0]);
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: /重新核对/ })).toHaveLength(1),
+  );
+  fireEvent.click(await button("重新核对"));
+  await waitFor(() => expect(screen.queryByText(/列表同步中/)).toBeNull());
+  expect(read.mock.calls.map(([key]) => key)).toEqual([id, second.id]);
+  expect(changeOwned).toHaveBeenCalledTimes(2);
+});
+
+it("撤权时中止同范围在途读取，隐藏旧提示及统计", async () => {
+  const { changeOwned, read } = view();
+  changeOwned.mockRejectedValueOnce(new ApiFailure(504));
+  fireEvent.click(await button("关注"));
+  read.mockRejectedValueOnce(new ApiFailure(403));
+  fireEvent.click(await button("重新核对"));
+  await screen.findByText("无权查看当前内容");
+  expect(screen.queryByText(/待核对|拥有的资产/)).toBeNull();
+  expect(changeOwned).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0][1].aborted).toBe(true);
 });
