@@ -161,3 +161,58 @@ async def test_direct_evidence_conflict_blocks_index_and_never_implies_absence()
     with pytest.raises(ContextureError) as failure:
         await reader.relation(TABLE)
     assert failure.value.status_code == 404
+
+
+async def test_stale_index_is_filtered_by_direct_ids_before_keyword_and_paging() -> None:
+    """索引仍含已取消的第 1 行且漏记新增行。验证查询形状、前缀漂移和首页恢复。"""
+    import json
+    from dataclasses import replace
+    from uuid import UUID
+
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData, Search
+    from contexture_core.auth import RequestContext
+
+    class Indexed(TrustedRead):
+        async def read(
+            self, ctx: RequestContext, path: str, params: dict[str, Any]
+        ) -> dict[str, Any]:
+            assert path == "/search/query" and params["q"] == "item"
+            assert params["from"] == 0
+            filters = json.loads(params["query_filter"])["query"]["bool"]["filter"]
+            assert "followers" not in params["query_filter"]
+            ids = filters[2]["bool"]["should"][0]["bool"]["filter"][1]["terms"]["id"]
+            assert ids == sorted(current)
+            rows = [
+                hit(i, followers=[ME] if i == 1 else [])
+                for i in range(1, 29)
+                if str(UUID(int=i)) in ids
+            ]
+            return response(*rows[: params["size"]], total=len(rows))
+
+    gate = Indexed()
+    gate.evidence = replace(gate.evidence, follow_filter_limit=27)
+    current = {str(UUID(int=i)) for i in range(1, 28)}
+
+    def reader() -> MyData:
+        return MyData(gate, user_context(), Scope(ME, (), frozenset(current), None))
+
+    query = Search(tab="following", type="table", keyword="item", page=1)
+    old = await reader().search(query)
+    assert old["items"][0]["asset"]["id"] == TABLE
+    current.remove(TABLE)
+    current.add(str(UUID(int=28)))
+
+    def next_page(prefix: str) -> Search:
+        return query.model_copy(update={"prior_prefix": prefix, "page": 2})
+
+    interrupted = await reader().search(next_page(old["prefix"]))
+    assert interrupted["stopReason"] == "drift" and not interrupted["items"]
+    first = await reader().search(query)
+    last = await reader().search(next_page(first["prefix"]))
+    items = first["items"] + last["items"]
+    assert len(last["items"]) == 2 and not last["more"]
+    assert [i["asset"]["id"] for i in items] == sorted(current)
+    assert all(i["follow"] == "following" for i in items)
