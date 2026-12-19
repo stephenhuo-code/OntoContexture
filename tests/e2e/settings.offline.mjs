@@ -57,6 +57,39 @@ async function color(node, property, hex) {
     "rgb(" + rgb + ")",
   );
 }
+// 子区可以自行定义段落与无类按钮。把独立样式放在宿主之前，以便捕捉同权重覆盖。
+async function sectionIsolation(panel) {
+  const body = panel.locator(".account-body");
+  await body.evaluate((el) => {
+    const doc = el.ownerDocument;
+    const section = doc.createElement("section");
+    section.className = "isolation-probe";
+    const css = doc.createElement("style");
+    css.id = "probe-style";
+    css.textContent = `
+      .isolation-probe p { color: #123456 }
+      .isolation-probe button { background: #234567 }
+      .isolation-probe button:hover { background: #345678 }
+      .isolation-probe button:disabled { opacity: .75 }
+    `;
+    doc.head.prepend(css);
+    section.innerHTML =
+      "<p>子区</p><button>操作</button><button disabled>禁用</button>";
+    el.prepend(section);
+  });
+  const probe = body.locator(".isolation-probe");
+  const button = probe.locator("button").first();
+  await color(probe.locator("p"), "color", "#123456");
+  await probe.locator("p").hover();
+  await color(button, "background-color", "#234567");
+  await button.hover();
+  await color(button, "background-color", "#345678");
+  expect(await style(probe.locator("button:disabled"), "opacity")).toBe("0.75");
+  await probe.evaluate((el) => {
+    el.ownerDocument.getElementById("probe-style").remove();
+    el.remove();
+  });
+}
 async function hostColors(page, panel) {
   expect(await style(page.locator(".account-shade"), "background-color")).toBe(
     "rgba(20, 38, 68, 0.33)",
@@ -301,6 +334,7 @@ try {
       "aria-selected",
       "true",
     );
+    await sectionIsolation(panel);
     await panel.getByText(member.name, { exact: true }).click();
     await expect(panel).toContainText("详情仅本次可见");
     await page.keyboard.press("Escape");
