@@ -2,7 +2,7 @@ import { SystemDefault } from "./SystemDefault";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiFailure } from "../../api";
 import { useShellSession } from "../../shell/ShellSessionProvider";
-import { loadPage, loadPersona } from "./api";
+import { loadPage, loadPersona, personaClient } from "./api";
 import { useCapabilities } from "../../shell/settings/SettingsHost";
 import { PersonaForm, type PersonaActions } from "./PersonaForm";
 import "./personas.css";
@@ -11,6 +11,7 @@ type Host = {
   target: { section: string; personaId?: string };
   signal: AbortSignal;
   epoch: number;
+  refreshPersonas?: PersonaActions["refresh"];
   pushLayer?: (dismiss: () => void) => () => void;
   open: (target: {
     section: "personas" | "navigation";
@@ -60,7 +61,15 @@ type Runtime = Host & { actions?: PersonaActions; visible: boolean };
 export function createPersonasAdapter(actions?: PersonaActions) {
   return function Section(props: Host) {
     const visible = useCapabilities()?.memberUsers === "visible";
-    const host = { ...props, visible, actions };
+    const host = {
+      ...props,
+      visible,
+      actions:
+        actions ??
+        (props.refreshPersonas
+          ? personaClient(props.refreshPersonas, [])
+          : undefined),
+    };
     const id = host.target.personaId;
     if (host.signal.aborted || host.target.section !== "personas") return null;
     return (
@@ -146,7 +155,11 @@ function Directory({ host }: { host: Runtime }) {
     [q, cursors, revision],
   );
   const page = useRead(host.signal, query);
-  if (creating && page.data?.canCreate && host.actions) {
+  const canCreate =
+    page.data?.canCreate &&
+    host.actions &&
+    (host.actions.permits?.("create") ?? true);
+  if (creating && canCreate && page.data && host.actions) {
     return (
       <PersonaForm
         kind="create"
@@ -154,7 +167,11 @@ function Directory({ host }: { host: Runtime }) {
         signal={host.signal}
         epoch={host.epoch}
         pushLayer={host.pushLayer}
-        canChoose={page.data.canCreateWithMembers && host.visible}
+        canChoose={
+          page.data.canCreateWithMembers &&
+          host.visible &&
+          (host.actions.permits?.("createWithMembers") ?? true)
+        }
         cancel={() => setCreating(false)}
         reload={() => {
           setCreating(false);
@@ -168,10 +185,7 @@ function Directory({ host }: { host: Runtime }) {
     <>
       <header>
         <h1>Persona 管理</h1>
-        <button
-          disabled={!host.actions || !page.data?.canCreate}
-          onClick={() => setCreating(true)}
-        >
+        <button disabled={!canCreate} onClick={() => setCreating(true)}>
           新建 Persona
         </button>
       </header>
@@ -335,16 +349,22 @@ function DetailBody({
   if (!p) return <p role="status">正在加载…</p>;
   if (p.id !== id) return <Failure status={502} retry={retry} />;
   const members = new Map(p.directMembers?.map((user) => [user.id, user]));
-  const edit = !!host.actions && p.canEdit && !!p.baseline;
+  const edit =
+    !!host.actions &&
+    (host.actions.permits?.("edit") ?? true) &&
+    p.canEdit &&
+    !!p.baseline;
   const manage =
     !!host.actions &&
+    (host.actions.permits?.("members") ?? true) &&
     host.visible &&
     p.canManageMembers &&
     !!p.baseline &&
     p.directMembers !== null &&
     p.directCount === p.directMembers.length &&
     members.size === p.directCount;
-  if (changing && host.actions?.changeDefault) {
+  const allowDefault = host.actions?.permits?.("default") ?? true;
+  if (changing && allowDefault && host.actions?.changeDefault) {
     return (
       <SystemDefault
         persona={p}
@@ -389,7 +409,7 @@ function DetailBody({
           <strong>系统默认</strong>
           <span>{p.systemDefault ? "是" : "否"}</span>
           <button
-            disabled={!host.actions?.changeDefault}
+            disabled={!allowDefault || !host.actions?.changeDefault}
             onClick={() => setChanging(true)}
           >
             {p.systemDefault ? "取消默认" : "设为默认"}

@@ -16,6 +16,7 @@ type Command =
   | { kind: "members"; id: string; body: Schema["PersonaMemberChange"] };
 type Result = Schema["PersonaMutation"];
 export type PersonaActions = {
+  permits?: (path: import("./api").WritePath) => boolean;
   changeDefault?: ChangeDefault;
   write: (command: Command, signal: AbortSignal) => Promise<Result>;
   refresh: (signal: AbortSignal) => Promise<void>;
@@ -210,9 +211,12 @@ export function PersonaForm({
       } else {
         setConflict(true);
         setIssue(
-          error instanceof ApiFailure && error.status === 403
-            ? "无权保存，请重新加载"
-            : "结果未核实，请重新查看",
+          error instanceof ApiFailure &&
+            error.error.code === "om.conditional_write_unavailable"
+            ? "当前无法保证安全写入，操作未执行"
+            : error instanceof ApiFailure && error.status === 403
+              ? "无权保存，请重新加载"
+              : "结果未核实，请重新查看",
         );
       }
     } finally {
