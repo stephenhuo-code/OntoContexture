@@ -71,6 +71,54 @@ try {
       if (!entered) throw Error();
       log(user, await session);
       if (argv[3] === "--scope-only") continue;
+      if (argv[3] === "--panel") {
+        await page.setViewportSize({
+          width: user === "engineer1" ? 1440 : 390,
+          height: 900,
+        });
+        await page.getByLabel(/当前账号：/).click();
+        await page
+          .getByRole("menuitem", { name: "我的数据与关注", exact: true })
+          .click();
+        const panel = page.getByRole("region", { name: "我的数据与关注" });
+        const summary = panel.getByRole("article");
+        const counts = panel.locator(".md-counts strong");
+        const visible = async () => {
+          await summary.waitFor({ state: "visible", timeout: 20000 });
+          if (
+            await panel
+              .getByRole("button", { name: /^(关注|取消关注)$/ })
+              .count()
+          )
+            throw Error();
+          if (!(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)))
+            throw Error();
+        };
+        await visible();
+        const before = await counts.allTextContents();
+        log(
+          user,
+          "panel-summary",
+          before.length === 3 && before.every((n) => /^\d+$/.test(n)),
+        );
+        await panel
+          .getByRole("button", { name: "下一页", exact: true })
+          .click();
+        await panel
+          .getByText("第 2 页", { exact: true })
+          .waitFor({ timeout: 20000 });
+        await visible();
+        const same = await counts.allTextContents();
+        if (before.join() !== same.join()) throw Error();
+        log(user, "panel-next-ok");
+        await panel.getByRole("tab", { name: "关注", exact: true }).click();
+        await panel
+          .getByText("暂无记录", { exact: true })
+          .waitFor({ timeout: 20000 });
+        if ((await summary.count()) || (await counts.count())) throw Error();
+        log(user, "panel-empty-ok");
+        continue;
+      }
       const out = await page.evaluate(
         async ({ kinds, ownedOnly, relations }) => {
           const out = {};
