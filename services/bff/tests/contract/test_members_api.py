@@ -944,3 +944,48 @@ async def test_admission_uses_same_503_boundary(
     assert "sensitive-admission" not in response.text
     rt.admission_audit.assert_called_once()
     rt.read.assert_not_awaited()
+
+
+@pytest.mark.parametrize("path", CASES)
+async def test_formal_audit_across_routes(
+    session: tuple[LocalClient, Any], path: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    import logging
+    from dataclasses import replace
+
+    from contexture_bff.api.members import build_runtime
+    from contexture_bff.audit import AUDIT_LOGGER, audit_operation
+
+    client, rt = session
+    # 包装公共回调后仍应按正式契约传递行数，不依赖包装器公开参数名。
+    sink = Mock(wraps=audit_operation)
+    runtime = build_runtime(personal=rt.personal, get=AsyncMock(), audit_operation=sink, timeout=5)
+    client.app.state.services.members = replace(runtime, access=rt.access, read=rt.read)
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    rt.read.return_value = CASES[path]
+    route = url(path)
+    accepted = await client.get(route)
+    assert accepted.status_code == 200
+    rt.access.return_value = {"memberUsers": "denied", "memberTeams": "denied"}
+    denied = await client.get(route)
+    assert denied.status_code == 403
+    rt.read.assert_awaited_once()
+    events = [json.loads(r.message) for r in caplog.records if r.name == AUDIT_LOGGER]
+    assert len(events) == 2
+    operation = SPEC["paths"][PREFIX + path]["get"]["operationId"]
+    assert "no-store" in accepted.headers["cache-control"]
+    assert "甲" not in denied.text and user_context().token not in denied.text
+    for event in events:
+        assert event["resource"]["ref"] == "/".join([operation, *([ID] * path.count("{"))])
+        assert event["result_summary"]["caller"] == "members"
+        assert event["result_summary"]["token_source"] == "session"
+        assert "甲" not in str(event) and user_context().token not in str(event)
+    assert events[1]["action"] == "authz_deny" and events[1]["decision"] == "deny"
+    assert "row_count" not in events[1]["result_summary"]
+    assert events[0]["action"] == "read"
+    summary = events[0]["result_summary"]
+    if accepted.json().get("state") == "unverified":
+        assert summary["outcome"] == "unverified" and "row_count" not in summary
+    else:
+        assert summary["row_count"] == len(accepted.json().get("items", [None]))
