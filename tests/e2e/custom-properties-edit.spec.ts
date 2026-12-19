@@ -83,6 +83,105 @@ async function peer(page: Page) {
 for (const width of [1280, 390]) {
   test.describe("已核准属性编辑 " + width, () => {
     test.use({ viewport: { width, height: 844 } });
+    for (const category of ["用户", "表", "术语"]) {
+      for (const [kind, label] of [
+        ["string", "文本"],
+        ["integer", "整数"],
+      ]) {
+        test("US1 创建、搜索与重开 " + category + label, async ({ page }) => {
+          gate("APPEND");
+          gate("EDIT");
+          await login(page, fixture("CP_BOTH"));
+          async function select(section: Locator) {
+            const tab = button(section, category);
+            if (category !== "用户") {
+              const loaded = page.waitForResponse(
+                (r) =>
+                  r.request().method() === "GET" &&
+                  new URL(r.url()).pathname ===
+                    "/bff/v1/custom-properties/definitions/" +
+                      (category === "表" ? "table" : "glossaryTerm"),
+              );
+              await tab.click();
+              expect((await loaded).status()).toBe(200);
+            }
+            await expect(tab).toHaveAttribute("aria-pressed", "true");
+            await expect(rowFor(section, "t049.enum")).toContainText("只读");
+            await expect(
+              rowFor(section, "t049.enum").getByRole("button"),
+            ).toHaveCount(0);
+          }
+          const section = await open(page, true);
+          await select(section);
+          const before = await rowFor(section, "t049.enum").innerText();
+          const { statuses, attempts } = observe(page);
+          await button(section, "新增属性").click();
+          const form = section.getByRole("dialog");
+          await form.getByLabel("属性名", { exact: true }).fill("t049.new");
+          await form.getByLabel("类型").selectOption(kind);
+          await form.getByLabel("描述").fill("t049 original");
+          await save(form);
+          const added = rowFor(section, "t049.new");
+          await expect(added).toContainText("t049 original");
+          await section.getByRole("searchbox").fill("t049.new");
+          await expect(section.getByRole("listitem")).toHaveCount(1);
+          const edit = await editor(section, "t049.new", true);
+          await expect(edit.getByLabel("属性名", { exact: true })).toHaveValue(
+            "t049.new",
+          );
+          await expect(edit.getByLabel("类型")).toHaveValue(kind);
+          await edit.getByLabel("描述").fill("t049 revised");
+          await save(edit);
+          await expect(added).toContainText("t049 revised");
+          const latest = await reopen(page, true);
+          await select(latest);
+          await expect(added).toHaveCount(1);
+          await expect(added).toContainText(label);
+          await expect(added).toContainText("t049 revised");
+          await expect(rowFor(latest, "t049.enum")).toHaveText(before, {
+            useInnerText: true,
+          });
+          expect(attempts).toEqual(["POST", "PATCH"]);
+          expect(statuses).toEqual([200, 200]);
+        });
+      }
+    }
+    for (const scope of ["VALUE", "EDIT"] as const) {
+      for (const result of ["PENDING", "PROGRESS", "UNKNOWN"]) {
+        test(
+          (scope === "VALUE" ? "US2" : "US1") + " 保存结果 " + result,
+          async ({ page }) => {
+            gate(scope);
+            await login(page, fixture("CP_" + scope + "_" + result));
+            const management = scope === "EDIT";
+            const section = await open(page, management);
+            const { attempts, statuses } = observe(page);
+            const dialog = await editor(section, key, management);
+            const input = management
+              ? dialog.getByLabel("描述")
+              : dialog.getByRole("textbox");
+            await input.fill("t049 waiting");
+            await button(dialog, "保存").click();
+            if (result === "UNKNOWN")
+              await expect(dialog.getByRole("alert")).toContainText(
+                "保存结果未确认",
+              );
+            else
+              await expect(dialog.getByRole("status")).toContainText(
+                result === "PENDING" ? "等待审批" : "正在后台处理",
+              );
+            await expect(input).toHaveValue("t049 waiting");
+            await expect(input).toBeDisabled();
+            await expect(button(dialog, "保存")).toHaveCount(0);
+            await button(dialog, "重新读取").click();
+            await expect(dialog).toHaveCount(0);
+            await expect(rowFor(section, key)).toBeVisible();
+            expect(attempts).toEqual(["PATCH"]);
+            expect(statuses).toEqual([result === "UNKNOWN" ? 502 : 200]);
+          },
+        );
+      }
+    }
     for (const management of [false, true]) {
       test(
         (management ? "US1" : "US2") + " 取消、Esc 与失败重试",
@@ -401,6 +500,7 @@ for (const width of [1280, 390]) {
       await login(page, fixture("CP_VALUE_EDIT"));
       const section = await open(page, false);
       const { attempts, statuses } = observe(page);
+      const initial = await rowFor(section, number).innerText();
       const huge = rowFor(section, "t049.huge");
       const unsupported = rowFor(section, "t049.enum");
       await expect(huge).toContainText("9007199254740993");
@@ -428,6 +528,10 @@ for (const width of [1280, 390]) {
       }
       expect(attempts).toEqual([]);
       await button(dialog, "取消").click();
+      await reopen(page, false);
+      await expect(rowFor(section, number)).toHaveText(initial, {
+        useInnerText: true,
+      });
       for (const value of ["-9007199254740991", "9007199254740991", "0"]) {
         await editor(section, number);
         await input.fill(value);

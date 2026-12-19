@@ -36,6 +36,13 @@ for (const width of [1280, 390]) {
         const entry = nav.getByRole("button", { name: "自定义属性" });
         if (role === "HIDDEN") {
           await expect(entry).toHaveCount(0);
+          await page.evaluate(() => {
+            location.hash = "properties";
+          });
+          await expect(page.getByText(/无权访问/)).toBeVisible();
+          await expect(
+            page.getByRole("region", { name: "自定义属性" }),
+          ).toHaveCount(0);
           expect(reads).toEqual([]);
           return;
         }
@@ -84,6 +91,8 @@ for (const width of [1280, 390]) {
           } else {
             const rows = section.getByRole("listitem");
             await expect(rows.first()).toContainText("只读");
+            const other = rows.filter({ hasText: "t049.enum" });
+            await expect(other).toContainText("只读");
             const count = await rows.count();
             await section
               .getByRole("searchbox")
@@ -124,6 +133,9 @@ for (const width of [1280, 390]) {
           await expect(section.getByRole("alert")).toBeVisible();
           await expect(section.getByRole("listitem")).toHaveCount(0);
         } else {
+          await expect(
+            section.getByRole("listitem").filter({ hasText: "t049.enum" }),
+          ).toContainText("只读");
           await expect(section.getByText("0", { exact: true })).toBeVisible();
           await expect(
             section.getByText("未填写", { exact: true }).first(),
