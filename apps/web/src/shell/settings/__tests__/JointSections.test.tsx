@@ -661,3 +661,84 @@ it("过期的准入 401 不得关闭后续已核权页面", async () => {
   expect(location.hash).toBe("#preferences");
   expect(screen.getByRole("switch")).toBeVisible();
 });
+
+it("已失去持有的旧默认不能从资料引用重新出现", async () => {
+  history.replaceState(null, "", "#profile");
+  stubShellApi(
+    {
+      ...session,
+      personas: [SQE],
+      currentPersona: { state: "selected", persona: SQE },
+    },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: { status: "ready", canEditDescription: false },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: { status: "ready", persona: QE },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: { items: [] },
+      }),
+    },
+  );
+  await openShell();
+  expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+  expect(screen.queryByRole("button", { name: QE.name })).toBeNull();
+});
+
+it("资料切换到系统回退只显示 046 已切换提示，保留当前项与重名判定", async () => {
+  history.replaceState(null, "", "#profile");
+  const first = { ...QE, name: "重名", fixedName: QE.fqn, disambiguate: true };
+  const second = {
+    ...SQE,
+    name: "重名",
+    fixedName: SQE.fqn,
+    disambiguate: true,
+  };
+  let switched = false;
+  stubShellApi(
+    {
+      ...session,
+      personas: [first, second],
+      currentPersona: { state: "selected", persona: first },
+    },
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: { status: "ready", canEditDescription: false },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: {
+            status: "ready",
+            persona: switched ? null : first,
+          },
+        },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: { items: [] },
+      }),
+      "PUT /bff/v1/shell/persona": () => {
+        switched = true;
+        return {
+          body: {
+            currentPersona: { state: "selected", persona: second },
+            navigation: DEFAULT_NAV,
+            savedAsDefault: false,
+            notSavedReason: "not_persisted",
+          },
+        };
+      },
+    },
+  );
+  await openShell();
+  const name = "重名（" + second.fixedName + "）";
+  await userEvent.click(await screen.findByRole("button", { name }));
+  expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+  expect(screen.getByText("已切换", { exact: true })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(screen.getByLabelText(/当前账号：/));
+  expect(await screen.findByText(name)).toBeVisible();
+});
