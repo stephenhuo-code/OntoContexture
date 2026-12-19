@@ -144,7 +144,8 @@ async def _resolve(request: Request, ctx: RequestContext) -> MyData:
     access = services(request).my_data
     if access is None:
         raise unconfigured()
-    request.state.audit_basis = "user.personal"
+    if not getattr(request.state, "my_data_dispatched", False):
+        request.state.audit_basis = "user.personal"
     try:
         scope = await access.authorize(ctx)
     except TimeoutError as exc:
@@ -269,6 +270,13 @@ async def change_follow(
         if not isinstance(outcome, WriteOutcome):
             raise ValueError
         status = WriteOutcome.model_validate(outcome.model_dump()).status
+        public: dict[str, Any] = {"status": status}
+        if status == "pending_approval" and outcome.changeRequestId is not None:
+            public["changeRequestId"] = str(UUID(outcome.changeRequestId))
+        if status == "in_progress" and outcome.pendingChangeCount is not None:
+            if outcome.pendingChangeCount < 0:
+                raise ValueError
+            public["pendingChangeCount"] = outcome.pendingChangeCount
     except ContextureError as exc:
         if exc.status_code in (401, 403, 404, 409, 422):
             request.state.my_data_dispatched = False
@@ -302,7 +310,7 @@ async def change_follow(
         raise uncertain(502)
     request.state.audit_outcome = status
     # 仅返回受控结果字段，不透传上游正文。
-    return {"outcome": {"status": status}, "relation": relation}
+    return {"outcome": public, "relation": relation}
 
 
 def uncertain(status: int) -> ContextureError:
