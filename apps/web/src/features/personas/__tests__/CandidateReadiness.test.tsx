@@ -4,26 +4,34 @@ import { PersonaForm } from "../PersonaForm";
 import type { UserRef } from "../../members";
 
 const user: UserRef = { id: "a", type: "user", name: "alice" };
+const capture = vi.hoisted(() => vi.fn());
 vi.mock("../../members", () => ({
   MemberCandidateList: ({
+    epoch,
+    signal,
     onChange,
     onReadyChange,
   }: {
+    epoch?: number;
+    signal?: AbortSignal;
     onChange: (users: UserRef[]) => void;
     onReadyChange: (ready: boolean) => void;
-  }) => (
-    <>
-      <button type="button" onClick={() => onReadyChange(true)}>
-        核实当前页
-      </button>
-      <button type="button" onClick={() => onChange([user])}>
-        选中成员
-      </button>
-      <button type="button" onClick={() => onReadyChange(false)}>
-        切换候选页
-      </button>
-    </>
-  ),
+  }) => {
+    capture(epoch, signal);
+    return (
+      <>
+        <button type="button" onClick={() => onReadyChange(true)}>
+          核实当前页
+        </button>
+        <button type="button" onClick={() => onChange([user])}>
+          选中成员
+        </button>
+        <button type="button" onClick={() => onReadyChange(false)}>
+          切换候选页
+        </button>
+      </>
+    );
+  },
 }));
 afterEach(cleanup);
 it.each(["create", "members"] as const)(
@@ -50,18 +58,21 @@ it.each(["create", "members"] as const)(
             },
           }
         : { kind };
+    const signal = new AbortController().signal;
     render(
       <PersonaForm
         {...mode}
         actions={{ write, refresh: vi.fn() }}
         canChoose
-        signal={new AbortController().signal}
+        signal={signal}
         epoch={1}
         cancel={vi.fn()}
         reload={vi.fn()}
         done={vi.fn()}
       />,
     );
+    expect(capture.mock.lastCall?.[0]).toBe(1);
+    expect(capture.mock.lastCall?.[1]).toBe(signal);
     const submit = screen.getByText(kind === "members" ? "保存" : "创建");
     if (kind === "create") {
       fireEvent.change(screen.getByLabelText("名称（必填）"), {

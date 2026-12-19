@@ -1,6 +1,7 @@
 """046 session-only management. Configuration writes stay closed at G1–G3."""
 
-from contextlib import suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from typing import Annotated, Any, Literal, NoReturn, Self
 from uuid import UUID
 
@@ -57,6 +58,20 @@ async def authorized(request: Request, ctx: WebContext) -> OmClient:
 Admin = Annotated[OmClient, Depends(authorized)]
 
 
+@contextmanager
+def management_read() -> Iterator[None]:
+    """OM errors can contain raw user references. Keep the decision and trace only."""
+    try:
+        yield
+    except ContextureError as exc:
+        if exc.code != "auth.om_forbidden" and not exc.code.startswith("upstream."):
+            raise
+        message = {403: "无权查看 Persona", 404: "找不到该 Persona"}.get(
+            exc.status_code, "Persona 读取失败，请重试"
+        )
+        raise ContextureError(exc.code, message, status_code=exc.status_code) from None
+
+
 @router.get("", operation_id="listManagedPersonas")
 async def managed(
     om: Admin,
@@ -65,12 +80,14 @@ async def managed(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     after: Annotated[str | None, Query(min_length=1)] = None,
 ) -> dict[str, Any]:
-    return management_page(ctx, await directory(om, ctx, members=True), q, limit, after)
+    with management_read():
+        return management_page(ctx, await directory(om, ctx, members=True), q, limit, after)
 
 
 @router.get("/system-default", operation_id="getPersonaSystemDefault")
 async def system_default(om: Admin, ctx: WebContext) -> dict[str, Any]:
-    rows = await directory(om, ctx)
+    with management_read():
+        rows = await directory(om, ctx)
     current = default_row(rows)
     return {
         "current": reference(current, collisions(rows)) if current else None,
@@ -82,7 +99,8 @@ async def system_default(om: Admin, ctx: WebContext) -> dict[str, Any]:
 async def managed_detail(
     persona_id: Annotated[UUID, Path(alias="personaId")], om: Admin, ctx: WebContext
 ) -> dict[str, Any]:
-    return await detail(om, ctx, str(persona_id))
+    with management_read():
+        return await detail(om, ctx, str(persona_id))
 
 
 class Payload(BaseModel):

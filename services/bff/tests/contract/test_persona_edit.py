@@ -35,3 +35,25 @@ def test_valid_names_and_closed_writes(persona_client: TestClient) -> None:
         ).status_code
         == 503
     )
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"description": "changed"},
+        {"baseline": "", "description": "changed"},
+        {"baseline": "private", "name": "other", "displayName": "x"},
+        {"baseline": "private", "unknown": "x", "displayName": "x"},
+    ],
+)
+def test_edit_requires_baseline_and_only_editable_fields(
+    persona_client: TestClient, fields: dict[str, str]
+) -> None:
+    assert persona_client.patch(BASE + "/" + KEY, json=fields).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "extra", ["id", "default", "systemDefault", "baseline", "users", "unknown"]
+)
+def test_create_rejects_unsupported_fields(persona_client: TestClient, extra: str) -> None:
+    assert persona_client.post(BASE, json={"name": "t046", extra: "x"}).status_code == 422

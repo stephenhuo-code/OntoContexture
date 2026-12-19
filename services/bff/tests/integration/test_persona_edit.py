@@ -47,3 +47,12 @@ def test_edit_current_default(persona_lab: Lab, approval: bool) -> None:
     else:
         winner = race(first, second)
     lab.verify(before, {key: replace(before[key], display=labels[winner])})
+
+
+def test_existing_name_conflicts_even_without_members(persona_lab: Lab) -> None:
+    lab = persona_lab
+    before = lab.before()
+    name = before[lab.targets[0]].name
+    reply = lab.first.post(ROOT, json={"name": name}, follow_redirects=False)
+    assert reply.status_code == 409
+    lab.verify(before, {})
