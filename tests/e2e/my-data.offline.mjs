@@ -29,6 +29,20 @@ const column = {
   follow: "unsupported",
 };
 const session = shellSession({ loginInstance: "a".repeat(64) });
+// 保留两种宽度的差异，避免首个错误掩盖窄屏或切换后的回归。
+const mismatches = [];
+const blue = "rgb(36, 94, 220)",
+  ink = "rgb(23, 35, 56)",
+  muted = "rgb(98, 112, 135)",
+  line = "rgb(228, 233, 241)",
+  field = "rgb(217, 224, 233)",
+  surface = "rgb(255, 255, 255)",
+  hover = "rgb(237, 241, 247)",
+  clear = "rgba(0, 0, 0, 0)";
+const tip = {
+  color: "rgb(83, 98, 122)",
+  backgroundColor: "rgb(245, 247, 251)",
+};
 const browser = await chromium.launch();
 try {
   for (const width of [1440, 390]) {
@@ -38,6 +52,42 @@ try {
       viewport: { width, height: 844 },
     });
     const page = await context.newPage();
+    async function style(label, locator, expected) {
+      const actual = await locator.first().evaluate((el, keys) => {
+        const css = globalThis.getComputedStyle(el);
+        return Object.fromEntries(keys.map((k) => [k, css[k]]));
+      }, Object.keys(expected));
+      for (const [key, value] of Object.entries(expected)) {
+        if (actual[key] !== value)
+          mismatches.push([width, label, key, actual[key], value]);
+      }
+    }
+    async function tabs(source, buttons, selected) {
+      await page.mouse.move(0, 0);
+      await expect(buttons).toHaveCount(2);
+      for (const i of [0, 1]) {
+        const active = i === selected;
+        await style(
+          source + " tab " + i + " active=" + active,
+          buttons.nth(i),
+          {
+            color: active ? blue : muted,
+            fontWeight: active ? "600" : "400",
+            backgroundColor: clear,
+            borderBottomWidth: "2px",
+            borderBottomStyle: "solid",
+            borderBottomColor: active ? blue : clear,
+          },
+        );
+      }
+    }
+    async function picked(source, button, title) {
+      await style(source + " 选中资产", button, {
+        backgroundColor: "rgb(241, 246, 255)",
+        boxShadow: "rgb(37, 99, 235) 3px 0px 0px 0px inset",
+      });
+      await style(source + " 选中名称", title, { color: "rgb(32, 86, 202)" });
+    }
     const errors = [],
       writes = [],
       queries = [];
@@ -100,18 +150,32 @@ try {
         if (method === "POST") {
           const body = req.postDataJSON();
           if (path.endsWith("/search")) {
-            const items = body.keyword
-              ? []
-              : body.type === "tableColumn"
-                ? [column]
-                : [table];
+            const paged =
+              partial && !body.keyword && !body.type && body.tab === "owned";
+            const items = paged
+              ? [
+                  table,
+                  ...Array.from({ length: 24 }, (_, i) => {
+                    const id = fqn + ".field" + i;
+                    return {
+                      ...column,
+                      asset: { ...column.asset, id, fqn: id },
+                    };
+                  }),
+                ]
+              : body.keyword
+                ? []
+                : body.type === "tableColumn"
+                  ? [column]
+                  : [table];
             return route.fulfill({
               json: {
                 items,
-                more: false,
+                more: paged,
+                ...(paged ? { prefix: "a".repeat(64) } : {}),
                 issues: [],
                 overflow: false,
-                pageState: "end",
+                pageState: paged ? "next" : "end",
               },
             });
           }
@@ -137,6 +201,28 @@ try {
       ).toBeVisible();
       await expect(page.getByPlaceholder("搜索资产")).toBeVisible();
       const type = page.getByLabel("资产类型");
+      await tabs(doc, page.locator(".tabs button"), 0);
+      await style(doc + " 统计", page.locator(".stats"), {
+        backgroundColor: surface,
+        borderTopColor: line,
+      });
+      await style(doc + " 数值", page.locator(".stat b"), { color: ink });
+      await style(doc + " 标签", page.locator(".stat .muted"), {
+        color: muted,
+      });
+      await style(doc + " 搜索", page.locator(".bar .search"), {
+        borderTopColor: field,
+        backgroundColor: surface,
+      });
+      await style(doc + " 类型", type, { borderTopColor: field, color: ink });
+      await picked(
+        doc,
+        page.locator(".split .picked"),
+        page.locator(".split .picked b"),
+      );
+      await style(doc + " 明细", page.locator(".split .key"), {
+        color: "rgb(90, 105, 128)",
+      });
       if (doc === "/feature") {
         await type.selectOption({ label: "列" });
         await expect(page.getByText("所属表", { exact: true })).toBeVisible();
@@ -154,6 +240,11 @@ try {
           if (await pending.count()) break;
         }
         await expect(pending.first()).toBeVisible();
+        await style(
+          doc + " 提示",
+          page.locator(".tip").filter({ hasText: /关注变更已保存/ }),
+          tip,
+        );
         await page.getByRole("button", { name: "重新核对" }).click();
         await expect(page.getByText(/关注列表仍在同步/)).toBeVisible();
       } else {
@@ -170,6 +261,7 @@ try {
       await expect(
         page.getByRole("heading", { name: "我的关注", level: 1, exact: true }),
       ).toBeVisible();
+      await tabs(doc, page.locator(".tabs button"), 1);
     }
     if (argv.includes("--prototypes")) {
       expect(errors).toEqual([]);
@@ -183,6 +275,68 @@ try {
     const summary = panel.getByRole("article");
     await expect(summary).toContainText("仅本地夹具");
     await expect(counts).toHaveText(["—", "1", "0"]);
+    const buttons = panel.getByRole("tab");
+    await tabs("构建", buttons, 0);
+    await style("分隔线", panel.getByRole("tablist"), {
+      borderBottomColor: line,
+    });
+    await style("标题", panel.locator("h2"), { color: ink });
+    await style("统计", panel.locator(".md-counts > div"), {
+      borderTopColor: line,
+      backgroundColor: surface,
+      color: muted,
+    });
+    await style("统计数值", counts, { color: ink });
+    await style("统计提示", panel.getByRole("status"), tip);
+    await style("重试", panel.getByRole("button", { name: "重试统计" }), {
+      color: blue,
+    });
+    const selected = panel.locator('[aria-pressed="true"]');
+    await picked("构建", selected, selected.locator("span"));
+    await style("星标", selected.getByLabel("已关注"), {
+      color: "rgb(223, 147, 19)",
+    });
+    await style("副标题", selected.locator("small"), { color: muted });
+    await style("摘要", summary, {
+      color: ink,
+      borderTopColor: line,
+      backgroundColor: surface,
+    });
+    await style("明细标签", summary.locator("dt"), {
+      color: "rgb(90, 105, 128)",
+    });
+    await style("明细值", summary.locator("dd"), { color: ink });
+    for (const role of ["searchbox", "combobox"]) {
+      const input = panel.getByRole(role);
+      await style(role, input, {
+        backgroundColor: surface,
+        color: ink,
+        borderTopColor: field,
+      });
+      await input.focus();
+      await style(role + " focus", input, {
+        outlineColor: "rgb(98, 146, 239)",
+        outlineWidth: "2px",
+        outlineOffset: "2px",
+      });
+    }
+    const previous = panel.getByRole("button", { name: "上一页" });
+    await expect(previous).toBeDisabled();
+    await style("禁用", previous, {
+      backgroundColor: clear,
+      color: muted,
+      opacity: "0.56",
+    });
+    const other = panel.locator('[aria-pressed="false"]').first();
+    await style("未选资产", other, { color: ink, backgroundColor: clear });
+    await other.hover();
+    await style("资产悬停", other, { color: ink, backgroundColor: hover });
+    await buttons.nth(1).hover();
+    await style("标签悬停", buttons.nth(1), {
+      color: muted,
+      backgroundColor: hover,
+    });
+    await page.mouse.move(0, 0);
     partial = false;
     await panel.getByRole("button", { name: "重试统计" }).click();
     await expect(counts).toHaveText(["1", "1", "0"]);
@@ -201,12 +355,14 @@ try {
     await search.fill("x".repeat(201));
     await expect(panel.getByText(/最多 200 个字符/)).toBeVisible();
     await expect(summary).toHaveCount(0);
+    await style("超长提示", panel.getByRole("alert"), tip);
     await search.fill("空样本");
     await expect(panel.getByText("无匹配结果")).toBeVisible();
     const following = panel.getByRole("tab", { name: "关注" });
     await following.focus();
     await page.keyboard.press("Enter");
     await expect(following).toHaveAttribute("aria-selected", "true");
+    await tabs("构建", buttons, 1);
     await expect(counts).toHaveCount(0);
     await expect(search).toHaveValue("");
     await expect(summary).toContainText("本地表");
@@ -225,7 +381,16 @@ try {
     allowed = true;
     simulateLoss = true;
     await page.goto(origin + "/home?loss#assets");
-    await panel.getByRole("button", { name: "取消关注", exact: true }).click();
+    const change = panel.getByRole("button", { name: "取消关注", exact: true });
+    await style("关注操作", change, { color: surface, backgroundColor: blue });
+    await change.hover();
+    await change.evaluate(async (el) => {
+      await Promise.all(
+        el.getAnimations().map((animation) => animation.finished),
+      );
+    });
+    await style("关注悬停", change, { backgroundColor: "rgb(25, 75, 183)" });
+    await change.click();
     await expect(panel.getByText("关注结果待核对")).toBeVisible();
     await expect(
       panel.getByRole("button", { name: "取消关注", exact: true }),
@@ -249,6 +414,9 @@ try {
       "原型、联合稿、局部统计、列摘要、空状态、键盘、失权、禁写及断连后只读核对通过",
     );
   }
+  if (mismatches.length) log("计算样式不一致", mismatches);
+  expect(mismatches).toEqual([]);
+  log("原型与构建配色、标签切换、焦点、悬停和禁用均通过");
 } finally {
   await browser.close();
 }
