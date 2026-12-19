@@ -68,3 +68,42 @@ def test_current_scope_only_and_no_proof_transport_on_writes() -> None:
     for method in ("get", "put", "delete"):
         headers = [p["name"] for p in ops[method]["parameters"] if p["in"] == "header"]
         assert ("X-My-Data-Recheck" in headers) == (method == "get")
+
+
+def test_authoritative_relationship_and_independent_index_after_reentry() -> None:
+    from typing import cast
+
+    from fastapi import FastAPI
+    from my_data_samples import ME, TrustedRead
+
+    from contexture_bff.adapters.om_my_data import Scope
+
+    gate = TrustedRead()
+    path = f"{BASE}/tables/{TABLE}/follow"
+    c = client()
+    cast(FastAPI, c.app).state.services.my_data = gate
+    for following in (True, False):
+        gate.scope = Scope(ME, (), frozenset({TABLE} if following else ()), None)
+        gate.entity["followers"] = [{"id": ME}] if following else []
+        for status, followers in (
+            ("lagging", [] if following else [ME]),
+            ("unknown", None),
+            ("synced", [ME] if following else []),
+        ):
+            gate.row["_source"]["followers"] = followers
+            gate.params.clear()
+            result = c.get(path)
+            assert result.json() == {"following": following, "indexStatus": status}
+            assert result.headers["cache-control"] == "private, no-store"
+            direct, index = gate.params
+            assert direct["fields"] == "followers,owners,domains"
+            assert TABLE in index["query_filter"] and "followers" not in index["query_filter"]
+    gate.scope = Scope(ME, (), None, None)
+    assert c.get(path).json() == {"following": None, "indexStatus": "unknown"}
+    gate.params.clear()
+    gate.entity["owners"] = []
+    other = client()
+    cast(FastAPI, other.app).state.services.my_data = gate
+    hidden = other.get(path, headers={"X-My-Data-Recheck": "old-session"})
+    assert hidden.status_code == 404 and "following" not in hidden.text
+    assert len(gate.params) == 1
