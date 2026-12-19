@@ -276,3 +276,58 @@ def test_domain_boundary(kind: str, names: list[str] | None, expected: bool) -> 
     src = hit(1, kind, domains=domains)["_source"]
     assert md.in_domain(src, scope, None) is expected
     assert md.in_domain(src, scope, kind) is (expected or kind == "tag")
+
+
+@pytest.mark.parametrize("kind", TYPES)
+async def test_unproven_order_never_returns_window(kind: str) -> None:
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.adapters.om_my_data import Evidence
+    from contexture_bff.app.my_data import MyData, Search
+
+    gate = TrustedRead()
+    gate.row = cases()["column"] if kind == "tableColumn" else hit(1, kind)
+    gate.evidence = Evidence(ownership=gate.verified)
+    page = await MyData(gate, user_context(), gate.scope).search(
+        Search(tab="owned", type=kind, page=1)
+    )
+    assert not gate.params and page["stopReason"] == "incomplete"
+    assert page["overflow"] is None and not page["items"] and "prefix" not in page
+
+
+async def test_mixed_scope_needs_independent_domain_evidence() -> None:
+    from dataclasses import replace
+
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData, Search
+
+    gate = TrustedRead()
+    gate.scope = replace(gate.scope, domain="a")
+    reader = MyData(gate, user_context(), gate.scope)
+    gate.row = cases()["page"]
+    for tab in ("owned", "following"):
+        with pytest.raises(ContextureError):
+            await reader.search(Search(tab=tab, page=1))
+    assert not gate.params
+    assert (await reader.stats())["total"] is None
+    assert all("," not in p["index"] for p in gate.params)
+    gate.evidence = replace(gate.evidence, mixed_domain=True)
+    assert (await reader.search(Search(tab="owned", page=1)))["items"]
+    assert (await reader.stats())["total"] == 10001
+    assert len(gate.params[-2]["index"].split(",")) == 23
+
+
+@pytest.mark.parametrize("other", [-1, True, 2, 0])
+def test_contradictory_remaining_buckets_cannot_prove_counts(other: int) -> None:
+    from contexture_bff.adapters.om_my_data import exact_stats
+
+    agg = {"buckets": [{"key": "database", "doc_count": 1}], "sum_other_doc_count": other}
+    data = response(total=2) | {"aggregations": {"entityType": agg}}
+    assert exact_stats(data, {"table": response(total=1)}) == {
+        "table": 1,
+        "database": None,
+        "total": None,
+    }

@@ -72,3 +72,31 @@ async def test_wrong_entity_type_cannot_authorize_follow_read() -> None:
     with pytest.raises(ContextureError) as failure:
         await MyData(gate, user_context(), gate.scope).relation(TABLE)
     assert failure.value.status_code == 404 and len(gate.params) == 1
+
+
+async def test_index_failure_cannot_erase_verified_relation_or_mask_denial() -> None:
+    from bff_fakes import user_context
+    from my_data_samples import TrustedRead
+
+    from contexture_bff.app.my_data import MyData
+    from contexture_core.auth import RequestContext
+    from contexture_core.errors import ContextureError
+
+    class IndexFailed(TrustedRead):
+        status = 504
+
+        async def read(
+            self, ctx: RequestContext, path: str, params: dict[str, Any]
+        ) -> dict[str, Any]:
+            if path == "/search/query":
+                assert TABLE in params["query_filter"] and "followers" not in params["query_filter"]
+                raise ContextureError("index.failed", "不可用", status_code=self.status)
+            return await super().read(ctx, path, params)
+
+    gate = IndexFailed()
+    reader = MyData(gate, user_context(), gate.scope)
+    assert await reader.relation(TABLE) == {"following": False, "indexStatus": "unknown"}
+    gate.status = 403
+    with pytest.raises(ContextureError) as exc:
+        await reader.relation(TABLE)
+    assert exc.value.status_code == 403
