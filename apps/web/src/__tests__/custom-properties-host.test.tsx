@@ -36,6 +36,12 @@ it.each(["visible", "unknown", "denied"])(
     );
     await openShell();
     if (properties === "visible") {
+      // openShell 只等账号就绪。授权后才会懒加载分区，挂载后再等定义请求。
+      await screen.findByRole(
+        "region",
+        { name: "自定义属性" },
+        { timeout: 8000 },
+      );
       expect(await screen.findByText("current.key")).toBeVisible();
       expect(
         screen.queryByRole("button", { name: /新增属性|编辑 current/ }),
@@ -50,6 +56,7 @@ it.each(["visible", "unknown", "denied"])(
       calls.filter((c) => c.path.startsWith("/bff/v1/custom-properties/")),
     ).toHaveLength(properties === "visible" ? 1 : 0);
   },
+  15000,
 );
 
 it("本人值读回后刷新资料，重新聚焦仍有资格时保留草稿和原基线", async () => {
