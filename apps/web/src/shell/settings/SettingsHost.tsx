@@ -507,9 +507,24 @@ function Container({ children }: { children: ReactNode }) {
                         const result = await applyDomain(
                           domain,
                           session.loginInstance,
-                        );
+                        ).catch((error: unknown) => {
+                          if (
+                            !view.signal.aborted &&
+                            error instanceof ApiFailure &&
+                            (error.status === 401 ||
+                              (error.status === 409 &&
+                                error.error.code ===
+                                  "settings.session_changed"))
+                          )
+                            window.dispatchEvent(new Event("settings-expired"));
+                          throw error;
+                        });
                         if (view.signal.aborted) return;
-                        if ((result?.fqn ?? null) !== domain)
+                        if (
+                          domain === null
+                            ? result !== null
+                            : result?.fqn !== domain
+                        )
                           throw Error("领域切换未确认");
                         if (!rememberDomain(session, domain, resume))
                           notify("领域已切换，无法保留筛选");
