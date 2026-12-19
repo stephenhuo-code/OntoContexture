@@ -115,3 +115,48 @@ def test_empty_page_is_not_unknown(caplog: pytest.LogCaptureFixture) -> None:
     assert c.post(BASE + "/search", json={"tab": "owned", "page": 1}).json()["items"] == []
     event = [json.loads(x.message) for x in caplog.records if x.name == AUDIT_LOGGER][-1]
     assert event["result_summary"]["row_count"] == 0
+
+
+def test_all_six_denials_keep_signed_actor_and_operation_only(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from my_data_samples import TABLE, TrustedRead
+
+    from contexture_bff.audit import AUDIT_LOGGER
+
+    gate = TrustedRead()
+    gate.denied = True
+    c = client()
+    cast(FastAPI, c.app).state.services.my_data = gate
+    caplog.set_level(logging.INFO, logger=AUDIT_LOGGER)
+    path = f"/tables/{TABLE}/follow"
+    query = {"tab": "owned", "page": 1, "keyword": "secret-query"}
+    asset = {"id": TABLE, "entityType": "table", "fqn": "secret-table-name"}
+    operations: list[tuple[str, str, str, dict[str, Any] | None]] = [
+        ("POST", "/search", "searchMyData", query),
+        ("GET", "/stats", "getMyDataStats", None),
+        ("POST", "/summary", "getMyDataSummary", {"search": query, "asset": asset}),
+        ("GET", path, "getMyDataFollow", None),
+        ("PUT", path, "followMyDataTable", None),
+        ("DELETE", path, "unfollowMyDataTable", None),
+    ]
+    for method, url, caller, body in operations:
+        caplog.clear()
+        headers = {"X-My-Data-Recheck": "secret-proof"} if caller == "getMyDataFollow" else {}
+        result = c.request(method, BASE + url, json=body, headers=headers)
+        assert result.status_code == 403 and not gate.params
+        records = [json.loads(e.message) for e in caplog.records if e.name == AUDIT_LOGGER]
+        assert len(records) == 1
+        event = records[0]
+        assert event["trace_id"] == result.json()["trace_id"] and event["occurred_at"]
+        assert event["user_id"] == "user-1-id" and event["tenant_id"] == "local"
+        assert event["agent_id"] and event["policy_refs"] == ["user.personal"]
+        assert event["action"] == "authz_deny" and event["decision"] == "deny"
+        assert event["resource"]["ref"]
+        assert event["result_summary"] == {
+            "operation": "write" if method in ("PUT", "DELETE") else "read",
+            "outcome": "denied",
+            "caller": caller,
+            "token_source": "session",
+        }
+        assert "secret-" not in caplog.text

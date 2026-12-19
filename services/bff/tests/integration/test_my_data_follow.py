@@ -81,5 +81,6 @@ def test_two_delegated_cycles() -> None:
             assert request(c, "stats") == baseline[c]
             assert delayed, "未实际观测关注延迟，需重新预约"
         for c, other in ((a, b), (b, a)):
-            assert restore(c), "未实际观测取消延迟，需重新预约"
+            delayed = restore(c)
+            assert delayed, "未实际观测取消延迟，需重新预约"
             check(other, c is a)

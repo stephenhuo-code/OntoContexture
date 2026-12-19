@@ -108,3 +108,37 @@ def test_isolated_change_never_repeats(fault: str) -> None:
         else:
             assert change_once(c, TABLE, True, 1, 0.001)
             assert sent == ["PUT", "GET"]
+
+
+def test_independent_manifest_predicates_and_missing_domain() -> None:
+    from my_data_window import matches
+
+    who = {"subject": "A", "om": ME, "groups": [TABLE]}
+    row: dict[str, Any] = {
+        "asset": {"entityType": "table"},
+        "visible": ["A"],
+        "deleted": False,
+        "domains": ["d.child"],
+        "owners": [["team", TABLE]],
+        "followers": [TABLE],
+    }
+    assert matches(row, who, "d", "owned")
+    assert not matches(row, who, "d", "following")
+    assert matches(row | {"followers": [ME]}, who, "d", "following")
+    for field, value in (
+        ("visible", ["B"]),
+        ("deleted", True),
+        ("domains", ["distant"]),
+        ("domains", []),
+        ("owners", [["team", ME]]),
+    ):
+        assert not matches(row | {field: value}, who, "d", "owned")
+    page = row | {"asset": {"entityType": "page"}, "domains": []}
+    assert matches(page, who, "d", "owned")
+    del page["domains"]
+    with pytest.raises(KeyError):
+        matches(page, who, "d", "owned")
+    for kind in ("tableColumn", "tag", "glossaryTerm", "apiCollection"):
+        assert not matches(
+            row | {"asset": {"entityType": kind}, "followers": [ME]}, who, None, "following"
+        )

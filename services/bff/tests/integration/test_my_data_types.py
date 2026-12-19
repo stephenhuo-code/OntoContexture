@@ -27,7 +27,10 @@ def test_type_as_current_user(kind: str, role: str) -> None:
             matches(r, who, None, "owned") and not matches(r, who, data["parent"], "owned")
             for r in rows
         )
-    assert any(matches(r, who, None, "owned") for r in rows)
+    owned = [r for r in rows if matches(r, who, None, "owned")]
+    assert any(["user", who["om"]] in r["owners"] for r in owned)
+    assert any(any(["team", group] in r["owners"] for group in who["groups"]) for r in owned)
+    assert any(matches(r, who, data["parent"], "owned") for r in rows)
     assert any(not matches(r, who, None, "owned") for r in rows)
     if kind not in UNSUPPORTED:
         assert any(matches(r, who, None, "following") for r in rows)
@@ -56,7 +59,7 @@ def test_type_as_current_user(kind: str, role: str) -> None:
                     assert {d["fullyQualifiedName"] for d in info["domains"]} == set(row["domains"])
                     assert info.get("description") == row.get("description")
                 for row in rows:
-                    if row not in expected and tab == "owned":
+                    if row not in expected:
                         request(
                             c,
                             "summary",
