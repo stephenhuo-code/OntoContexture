@@ -178,3 +178,32 @@ cae8430 的 tests/e2e/my-data.offline.mjs 对照分项稿、联合稿 e7298ff6 �
 |权限与关注|无分区资格直达无受保护请求，两档均未发写请求。分项稿复现索引滞后、重新核对仍未同步。构建不显示未授权写按钮。|生产没有已批准写端口，写反馈、超时与互斥仅由 TableFollow.test.tsx 内存测试验证。不得把原型操作记为真实成功。|
 
 9d61a1f 的预约浏览器脚本及原 T046 脚本通过独立严格 tsc、ESLint、Prettier 与 Playwright 收集。断网脚本通过 ESLint 和 Prettier。Web tsconfig 的 tsc --noEmit、packages/ts-api 的 openapi-typescript --check 均通过，未改正式契约或生成文件。本轮勾选 T016、T017、T027、T031、T032、T039、T045，累计 42/61，剩余 19 项。T027 与 T039 仅表示对应分组复测和重构已完成，未替代未通过的公共门禁。
+
+## 第五轮最终联合复核 · T056（未完成）
+
+核对基线 f2b0e8f。bcbe651 仅改 046 的三份文档。本节补充前述待联合复核项，未重跑全量或进入环境。证据目录为主协调提供的 `/tmp/b1r5.MbGTCk/`，下列名称均为目录内文件。已核对 results 与分项日志。现有离线回归、客户端一致性、变更覆盖率和静态检查通过。**仍不具备进入真实验证的条件**。
+
+### 回归范围
+
+- T005 的 `services/bff/tests/contract/test_my_data_schema.py` 验证六个唯一操作、仅 session、默认错误引用及 MyData 模型，逐路由对照 FastAPI 方法和 operationId。行为断言另见同目录 `test_my_data_search.py`、`test_my_data_stats.py`（owned）、`test_my_data_summary.py`（summary）和 `test_my_data_follow_{read,put,delete}.py`（follow）。GET 核实直接关系及独立索引三态，PUT、DELETE 当前只证明未授权、参数错误和 G4 拒写，回执模型校验不代表生产写成功。
+- T006、T043、T055 分别核对 `services/bff/tests/unit/test_my_data_access.py`、`test_my_data_follow.py` 和 `test_my_data_runtime.py`。已有六操作拒绝审计、读取行数、未知关系、敏感字段排除、直接集合与索引冲突、授权超时、日志和低基数指标关联。G4 缺少成功写入与未知写结果的实际审计链路，仍需验证两主体隔离、超时后不重发、撤权和只读恢复。
+- 042/006 旧路径核对 `test_shell_persona_integration.py`、`test_assets_search_contract.py` 及生成类型一致性。045 入口和恢复见 `my-data/__tests__/host.test.tsx`、`shell/settings/__tests__/JointSections.test.tsx`，047 只读同组见 `test_same_visible_group_and_personal_union` 和成员资产范围与分页分组。048 从 69be452 至联合基线的本区生产文件与对应测试无差异。联合日志为汇总输出，分组范围依据测试源码和前述定向结果，不据此推断逐例实测。
+- 45d8ff4、2949142 为集成时重生成客户端的提交。只读解析核对 2949142 与 f2b0e8f 的 bff.yaml 内容相等，生成文件无差异。最终 tscheck 执行 openapi-typescript --check 通过。此次没有重写客户端。
+
+### 联合结果和覆盖率
+
+- bfffinal 为 1770 通过、28 未选、10 警告，pycorefinal 为 56 通过，以最终复跑替代 pycore 的退出码 4。web6 为 75 文件 651 项，ui5 为 4 文件 24 项。build6、uibuild、tsc6、ruff6、fmt6、pyright6（0 错误、1119 警告）、lint6 退出码均为 0。五区 *-final 离线 Chromium 均通过，my-data-final 两档为 1440 和 390。collect 仅收集 048 的 62 项，list6 仅列出 048 的 13 项，均无实测结论。clusterextra 列出的 28 项来自其他特性，不能从 bfffinal 的 28 未选推定 048 的集成用例已运行。
+- 以仓库 tools.coverage_gate 的 read_lcov、read_python 读取 web6cov/lcov.info（前缀 apps/web）与 snapcov.json，再用 delta.json 按文件替换 adapters/om_my_data.py 和 app/my_data.py。对两基线到 f2b0e8f 的 Web、BFF 生产差异分别调用 changed_lines 和 check_diff 复算。snapbff、delta 是两次覆盖率采集，不与 bfffinal 相加。
+
+|基线与范围|Web|BFF|合计|
+|---|---:|---:|---:|
+|main（cc488f1）联合|1691/1765|3053/3230|4744/4995（94.97%）|
+|main（cc488f1）仅 048|229/231|724/766|953/997（95.59%）|
+|9f492f5 联合|124/127|143/147|267/274（97.45%）|
+|9f492f5 仅 048|28/28|32/33|60/61（98.36%）|
+
+与本树 21c818c 定向报告相比，联合 048 报告少命中 `adapters/om_my_data.py:753` 的无效或已删除主体拒绝分支。保留联合结果，不拼入本地命中。上述范围均超过 80%，未替代全仓 CI。
+
+### 尚缺门禁
+
+按宪法及 `.github/workflows/ci.yml` 核对。components 日志显示组件和主题一致性通过，补丁检查沿用主协调报告的同工具、登记和锁定版本主树结果。未据此声明本树跑过补丁或完整 CI。全仓 make test 含真实依赖集成、cloud-scripts、完整 Python/Web/UI/脚本覆盖率、oasdiff 兼容性、镜像构建、SBOM、许可及漏洞扫描仍须正式证据。未执行离线交付、真实依赖、平台端到端或实际 CI。T056 保留未勾选，T057–T061 不提前放行。
