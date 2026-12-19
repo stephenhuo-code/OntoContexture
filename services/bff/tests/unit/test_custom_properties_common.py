@@ -487,6 +487,8 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
 
     def respond(r: httpx.Request) -> httpx.Response:
         path = r.url.path.removeprefix("/api/v1")
+        if path == "/metadata/types/name/user":
+            path = f"/metadata/types/{TYPE}"
         if r.method != "GET":
             calls.append(json.loads(r.content))
             assert r.method == "PATCH" and r.headers["if-match"] == 'W/"1.0"'
@@ -609,6 +611,8 @@ async def test_gate_driver_in_memory(case: str) -> None:
             commits += 1
             return httpx.Response(200, json={"id": USER})
         path = r.url.path.removeprefix("/api/v1")
+        if path == "/metadata/types/name/user":
+            path = f"/metadata/types/{TYPE}"
         return httpx.Response(
             200,
             json={

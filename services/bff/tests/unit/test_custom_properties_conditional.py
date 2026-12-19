@@ -75,6 +75,9 @@ async def test_bound_condition(monkeypatch: pytest.MonkeyPatch, op: Any, state: 
         ("stale", "properties.conflict"),
         ("missing", "upstream.not_found"),
         ("revoked", "auth.om_forbidden"),
+        ("category_denied", "auth.om_forbidden"),
+        ("changed_id", "properties.conflict"),
+        ("category_drift", "properties.conflict"),
         ("denied_readback", "auth.om_forbidden"),
         ("timeout", "properties.unconfirmed"),
         ("conflict", "properties.conflict"),
@@ -124,6 +127,17 @@ async def test_recheck_existing(
         rows = [item(name) | {"description": "old" if value else data}, item("a.b~/0", "integer")]
         if stage == "submit" and case == "missing":
             rows.pop(0)
+        if path == "/metadata/types/name/user":
+            if case == "category_denied":
+                return httpx.Response(403)
+            return httpx.Response(
+                200,
+                json={
+                    "id": USER if case == "changed_id" else TYPE,
+                    "name": "user",
+                    "customProperties": [] if case == "category_drift" else rows,
+                },
+            )
         if sent and case == "drift":
             rows[1]["description"] = "other"
         return httpx.Response(
@@ -184,7 +198,19 @@ async def test_recheck_existing(
                 assert err.status_code == 502
         else:
             assert (result["status"] if result is not None else "unchanged") == expected
-        assert len(sent) == int(case not in ("closed", "same", "stale", "missing", "revoked"))
+        assert len(sent) == int(
+            case
+            not in (
+                "closed",
+                "same",
+                "stale",
+                "missing",
+                "revoked",
+                "category_denied",
+                "changed_id",
+                "category_drift",
+            )
+        )
         if case in ("changed", "no_version_step", "drift", "denied_readback"):
             assert "/users/loggedInUser" in readback
         else:

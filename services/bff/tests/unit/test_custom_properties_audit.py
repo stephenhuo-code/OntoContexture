@@ -261,3 +261,24 @@ async def test_field_directory_pages_recorded_without_cursor(
         word not in caplog.text
         for word in ("privateCursor", "privateKey", "privateDraft", "privateRev")
     )
+
+
+@pytest.mark.parametrize(
+    "code,result",
+    [
+        ("upstream.rejected", "failed"),
+        ("om.precondition_failed", "conflict"),
+        ("properties.conflict", "conflict"),
+        ("properties.name_conflict", "conflict"),
+    ],
+)
+async def test_audit_409_basis(monkeypatch: pytest.MonkeyPatch, code: str, result: str) -> None:
+    record = Mock()
+    monkeypatch.setattr(audit, "audit_operation", record)
+    service = AsyncMock()
+    service.values.side_effect = ContextureError(code, "拒绝", status_code=409)
+    async with property_client(service=service) as client:
+        res = await client.patch(
+            ROOT + "/me/values", json={"name": "a.b", "value": "2", "revision": "old"}
+        )
+    assert res.status_code == 409 and record.call_args.kwargs["outcome"] == result
