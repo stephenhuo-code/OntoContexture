@@ -8,7 +8,9 @@ from persona_probe import Lab, change, delayed, race, rollback, user, verified
 pytestmark = pytest.mark.cluster
 
 
-@pytest.mark.parametrize("order", ["add", "remove", "race", "approval", "user-side", "rollback"])
+@pytest.mark.parametrize(
+    "order", ["add", "remove", "race", "merge", "approval", "user-side", "rollback"]
+)
 def test_membership_conflicts(persona_lab: Lab, order: str) -> None:
     lab = persona_lab
     before = lab.before()
@@ -22,6 +24,14 @@ def test_membership_conflicts(persona_lab: Lab, order: str) -> None:
         return
     if order == "race":
         winner = race(add, remove)
+    elif order == "merge":
+        # Force the repository's real version coalescing window. A successful
+        # write still has to advance the effective concurrency token.
+        lab.stage("enter-version-merge-window")
+        verified(add())
+        lab.stage("verify-version-merge-path")
+        assert remove().status_code == 409
+        winner = 0
     elif order == "approval":
         delayed(lab, add, remove)
         winner = 1
