@@ -43,7 +43,7 @@ function Info({
     if (!block || block.state === "denied") return "访问受限";
     if (block.state !== "ready")
       return (
-        <button type="button" onClick={retry}>
+        <button className="members-link" type="button" onClick={retry}>
           加载失败，重试
         </button>
       );
@@ -52,9 +52,9 @@ function Info({
   return (
     <aside
       aria-label="资产摘要"
-      className="space-y-2 rounded border border-slate-200 p-3"
+      className="members-summary space-y-2 rounded border p-3"
     >
-      <button type="button" onClick={close}>
+      <button className="members-link" type="button" onClick={close}>
         关闭摘要
       </button>
       {error ? (
@@ -117,7 +117,7 @@ function AssetPage({
     return (
       <div role="alert">
         <span>暂时无法核实团队资产</span>{" "}
-        <button type="button" onClick={retry}>
+        <button className="members-link" type="button" onClick={retry}>
           重试
         </button>
       </div>
@@ -125,18 +125,18 @@ function AssetPage({
   if (!value.items.length) return <p>当前范围内暂无可见资产</p>;
   return (
     <>
-      <ul className="divide-y divide-slate-100">
+      <ul className="members-list">
         {value.items.map((asset) => (
           <li key={asset.id}>
             <button
               type="button"
-              className="w-full py-2 text-left hover:bg-slate-50"
+              className="members-row w-full py-2 text-left"
               onClick={() => choose(asset.id)}
             >
               <span className="block font-medium">
                 {asset.displayName || asset.name}
               </span>
-              <small className="break-all text-slate-500">
+              <small className="break-all">
                 {asset.fqn} · {asset.entityType}
               </small>
             </button>
@@ -147,7 +147,11 @@ function AssetPage({
         (more ? (
           <AssetPage {...props} after={value.next} choose={choose} />
         ) : (
-          <button type="button" onClick={() => setMore(true)}>
+          <button
+            className="members-link"
+            type="button"
+            onClick={() => setMore(true)}
+          >
             加载更多资产
           </button>
         ))}

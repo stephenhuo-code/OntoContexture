@@ -1,3 +1,4 @@
+import "./members.css";
 import { MemberAccessLoss } from "./memberAccess";
 import {
   useContext,
@@ -42,9 +43,9 @@ export function Failure({
     "upstream.not_found": "对象已不可用。",
   };
   return (
-    <div role="alert" className="py-3 text-sm">
+    <div role="alert" className="members-view py-3 text-sm">
       {message[error.code] ?? "加载失败。"}{" "}
-      <button type="button" className="text-brand" onClick={retry}>
+      <button type="button" className="members-link" onClick={retry}>
         重试
       </button>
     </div>
@@ -58,16 +59,16 @@ export function MemberLabel({ row }: { row: MemberRow }) {
     <>
       <span
         aria-hidden
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-sm"
+        className="grid size-8 shrink-0 place-items-center rounded-full members-avatar text-sm"
       >
         {Array.from(name)[0]}
       </span>
       <span className="min-w-0 flex-1 text-left">
-        <strong className="block truncate font-medium">{name}</strong>
+        <strong className="block truncate font-semibold">{name}</strong>
         {name !== user.name && <small>{user.name}</small>}
       </span>
       {teams?.length ? (
-        <small className="max-w-1/2 truncate text-slate-500">
+        <small className="max-w-1/2 truncate">
           {teams.map((t) => t.displayName || t.name).join("、")}
         </small>
       ) : null}
@@ -122,13 +123,13 @@ export function UserList({
   }, [ready, onReadyChange]);
   useLayoutEffect(() => () => onReadyChange?.(false), [onReadyChange]);
   return (
-    <div className="space-y-3">
+    <div className="members-view space-y-3">
       <input
         type="search"
         disabled={disabled}
         aria-label="搜索姓名或用户名"
         placeholder="搜索姓名或用户名"
-        className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
+        className="members-search w-full px-3 py-2 text-sm"
         value={input}
         onCompositionStart={() => {
           composing.current = true;
@@ -165,7 +166,7 @@ export function UserList({
       ) : (
         <>
           {value!.items.length ? (
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <ul className="members-list rounded-lg border">
               {value!.items.map((row) => (
                 <li key={row.user.id}>{renderRow(row)}</li>
               ))}
@@ -173,9 +174,10 @@ export function UserList({
           ) : (
             <p>{q ? "没有匹配的成员" : "暂无可见成员"}</p>
           )}
-          <div className="flex justify-end gap-3 text-sm text-brand">
+          <div className="flex justify-end gap-3 text-sm">
             {after && (
               <button
+                className="members-link"
                 type="button"
                 disabled={disabled}
                 onClick={() => setPages((p) => p.slice(0, -1))}
@@ -185,6 +187,7 @@ export function UserList({
             )}
             {value!.next && (
               <button
+                className="members-link"
                 type="button"
                 disabled={disabled}
                 onClick={() => setPages([...pages, value!.next!])}
@@ -216,7 +219,7 @@ export function MemberButton({
   return (
     <button
       type="button"
-      className={className}
+      className={`members-row ${className}`}
       ref={(button) => restoreFocus?.(row.user.id, button)}
       onClick={() => openMember(row.user.id)}
     >
@@ -240,7 +243,7 @@ export function MemberDirectory({
           row={row}
           openMember={openMember}
           restoreFocus={restoreFocus}
-          className="flex w-full items-center gap-3 p-3 hover:bg-slate-50"
+          className="flex w-full items-center gap-3 p-3"
         />
       )}
     />

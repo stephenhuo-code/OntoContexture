@@ -75,7 +75,11 @@ export function MembersAdapter(props: Props) {
   if (expired === signal || signal.aborted || target.section !== "members")
     return null;
   if (target.initialTeamId && target.userId)
-    return <p role="alert">无效的成员与团队入口。</p>;
+    return (
+      <p role="alert" className="members-view">
+        无效的成员与团队入口。
+      </p>
+    );
   return (
     <MembersSection key={JSON.stringify([epoch, target, access])} {...props} />
   );
@@ -156,7 +160,7 @@ export function MembersSection(props: Props) {
       access.memberUsers === "unknown" ||
       access.memberTeams === "unknown";
     return (
-      <p role="alert">
+      <p role="alert" className="members-view">
         {unknown ? "暂时无法确认查看权限，请重试。" : "没有查看权限。"}
       </p>
     );
@@ -176,8 +180,8 @@ export function MembersSection(props: Props) {
     );
   return (
     <MemberAccessLoss.Provider value={invalidate}>
-      <section className="space-y-4">
-        <div role="tablist" className="flex gap-5 border-b border-slate-200">
+      <section className="members-view space-y-4">
+        <div role="tablist" className="members-tabs flex gap-5">
           {(["用户", "团队"] as const).map(
             (t) =>
               (t === "用户" ? users : teams) && (
@@ -186,7 +190,7 @@ export function MembersSection(props: Props) {
                   type="button"
                   role="tab"
                   aria-selected={tab === t}
-                  className="border-b-2 border-transparent pb-2 aria-selected:border-current aria-selected:text-brand"
+                  className="members-tab"
                   onClick={() => {
                     if (t !== tab) {
                       select(t);

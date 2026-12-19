@@ -24,7 +24,7 @@ export function MemberCandidateList({
         const same = (item: UserRef) =>
           item.type === row.user.type && item.id === row.user.id;
         return (
-          <label className="flex cursor-pointer items-center gap-3 p-3 hover:bg-slate-50">
+          <label className="members-candidate flex cursor-pointer items-center gap-3 p-3">
             <input
               type="checkbox"
               disabled={disabled}
