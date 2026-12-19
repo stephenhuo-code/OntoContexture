@@ -1,3 +1,4 @@
+import { personalDefault } from "../../features/personas/defaults";
 import { useRef, useState } from "react";
 import { BioEditor } from "./BioEditor";
 import { zh } from "../../i18n/zh-CN";
@@ -140,7 +141,8 @@ export function ProfileSection(ctx: SectionContext) {
             {d.status === "ready" ? (
               <div className="account-row">
                 本人默认
-                <span>{d.persona ? personaLabel(d.persona) : "未设置"}</span>
+                {/* ready 已由 BFF 排除系统默认；仅复核最新持有集合，无需再访问管理接口。 */}
+                <span>{personalDefault(d.persona, personas, null)}</span>
               </div>
             ) : (
               <Unavailable status={d.status} name="本人默认" reload={reload} />

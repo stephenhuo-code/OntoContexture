@@ -1,3 +1,4 @@
+import { switchFeedback } from "../features/personas/defaults";
 import { personaLabel } from "./settings/PersonaLabel";
 // 042 外壳会话（FR-013、FR-055、SC-002）：进入工作空间时读取一次 /bff/v1/shell/session，
 // 模块与二级项切换、身份重新核验均不重新读取；初始化完成前不显示外壳导航。
@@ -162,16 +163,16 @@ function useShellUi(
           navigation: result.navigation,
         });
         const persona = result.currentPersona.persona;
-        if (personaId && persona)
-          notify(
-            result.notSavedReason === "write_failed"
-              ? "已切换到 " + personaLabel(persona) + "，默认 Persona 保存失败"
-              : t.persona.switched(
-                  personaLabel(persona),
-                  result.savedAsDefault,
-                ),
-          );
-        else notify(t.persona.deferred);
+        if (personaId && persona) {
+          // 046 判定切换结果。042 菜单与首次选择保留带目标名的提示。
+          const feedback = switchFeedback(result);
+          const name = personaLabel(persona);
+          if (feedback === "已切换，个人默认保存失败")
+            notify("已切换到 " + name + "，默认 Persona 保存失败");
+          else if (feedback === "已切换，已保存个人默认")
+            notify(t.persona.switched(name, true));
+          else notify(signal ? feedback : t.persona.switched(name, false));
+        } else notify(t.persona.deferred);
       } catch (error) {
         if (signal?.aborted) return;
         const failure = error instanceof ApiFailure ? error : null;
