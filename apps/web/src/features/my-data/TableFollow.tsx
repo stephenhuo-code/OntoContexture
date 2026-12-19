@@ -18,6 +18,8 @@ export interface FollowPort {
 }
 type Entry = {
   value?: boolean;
+  // 已保存或待审批的目标。相反的旧状态即便与索引一致也不能解锁。
+  expected?: boolean;
   busy?: boolean;
   outcome?: Receipt["outcome"];
   notice?: string;
@@ -31,7 +33,7 @@ function afterReceipt(
   { outcome, relation }: Receipt,
 ): Entry {
   if (outcome.status === "pending_approval" || outcome.status === "in_progress")
-    return { ...old, outcome, check: true };
+    return { ...old, outcome, expected: target, check: true };
   if (
     outcome.status !== "completed" ||
     !["unknown", "lagging", "synced"].includes(relation.indexStatus)
@@ -42,6 +44,7 @@ function afterReceipt(
   const check = relation.indexStatus !== "synced";
   return {
     value: target,
+    expected: check ? target : undefined,
     check,
     notice: check ? syncing : target ? "已关注" : "已取消关注",
   };
@@ -83,6 +86,7 @@ export function useFollow(
         const relation = await port.read(id, signal);
         if (
           typeof relation.following !== "boolean" ||
+          (old.expected !== undefined && relation.following !== old.expected) ||
           relation.indexStatus !== "synced"
         ) {
           save(id, { ...old, check: true });

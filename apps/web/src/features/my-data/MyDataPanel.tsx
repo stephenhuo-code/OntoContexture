@@ -194,5 +194,10 @@ function Panel({
 }
 
 export function MyDataPanel(props: MyDataPanelProps) {
-  return <Panel key={scopeKey(props.scope)} {...props} />;
+  return (
+    <Panel
+      key={JSON.stringify([scopeKey(props.scope), !!props.followPort])}
+      {...props}
+    />
+  );
 }

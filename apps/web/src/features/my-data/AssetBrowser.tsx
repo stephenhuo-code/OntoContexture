@@ -67,6 +67,19 @@ export function AssetBrowser({
         ({ row }) =>
           filters.tab !== "following" || follow?.current(row)?.value !== false,
       ) ?? [];
+  // 取消会改变所有后续页的前缀。末行移除后重新获取首页，不复用旧游标。
+  const restart =
+    loaded &&
+    loaded.query.page > 1 &&
+    loaded.result.items.length > 0 &&
+    !items.length;
+  useEffect(() => {
+    if (!restart) return;
+    preferred.current = undefined;
+    setLoaded(undefined);
+    setDetail(undefined);
+    setHistory([]);
+  }, [restart, preferred]);
   const chosen = items.find(({ i }) => i === selected) ?? items[0];
   const item = chosen?.row;
   useEffect(() => {
@@ -162,7 +175,7 @@ export function AssetBrowser({
       {result?.issues.some((issue) => issue.reason !== "unsupported") && (
         <p role="status">部分类型暂时无法核实关注关系</p>
       )}
-      {result && !items.length && !result.issues.length && (
+      {result && !restart && !items.length && !result.issues.length && (
         <p>
           {filtered ? "无匹配结果" : "暂无记录"}
           {filtered && (
