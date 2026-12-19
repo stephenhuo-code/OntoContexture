@@ -119,6 +119,18 @@ function move<T>(list: T[], from: number, to: number) {
   return next;
 }
 
+function expireLogin(error: unknown, lifetime: AbortSignal) {
+  if (
+    !lifetime.aborted &&
+    error instanceof ApiFailure &&
+    error.status === 401
+  ) {
+    window.dispatchEvent(new Event("settings-expired"));
+    return true;
+  }
+  return false;
+}
+
 function failureText(error: unknown) {
   if (!(error instanceof ApiFailure)) return zh.httpFailure;
   const { code, message } = error.error;
@@ -271,6 +283,9 @@ function EditorBody({
     gcTime: 0,
     staleTime: Infinity,
   });
+  useEffect(() => {
+    expireLogin(nav.error, lifetime);
+  }, [nav.error, lifetime]);
   const [denied, deny] = useState(false);
   const readable =
     nav.data?.source === "default" ||
@@ -297,8 +312,7 @@ function EditorBody({
         const verified = await loadNavigation(persona.id, lifetime).catch(
           (err: unknown) => {
             if (!lifetime.aborted && err instanceof ApiFailure) {
-              if (err.status === 401)
-                window.dispatchEvent(new Event("settings-expired"));
+              expireLogin(err, lifetime);
               if (err.status === 403) {
                 deny(true);
                 setDraft(null);
@@ -338,6 +352,7 @@ function EditorBody({
       onClose();
     } catch (error) {
       if (lifetime.aborted) return;
+      if (expireLogin(error, lifetime)) return;
       if (error instanceof ApiFailure && error.status === 403) deny(true);
       setFailure(failureText(error));
       setSaving(false);
@@ -448,6 +463,9 @@ export function PersonaNavEditor({
     retry: false,
     gcTime: 0,
   });
+  useEffect(() => {
+    expireLogin(all.error, signal);
+  }, [all.error, signal]);
   const personas = all.data ?? [];
   const current = session.currentPersona.persona;
   const [picked, setPicked] = useState<string | undefined>(
