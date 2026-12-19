@@ -211,80 +211,104 @@ test("两条完整路径、跨页名单、同域组资产与仅团队权摘要",
   }
 });
 
-for (const role of ["BOTH", "TEAMS"]) {
-  test(role + " 团队树的完整路径、可访问名称及名单隔离", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 820 });
-    await login(page, fixture(role));
-    const { reads, writes } = watch(page);
-    const panel = await account(page, "设置");
-    await panel
-      .getByRole("button", { name: "成员与团队", exact: true })
-      .click();
-    const tab = panel.getByRole("tab", { name: "团队" });
-    await tab.click();
-    const tree = panel.getByRole("navigation", { name: "团队树" });
-    const path = uuidList("PATH_A");
-    const target = fixture("SUBJECT");
-    for (const [index, id] of path.entries()) {
-      const prefix = path.slice(0, index + 1);
-      const { node } = await read<{ node: MemberTeamNode }>(
-        page,
-        "/teams/" + id + "?path=" + prefix.join(","),
-      );
-      expect(node.path).toEqual(prefix);
-      const name = node.team.displayName || node.team.name;
-      if (index + 1 < path.length) {
-        const expand = tree.getByRole("button", {
-          name: "展开" + name,
-          exact: true,
-        });
-        await expand.click();
-        await expect(
-          tree.getByRole("button", { name: "收起" + name, exact: true }),
-        ).toHaveAttribute("aria-expanded", "true");
-      } else {
-        const selected = tree.getByRole("button", { name, exact: true });
-        const detail = page.waitForResponse(
-          (r) => new URL(r.url()).pathname === root + "/teams/" + id,
+for (const [role, casePath] of [
+  ["BOTH", "PATH_A"],
+  ["TEAMS", "PATH_A"],
+  ["TEAMS", "EMPTY_PATH"],
+]) {
+  test(
+    role + " " + casePath + " 团队树的完整路径、可访问名称及名单隔离",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 820 });
+      await login(page, fixture(role));
+      const { reads, writes } = watch(page);
+      const panel = await account(page, "设置");
+      await panel
+        .getByRole("button", { name: "成员与团队", exact: true })
+        .click();
+      const tab = panel.getByRole("tab", { name: "团队" });
+      await tab.click();
+      const tree = panel.getByRole("navigation", { name: "团队树" });
+      const path = uuidList(casePath);
+      const target = fixture("SUBJECT");
+      for (const [index, id] of path.entries()) {
+        const prefix = path.slice(0, index + 1);
+        const { node } = await read<{ node: MemberTeamNode }>(
+          page,
+          "/teams/" + id + "?path=" + prefix.join(","),
         );
-        await selected.click();
-        const response = await detail;
-        expect(response.status()).toBe(200);
-        const body = await response.json();
-        expect(body.node.path).toEqual(path);
-        for (const prop of ["users", "userCount", "memberCount"])
-          expect(body).not.toHaveProperty(prop);
-        await expect(selected).toHaveAttribute("aria-current", "true");
+        expect(node.path).toEqual(prefix);
+        const name = node.team.displayName || node.team.name;
+        if (index + 1 < path.length) {
+          const expand = tree.getByRole("button", {
+            name: "展开" + name,
+            exact: true,
+          });
+          await expand.click();
+          await expect(
+            tree.getByRole("button", { name: "收起" + name, exact: true }),
+          ).toHaveAttribute("aria-expanded", "true");
+        } else {
+          const selected = tree.getByRole("button", { name, exact: true });
+          const detail = page.waitForResponse(
+            (r) => new URL(r.url()).pathname === root + "/teams/" + id,
+          );
+          await selected.click();
+          const response = await detail;
+          expect(response.status()).toBe(200);
+          const body = await response.json();
+          expect(body.node.path).toEqual(path);
+          for (const prop of ["users", "userCount", "memberCount"])
+            expect(body).not.toHaveProperty(prop);
+          await expect(selected).toHaveAttribute("aria-current", "true");
+        }
       }
-    }
-    await expect(panel.getByText("组 · Group", { exact: true })).toBeVisible();
-    if (role === "TEAMS") {
       await expect(
-        panel.getByRole("heading", { name: "成员", exact: true }),
-      ).toHaveCount(0);
-      await expect(panel.getByText(target, { exact: true })).toHaveCount(0);
-      await expect(
-        panel.getByRole("link", { name: new RegExp(target) }),
-      ).toHaveCount(0);
-      await expect(
-        panel.getByRole("button", { name: new RegExp(target) }),
-      ).toHaveCount(0);
-      expect(reads.some((p) => p.includes("/users"))).toBe(false);
-    } else {
-      const person = panel.getByRole("button", { name: new RegExp(target) });
-      const request = page.waitForResponse(
-        (r) =>
-          new URL(r.url()).pathname ===
-          root + "/users/" + uuidList("SUBJECT_ID")[0],
-      );
-      await person.click();
-      expect((await request).status()).toBe(200);
-      await expect(
-        panel.getByRole("dialog", { name: "成员详情" }),
+        panel.getByText("组 · Group", { exact: true }),
       ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(person).toBeFocused();
-    }
-    expect(writes).toEqual([]);
-  });
+      const hidden = fixture("HIDDEN_SUBJECT");
+      await expect(panel.getByText(hidden, { exact: true })).toHaveCount(0);
+      for (const kind of ["link", "button"] as const)
+        await expect(
+          panel.getByRole(kind, { name: new RegExp(hidden) }),
+        ).toHaveCount(0);
+      const forbidden = await page.request.get(
+        APP_ORIGIN + root + "/users/" + uuidList("HIDDEN_ID")[0],
+        { maxRedirects: 0 },
+      );
+      expect([403, 404]).toContain(forbidden.status());
+      expect(await forbidden.json()).not.toHaveProperty("user");
+      if (role === "TEAMS") {
+        await expect(
+          panel.getByText("暂无可见成员", { exact: true }),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("heading", { name: "成员", exact: true }),
+        ).toHaveCount(0);
+        await expect(panel.getByText(target, { exact: true })).toHaveCount(0);
+        await expect(
+          panel.getByRole("link", { name: new RegExp(target) }),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("button", { name: new RegExp(target) }),
+        ).toHaveCount(0);
+        expect(reads.some((p) => p.includes("/users"))).toBe(false);
+      } else {
+        const person = panel.getByRole("button", { name: new RegExp(target) });
+        const request = page.waitForResponse(
+          (r) =>
+            new URL(r.url()).pathname ===
+            root + "/users/" + uuidList("SUBJECT_ID")[0],
+        );
+        await person.click();
+        expect((await request).status()).toBe(200);
+        await expect(
+          panel.getByRole("dialog", { name: "成员详情" }),
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(person).toBeFocused();
+      }
+      expect(writes).toEqual([]);
+    },
+  );
 }
