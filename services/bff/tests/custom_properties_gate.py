@@ -62,22 +62,8 @@ class Probe:
         )
 
     async def prepare(self, action: str) -> EditBaseline:
-        outcome = "failed"
-        try:
-            base, _ = await self._plan(action)
-            outcome = "completed"
-            return base
-        except ContextureError as e:
-            outcome = (
-                "denied"
-                if e.status_code == 403
-                else "conflict"
-                if e.status_code == 409
-                else "failed"
-            )
-            raise
-        finally:
-            self.record(action, "read", outcome)
+        base, _ = await self._plan(action)
+        return base
 
     async def snapshot(self, action: str) -> tuple[EditBaseline, dict[str, dict[str, str]]]:
         outcome = "failed"
@@ -122,8 +108,12 @@ class Probe:
         refs = await reader.field_types()
         return base, refs
 
-    async def _plan(self, action: str) -> tuple[EditBaseline, list[dict[str, Any]]]:
+    async def _plan(
+        self, action: str, revision: str | None = None
+    ) -> tuple[EditBaseline, list[dict[str, Any]]]:
         base, refs = await self.snapshot(action)
+        if revision is not None:
+            check_revision(revision, base.revision)
         management = action in MANAGEMENT
         rows = base.properties
         if action == "append":
@@ -174,8 +164,7 @@ class Probe:
     ) -> tuple[Any, WriteOutcome]:
         outcome = "failed"
         try:
-            base, patch = await self._plan(action)
-            check_revision(revision, base.revision)
+            base, patch = await self._plan(action, revision)
             if barrier:
                 await asyncio.wait_for(barrier.wait(), timeout=15)
             path = (
