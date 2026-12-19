@@ -190,7 +190,7 @@ async def test_mixed_summary_stats_and_follow_require_independent_evidence() -> 
     from contexture_bff.app.my_data import MyData, Search, Selection
 
     gate = TrustedRead()
-    gate.evidence = Evidence(ownership=frozenset(TYPES))
+    gate.evidence = Evidence(ownership=frozenset(TYPES), stable=frozenset({"table"}))
     reader = MyData(gate, user_context(), gate.scope)
     query = Search(tab="owned", page=1, type="table")
     ref = (await reader.search(query))["items"][0]["asset"]
