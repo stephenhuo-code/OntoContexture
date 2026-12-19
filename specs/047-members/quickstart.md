@@ -1,6 +1,6 @@
 # 047 验证指南
 
-工作目录为仓库根。当前仅授权离线静态检查与内存测试。评审时对照[接口边界](contracts/integration.md)、[字段与状态](data-model.md)及[验收口径](spec.md)。原型数字仅为示意。
+工作目录为仓库根。当前仅授权本地静态检查、内存测试与断网浏览器对照。评审时对照[接口边界](contracts/integration.md)、[字段与状态](data-model.md)及[验收口径](spec.md)。原型数字仅为示意。
 
 ## 当前可执行的离线检查
 
@@ -74,7 +74,7 @@ PY
 
 ## 实现后准备与自动化
 
-仅在后续实现获准、正式契约合入及隔离测试窗口开放后执行。需 Python 3.12、uv、Node ≥22、pnpm 11.20.0、容器测试依赖，以及项目已授权的测试身份和真实 OM、索引、身份服务。先确认 045 公共审计、目录及混合策略、注册与可见性注入，以及 046 判重和写后失效协议。缺少必要能力时关闭受影响功能并阻断验收。下面生成与校验步骤由主协调在本区契约失败测试先提交后按 045 → 047 → 046 → 048 → 049 集成，合并后重生成。以下命令假定测试名称含 members，比较基线为本地 main。测试未收集、跳过、依赖缺失均须单独记录。
+仅在正式契约合入及隔离测试窗口开放后执行。需 Python 3.12、uv、Node ≥22、pnpm 11.20.0、容器测试依赖，以及项目已授权的测试身份和真实 OM、索引、身份服务。先确认 045 公共审计、目录及混合策略、注册与可见性注入，以及 046 判重和写后失效协议。缺少必要能力时关闭受影响功能并阻断验收。下面生成与校验步骤由主协调在本区契约失败测试先提交后按 045 → 047 → 046 → 048 → 049 集成，合并后重生成。以下命令假定测试名称含 members，比较基线为本地 main。测试未收集、跳过、依赖缺失均须单独记录。
 
 ```bash
 uv sync --all-packages --frozen
@@ -127,10 +127,10 @@ pnpm --filter @contexture/web build
 在仓库根目录使用已安装的本地依赖。只跑 047 的内存 ASGI、单元和 jsdom 用例，禁止将以下结果当作真实 OM、浏览器端到端或跨分支放行证据。
 
 ```bash
-python -m pytest -q services/bff/tests/contract/test_members_api.py services/bff/tests/unit/test_members*.py --cov=contexture_bff.app.{member_access,member_assets,member_models,member_paging,member_tree,members} --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing --cov-report=json:.venv/047-coverage.json
-pnpm --filter @contexture/web exec vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx src/shell/settings/__tests__/batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
+flock /tmp/onto-phase2-b1-heavy.lock python -m pytest -q services/bff/tests/contract/test_members*.py services/bff/tests/unit/test_members*.py services/bff/tests/unit/test_settings_{audit,domain_scope,outbound}.py --cov=contexture_bff.app.{member_access,member_assets,member_models,member_paging,member_tree,members} --cov=contexture_bff.api.members --cov=contexture_bff.adapters.om_members --cov-report=term-missing --cov-report=json:.venv/047-coverage.json
+flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web exec vitest run src/features/members DirectMembers.test.tsx CandidateReadiness.test.tsx src/shell/settings/__tests__/batch.test.tsx --maxWorkers=1 --coverage '--coverage.include=src/features/members/**/*.{ts,tsx}' '--coverage.exclude=**/*.test.*' --coverage.reportsDirectory=coverage/members --coverage.reporter=text --coverage.reporter=lcov
 cp apps/web/coverage/members/lcov.info apps/web/coverage/047-lcov.info
-python -m tools.coverage_gate --base c4f4f2a --python .venv/047-coverage.json --lcov apps/web/coverage/047-lcov.info
+python -m tools.coverage_gate --base 9f492f5 --python .venv/047-coverage.json --lcov apps/web/coverage/047-lcov.info
 pnpm --filter @contexture/ts-api check
 flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit
 ```
@@ -175,12 +175,12 @@ Playwright 规范文件为 `tests/e2e/members.spec.ts`，与现有项目浏览�
 ```bash
 python -m pytest -q --no-cov services/bff/tests/contract/test_members_api.py -k 'route_deadline or disconnect or budget or joint_runtime'
 python -m pytest -q --no-cov services/bff/tests/unit/test_members_asset*.py
-python -m pytest -q --no-cov services/bff/tests/contract/verify_members_joint.py
+python -m pytest -q --no-cov services/bff/tests/contract/test_members_joint.py
 python -m pytest --no-cov -m cluster --collect-only services/bff/tests/integration/test_members*.py
 pnpm exec playwright test -c tests/e2e/playwright.config.ts --list --project=chromium members.spec.ts
 ```
 
-第三条是必须显式运行的联合门禁。合入 045 前 c4f4f2a 的预期观察为 5 失败、3 通过。不得据此放行。使用 045 的 2ca07bd 增量离线复验 8 项通过，在 f502391 直接复跑 8 项全部通过，含此前失败的 5 项。test_joint_runtime 同时核对公共审计 row_count，已确认空集为 0、单条为 1，失败及拒绝时省略。另联跑 test_joint_runtime 与 test_group_domain_not_pure_tag。既有测试和 CI 范围不变。
+第三条为联合门禁。第五轮起随 pytest 默认收集。合入 045 前 c4f4f2a 的预期观察为 5 失败、3 通过。不得据此放行。使用 045 的 2ca07bd 增量离线复验 8 项通过，在 f502391 直接复跑 8 项全部通过，含此前失败的 5 项。test_joint_runtime 同时核对公共审计 row_count，已确认空集为 0、单条为 1，失败及拒绝时省略。另联跑 test_joint_runtime 与 test_group_domain_not_pure_tag。既有测试和 CI 范围不变。
 
 ### 原型与操作核对
 
@@ -209,7 +209,7 @@ for package in (contexture_bff, contexture_bff.adapters):
     package.__path__.insert(0, sys.argv[1])
 raise SystemExit(pytest.main([
     "-q", "--no-cov", "--tb=short",
-    "services/bff/tests/contract/verify_members_joint.py",
+    "services/bff/tests/contract/test_members_joint.py",
     "services/bff/tests/contract/test_members_api.py",
     "services/bff/tests/unit/test_members_asset_scope.py",
     "services/bff/tests/unit/test_members_audit.py",
@@ -220,3 +220,44 @@ PY
 ```
 
 对照 .github/workflows/ci.yml 的 coverage 作业及第 140 行起的 Syft、许可、Grype 和 Trivy 步骤，保留合并基线的 Python、Web、UI、Bash 报告。本区覆盖率只统计当前基线差异。CI 及离线交付验收需要单独提供产物，禁止根据本机静态检查推定通过。
+
+## 第五轮复验（基线 9f492f5）
+
+本节覆盖旧轮次的临时装配说明。直接使用本树的正式公共模块，无需替换 Python 导入。重测共用 /tmp/onto-phase2-b1-heavy.lock，分组串行。使用锁文件对应的离线依赖。只允许在本树安装。先执行“本分支离线复跑”，再核对下列选择器。下面命令不连接真实环境。
+
+```bash
+python -m pytest -q --no-cov services/bff/tests/contract/{test_members_api,test_members_joint}.py
+python -m pytest -q --no-cov services/bff/tests/unit/test_members_window.py
+python -m pytest --no-cov -m cluster --collect-only services/bff/tests/integration/test_members*.py
+env -i PATH="$PATH" HOME="$PWD/.venv" node_modules/.bin/playwright test -c tests/e2e/playwright.config.ts --list --project=chromium members.spec.ts
+node_modules/.bin/tsc --noEmit --target es2022 --module esnext --moduleResolution bundler --strict --skipLibCheck --types node tests/e2e/members.spec.ts
+flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web build
+node --experimental-strip-types tests/e2e/members.offline.mjs
+```
+
+- T001、T011。test_formal_audit_across_routes 逐个核对七个操作、成功 no-store、本人会话、撤权后不读、拒绝脱敏、资源范围和确认行数。test_joint_runtime、test_safe_read_metrics、test_route_deadline_and_revocation、test_members_joint.py 关联公共策略和 OTel。联看 unit/test_settings_{domain_scope,audit,outbound,composition}.py。同步 TestClient 需要本地进程通信。若卡在 AnyIO portal，不能当作成功。
+- T060。最后一条脚本仅加载两份本地 HTML 及构建目录，用内存夹具回应全部请求，浏览器上下文断网。需要本地 Playwright Chromium 与动态库。本机通过 LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu 提供已有库。分别在 390、1280 对照联合稿和分项的 members、teamDirectory 标题、姓名搜索、团队信息。构建版四组权限核对标题、标签、禁止请求、无横向溢出、Enter、详情“团队继承”、Esc 返回和焦点。真实浏览器会话、实际数据和产品手验仍属后续门禁。
+- 046。MemberDirectory.test.tsx 的 refreshes active lists、TeamDirectory.test.tsx 的 refreshes only、MemberIntegration.test.tsx 的 verified diff 覆盖相同 epoch 的实际刷新函数、未确认不刷新、旧页迟到及取消。DirectMembers.test.tsx、CandidateReadiness.test.tsx 和 src/shell/settings/__tests__/batch.test.tsx 联看受控选择、表单资格、宿主返回。合入 046 参数透传后再验整条链。
+
+### 预约联验任务与用例映射
+
+以下只描述未来经批准的运行窗口。真实脚本已编写，尚未执行。禁止预录响应、模拟成功、绕开受信预算或混合读取开关。对应 Python 文件均在 services/bff/tests/integration，浏览器脚本均在 tests/e2e/members.spec.ts。独立核验人使用获批观察手段，脚本不访问上游。需要现场证据而不能取得时停在未验收。
+
+| 编写任务 | 入口及离线收集数 | 真实输入、判定与执行任务 |
+| --- | --- | --- |
+| T015 | test_members_access.py，7 项 | T063。四组合与未登录、失效会话。REVOKE 同会话先允许，再由授权人员撤销用户查看权。核对 045 入口、请求 403、本人委托及同 trace 新增审计的操作、资源、依据、行数与拒绝。 |
+| T016 | 设置入口与成员独立资格、直达无来源与键盘关闭、重登、独立管理资格，19 项 | T065。390 和 1280 各四种权限，从菜单与直达复验，Esc 关闭。切换到无权主体后不读旧名单。SHELL_ADMIN 仅织境管理员且无用户团队权，OM_ADMIN 仅 OM 管理员，均有 personal。 |
+| T025 | test_members_users.py，2 项 | T063。同一主体两种领域，比较入口和两种分页大小的完整集合，观察原始 OM 翻页及目录与权限请求无 domain。核对非同步用户、排除对象、字段拒绝、直接与继承关系及来源。独立复核读前读后完整用户数。 |
+| T026 | 046 直接成员与两条 047 入口，1 项 | T065。CHANGE_ADMIN 为独立 OM 管理员。用 OVERLAP 的 UUID 在 Persona 首屏打开直接成员，对照用户及组入口。按窗口一提示由另一获准操作者经已放行的 046 仅移除直接分配，查管理详情反证名单移除，仍可读团队继承。窗口二撤销用户查看及 OM 管理权，保留团队查看，复读拒绝。脚本没有写请求。 |
+| T038 | test_members_teams.py，4 项 | T064。验证多父关系、明确路径与无路径定位、隐藏一条或全部父路径、禁止提升、部门跨组交集和去重。观察带后续游标的空可见中间页后仍有授权子组。 |
+| T039 | 团队树的完整路径、不提升、部门名单、授权树异常，8 项 | T065。比较有成员组和空组的受限响应、提示、链接与可访问名称。两条路径同时展开后收起一侧，另一侧仍选中。故障隔离夹具须保证根团队首批存在回边或重复游标，返回 502、提示重试、不伪空。 |
+| T051 | test_members_assets.py，7 项 | T064。两个身份对账，另取大组超过 10000 条的独立 UUID 清单，核对排序、边界及末页摘要，非本组直达 404。分片失败、缺失、搜索结果 timed_out 与成功零命中分开验证。 |
+| T052 | 两条完整路径、只读组资产摘要，4 项 | T065。两路径全页对照、仅团队身份摘要不含用户，管理员无写入口。普通人与 OM 管理员同会话核对 048 表类型拥有和关注，比较目录引用、成员、角色、Persona、归属、摘要与关注前后快照。 |
+
+准备与运行限制如下。
+
+1. 保留“预约脚本的独立输入”的规则，所有后缀均加 CTX_E2E_047_。仅经受控进程临时提供会话，不在命令、终端输出或报告中包含凭据。Python 角色用 SESSION_ 加角色名，浏览器角色传专用 t047- 账号。浏览器 CTX_E2E_BASE_URL 与 ORIGIN 须为同一核定 HTTPS 源。CLIENT_SECONDS 为现场运行器获批的客户端等待秒数，不参与 BFF 聚合。AUDIT 指现场受保护、仅输出公共审计事件的一行一条 JSON 追加流文件，AUDIT_SECONDS 为采集等待时限。必须透传标准 traceparent，脚本先定位末尾再发请求。窗口内不能轮换文件，禁止预填结论。
+2. T063、T064 使用独立终端、单进程、pytest -s -m cluster --no-cov，逐文件及必要时逐用例执行。make e2e 不含这四个 Python 文件。现场核验人按实际请求输入非凭据主体标识、请求数、原始页数、空中间页数及用户数，另留脱敏关联证据。冻结其他写入，统计前后 OM 完整用户数及 UUID 差集。FIELD_LIMITED 可见目标和团队但 roles 读取被明确拒绝。DIRECTORY 至少三人且原始目录多页，EXCLUDED_USERS 含删除、Bot、不可见对象，NON_SYNC_USERS 为非 044 来源，SUBJECT_TEAMS 与 SOURCES_ 后接继承 Persona UUID（连字符换下划线）的列表分别核对团队与来源。HIDDEN_ID 是对象级拒绝的已建档用户。
+3. PATH_A 与 PATH_B 从两个不同顶层经同一部门到同一组。各层名称在当前分支唯一且位于首屏。GROUP_LABEL 为该组可访问名，SUBJECT 在成员首页且跨组。ONE_PARENT 仅 A 可见，NO_PARENT 两条皆不可见但仍有该组对象权限。DEPARTMENT_PATH 的直属可见组按原始顺序给出 VISIBLE_CHILDREN，DEPARTMENT_USERS 为跨组唯一用户集合。TEAM_CYCLE、STALLED_CURSOR 有用户及团队查看权。故障由隔离窗口提供，脚本只读。如无法安全提供，记录阻塞。
+4. LARGE_PATH 对应独立大组，LARGE_ASSETS_FILE 为核验人提供的完整可见清单，每行一个 UUID，避免长环境变量截断。OUTSIDE_ASSETS 为已确认不属于该组的 UUID。PARTIAL_SHARDS、MISSING_SHARDS、SEARCH_TIMEOUT 仅用于对应故障隔离窗口，核实实际故障来源。查询整体 504 不能当作局部 timed_out。EMPTY_PATH 需同时满足空成员与真实空资产。另按 V5 改变浏览域分别核实 D、D.sub、D2、无域页面与非页面、标签及列。
+5. T065 先按用例单独排演，再按仓库要求串行联验。确保 046 写入门禁另获放行并有夹具恢复安排，CHANGE_MS 必须覆盖两阶段观察及恢复前的只读检查。无法执行真实变化时不得通过。BOTH 和 OM_ADMIN 需属于指定组，分别准备 BOTH_GROUP_TABLES、BOTH_OTHER_TABLES、OM_ADMIN_GROUP_TABLES、OM_ADMIN_OTHER_TABLES，前者为该组可见表，后者为组外独立归属差集。048 在同一身份和领域通过只读 POST /bff/v1/my-data/search 逐页读取，遇不完整、超出窗口或未核实即阻断。对账夹具须在可完整核对的窗口内，跨万排序另由 T051 执行。所有现场变更均由授权人员按窗口还原，独立保留完整前后快照。

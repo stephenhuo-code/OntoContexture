@@ -21,12 +21,12 @@
 
 ## Web 复用边界
 
-047 计划在 `apps/web/src/features/members/index.ts` 导出以下 React 边界。名称为设计约定，字段类型以生成契约为准。
+047 已在 `apps/web/src/features/members/index.ts` 导出以下 React 边界。名称为设计约定，字段类型以生成契约为准。
 
 | 导出 | 入参 | 责任 |
 | --- | --- | --- |
 | MemberDetailDialog | userId: string，onClose: () => void | 046、047 均传 OM 用户 UUID。组件自行读取并核权，统一渲染资料和关系，关闭后由调用者恢复焦点、选择、滚动位置 |
-| MemberCandidateList | selected: readonly UserRef[]，onChange: (next: UserRef[]) => void，disabled?: boolean，onReadyChange?: (ready: boolean) => void | 046 受控多选。只增删本次明确选择的引用，保留跨页及搜索外选择，失败不清空。047 不写名单 |
+| MemberCandidateList | epoch?: number，signal?: AbortSignal，selected: readonly UserRef[]，onChange: (next: UserRef[]) => void，disabled?: boolean，onReadyChange?: (ready: boolean) => void | 046 受控多选。只增删本次明确选择的引用，保留跨页及搜索外选择，失败不清空。047 不写名单 |
 | MembersSection | initialTeamId?: string | 由 045 设置容器挂载。无指定团队时优先用户标签，只有团队权限则选团队。指定团队时先核权并展开返回的完整路径。关闭及跨页返回归 045，详情内层先消费 Esc |
 
 - 045 提供公共容器、身份生命周期和分区可见性。047 提供服务端用户/团队分权检查，共享同一判断用于 045 入口及本表每个操作。仅供显示的能力值不能替代请求授权。切换身份卸载旧实例、取消旧请求并清理历史。045 本人资料有多个可见团队时不得凭名称推算目标 ID。
@@ -83,9 +83,16 @@
 - 046 可给 MemberCandidateList 的可选 onReadyChange 直接传入稳定的状态设置函数，初值 false。加载、换页、查询变化、失败及卸载均为 false，当前页读取成功后才为 true，包括已核实空页。切回相同检索词仍需等新响应。046 需将其与完整原始关系、写入资格和并发校验分别判断。当前页面就绪不能证明完整关系或允许写入。草稿归 046 持有，失效后仍按既有 invalidateMemberDetails 协议等待读取。
 - 048 同组样本复用 Scope、owned_by_scope 与 in_domain。当前域 D、D.sub、D2、无域 page、无域非 page 及异域 page 均已核对。空白 FQN 和缺少后缀的 D. 归入不可核实，请 048 联查。纯标签例外不适用于 047 的混合查询。
 
-## B1-R4-047 公共接入复验
+## B1-R4-047 公共接入复验（历史）
 
 - 在 c4f4f2a，Services 装配没有提供获批的聚合秒数，BFF 源码中只有 047 消费 member_deadline，没有生产赋值点。045 仅可传经批准的 timeout（秒），或在请求进入路由前设置 ASGI scope["state"]["member_deadline"]（同一事件循环 time() 的绝对秒数）。取有限值中的最早期限，包含会话读取。未提供时不能启动业务读取。已过期返回 504。浏览器头、单次 HTTP 超时和样本时长均不得参与。7 条路由已在内存验证无配置、入口期限、过期、撤权、断连，不构成时限核准。
 - 045 的 2ca07bd 实际采用可选 row_count。047 在运行时绑定时核对签名，仅已完成且可核实的读取传行数，确认零条传 0，详情传 1。读取拒绝、失败或 unverified 时省略。旧回调没有该参数，仅有同 trace 的本区日志及 span，不能通过联合门禁。
 - 本轮通过独立 Python 进程仅加载 2ca07bd 的 audit 与 om_client，其他模块均来自本区。合同复验覆盖 dataAsset、显式页面及两者混合，原 must、must_not 不丢失，域约束和无域页面分支只注入一次。读取窗口仍为 mixed_verified=False。需要真实分片、检索降级与完整排序证据方可重新评审。
 - 046 的 PersonaForm → DirectMembers → MemberCandidateList 已用真实组件回归。换页未完成和权限未知时提交被阻止，重读成功保留草稿。只有已核实直接关系变更才通知详情失效。此测试未发送写请求。
+
+## B1-R5-047 当前接入（基线 9f492f5）
+
+- 045 仍独占 App、SettingsHost、main.py 和公共客户端。按 045 contracts/integration.md 的公共审计与范围规则，047 直接使用正式 audit_operation。包装器必须转交关键字参数。成功且确认的行数包含零，详情计一，未核实、拒绝、失败不传 row_count。记录操作名和适用的 userId、teamId、assetId，不带原始请求、个人资料、搜索词、路径串、游标或令牌。
+- 045 宿主传入的 epoch、signal 已在 MembersSection 传给用户目录、团队名单和详情。046 请将 PersonaForm 的同一对参数经 DirectMembers 传入 MemberCandidateList，保留稳定的 onReadyChange。可选参数仅用于独立挂载，省略 epoch 的调用限于默认代次 0。基线尚缺 046 的透传，集成时复核实际表单。
+- 046 已确认变更时等待 invalidateMemberDetails(epoch, userIds?)。传非空 UUID 集合重取命中详情和本代全部活动成员页，即使变更用户此前不在当前页。省略集合刷新本代全部，空数组表示无变更。保留查询、所选团队路径和页游标，页失效按 409 提示重读。重读前废弃旧结果，取消旧请求，失败不回退。候选保留受控草稿，未就绪时由 046 禁止保存。宿主取消移除监听并清空，旧响应不得覆盖。树结构和团队资产不因 Persona 变更重取。关闭页面下次挂载重新核权。
+- 默认 Services 装配 timeout=None、mixed_verified=False。BFF 源内无生产 member_deadline 赋值端。目录和权限走 OmClient 默认规则，不给资产自行豁免。公共 dataAsset 查询已含无域 page 条件，仍缺真实权限、筛选、精确总量、分片和排序续页证据。045 待受信聚合上限及独立检索证据核准后分别装配。047 不接受前端预算，不推导秒数。048 只按同一主体、组 UUID、类型和领域对账，排除列和其他归属。

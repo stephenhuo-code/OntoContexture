@@ -4,7 +4,25 @@
 
 **输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[七个 GET](contracts/members.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。本轮以联合基线 fead068 的 `specs/Phase2-第一批技术方案联审.md` 为准。
 
-## B1-R4-047 第四轮离线交接
+## B1-R5-047 第五轮离线交接
+
+基线 9f492f5。新增 11 项，累计 60/68。本轮仅按完成的编写和离线验证勾选，真实执行集中在 T063–T065。见 [第五轮选择器与任务映射](quickstart.md#第五轮复验基线-9f492f5)。
+
+- T001。045 公共审计 13f896f → fd811c0 与 e6a0583 → 2ca07bd 已进入基线。已对照 045 contracts/integration.md 公共装配、返回栈及 042 领域规则，核对 om_client.py 的目录白名单、scope_search_filter 和 test_settings_domain_scope.py。D2、D5 正反例见 test_members_users.py、test_members_asset_scope.py、test_members_joint.py。e3fe090 将 8 项联合门禁从显式选择迁入默认发现，改名后单独复跑通过，契约目录默认收集 517 项中按名称命中全部 8 项。生产预算与混合搜索实证另设门禁。
+- T011。df31a79 → 95c5b45。正式审计经包装器漏记已知计数，红测 6 失败、1 通过。删除签名探测后七路通过。七路由及联合契约 112 通过，草案 7 GET、20 个 Schema 静态检查通过。核对会话、授权范围、拒绝、超时、取消、故障与脱敏追踪。拒绝沿用公共错误，no-store 按 T005 校验成功响应。实际日志采集待 T063。
+- 跨区回归。59049f6 → 9db0889。两个失败用例先提交，修复同代活动名单、候选与详情的重读和迟到隔离。046 需经 DirectMembers 透传 epoch、signal，045 保持宿主与装配权。未放开管理写。
+- T015、T025、T038、T051。a503a4f 四份 BFF 预约脚本离线收集 20 项，游标与审计辅助逻辑内存自测 3 项通过。T016、T026、T039、T052。453ce4b、79c1c26 统一复用 tests/e2e/members.spec.ts，收集 32 项。两类均未实跑，需独立观察人、获准的账号、故障夹具与窗口，逐项前置见 quickstart。
+- T060。tests/e2e/members.offline.mjs 断网 Chromium 对照两份原型与本树构建版，宽 390、1280 各四组权限，标题、文案、禁读、键盘、焦点和面板宽度通过。未复用原型代码或示例数据。
+- T062 部分。Web 定向 59 通过，行覆盖 302/316。路由专项 31 项行覆盖 89.86%。共享锁串行复测 BFF 定向 235 项通过，047 模块行覆盖 904/965（93.68%）。以 9f492f5 为基线，tools.coverage_gate 41/41。早期含装配的覆盖组完成 232 项后受限沙箱的同步 TestClient 等待被中止，另在允许进程间通信的本地内存客户端复跑 test_settings_composition.py 两项通过。各组有重叠，不合计为整仓通过。Web 构建、类型、预约 TS 严格检查、客户端生成一致性、ESLint、Prettier、Ruff 通过。定向 Pyright 0 错误、15 警告。未改 CI。
+
+### 未完成任务与证据要求
+
+- T054 依赖受信上限和真实混合搜索证据。main.py 仍为 timeout=None、mixed_verified=False，未找到 member_deadline 生产提供端。单次网络等待值或请求头不能替代。D5 内存通过不等于本人权限下的真实命中、分片、精确总数和稳定排序已证实。
+- T062 仍需整仓离线全量和最终差异报告。已核对 .github/workflows/ci.yml 的覆盖作业及 Syft、许可、Grype、Trivy 步骤，尚无构建产物、供应链检查及离线交付报告。
+- T063 待预约核对真实委托、撤权、审计、目录及字段。T064 待预算、混合读取和真实路径、分页、索引故障及 048 范围核实。T065 待 046 授权变化、048 联验和浏览器窗口，须覆盖 22 个场景及关系快照，收集数不能替代执行数。
+- T066 需最终集成提交、完整自动化和 CI 证据。T067 仅在上述完成后编写 acceptance.md。T068 待独立评审、构建版本与产品负责人手验。
+
+## B1-R4-047 第四轮离线交接（历史）
 
 基于 c4f4f2a。新增完成 T007、T012、T048 三项离线测试与静态核对，累计 49/68。真实环境、公共基线放行及手验仍待办。
 
@@ -50,7 +68,7 @@
 
 ## Phase 1: Setup（接入准备）
 
-- [ ] T001 核对 specs/047-members/contracts/integration.md 与 045 工作树 specs/045-personal-settings/contracts/integration.md 的注入、目标、返回栈和 epoch 协议，确认 045 基础接入点及共享文件编辑顺序，由 045 先提交公共读写及拒绝审计失败测试并完成实现，047 与 048 先向 045 提供 D2、D5 正反例，045 交付 042 规则表、公共领域策略与回归测试。未到位时关闭相关能力，阻断依赖实现与真实联验
+- [X] T001 核对 specs/047-members/contracts/integration.md 与 045 工作树 specs/045-personal-settings/contracts/integration.md 的注入、目标、返回栈和 epoch 协议，确认 045 基础接入点及共享文件编辑顺序，由 045 先提交公共读写及拒绝审计失败测试并完成实现，047 与 048 先向 045 提供 D2、D5 正反例，045 交付 042 规则表、公共领域策略与回归测试。未到位时关闭相关能力，阻断依赖实现与真实联验
 - [X] T002 [P] 在 specs/047-members/quickstart.md 补齐 D1–D4 的夹具矩阵，标记 044 和其他来源、四种权限、未知及撤权、多父图、同名异 ID 和 046 Q3 的独立预期
 - [X] T003 [P] 在 specs/047-members/research.md 列出 G1–G6 验证输入，按 D5–D6 与 048 约定同一组、领域、类型、分片和跨窗口样本，登记 045、046、048 联验依赖及待预约状态
 
@@ -63,7 +81,7 @@
 - [X] T008 核对 T005–T007 失败原因并提交红灯后，本树仅按本区契约增量运行 pnpm --filter @contexture/ts-api generate 和 pnpm --filter @contexture/ts-api check，核验 packages/ts-api/src/bff.d.ts 七个操作与旧调用兼容，冲突按合并后契约重生成
 - [X] T009 在 services/bff/src/contexture_bff/app/member_models.py 建立额外字段禁止的白名单投影（additionalProperties: false）。UserRef、TeamRef、RoleRef、MemberDomainRef、PersonaLabel 必填 id（string, format: uuid）、type（分别 const: user、team、role、domain、persona）、name（string, minLength: 1），可选 displayName 和 fullyQualifiedName 同为 string, minLength: 1。PersonaLabel 另必需 disambiguate: boolean。关系成功 state=ready 且含 value，失败 state 枚举 denied、unavailable 且无 value
 - [X] T010 在 services/bff/src/contexture_bff/app/member_paging.py 实现 T006 的约束与版本化 base64url 游标，按租户、身份、资格、操作、规范化 q、limit、路径、目标、适用领域和可见 ID 前缀重算 SHA-256，重新授权后取 limit+1，非法 422、失效 409、无进展或超预算报错。成功页必需 items，可选 next，不暴露上游游标或 total。按 specs/047-members/data-model.md 共享单调截止点，包含鉴权、重放与重试，缺预算不启动，超限取消并返回 504
-- [ ] T011 在 services/bff/src/contexture_bff/api/members.py 建立仅会话的 /bff/v1/members 路由边界，复用 api/deps.py 的 WebContext、统一错误和 no-store。复用 045 在 services/bff/src/contexture_bff/audit.py 提供的 read 与 authz_deny 事件，含租户、人、客户端、令牌来源及标识、授权依据、资源与返回行数，关联脱敏 OTel 日志、耗时、调用数和错误，禁止沿用 write 动作。按接入协议分别返回 members.not_configured、members.access_unknown、members.unavailable，禁止通过原始异常文本判定
+- [X] T011 在 services/bff/src/contexture_bff/api/members.py 建立仅会话的 /bff/v1/members 路由边界，复用 api/deps.py 的 WebContext、统一错误和 no-store。复用 045 在 services/bff/src/contexture_bff/audit.py 提供的 read 与 authz_deny 事件，含租户、人、客户端、令牌来源及标识、授权依据、资源与返回行数，关联脱敏 OTel 日志、耗时、调用数和错误，禁止沿用 write 动作。按接入协议分别返回 members.not_configured、members.access_unknown、members.unavailable，禁止通过原始异常文本判定
 - [X] T012 在 services/bff/tests/contract/test_members_api.py 复核 G1 静态契约、会话限制及生成一致性，验证 T005 已有错误边界，复跑 T006、T007 并在 services/bff/src/contexture_bff/api/members.py 重构共用错误边界，保留七个待实现行为的红灯记录
 
 ## Phase 3: User Story 1 - 从设置进入获准查看的目录（P1，MVP）
@@ -74,8 +92,8 @@
 
 - [X] T013 [P] [US1] 在 services/bff/tests/unit/test_members_access.py 验证 personal 前置、User 与 Team 独立三态、对象条件、伪造身份、042 导航与 OM 管理分离，团队单权和用户未知时禁止名单、数量、个人引用及推断提示
 - [X] T014 [P] [US1] 在 apps/web/src/features/members/__tests__/MembersSection.test.tsx 覆盖菜单及直达、默认标签、拒绝、503 待配置联系管理员、依赖失败局部重试、判权未知清历史与缓存、切换重置、内层 Esc、焦点恢复、切身份清栈和迟到响应
-- [ ] T015 [P] [US1] 在 services/bff/tests/integration/test_members_access.py 编写真实本人委托、策略撤回、会话失效与审计关联测试，覆盖 045 入口摘要和请求重判，执行待预约
-- [ ] T016 [P] [US1] 在 tests/e2e/test_members_access.py 编写桌面和窄屏八条路径、重登、无来源关闭及双管理员边界检查，执行待预约
+- [X] T015 [P] [US1] 在 services/bff/tests/integration/test_members_access.py 编写真实本人委托、策略撤回、会话失效与审计关联测试，覆盖 045 入口摘要和请求重判，执行待预约
+- [X] T016 [P] [US1] 在 tests/e2e/members.spec.ts 编写桌面和窄屏八条路径、重登、无来源关闭及双管理员边界检查，执行待预约
 
 ### 最小实现与重构
 
@@ -94,8 +112,8 @@
 - [X] T022 [P] [US2] 在 services/bff/tests/contract/test_members_users.py 为 listMemberUsers、getMemberUser 各写成功及失败测试，核验 q、分页、必填 userId（string, format: uuid）、缺 teams、分块错误、无邮件与非法参数
 - [X] T023 [P] [US2] 在 services/bff/tests/unit/test_members_users.py 先测 045 公共规则下 /users 不注入浏览域且保留委托，覆盖非 Bot、未删除、异源、空中间页、中文与字面特殊字符、Unicode casefold、五类分配、跨页重名和隐藏来源
 - [X] T024 [P] [US2] 在 apps/web/src/features/members/__tests__/MemberDirectory.test.tsx 先测输入法组合、清空、域切换、旧请求逆序、无匹配、跨页增删候选、失败保留草稿及三入口详情和返回。先测 046 成功后失效受影响 UUID、旧响应不得回填、重新读取失败、跨 epoch 拒绝和未打开项重读
-- [ ] T025 [P] [US2] 在 services/bff/tests/integration/test_members_users.py 编写真实 OM 用户游标、切域前后目录及权限读取范围、字段权限、继承来源及无新增建档的对账测试，执行待预约
-- [ ] T026 [P] [US2] 在 tests/e2e/test_members_details.py 编写从 046、用户及团队进入同一详情、移除直接关系仍保留继承、撤权拒绝的联验，执行待预约
+- [X] T025 [P] [US2] 在 services/bff/tests/integration/test_members_users.py 编写真实 OM 用户游标、切域前后目录及权限读取范围、字段权限、继承来源及无新增建档的对账测试，执行待预约
+- [X] T026 [P] [US2] 在 tests/e2e/members.spec.ts 编写从 046、用户及团队进入同一详情、移除直接关系仍保留继承、撤权拒绝的联验，执行待预约
 
 ### 最小实现与重构
 
@@ -117,8 +135,8 @@
 - [X] T035 [P] [US3] 在 services/bff/tests/contract/test_members_teams.py 分别覆盖 listMemberTeams、getMemberTeam、listMemberTeamUsers 的请求、响应与拒绝。teamId 为 string, format: uuid。parentPath 和定位 path 可选，成员 path 必需，均为 UUID 数组，style: form、explode: false、minItems: 1、uniqueItems: true，指定 path 末项必须等于 teamId
 - [X] T036 [P] [US3] 在 services/bff/tests/unit/test_members_tree.py 先测 045 公共规则下 /teams、/users?team 和权限请求不附浏览域且保留委托，覆盖 Q5 多父边裁剪、同父重复、只剩孤儿、环、过期路径、空中间页、组关系复核、同名异 ID、跨组跨页并集及不可推断计数
 - [X] T037 [P] [US3] 在 apps/web/src/features/members/__tests__/TeamDirectory.test.tsx 覆盖按路径展开收起、045 按 ID 定位、默认值的空与失败、重名、详情返回、成员撤权、仅团队权不发成员请求
-- [ ] T038 [P] [US3] 在 services/bff/tests/integration/test_members_teams.py 编写真实多父关系、授权边、空页游标和用户可见交集核验，执行待预约
-- [ ] T039 [P] [US3] 在 tests/e2e/test_members_tree.py 编写 V4 与 V1 场景 5–6 的树和名单部分，核对网络响应、可见文本、链接及可访问名称，执行待预约
+- [X] T038 [P] [US3] 在 services/bff/tests/integration/test_members_teams.py 编写真实多父关系、授权边、空页游标和用户可见交集核验，执行待预约
+- [X] T039 [P] [US3] 在 tests/e2e/members.spec.ts 编写 V4 与 V1 场景 5–6 的树和名单部分，核对网络响应、可见文本、链接及可访问名称，执行待预约
 
 ### 最小实现与重构
 
@@ -140,8 +158,8 @@
 - [X] T048 [P] [US4] 在 services/bff/tests/unit/test_members_asset_scope.py 编写 006 类型减列、同条 owner 的 type 和 ID、同名、个人拥有、关注、父子域、兄弟前缀、无域页面、纯标签和混合检索反例，向 045 提供 dataAsset 别名、仅无域 page 例外、原 must_not 保留及禁止二次注入的回归样本
 - [X] T049 [P] [US4] 在 services/bff/tests/unit/test_members_asset_pages.py 先测超 10,000、跨索引重复、排序丢失、总量不精确、分片部分失败、合成零、超时及 ID 替换。分别覆盖非零候选全部合法排除、中间空批后续有效、归属证据缺失及索引与权威数据矛盾
 - [X] T050 [P] [US4] 在 apps/web/src/features/members/__tests__/TeamAssets.test.tsx 验证非组无入口、当前组只读摘要、切域成败、后页重试、受限个人负责人、故障不伪空及迟到响应隔离
-- [ ] T051 [P] [US4] 在 services/bff/tests/integration/test_members_assets.py 编写真实索引授权、跨窗口排序、分片完整性、组归属和摘要复核测试，执行待预约
-- [ ] T052 [P] [US4] 在 tests/e2e/test_members_assets.py 编写与 048 同身份同领域对账、仅团队权摘要保护、管理员无写入口及前后关系快照校验，执行待预约
+- [X] T051 [P] [US4] 在 services/bff/tests/integration/test_members_assets.py 编写真实索引授权、跨窗口排序、分片完整性、组归属和摘要复核测试，执行待预约
+- [X] T052 [P] [US4] 在 tests/e2e/members.spec.ts 编写与 048 同身份同领域对账、仅团队权摘要保护、管理员无写入口及前后关系快照校验，执行待预约
 
 ### 最小实现与重构
 
@@ -155,12 +173,12 @@
 
 ## Phase 7: Polish & Cross-Cutting Concerns（放行前）
 
-- [ ] T060 [P] 在 specs/047-members/quickstart.md 补齐具体测试选择器及复验步骤，按 specs/phase2-prototypes/batch-1/review.html 和分项原型核对桌面、窄屏、键盘、文案与权限。评审栏仅用于对照，示例数据和原型代码不得进入产品
+- [X] T060 [P] 在 specs/047-members/quickstart.md 补齐具体测试选择器及复验步骤，按 specs/phase2-prototypes/batch-1/review.html 和分项原型核对桌面、窄屏、键盘、文案与权限。评审栏仅用于对照，示例数据和原型代码不得进入产品
 - [X] T061 [P] 在 services/bff/tests/contract/test_members_api.py 复核 G1 七个操作的正式契约与 FastAPI、生成类型、现有 042 和 006 路由兼容性及无新增写入口。缺陷先补失败用例并独立提交
 - [ ] T062 按 specs/047-members/quickstart.md 和 G5 保存脱敏自动化证据，运行类型、构建、静态检查、单元、契约和离线全量测试及基于合并基线的变更行覆盖率 ≥80% 检查，核对 CI 的 SBOM、许可、漏洞和离线交付，本步未含待预约的真实依赖，全套通过另在 T066 判定
 - [ ] T063 待预约串行执行 services/bff/tests/integration/test_members_access.py 和 services/bff/tests/integration/test_members_users.py，联同 045、046 核对真实委托、撤权、无主动建档、角色来源及 G2 审计链，保存脱敏测试证据，不记录凭据
 - [ ] T064 待预约串行执行 services/bff/tests/integration/test_members_teams.py 和 services/bff/tests/integration/test_members_assets.py，按 G3、G4 核对路径、跨页、索引与 048 归属一致性，在测试证据中记录批准时限来源、有效截止点、取消后新增调用为零及首末页、无匹配、多父与深层定位 p50/p95、调用数、峰值内存、取消及超时差距
-- [ ] T065 待预约串行通过 make e2e 运行 T016、T026、T039、T052，逐项核对 V1–V6 和 22 个场景，按 tests/e2e/test_members_details.py 等测试输出保留 046 移除后的继承、048 同域对账、切身份缓存清理及查看前后零写入证据
+- [ ] T065 待预约串行通过 make e2e 运行 T016、T026、T039、T052，逐项核对 V1–V6 和 22 个场景，按 tests/e2e/members.spec.ts 等测试输出保留 046 移除后的继承、048 同域对账、切身份缓存清理及查看前后零写入证据
 - [ ] T066 按 specs/047-members/quickstart.md 在最终集成版本汇总并复跑全部自动化，核对 G1–G5、CI、七个操作及真实依赖测试收集和执行。前期仅留脱敏证据。分组绿灯不等于全套通过，缺证、跳过或环境阻塞不得算通过，记录原因与处理方式，补验完成后再进入 T067
 - [ ] T067 在全部自动化验证完成后单独编写 specs/047-members/acceptance.md，写明前置条件、数据准备、预计用时、逐步操作及预期、可复制命令、US/SC 对应、验证版本与全部结果、覆盖率、已知限制及环境阻塞处理、回退路径、日期、验收人、结果及问题栏，保证无需读代码或额外工具即可独立执行
 - [ ] T068 按 specs/047-members/acceptance.md 执行 G6，核对测试先行提交历史，PR 中记录独立评审，按宪法要求核实流水线构建版本，负责人手验并登记结论，缺陷先提交复现测试再修复和复验，禁止 squash。任一未通过阻断放行，回退时协调撤去关联入口及相应 Web、BFF 版本，禁止提权、改底座或填入样例
