@@ -795,3 +795,32 @@ it.each([
     expect(write).not.toHaveBeenCalled();
   },
 );
+
+it.each([200, 202, 401, 403, 422, 503])(
+  "生成客户端清空原键只接受契约响应且不重试 %i",
+  async (status) => {
+    const { browserWriter } =
+      await import("../features/custom-properties/write");
+    const body = { revision: "v1", name: "a.b~/0", value: null };
+    const outcome = { status: "pending_approval", changeRequestId: "test" };
+    const fetcher = vi.fn(async (req: Request) => {
+      expect(req.method).toBe("PATCH");
+      expect(await req.json()).toEqual(body);
+      return Response.json(
+        status < 300
+          ? outcome
+          : { code: "upstream.rejected", message: "detail" },
+        { status },
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const controller = new AbortController();
+    const write = browserWriter(["value"])!;
+    const submit = () => write({ kind: "value", body }, controller.signal);
+    if (status === 200) await expect(submit()).resolves.toEqual(outcome);
+    else await expect(submit()).rejects.toMatchObject({ status });
+    controller.abort();
+    await expect(submit()).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  },
+);
