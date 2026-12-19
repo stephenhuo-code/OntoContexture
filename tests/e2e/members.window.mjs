@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
+import process from "node:process";
 
 function collect(env) {
   const result = spawnSync(

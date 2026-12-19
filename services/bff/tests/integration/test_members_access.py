@@ -1,6 +1,7 @@
 """仅在批准的隔离窗口运行。导入和收集阶段不加载会话。"""
 
 import json
+import math
 import os
 import time
 from collections.abc import Generator
@@ -15,28 +16,36 @@ import pytest
 pytestmark = pytest.mark.cluster
 
 
+def require_window() -> None:
+    if os.environ.get("CTX_E2E_047") != "1":
+        pytest.skip("047 隔离窗口未启用")
+
+
 def ids(label: str) -> list[str]:
+    require_window()
     return [str(UUID(value)) for value in os.environ["CTX_E2E_047_" + label].split(",")]
 
 
 @contextmanager
 def actor(role: str) -> Generator[httpx.Client]:
-    if os.environ.get("CTX_E2E_047") != "1":
-        pytest.skip("047 隔离窗口未启用")
+    require_window()
     origin = os.environ["CTX_E2E_047_ORIGIN"]
     parsed = urlsplit(origin)
     if (
         parsed.scheme != "https"
         or not parsed.hostname
-        or parsed.username
+        or parsed.username is not None
         or origin != "https://" + parsed.netloc
     ):
         pytest.fail("必须提供隔离窗口核定的 HTTPS BFF 源")
+    seconds = float(os.environ["CTX_E2E_047_CLIENT_SECONDS"])
+    if not math.isfinite(seconds) or seconds <= 0:
+        pytest.fail("047 客户端等待秒数必须为有限正数")
     with httpx.Client(
         base_url=origin + "/bff/v1/",
         trust_env=False,
         follow_redirects=False,
-        timeout=float(os.environ["CTX_E2E_047_CLIENT_SECONDS"]),
+        timeout=seconds,
     ) as client:
         if role:
             client.cookies.set("ctx_session", os.environ["CTX_E2E_047_SESSION_" + role])
