@@ -7,7 +7,9 @@ test("第 1–2 步：登录后看到设备的定义与列表", async ({ page })
   await expect(page.getByRole("heading", { name: /你好/ })).toBeVisible();
   await page.goto("/objects/equipment");
   await page.getByLabel(/当前账号/).click();
-  await expect(page.getByText("租户：local")).toBeVisible();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByText("local", { exact: true })).toBeVisible();
+  await expect(menu).not.toContainText(/用户 *ID|租户[：:]/);
   await page.getByLabel(/当前账号/).click();
   await expect(page.getByRole("heading", { name: /设备/ })).toBeVisible();
 
