@@ -149,3 +149,91 @@ it("discards older matches and normalizes blank keywords before combining type",
   await waitFor(() => expect(screen.getByText("交易明细")).toBeInTheDocument());
   expect(screen.queryByText("无匹配结果")).toBeNull();
 });
+
+it.each(["ok", "timeout", "malformed", "denied", "approval"])(
+  "使用正式关注路径，核对时绝不重发 %s",
+  async (mode) => {
+    const requests: Request[] = [];
+    let following = false;
+    vi.stubGlobal("fetch", async (r: Request) => {
+      const path = new URL(r.url).pathname;
+      if (path.endsWith("/stats"))
+        return Response.json({ total: 1, table: 1, database: 0 });
+      if (path.endsWith("/search")) return Response.json(page);
+      if (path.endsWith("/summary"))
+        return Response.json({
+          item,
+          owners: [],
+          domains: [],
+          unavailable: [],
+          canChangeFollow: true,
+        });
+      requests.push(r);
+      if (r.method === "GET")
+        return Response.json({ following, indexStatus: "synced" });
+      if (mode === "denied")
+        return Response.json(
+          { code: "mydata.denied", message: "拒绝", trace_id: "trace" },
+          { status: 403 },
+        );
+      if (mode === "approval")
+        return Response.json({
+          outcome: { status: "in_progress" },
+          relation: { following: false, indexStatus: "synced" },
+        });
+      following = r.method === "PUT";
+      if (mode === "timeout") throw new Error("unconfirmed");
+      if (mode === "malformed")
+        return Response.json({ outcome: { status: "completed" } });
+      return Response.json({
+        outcome: { status: "completed" },
+        relation: { following, indexStatus: "lagging" },
+      });
+    });
+    render(
+      <MyDataPanel
+        scope={scope}
+        signal={new AbortController().signal}
+        pickDomain={vi.fn()}
+        applyDomain={vi.fn()}
+      />,
+    );
+    await screen.findByText("资产信息");
+    fireEvent.click(screen.getByRole("button", { name: "关注" }));
+    if (mode === "denied") {
+      await screen.findByText("无权查看当前内容");
+      expect(screen.queryByText("资产信息")).toBeNull();
+    } else {
+      const check = await screen.findByRole("button", { name: "重新核对" });
+      if (mode === "timeout" || mode === "malformed")
+        expect(screen.getByText("关注结果待核对")).toBeVisible();
+      fireEvent.click(check);
+      await waitFor(() =>
+        expect(requests.map((r) => r.method)).toEqual(["PUT", "GET"]),
+      );
+      if (mode === "approval") {
+        expect(screen.queryByRole("button", { name: "关注" })).toBeNull();
+      } else {
+        fireEvent.click(
+          await screen.findByRole("button", { name: "取消关注" }),
+        );
+        await waitFor(() =>
+          expect(requests.map((r) => r.method)).toEqual([
+            "PUT",
+            "GET",
+            "DELETE",
+          ]),
+        );
+      }
+    }
+    expect(requests[0].method).toBe("PUT");
+    for (const r of requests) {
+      expect(new URL(r.url).pathname).toBe(
+        "/bff/v1/my-data/tables/" + item.asset.id + "/follow",
+      );
+      expect(new URL(r.url).search).toBe("");
+      expect(r.body).toBeNull();
+      expect(r.headers.has("X-My-Data-Recheck")).toBe(false);
+    }
+  },
+);
