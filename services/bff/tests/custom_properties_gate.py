@@ -390,7 +390,7 @@ async def exercise(env: Isolation, action: str, case: str) -> None:
     a, b = env.primary, env.replica
     if (
         case not in CASES.get(action, set())
-        or env.authorized != {action + "_" + case}
+        or env.authorized != frozenset({action + "_" + case})
         or a.category != ("table" if action in MANAGEMENT else "user")
         or not a.ctx.session_id
         or a.om is b.om

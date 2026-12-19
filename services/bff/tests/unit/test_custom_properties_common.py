@@ -720,7 +720,7 @@ async def test_gate_driver_in_memory(case: str, caplog: pytest.LogCaptureFixture
     env: Any = SimpleNamespace(
         primary=actor(),
         replica=actor(),
-        authorized=set() if case == "unapproved" else {"clear_" + scenario},
+        authorized=frozenset() if case == "unapproved" else frozenset({"clear_" + scenario}),
         transition=change,
         evidence=evidence,
     )
@@ -872,7 +872,9 @@ async def test_gate_rejects_unapproved_target_before_io(
     def actor() -> Probe:
         return Probe(transport(unexpected), ctx, UUID(TYPE), UUID(USER), category)
 
-    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_" + case})
+    env: Any = SimpleNamespace(
+        primary=actor(), replica=actor(), authorized=frozenset({action + "_" + case})
+    )
     with pytest.raises(ContextureError) as exc:
         await exercise(env, action, case)
     assert exc.value.status_code == 503
@@ -972,7 +974,10 @@ async def test_management_race(case: str, caplog: pytest.LogCaptureFixture) -> N
         )
 
     env: Any = SimpleNamespace(
-        primary=actor(), replica=actor(), authorized={action + "_" + scenario}, evidence=evidence
+        primary=actor(),
+        replica=actor(),
+        authorized=frozenset({action + "_" + scenario}),
+        evidence=evidence,
     )
     if case in ("case_race", "display"):
         await exercise(env, action, scenario)
