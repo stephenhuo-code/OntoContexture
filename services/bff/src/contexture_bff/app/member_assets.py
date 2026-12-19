@@ -157,6 +157,7 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
     expected = None
     count = 0
     previous = ""
+    previous_name = ""
     while True:
         total, hits = batch(await directory.get(directory.ctx, "/search/query", dict(params)))
         if (
@@ -176,9 +177,16 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
                 key = entity_id(item)
             except ContextureError as exc:
                 raise Incomplete from exc
-            if hit.get("sort") != [key] or key <= previous:
+            # OM 在 id.keyword 后追加 name.keyword。只接受与原始命中一致的完整排序键。
+            name = item.get("name")
+            if (
+                not isinstance(name, str)
+                or not name
+                or hit.get("sort") != [key, name]
+                or key <= previous
+            ):
                 raise Incomplete
-            previous = key
+            previous, previous_name = key, name
             count += 1
             kind = item.get("entityType")
             if kind == "tableColumn" or item.get("deleted") is True:
@@ -209,7 +217,7 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
             yield asset
         if count == expected:
             return
-        params["search_after"] = [previous]
+        params["search_after"] = [previous, previous_name]
 
 
 async def asset_summary(

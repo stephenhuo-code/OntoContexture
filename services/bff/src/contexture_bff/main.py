@@ -111,7 +111,9 @@ class Services:
         if self.members is None:
             # 由成员工厂在判重前逐项核权，仅接受受信进程配置或更早的入口截止点。
             timeout = settings.member_aggregate_timeout_seconds if settings else None
-            self.members = member_api.create_runtime(om, timeout=timeout, mixed_verified=False)
+            self.members = member_api.create_runtime(
+                om, timeout=timeout, mixed_verified=False, unscoped_verified=True
+            )
         if self.my_data is None:
             self.my_data = build_my_data(om)
 
