@@ -75,7 +75,7 @@ Persona 遍历复用 persona=False、domain_rule="none"，不放宽底座可见�
 | T060 定位与合并 | 045 e2b840f 已并入。probe_navigation.py 三项、test_shell_navigation_guard.py 和 test_navigation_*.py 覆盖 UUID 错位、缺 FQN、空 doc、204、明确 404、未知项位置、全隐藏和其他字段保留。 | 只有明确不存在才走创建，读取失败不建稿。 |
 | T060 生效 | test_persona_navigation.py 的 lost 在写后丢失文档，独立 GET 触发 502；正常写后再次 GET，与有效配置一致。审批和异步不冒充生效。 | T059 另以实际 docStore 对照其他目标、额外字段与未知项，未运行。 |
 | T043 失效 | PersonaForm → DirectMembers → MemberCandidateList 透传 epoch、signal。已核实成功时先卸载本次选择器，再通知其他活动投影，等待 refresh 后重新读详情。047 9db0889 在隔离副本联验目录、候选、团队与详情。 | 基线未含 047 新订阅。生产管理写和 045 的受保护写后刷新尚未装配。 |
-| T051、T052 重判 | b80db87 的 045 api/shell.py 调用 load_current_persona，保留 om_shell 的判定与切换重读。ProfileSection 使用 personalDefault，带信号的切换使用 switchFeedback。 | 头像 UserMenu 无信号，ShellSessionProvider 的旧分支仍走 t.persona.switched，未满足系统项精确文案。由 045 在保留 042 行为边界下解决。 |
+| T051、T052 重判 | b80db87 的 045 api/shell.py 调用 load_current_persona，保留 om_shell 的判定与切换重读。ProfileSection 使用 personalDefault，带信号的切换使用 switchFeedback。 | b80db87 的无信号头像分支曾走旧长文案。045 在 83f2566 统一首次选择、菜单与资料反馈。5bde15b 定向复验已通过，见 [T052 证据](../test-evidence.md#t052-与-t066-补充复验)。 |
 | T010、T020 | 复用 SettingsRoute，每个管理端点一次审计决定，user.self 单列。三项 GET 保留状态、错误码、追踪号并屏蔽上游细节。非布尔默认或不完整关系不生成可写依据。 | G1–G3 未批准。审计通过不表示已接入受保护的成功写路径。 |
 
 T038 只从授权运行器核对 OM。锁定源码 PersonaResource.java:525–602 提供 /v1/personas/{id}/context、/v1/personas/me/context 和 format=json。PersonaContextAccess.java:56–82 校验成员并解析回退，UserRepository.java:838–848 的 getDefaultPersona 可能返回系统项。实际对象读取 personaContext.json:139 的 persona 引用。无公开的 046 浏览器上下文代理、离组控制或失效测量接口，不推测路径，不将测试权限转给浏览器。

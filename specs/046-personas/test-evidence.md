@@ -161,9 +161,39 @@ G1–G3 未获准。未增加浏览器写传输，未开放 BFF 管理写。内�
 | T038 | 仅完成脚本，12 种来源和默认组合。上下文有 OM 公开读取依据，离组、同步、授权观察与恢复须获准运行器提供。残留默认恢复访问将报错阻塞。 |
 | T043 | 046 透传、卸载、失效通知及 047 隔离联验已做。仍缺联合基线中真实动作驱动的 045 持有重读及各活动投影一致性证明。 |
 | T051 | 已导出本人重判，045 在 api/shell.py 调用并复用 om_shell.py，隔离副本 27 项通过。生产环境结论留 T067。 |
-| T052 | 资料路径已复用。b80db87 UserMenu.tsx:191 未传 signal，ShellSessionProvider 对无 signal 仍采用 zh-CN/shell.ts 的已切换到某项长文案。保留严格浏览器断言，交 045。 |
+| T052 | 资料路径已复用。b80db87 UserMenu.tsx:191 未传 signal，ShellSessionProvider 对无 signal 仍采用 zh-CN/shell.ts 的已切换到某项长文案。该历史缺口已在 5bde15b 复验关闭，见下节。 |
 | T059、T060、T063 | T059 编写完毕，真实文档及审批待测。T060 已复验。T063 仍需真实双入口、三页集合、点击时延及复读证据。 |
 | T064 | 7 路由读取和关门拒绝审计已验证。写结果矩阵需独立、实时、只读观测器及已获准能力，不能靠录制结论证明无重放。 |
 | T065 | 53ce63a 编写浏览器场景，c2b3083 实跑断网 Chromium。1280×820 和 390×820 下，联合及分项原型均能打开列表、搜索入口、新建入口、详情与偏好区。本树 Vite 构建通过。静态构建逐宽度核对双管、仅 OM、成员不可见、名单缺失、拒绝、未知、目录不完整、未配置、空目录，另核撤权时迟到的详情。Enter、Esc、列表焦点恢复、重试、禁写和无横向溢出通过。无页面异常、无写请求。换人真实登录留 T067。 |
 | T066 | 本区检查见上。跨区全套、合并基线覆盖率、补丁、SBOM、许可及漏洞复核未完成。 |
 | T067、T068、T069 | 先预约真实 OM、Keycloak、043/044 与 V1–V7，核对清理恢复。全套自动化完成后才写 acceptance.md，随后负责人手验和独立 PR 复核。 |
+
+### T052 与 T066 补充复验
+
+2026-12-19，046-personas 当前集成基线 5bde15b。045 的先行测试 a4d7ad7、3b2b532 和修复 83f2566 已合入。本次直接使用当前工作树，未叠加副本或改实现。
+
+**T052 完成，范围为离线逻辑与接入。** ShellSessionProvider.tsx:165–168 按写回结果区分已保存、仅保存失败和仅切换。JointSections.test.tsx:693–767 从本人默认 A 分别经头像和资料选择系统 B，严格匹配“已切换”，保留当前 B、同名消歧和本人默认“未设置”。shell-persona.test.tsx 覆盖首次选择及菜单。JointSections 与 SystemDefault.test.tsx 分别核对读取失败、切换失败、切换成功但保存失败，未将三者视为同一结果。
+
+test_persona_current.py 的 test_select_system_then_relogin 从有无旧值两种初态出发。B 仍是系统默认时，多项持有重登要求选择。改系统项为 A 后，最新记录有 B 且仍持有时恢复 B，没有个人持久化值时继续待选，不按旧记录复活 A。仅剩 A 才按唯一持有选 A，失去 B 再选返回 409。T067 真实登录及系统变更仍未实测，G1–G3 保持关闭。
+
+**T066 部分复核，未勾选。** 以下在仓库根目录执行，依赖与上节相同。Web 4 文件 71 项通过，BFF 首组 131 项通过、次组 57 项通过。次组另有 28 项 cluster 真实依赖场景未执行。生成客户端 --check 通过。未在这两组 pytest 采集覆盖率。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests:$PWD"
+PY=/root/src/OntoContexture/.venv/bin/python
+T=services/bff/tests
+(cd apps/web && node_modules/.bin/vitest run --maxWorkers=1 \
+  src/__tests__/shell-persona.test.tsx src/shell/settings/__tests__/{JointSections,ProfileSection}.test.tsx \
+  src/features/personas/__tests__/SystemDefault.test.tsx )
+"$PY" -m pytest --no-cov -q -m 'not cluster' "$T"/unit/test_persona_current.py \
+  "$T"/unit/test_settings_persona.py "$T"/unit/test_shell_persona*.py \
+  "$T"/contract/test_shell_{contract,persona_integration}.py "$T"/contract/test_personas_contract.py \
+  "$T"/contract/test_persona_{default,navigation}.py
+"$PY" -m pytest --no-cov -q -m 'not cluster' "$T"/unit/test_{shell_domain,settings_login_instance}.py \
+  "$T"/contract/test_persona_{reads,scope,edit,members,outcomes}.py
+(cd packages/ts-api && node_modules/.bin/openapi-typescript ../../contracts/openapi/bff.yaml -o ./src/bff.d.ts --check)
+```
+
+- 对照 contracts/openapi/bff.yaml 和 main.py:232–235 注册的 FastAPI 路由，046 七个操作路径、方法、路径及查询参数名、请求体有无匹配，正式契约均限定 session。test_personas_contract.py 核对草案操作、响应声明与模型。关闭的写路径未验证成功响应。
+- 对照本地 main 基线 cc488f1 与 5bde15b 的 042 八个操作和传递引用，忽略说明文本后，增量为可选 PersonaRef.fixedName、disambiguate、ShellSession.loginInstance、切域请求 expectedLoginInstance 和 409 错误响应。042 导航路径占位符在两版 FastAPI 均为 persona_id，OpenAPI 为 personaId，按实际 URL 匹配后操作集合一致。test_shell_contract.py 验证旧三字段引用和不传登录实例的切域、清空。test_settings_login_instance.py 验证显式提交旧登录实例时 409 且不发 PATCH。
+- 按 .github/workflows/ci.yml 核对，主协调仍须跑合并基线全量静态检查、单元与集成测试、Web/UI 构建、云端脚本与 actionlint、组件和补丁校验、跨语言变更行覆盖率 ≥80%、PR 目标分支 oasdiff breaking、镜像构建、Syft CycloneDX、许可白名单、Grype 与 Trivy。此处的离线比对不替代这些门禁。上轮覆盖数据及子仓未检出的补丁阻塞保留，未据此宣告本基线通过。

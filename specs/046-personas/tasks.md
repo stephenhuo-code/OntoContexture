@@ -23,7 +23,8 @@
 ## B1-R5-046 · 2026-12-19
 
 - 基线 9f492f5。T016、T026、T027、T036、T037、T038、T048、T049、T058、T059 仅勾脚本编写，真实依赖与浏览器验收待预约。T058 单列文件，避免触发 042 的真实夹具钩子。T051 通过 045 隔离副本联验，T060 已在基线复跑。T065 断网 Chromium 双宽度通过。本轮新增 13 项，累计 43/69。逐项前置与缺口见[第五轮证据](test-evidence.md#第五轮逐项核验)。
-- G1–G3 未通过。管理写入继续关闭。T043 活动投影和 T052 头像提示仍需跨区复核。
+- G1–G3 未通过。管理写入继续关闭。T043 活动投影仍需跨区复核。
+- 5bde15b 合入 045 反馈修复后，T052 菜单、资料、首次选择和重登核验通过，累计 44/69。T066 仅完成定向契约与 CI 要求核对，见[补充证据](test-evidence.md#t052-与-t066-补充复验)。
 
 ## Phase 1 · Setup
 
@@ -123,7 +124,7 @@ FR-004、FR-009、FR-010、FR-011、FR-014、FR-015 → SC-005、SC-007。独验
 
 - [X] T050 [US4] 在 services/bff/src/contexture_bff/app/personas.py 校验默认集合基数 0 或 1、单体一致性及原默认摘要。在 services/bff/src/contexture_bff/api/personas.py 注册静态 GET、PUT，G3 未过返回 canChange=false 并阻止 PUT 触发上游写。
 - [X] T051 [US4] 在 services/bff/src/contexture_bff/app/personas.py 导出本人持有与默认重判逻辑，交 045 接入 om_shell.py。以本人单体、直接与继承 UUID 并集重判，有效当前项优先，失效按有效非系统个人默认、唯一持有、多项待选、无项未设置处理。切换前重读，失去持有返回 409。
-- [ ] T052 [US4] 在 apps/web/src/features/personas/defaults.ts 导出当前项与默认展示规则，045 接入外壳及资料。成功选系统 B 仅提示“已切换”，个人默认“未设置”。系统变化后按本人最新记录恢复仍有效的 B，不凭旧选择恢复 A。读取、切换和仅保存失败分别提示。
+- [X] T052 [US4] 在 apps/web/src/features/personas/defaults.ts 导出当前项与默认展示规则，045 接入外壳及资料。成功选系统 B 仅提示“已切换”，个人默认“未设置”。系统变化后按本人最新记录恢复仍有效的 B，不凭旧选择恢复 A。读取、切换和仅保存失败分别提示。
 - [ ] T053 [US4] 待预约按 T048 核定 G1、G3，在 specs/046-personas/test-evidence.md 记录 PersonaRepository.unsetExistingDefaultPersona 清旧值与跨记录条件证据。仅目标 ETag、进程锁、先读后写和补偿均不足。无公开原子能力时保持三种变更禁写，报告 SC-005 阻塞。
 - [ ] T054 [US4] 仅 T053 通过后在 services/bff/src/contexture_bff/adapters/om_personas.py 和 services/bff/src/contexture_bff/app/personas.py 接入经验证的跨记录条件操作。targetId 为空只取消指定 expectedId，拒绝变化并重读最新状态，成功核实旧项、新项与全局唯一性，不增接口、锁库或提权。
 - [ ] T055 [US4] 在 apps/web/src/features/personas/SystemDefault.tsx 和 apps/web/src/features/personas/PersonasSection.tsx 展示当前默认及能力状态，获准后接入含新旧名称和影响的确认框。409 重读，设置须重新确认，取消过期退出原确认。绿测后提炼状态转换，复跑 T045–T049，预约 V5 并分别登记只读及写入结果。
