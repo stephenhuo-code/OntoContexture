@@ -469,6 +469,7 @@ async def test_bound_snapshot_and_exact_definition_readback() -> None:
         "create_only",
         "stale",
         "same_after_change",
+        "masked_text",
     ],
 )
 async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> None:
@@ -476,12 +477,16 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
 
     from custom_properties_gate import Probe
 
+    from contexture_bff.adapters.om_client import MASK
+
     caplog.set_level(logging.INFO, logger="contexture_bff.audit")
     calls = []
     allowed = True
     version = 1
     key = "t049.a~/0"
     action = "append" if case in ("append", "duplicate", "create_only") else case
+    if case == "masked_text":
+        action = "text"
     if action in ("revoked", "stale", "same_after_change"):
         action = "zero"
 
@@ -531,16 +536,18 @@ async def test_gate_preflight(case: str, caplog: pytest.LogCaptureFixture) -> No
                 f"/users/{USER}": {
                     "id": USER,
                     "version": version,
-                    "extension": {key: 0 if case == "same_after_change" and version == 2 else 5},
+                    "extension": {"t049.key": MASK}
+                    if case == "masked_text"
+                    else {key: 0 if case == "same_after_change" and version == 2 else 5},
                 },
             }[path],
         )
 
     probe = Probe(transport(respond), user_context(), UUID(TYPE), UUID(USER))
-    if case in ("create_only", "duplicate"):
+    if case in ("create_only", "duplicate", "masked_text"):
         with pytest.raises(ContextureError) as rejected:
             await probe.prepare(action)
-        assert rejected.value.status_code == (403 if case == "create_only" else 409)
+        assert rejected.value.status_code == (409 if case == "duplicate" else 403)
         assert not calls
         return
     start = await probe.prepare(action)
@@ -772,3 +779,27 @@ async def test_live_measurement_fixture(case: str) -> None:
                     with pytest.raises(AssertionError):
                         await verify_filtering(feed(), calls, ["t049.key", "t049.other"])
         assert om.http.event_hooks["request"] == original
+
+
+@pytest.mark.parametrize(
+    "action,category", [("edit", "user"), ("append", "glossaryTerm"), ("clear", "table")]
+)
+async def test_gate_rejects_unapproved_target_before_io(action: str, category: Any) -> None:
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from uuid import UUID
+
+    from custom_properties_gate import Probe, exercise
+
+    ctx = replace(user_context(), session_id="isolated")
+
+    def unexpected(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("预约范围不符，禁止访问任何对象")
+
+    def actor() -> Probe:
+        return Probe(transport(unexpected), ctx, UUID(TYPE), UUID(USER), category)
+
+    env: Any = SimpleNamespace(primary=actor(), replica=actor(), authorized={action + "_race"})
+    with pytest.raises(ContextureError) as exc:
+        await exercise(env, action, "race")
+    assert exc.value.status_code == 503
