@@ -341,3 +341,42 @@ it("普通头像菜单切域不创建资产恢复意图", async () => {
   await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
   expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
 });
+
+it.each(["owned", "following"] as const)(
+  "切域恢复 %s 时另一标签注销且未收到通知，强制复核拒绝伪造权限和旧选择",
+  async (tab) => {
+    const identity = { loginInstance: "a".repeat(64) };
+    const current = shellSession(identity);
+    expect(rememberDomain(current, null, { tab, keyword: "旧检索" })).toBe(
+      true,
+    );
+    const key = "settings.assetResume";
+    const saved = JSON.parse(sessionStorage.getItem(key)!);
+    saved.access = { personal: "visible", assets: "visible" };
+    saved.filters.page = 5;
+    saved.filters.selected = "旧值";
+    sessionStorage.setItem(key, JSON.stringify(saved));
+    let expired = false;
+    const calls = stubShellApi(identity, {
+      "GET /bff/v1/shell/session": () =>
+        expired
+          ? { status: 401, body: { code: "auth.invalid_token" } }
+          : { body: current },
+      "GET /bff/v1/settings/access": () => {
+        expired = true;
+        return { body: { personal: "visible", assets: "visible" } };
+      },
+    });
+    await openShell();
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path === "/bff/v1/me").length,
+      ).toBeGreaterThan(1),
+    );
+    expect(expired).toBe(true);
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(calls.some((c) => c.path.includes("/my-data/"))).toBe(false);
+    expect(screen.queryByDisplayValue("旧检索")).toBeNull();
+    expect(location.hash).toBe("");
+  },
+);
