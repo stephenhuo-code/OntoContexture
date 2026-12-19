@@ -73,3 +73,20 @@ T029 缺导航目标写权预判及审批终态证据。T038、T072 缺同构建
 flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web exec vite build
 LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu node --experimental-strip-types tests/e2e/settings.offline.mjs
 ```
+
+## 第九轮 · 面板切换与登录连续性
+
+基线 `fc6e14b`，本轮只做 Web 离线自动化，未访问 DOKS。FR-001、FR-002 和接入约定按用户第九轮决定更新，头像菜单 UI 由 046 交付。个人资料页不在此次菜单调整范围。
+
+1. 红测 `eeea229`、`5ef0b76`，首版 `052a23e`。同一面板短时普通正向切换从两次会话读取和一次准入读取降为一次会话读取。目标业务请求照常执行。在途 199 毫秒不显示核权提示，至 200 毫秒仍未完成时显示，完成后移除。
+2. 首轮跨区 180/182。持有关系在核权中改变时，首版虽未使用旧资格，但没有重新呈现最新名单。追加红测 `46709f9` 还复现了切区等待旧登录响应时窗口恢复的问题。`20da416` 在恢复时取消快速路径，对核权期间变化的同登录范围最多追加一轮核实，持续变化拒绝展示。
+3. 最终单 worker 16 文件 184/184 通过，其中 AccessRefresh 13 例。覆盖五区组合、042 导航、047 成员、撤权、超时提示、失效、迟到响应、权限摘要立即清旧、重读和返回。SettingsHost.tsx 行覆盖率 96.30%，项目门禁按基线核算变更行 72/72。Web 类型检查、改动文件 ESLint、Prettier 和 Git 差异检查通过。未测真实延迟，未跑 Web 全套。
+
+从仓库根目录复跑，使用本树依赖及项目 Python 环境。
+
+```bash
+flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web exec vitest run --maxWorkers=1 src/shell/settings/__tests__ src/__tests__/shell-nav-editor.test.tsx src/features/members/__tests__/MemberIntegration.test.tsx --coverage --coverage.include=src/shell/settings/SettingsHost.tsx --coverage.reportsDirectory=coverage-045-r9
+python -m tools.coverage_gate --base fc6e14b --lcov apps/web/coverage-045-r9/lcov.info
+```
+
+后续手验在批准版本从偏好进入权限，再返回。5 秒有效期内对目标可见且范围不变的普通切换，进入前仍核对同一登录，快速完成时无核权文字闪现。切换不能续期。返回、显式直达、关闭重开及过期后应完整核权。聚焦、恢复页面与恢复可见相邻触发时检查合并，权限摘要必须立即消失并按最新资格重读。换身份、主动撤权及延迟模拟留到隔离窗口。菜单交付后再按 FR-001 对照 `#menu`，无独立登录名时不展示用户 UUID 或字段前缀。
