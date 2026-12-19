@@ -118,3 +118,36 @@ node tests/e2e/my-data.offline.mjs
 ```
 
 脚本从本地文件路由加载两份已确认 HTML 以及当前构建。仅检查原型可追加 --prototypes。Chromium 断网，禁用 Service Worker，不监听端口，拦截所有请求并拒绝写操作。浏览器内存夹具仅用于布局、交互和权限展示，不能为 G1–G4 提供底座证据。
+
+## 第七轮现场分场（9155e31）
+
+仅限主协调已分配的窗口。先由窗口维护人确认候选版本已部署、HTTPS 可达且证书受信、无真实业务账号和客户数据。复用上述受保护变量。不得开 shell 跟踪、请求转储或保存浏览器追踪。默认 pytest 排除 cluster，另需 CTX_E2E_048=1。以下命令均在仓库根、已激活项目 Python 环境执行。每场独立授权，不批量执行。
+
+**首场只读**。只需 revision、parent、child、actors 清单和三枚 ALL 短会话。A 为 ai-engineer 加本人 user.ViewAll，B 为可进入个人区的 OM 管理员，C 有织境 admin 且 OM 明确拒绝本人 ViewAll。三者独立且均能初始化外壳。原始权限需维护人独立核实，资格测试仅比对 personal 和 assets。退出后回收短会话。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests"
+I=services/bff/tests/integration
+python -m pytest --no-cov -m cluster -qx --tb=no "$I/test_my_data_owned.py::test_window_access" "$I/test_my_data_owned.py::test_web_admin_alone_has_no_personal_access"
+```
+
+**类型与窗口**。042 的 api/shell.py get_shell_session 以 defaultDomain 刷新当前会话。相同账号三枚 Cookie 不能固定三域。维护人分别核准并设置 A、B 的默认域，逐场取新会话，结束时恢复独立登记的原值并重读。每域分两套上文 T031 和 T016 数据。分别运行下列对应命令，scope 每次只取 all、parent、child 之一。先用 --collect-only 确认选中 50 和 2 项。窗口场每域至少 1600 次分页检索，先确认预算和有效期，不与他区并跑。
+
+```bash
+scope=all
+python -m pytest --no-cov -m cluster -qx --tb=no "$I/test_my_data_types.py" -k "$scope-"
+python -m pytest --no-cov -m cluster -qx --tb=no "$I/test_my_data_owned.py::test_ordered_scope" -k "$scope-"
+```
+
+**浏览器**。显式指定 CTX_E2E_BASE_URL 为获准 HTTPS 源，使用 045 专用 MEMBER、ADMIN 和共享 login 帮助函数支持的登录方式。不用普通业务账号。按夹具用 -g 替换下列选择器，普通入口、同一浏览器、独立统计、统计局部失败、第 400 页、全部非表类型分别执行。切域失败保留场还需 CTX_E2E_048_DOMAIN_WRITE=approved。异常退出人工复核默认域。
+
+```bash
+node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 --max-failures=1 --trace=off 'my-data-.*spec.ts' -g '头像入口'
+```
+
+**关注写入**。生产未注入 FollowActions，verified 默认为空。首场通过不能启用 G1–G4。需独立的同权索引、排序、可见性和直接关系证据以及获批隔离委托能力。阻塞期间不得设置写标记。G4 单独核准后才按上文 T045 和浏览器预约分别执行以下命令，两场间重新确认双方初态与审计采集。不得通过重跑恢复。
+
+```bash
+python -m pytest --no-cov -m cluster -qx --tb=no "$I/test_my_data_follow.py"
+node_modules/.bin/playwright test --config tests/e2e/playwright.config.ts --project=chromium --workers=1 --retries=0 --max-failures=1 --trace=off my-data-follow.spec.ts -g '两人先后关注'
+```
