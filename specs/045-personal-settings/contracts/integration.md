@@ -6,11 +6,22 @@
 
 浏览器只使用织境会话，WebContext 另强制 session_row，纯 Bearer 返回 401。BFF 从受信会话确定租户与人，以本人委托核实 OM 身份。禁止由浏览器选择操作者、组织、权限、Persona 头或默认领域头。下述 userId 是被查看的 OM 用户 UUID，不是登录标识。引用以 type 和 OM UUID id 比较，可附 name、displayName、fullyQualifiedName，列按 006 的父表和列定位例外。显示名不得作键。
 
-045 独占 GET /bff/v1/settings/access（getSettingsAccess，无参数）。在打开、直达、跨区、恢复、身份或授权变化时重新核对。200 对象所有字段必填，各值均为 visible、denied、unknown 三选一。例为织境管理员无本人 ViewAll。
+第九轮确认的 `#menu` 由 046 实现头像菜单。头像旁依次为姓名、角色、租户三行，不带字段前缀或用户 UUID。仅在真实登录名可用时并入角色行。当前会话未提供独立登录名，不从 user_id、邮箱或姓名推算。头像缺省使用通用人物插画，不硬编码个人信息。此决定限菜单资料头，个人资料页沿用 FR-008。
+
+045 独占 GET /bff/v1/settings/access（getSettingsAccess，无参数）。每次进入均核对目标资格，符合下述条件的普通正向切区可复用入口快照。200 对象所有字段必填，各值均为 visible、denied、unknown 三选一。例为织境管理员无本人 ViewAll。
 
 ```json
 {"personal":"denied","navigation":"visible","personas":"denied","members":"denied","memberUsers":"denied","memberTeams":"denied","properties":"denied","assets":"denied"}
 ```
+
+### 第九轮 · 045 面板入口复核
+
+- 首次打开、关闭后再开、显式直达、带实体或标签参数的跳转、返回、重试和切域恢复均重新请求 access。现代会话在读取前后核对同一登录，登录或领域不一致则取消旧视图，清栈并重核身份。持有、当前 Persona、角色或权限范围在请求期间改变，丢弃结果并按新范围最多再核一次。持续变化时不挂载受保护内容。
+- 仅同一面板中不带参数的普通正向切区可复用。完整核权成功且 personal 可见、无未知项时，在容器内存保存入口显隐和范围，最长 5 秒，命中不续期。要求来源和目标均可见，展示前仍读取 shell/session，确认租户、用户、登录实例、领域、当前和持有 Persona、管理员身份、角色和权限范围一致，按响应时点核对有效期。无有效登录实例不复用。不共享给头像菜单，不落浏览器存储，不缓存业务内容、操作权或凭据。
+- 关闭、失效、撤权及窗口恢复开始即弃用旧准入。快速切换等待中恢复窗口，取消旧响应再完整核权。focus、pageshow 和恢复可见的连续事件在 50 毫秒内合并，普通页面后台复核后刷新业务数据。本人权限页按 T050 立即清旧并重新读取。活动编辑层不因同权复核丢稿，失权、换人和过期响应不可回填旧内容。核权文案需等待约 200 毫秒才显示，快速完成时不闪现。
+- 以上仅决定入口显隐。分区业务数据、对象、字段及操作均由各自接口按当前本人权限独立校验，禁止以快照、登录实例或入口通过代替业务授权。
+
+### 可见性规则
 
 - personal 覆盖 profile、permissions、preferences，取 OM 管理员或本人 User ViewAll。navigation 单独按已准入的织境 admin，不与 personal 相交。即使 personal 拒绝或未知，也独立保留已核实的 042 导航入口，禁止借此请求个人内容。设置通常进入 preferences，无个人资格且 navigation 可见则只进 navigation。
 - personas = personal 且 OM 管理员。members = memberUsers 或 memberTeams。两标签分别取 personal 且 047 对应资源可查看（含其 OM 管理员规则）。properties = personal 且 Type 可查看（按 049 在 /permissions/type 核实 ViewBasic 或 ViewAll）。assets = personal。分区注册与显示权限分别判断。050 禁用占位，不注册授权能力。
