@@ -24,6 +24,27 @@ ASSET = {
 ACCESS: Access = {"memberUsers": "denied", "memberTeams": "visible"}
 
 
+def assert_group_filter(clauses: list[dict[str, Any]]) -> None:
+    # 同一条嵌套引用必须同时满足类型与 UUID，不能再附加顶层 owners.id。
+    owners = [clause for clause in clauses if "owners" in str(clause)]
+    assert owners == [
+        {
+            "nested": {
+                "path": "owners",
+                "query": {
+                    "bool": {
+                        "filter": [
+                            {"term": {"owners.type": "team"}},
+                            {"terms": {"owners.id": [G]}},
+                        ]
+                    }
+                },
+            }
+        }
+    ]
+    assert clauses.count({"term": {"deleted": False}}) == 1
+
+
 def response(*assets: dict[str, Any]) -> dict[str, Any]:
     return {
         "timed_out": False,
@@ -264,7 +285,7 @@ async def test_data_asset_replays_group_pages_before_claiming_end(fault: str) ->
     assert [p["index"] for p in search.queries] == ["dataAsset"] * 2
     for params in search.queries:
         clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
-        assert clauses.count({"term": {"owners.id": G}}) == 1
+        assert_group_filter(clauses)
         assert "domains.fullyQualifiedName" not in params["query_filter"]
         assert params["sort_field"] == "id.keyword"
     assert search.queries[1]["search_after"] == [A]
@@ -368,7 +389,7 @@ async def test_mixed_wire_scope_and_continuation(domain: str | None) -> None:
             assert params["sort_field"] == "id.keyword" and params["sort_order"] == "asc"
             assert params.get_list("search_after") == ([A] if search.queries else [])
             clauses = json.loads(params["query_filter"])["query"]["bool"]["must"]
-            assert clauses.count({"term": {"owners.id": G}}) == 1
+            assert_group_filter(clauses)
             assert clauses.count({"terms": {"entityType": sorted(KINDS)}}) == 1
             filters = [
                 c["bool"]["should"]
@@ -419,3 +440,82 @@ def test_source_preserves_live_domains_and_rejects_invalid_ids() -> None:
     ):
         with pytest.raises(Incomplete):
             verified_source(invalid)
+
+
+@pytest.mark.parametrize("scope", [None, OmScope(domain_fqn="D"), OmScope(domain_fqn="")])
+async def test_unscoped_needs_explicit_all_domains(scope: OmScope | None) -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import create_runtime
+
+    search = Search(response(ASSET))
+
+    async def get(ctx: Any, method: str, path: str, **kwargs: Any) -> Any:
+        return await search.get(ctx, path, kwargs["params"])
+
+    runtime = create_runtime(Mock(request=get), unscoped_verified=True)
+    token = current_om_scope.set(scope)
+    try:
+        for operation in ("listMemberTeamAssets", "getMemberTeamAsset"):
+            params = {"teamId": G, "path": [G]}
+            if operation == "getMemberTeamAsset":
+                params["assetId"] = A
+            with pytest.raises(ContextureError) as exc:
+                await runtime.read(user_context(), operation, params, ACCESS)
+            assert exc.value.code == "members.not_configured"
+        assert not search.queries
+    finally:
+        current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("case", ["good", "partial", "duplicate", "late_invalid", "missing_shards"])
+async def test_unscoped_requires_complete_batch_even_for_first_detail(case: str) -> None:
+    from unittest.mock import Mock
+
+    from contexture_bff.api.members import create_runtime
+
+    items: list[dict[str, Any]] = [dict(ASSET, id=str(UUID(int=i))) for i in (2, 3, 4)]
+    body = response(*items)
+    if case == "partial":
+        body["hits"]["total"]["value"] = 4
+    elif case == "duplicate":
+        body["hits"]["hits"][-1] = body["hits"]["hits"][1]
+    elif case == "late_invalid":
+        items[-1]["owners"] = None
+    elif case == "missing_shards":
+        del body["_shards"]
+    search = Search(body, body, body)
+    details = []
+
+    async def get(ctx: Any, method: str, path: str, **kwargs: Any) -> Any:
+        assert method == "GET"
+        if "/name/" in path:
+            details.append(path)
+            return ASSET
+        return await search.get(ctx, path, kwargs["params"])
+
+    runtime = create_runtime(Mock(request=get), unscoped_verified=True)
+    token = current_om_scope.set(OmScope())
+    try:
+        params: dict[str, Any] = {"teamId": G, "path": [G], "limit": 1}
+        first = await runtime.read(user_context(), "listMemberTeamAssets", params, ACCESS)
+        detail = runtime.read(
+            user_context(), "getMemberTeamAsset", {**params, "assetId": A}, ACCESS
+        )
+        if case != "good":
+            assert first == {"state": "unverified"}
+            with pytest.raises(ContextureError) as exc:
+                await detail
+            assert exc.value.status_code == 502 and not details
+            assert len(search.queries) == 2
+            return
+        summary = await detail
+        assert isinstance(summary, dict) and summary["asset"]["id"] == A and "users" not in summary
+        assert isinstance(first, dict) and first["items"][0]["id"] == A
+        page2 = await runtime.read(
+            user_context(), "listMemberTeamAssets", {**params, "after": first["next"]}, ACCESS
+        )
+        assert isinstance(page2, dict) and page2["items"][0]["id"] == items[1]["id"]
+        assert len(search.queries) == 3 and not any("search_after" in q for q in search.queries)
+    finally:
+        current_om_scope.reset(token)

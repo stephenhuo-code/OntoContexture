@@ -138,9 +138,21 @@ def verified_source(raw: Any) -> Row:
 async def candidates(directory: Directory, group: str, domain: str | None) -> AsyncIterator[Row]:
     params = query_params(Criteria(page_size=100, sort_order="asc"))
     filters = json.loads(params["query_filter"])
-    filters["query"]["bool"]["must"].extend(
-        [{"term": {"owners.id": group}}, {"terms": {"entityType": sorted(KINDS)}}]
-    )
+    # OM 将 owners 映射为 nested。类型和 UUID 必须命中同一条引用。
+    owner = {
+        "nested": {
+            "path": "owners",
+            "query": {
+                "bool": {
+                    "filter": [
+                        {"term": {"owners.type": "team"}},
+                        {"terms": {"owners.id": [group]}},
+                    ]
+                }
+            },
+        }
+    }
+    filters["query"]["bool"]["must"].extend([owner, {"terms": {"entityType": sorted(KINDS)}}])
     params.update(sort_field="id.keyword", query_filter=json.dumps(filters))
     expected = None
     count = 0
@@ -154,6 +166,8 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
         ):
             raise Incomplete
         expected = total
+        # 先验证整批原始证据，避免首页或摘要提前返回而错过尾部异常。
+        checked: list[tuple[str, str, Row]] = []
         for hit in hits:
             if not isinstance(hit, dict) or not isinstance(hit.get("_source"), dict):
                 raise Incomplete
@@ -173,6 +187,8 @@ async def candidates(directory: Directory, group: str, domain: str | None) -> As
                 raise Incomplete
             if not owned(item.get("owners"), group) or not in_scope(item, domain):
                 continue
+            checked.append((kind, key, item))
+        for kind, key, item in checked:
             try:
                 if not await directory.visible(kind, key):
                     continue
