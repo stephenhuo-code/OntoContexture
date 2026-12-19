@@ -35,7 +35,7 @@
 
 ## 045 接入核对
 
-对照 `specs/045-personal-settings/contracts/integration.md` 的“身份与入口”“Web 容器与分区协议”。045 独占 `GET /bff/v1/settings/access`。在 BFF 同进程注入 047 的 `member_visibility(read_self, get_permission)`，内部使用 `resolve_member_access(ctx, get, om_admin=...)`，返回 `memberUsers`、`memberTeams` 两个独立的资源判断，值为 visible、denied、unknown。045 负责与 personal 求交并汇总 members。047 的每个操作先复用 045 `app/settings_access.py` 的 `require_personal(ctx)` 再做相同资源判断及单体复核。明确拒绝 403，无法判定 503，不调用浏览器入口回查。
+对照 `specs/045-personal-settings/contracts/integration.md` 的“身份与入口”“Web 容器与分区协议”。045 独占 `GET /bff/v1/settings/access`。本次仅变更 BFF 内部装配，公开 API 不变。每次请求先执行一次 `require_personal(ctx)`，拒绝或无法确认时不预取成员和类型权限。通过后并发核验成员与类型，047 内部使用 `resolve_member_access(ctx, get, om_admin=...)`，分别并发核验用户与团队权限，返回 `memberUsers`、`memberTeams` 两个独立的资源判断，值为 visible、denied、unknown。045 负责与 personal 求交并汇总 members。047 的每个操作先复用 045 `app/settings_access.py` 的 `require_personal(ctx)` 再做相同资源判断及单体复核。明确拒绝 403，无法判定 503，不调用浏览器入口回查。
 
 - 仅 045 在 App.tsx 组合点负责 `registerSettingsSection("members", MembersAdapter)` 与注销，047 只导出接收 SectionContext 的适配器，不修改 main.tsx、App.tsx 或外壳。适配器从 target 取互斥的 initialTeamId 或 userId。无目标进入 #members，有 userId 则调用统一详情流程。047 的 MemberDetailDialog 由宿主 openMember 复用，先核 memberUsers，按 pushLayer 登记和清理内层退出行为。不得把用户 UUID 当操作者传递。
 - epoch 和 signal 经宿主适配器供组件使用，禁止跨身份共享查询。返回时 remember/restored 只恢复仍有效的标签、搜索、路径、滚动和焦点，不把个人资料写入 URL 或本地存储。直接打开详情无来源时关闭容器，切身份或撤权清栈。045 的导航独立资格不允许绕过 personal。
@@ -61,7 +61,7 @@
 
 本分支已增量落入正式 OpenAPI 和生成类型。集成以 045 → 047 → 046 → 048 → 049 为序，公共文件合并后重生成。以下是本树导出及装配条件，尚未通过跨分支验收。
 
-- 045 的 Services.member_visibility 使用 app.member_access.member_visibility(read_self, get_permission)。read_self 绑定 SettingsAccessService(om).require_personal，get_permission(ctx, path) 只读本人 user / team 资源权限。返回两项 bool 或 None，顺序为用户、团队，None 代表未知。045 持有设置入口汇总与注册。
+- 045 在 `Services.member_visibility` 注入 `app.member_access.member_visibility(get_permission)`。仅在当前请求内调用 `await lookup(ctx, user.get("isAdmin") is True)`，标记取自刚验证的 OM 本人，禁止跨请求缓存。确认 OM 管理员时直接返回两项可见，否则 `get_permission(ctx, path)` 只以相同主体读取 user / team 资源权限。返回两项 bool 或 None，顺序为用户、团队，None 代表未知。045 持有设置入口汇总与注册。
 - 045 在同一 Services 组合点使用 `members=create_runtime(om, timeout=approved_budget)`，导入路径为 `contexture_bff.api.members`。完整签名为 `create_runtime(om: OmClient, *, timeout: float | None = None, mixed_verified: bool = False) -> MemberRuntime`。047 仅提供工厂。未注入运行时时业务读取返回 members.not_configured，仍经 045 记录准入拒绝。不要直接将 046 的原始 directory 注入低层 bind_runtime。
 - 工厂复用 045 require_settings_context、SettingsAccessService.require_personal、audit_operation。046 om_personas.directory 取全游标后，逐 ID 复核本人可见、排除删除项，再将可见集合交给 046 collisions。读取不完整或判权未知时不返回假空关系。Web 复用 046 personaLabel。三种来源均经 045 openMember 和相同 userId。
 - 预算单位为秒。受信入口可在 request.state.member_deadline 放同一单调时钟的绝对截止点，不接受浏览器传值。二者均缺失时禁止开始聚合。不得用 OM 客户端单次超时填充。单元测试仅使用夹具预算。
