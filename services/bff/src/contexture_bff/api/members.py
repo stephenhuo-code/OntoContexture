@@ -21,7 +21,7 @@ from contexture_bff.adapters.om_client import OmClient
 from contexture_bff.adapters.om_members import Directory, DirectoryGet, Row, entity_id
 from contexture_bff.api.deps import require_settings_context, services, session_row
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
-from contexture_bff.app.member_assets import Summary
+from contexture_bff.app.member_assets import Summary, verified_source
 from contexture_bff.app.member_models import (
     Assets,
     MemberDetail,
@@ -71,6 +71,14 @@ class _MemberReads:
             raise error("authz.denied", 403)
         before_call()
         return await self.om.request(ctx, method, path, **kwargs)
+
+
+class _AssetReads(_MemberReads):
+    """在 006 的展示投影补默认字段前保留 047 必需的归属与领域证据。"""
+
+    async def request(self, ctx: RequestContext, method: str, path: str, **kwargs: Any) -> Any:
+        raw = await super().request(ctx, method, path, **kwargs)
+        return None if raw is None else verified_source(raw)
 
 
 @dataclass(frozen=True)
@@ -152,7 +160,7 @@ def bind_runtime(
     async def get(ctx: RequestContext, path: str, params: Row) -> Any:
         return await om.request(ctx, "GET", path, params=params)
 
-    scoped = cast(OmClient, _MemberReads(om))
+    scoped = cast(OmClient, _AssetReads(om))
 
     async def labels(ctx: RequestContext) -> dict[str, Row]:
         if directory is None or collisions is None:
@@ -261,6 +269,7 @@ class MemberRoute(APIRoute):
                     runtime = services(request).members
                     timeout = finite_time(runtime.timeout) if runtime else None
                     upstream = finite_time(getattr(request.state, "member_deadline", None))
+                    request.state.member_ingress = upstream
                     ends = [
                         v for v in (upstream, start + timeout if timeout else None) if v is not None
                     ]
@@ -364,7 +373,11 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[R
     """受信入口只可通过 ASGI state 传单调绝对期限，不采用浏览器请求头。"""
     request.state.member_admission.reschedule(None)
     start = request.state.member_start
-    upstream = finite_time(getattr(request.state, "member_deadline", None))
+    # 会话刷新只可缩短入口已确定的截止点。
+    updated = finite_time(getattr(request.state, "member_deadline", None))
+    upstream = min(
+        (v for v in (request.state.member_ingress, updated) if v is not None), default=None
+    )
     end = deadline(start, budget, upstream - start if upstream is not None else None)
     loop = asyncio.get_running_loop()
     if loop.time() >= end:

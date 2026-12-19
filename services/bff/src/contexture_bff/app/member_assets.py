@@ -57,10 +57,10 @@ def batch(body: Any) -> tuple[int, list[Any]]:
     return total["value"], hits["hits"]
 
 
-def owned(values: Any, group: str) -> bool:
+def active_owners(values: Any) -> list[Row]:
     if not isinstance(values, list):
         raise Incomplete
-    match = False
+    active: list[Row] = []
     for owner in values:
         if (
             not isinstance(owner, dict)
@@ -70,12 +70,16 @@ def owned(values: Any, group: str) -> bool:
         ):
             raise Incomplete
         try:
-            key = entity_id(owner)
+            entity_id(owner)
         except ContextureError as exc:
             raise Incomplete from exc
-        if owner["type"] == "team" and key == group and not owner.get("deleted"):
-            match = True
-    return match
+        if not owner.get("deleted"):
+            active.append(owner)
+    return active
+
+
+def owned(values: Any, group: str) -> bool:
+    return any(ref["type"] == "team" and entity_id(ref) == group for ref in active_owners(values))
 
 
 def in_scope(item: Row, domain: str | None) -> bool:
@@ -86,15 +90,49 @@ def in_scope(item: Row, domain: str | None) -> bool:
         raise Incomplete
     if not domains:
         return item["entityType"] == "page"
+    match = False
     for value in domains:
         if not isinstance(value, dict) or not isinstance(value.get("fullyQualifiedName"), str):
             raise Incomplete
         fqn = value["fullyQualifiedName"]
-        if not fqn.strip() or fqn.endswith("."):
+        if (
+            not fqn
+            or fqn.strip() != fqn
+            or fqn.endswith(".")
+            or value.get("deleted", False) is not False
+        ):
             raise Incomplete
         if fqn == domain or fqn.startswith(domain + "."):
-            return True
-    return False
+            match = True
+    return match
+
+
+def verified_source(raw: Any) -> Row:
+    if not isinstance(raw, dict):
+        raise Incomplete
+    if raw.get("deleted") is True:
+        raise missing()
+    fqn = raw.get("fullyQualifiedName")
+    domains = raw.get("domains")
+    if (
+        raw.get("deleted", False) is not False
+        or not isinstance(fqn, str)
+        or not fqn.strip()
+        or not isinstance(domains, list)
+    ):
+        raise Incomplete
+    for ref in domains:
+        if (
+            not isinstance(ref, dict)
+            or ref.get("type") != "domain"
+            or ref.get("deleted", False) is not False
+        ):
+            raise Incomplete
+        try:
+            entity_id(ref)
+        except ContextureError as exc:
+            raise Incomplete from exc
+    return {**raw, "owners": active_owners(raw.get("owners"))}
 
 
 async def candidates(directory: Directory, group: str, domain: str | None) -> AsyncIterator[Row]:
