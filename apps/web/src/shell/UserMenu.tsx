@@ -10,6 +10,43 @@ import { useShellSession } from "./ShellSessionProvider";
 
 const t = zh.shell;
 
+// The session may fall back to the subject ID when a name is missing.
+const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+
+function MenuPortrait() {
+  return (
+    <svg aria-hidden="true" className="menu-portrait" viewBox="0 0 48 48">
+      <path fill="#3468be" d="M4 49q1-13 15-15h10q14 2 15 15" />
+      <path fill="#fff" d="m16 35 8 12 8-12-4-2h-8z" />
+      <path fill="#efb58f" d="M20 28h8v7q-4 6-8 0z" />
+      <path
+        fill="#ffdab6"
+        d="M12 17q0-11 12-11t12 11v4q5-2 1 5l-2 1q-3 7-11 7t-11-7l-2-1q-4-7 1-5z"
+      />
+      <path
+        fill="#223751"
+        d="M12 22C7 10 15 4 22 5c6-3 14 1 16 6l-3-1q4 5 1 12l-3-7q-8 3-16-2-1 5-3 5l-1 4z"
+      />
+      <g stroke="#223751" strokeWidth="1.5" fill="none">
+        <rect x="14" y="19" width="9" height="7" rx="3" />
+        <rect x="25" y="19" width="9" height="7" rx="3" />
+        <path d="M23 21h2M12 20l2 1m20 0 2-1" />
+      </g>
+      <g fill="#223751">
+        <circle cx="19" cy="22" r="1" />
+        <circle cx="29" cy="22" r="1" />
+      </g>
+      <path
+        d="M21 29q3 2 6 0"
+        fill="none"
+        stroke="#ad604b"
+        strokeLinecap="round"
+      />
+      <path fill="#558ce2" d="m16 34 8 13-11-8zm16 0-8 13 11-8z" />
+    </svg>
+  );
+}
+
 export function UserMenu({
   submenu,
   setSubmenu,
@@ -36,7 +73,18 @@ export function UserMenu({
   const sub = useRef<HTMLDivElement>(null);
   const personaRow = useRef<HTMLButtonElement>(null);
   const user = session.user;
-  const name = user.display_name || user.user_id;
+  const display = user.display_name?.trim();
+  const name =
+    display && display !== user.user_id && !uuid.test(display)
+      ? display
+      : t.menu.profile;
+  const showAssets =
+    personal &&
+    access?.assets === "visible" &&
+    settingsRegistry.section("assets");
+  const showSettings =
+    personal ||
+    (session.isAdmin && access !== null && access?.navigation !== "denied");
   const roles = user.roles.filter((role) => Object.hasOwn(zh.roles, role));
   const current = session.currentPersona;
   const personaLabel =
@@ -86,17 +134,17 @@ export function UserMenu({
           aria-label={personal ? "个人资料" : t.menu.profile}
           className="user-menu-profile"
         >
-          <strong>{name}</strong>
-          {roles.length > 0 && (
-            <p>{roles.map((role) => zh.roles[role]).join(" · ")}</p>
-          )}
-          <p>
-            {zh.userId}：{user.user_id}
-          </p>
-          <p>
-            {zh.tenant}：{user.tenant_id}
-          </p>
+          <MenuPortrait />
+          <span className="menu-identity">
+            <strong>{name}</strong>
+            {roles.length > 0 && (
+              <span>{roles.map((role) => zh.roles[role]).join(" · ")}</span>
+            )}
+            <small>{user.tenant_id}</small>
+          </span>
+          {personal && <NavIcon name="chevron" strokeWidth={1.5} />}
         </Header>
+        <div role="separator" />
         <button
           type="button"
           role="menuitem"
@@ -104,12 +152,8 @@ export function UserMenu({
           onClick={onDomain}
         >
           <NavIcon name="globe" strokeWidth={1.5} />
-          <span className="menu-caption">
-            <small>{t.menu.domain}</small>
-            <span className="ellipsis">
-              {session.currentDomain?.name ?? t.allDomains}
-            </span>
-          </span>
+          <span>{t.menu.domain}</span>
+          <small>{session.currentDomain?.name ?? t.allDomains}</small>
         </button>
         <button
           type="button"
@@ -121,28 +165,22 @@ export function UserMenu({
           disabled={!hasPersonas}
           onClick={() => setSubmenu(!submenu)}
         >
-          <NavIcon name="user" strokeWidth={1.5} />
-          <span className="menu-caption">
-            <small>{t.menu.persona}</small>
-            <span className="ellipsis">{personaLabel}</span>
-          </span>
+          <NavIcon name="menu-persona" strokeWidth={1.5} />
+          <span>{t.menu.persona}</span>
+          <small>{personaLabel}</small>
         </button>
-        {personal &&
-          access?.assets === "visible" &&
-          settingsRegistry.section("assets") && (
-            <button
-              role="menuitem"
-              className="menu-row"
-              onClick={() => go({ section: "assets" })}
-            >
-              <NavIcon name="inbox" />
-              我的数据与关注
-            </button>
-          )}
-        {(personal ||
-          (session.isAdmin &&
-            access !== null &&
-            access?.navigation !== "denied")) && (
+        {(showAssets || showSettings) && <div role="separator" />}
+        {showAssets && (
+          <button
+            role="menuitem"
+            className="menu-row"
+            onClick={() => go({ section: "assets" })}
+          >
+            <NavIcon name="database" strokeWidth={1.5} />
+            我的数据与关注
+          </button>
+        )}
+        {showSettings && (
           <button
             type="button"
             role="menuitem"
@@ -151,10 +189,11 @@ export function UserMenu({
               go({ section: personal ? "preferences" : "navigation" })
             }
           >
-            <NavIcon name="gear" strokeWidth={1.5} />
+            <NavIcon name="menu-gear" strokeWidth={1.5} />
             <span>{t.menu.settings}</span>
           </button>
         )}
+        <div role="separator" />
         <button
           type="button"
           role="menuitem"
@@ -162,7 +201,7 @@ export function UserMenu({
           disabled={auth.logoutPending}
           onClick={() => void auth.logout()}
         >
-          <NavIcon name="logout" strokeWidth={1.5} />
+          <NavIcon name="menu-exit" strokeWidth={1.5} />
           <span>{t.logout}</span>
         </button>
         {auth.logoutError && <p role="alert">{zh.session.logoutFailure}</p>}

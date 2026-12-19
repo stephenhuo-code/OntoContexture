@@ -22,13 +22,11 @@ it.each([
     await userEvent.click(screen.getByLabelText(/当前账号：/));
     const menu = screen.getByRole("menu", { name: /真实工程师/ });
     const profile = within(menu).getByRole("group", { name: "资料" });
-    for (const text of [
-      "真实工程师",
-      "AI 工程师",
-      "用户 ID：subject-1",
-      "租户：local",
-    ])
-      expect(profile).toHaveTextContent(text);
+    for (const text of ["真实工程师", "AI 工程师", "local"])
+      expect(within(profile).getByText(text)).toBeVisible();
+    expect(profile).not.toHaveTextContent(/subject-1|用户 *ID|租户[：:]/);
+    expect(profile.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(profile.querySelector('[data-icon="chevron"]')).toBeNull();
     expect(
       within(menu)
         .getAllByRole("menuitem")
@@ -96,3 +94,23 @@ it("打开“更多”时点击用户卡片直接打开用户菜单", async () =
   expect(screen.queryByRole("menu", { name: "更多" })).not.toBeInTheDocument();
   expect(screen.getByRole("menu", { name: /真实工程师/ })).toBeVisible();
 });
+
+it.each(["", "subject-1", "42ecbb9c-9cdf-4079-aed0-c6ce87aa5121"])(
+  "无可展示姓名时菜单不泄露主体标识 %s",
+  async (display_name) => {
+    stubShellApi({
+      user: {
+        tenant_id: "test-org",
+        user_id: "subject-1",
+        display_name,
+        roles: ["business-user"],
+      },
+    });
+    await openShell();
+    await userEvent.click(screen.getByLabelText(/当前账号：/));
+    const menu = screen.getByRole("menu", { name: "资料" });
+    expect(menu).not.toHaveTextContent(/subject-1|42ecbb9c/);
+    expect(within(menu).getByText("业务用户")).toBeVisible();
+    expect(within(menu).getByText("test-org")).toBeVisible();
+  },
+);
