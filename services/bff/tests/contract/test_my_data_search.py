@@ -72,7 +72,7 @@ async def test_unauthorized_and_upstream_failures_do_not_publish_a_page() -> Non
 
     class Failing:
         verified = frozenset(TYPES)
-        evidence = Evidence(ownership=verified, mixed=True)
+        evidence = Evidence(ownership=verified, mixed=True, stable=verified)
         status = 502
 
         async def authorize(self, ctx: Any) -> Scope:

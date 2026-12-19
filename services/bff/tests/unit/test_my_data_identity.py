@@ -144,7 +144,7 @@ async def test_om_projection_uses_delegated_identity_and_never_writes() -> None:
             cast(OmClient, lookup),
             approved,
             verified=frozenset({"table"}),
-            evidence=om.Evidence(ownership=frozenset({"table"})),
+            evidence=om.Evidence(ownership=frozenset({"table"}), stable=frozenset({"table"})),
             complete_follows=True,
         )
         scope = await reads.authorize(ctx)

@@ -296,7 +296,8 @@ def _verified_buckets(body: dict[str, Any], total: int | None) -> dict[str, int]
         name = bucket.get("key")
         value = _count(bucket.get("doc_count"))
         if (
-            name not in ENTITY_TYPES
+            not isinstance(name, str)
+            or name not in ENTITY_TYPES
             or name == COLUMN
             or name in seen
             or value is None
@@ -307,6 +308,8 @@ def _verified_buckets(body: dict[str, Any], total: int | None) -> dict[str, int]
         remaining -= value
         if not bucket.get("doc_count_error_upper_bound"):
             verified[name] = value
+    if "sum_other_doc_count" in agg and _count(agg["sum_other_doc_count"]) != remaining:
+        return None
     return verified
 
 
@@ -666,8 +669,14 @@ class Evidence:
     following: frozenset[str] = frozenset()
     summary: frozenset[str] = frozenset()
     counts: frozenset[str] = frozenset()
+    # 必须验证同分排序补键、全局唯一及窗口完整性，计数不依赖排序。
+    stable: frozenset[str] = frozenset()
     mixed: bool = False
+    mixed_domain: bool = False
     follow_filter_limit: int | None = None
+
+    def allows_mixed(self, scope: Scope) -> bool:
+        return self.mixed and (scope.domain is None or self.mixed_domain)
 
 
 @dataclass(frozen=True)

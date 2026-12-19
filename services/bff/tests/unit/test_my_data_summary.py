@@ -174,7 +174,7 @@ async def test_search_evidence_is_not_ownership_or_follow(kind: str) -> None:
     with pytest.raises(ContextureError, match="核实"):
         await reader.search(owned)
     assert not gate.params
-    gate.evidence = Evidence(ownership=frozenset({kind}))
+    gate.evidence = Evidence(ownership=frozenset({kind}), stable=frozenset({kind}))
     result = await reader.search(owned)
     assert result["items"][0]["follow"] == ("unsupported" if kind in NO_FOLLOW else "unknown")
     if kind not in NO_FOLLOW:

@@ -167,9 +167,11 @@ class MyData:
         evidence = self.access.evidence
         allowed = evidence.ownership if q.tab == "owned" else evidence.following
         if not targets.issubset(self.access.verified & allowed) or (
-            q.type is None and not evidence.mixed
+            q.type is None and not evidence.allows_mixed(self.scope)
         ):
             raise om.unavailable()
+        if not targets.issubset(evidence.stable):
+            return om.interrupted("incomplete")
         params = om.search_params(self.scope, q.tab, q.type, q.keyword, q.page)
         data = await self._read("/search/query", params)
         result = om.page_result(
@@ -186,7 +188,7 @@ class MyData:
         targets = {kind} if kind else set(ENTITY_TYPES) - {om.COLUMN}
         evidence = self.access.evidence
         if not targets.issubset(self.access.verified & evidence.ownership & evidence.counts) or (
-            kind is None and not evidence.mixed
+            kind is None and not evidence.allows_mixed(self.scope)
         ):
             return {}
         try:
@@ -283,7 +285,12 @@ class MyData:
             raise ContextureError("mydata.not_found", "资产不可用", status_code=404) from exc
         if actual is None:
             return {"following": None, "indexStatus": "unknown"}
-        raw = await self._read("/search/query", om.follow_query(table_id))
+        try:
+            raw = await self._read("/search/query", om.follow_query(table_id))
+        except ContextureError as exc:
+            if exc.status_code not in (502, 503, 504):
+                raise
+            return {"following": actual, "indexStatus": "unknown"}
         indexed = om.index_follow(raw, table_id, self.scope)
         status = "unknown" if indexed is None else "synced" if actual == indexed else "lagging"
         return {"following": actual, "indexStatus": status}
