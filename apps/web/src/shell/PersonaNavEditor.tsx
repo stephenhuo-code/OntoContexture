@@ -326,6 +326,13 @@ function EditorBody({
           return;
         }
         if (current) update({ navigation: verified });
+      } else if (
+        result.outcome.status !== "pending_approval" &&
+        result.outcome.status !== "in_progress"
+      ) {
+        setFailure("未确认导航已保存，请重新读取配置");
+        setSaving(false);
+        return;
       }
       notify(outcomeText(result.outcome, current));
       onClose();

@@ -42,7 +42,7 @@ async def save_bio(
     path = f"/users/{user_id}"
     latest, tag = await om.request_versioned(ctx, path, persona=False, domain_rule="none")
     verify_subject(ctx, latest)
-    if "description" not in latest:
+    if "description" not in latest or not isinstance(latest["description"], str | None):
         raise ContextureError("settings.profile_incomplete", "无法确认简介原文", status_code=503)
     if latest["description"] != original:
         raise _conflict()
@@ -77,6 +77,8 @@ async def save_bio(
         raise _unknown() from exc
     if (
         reread.get("id") != user_id
+        or tag is None
+        or not tag.advanced_by(reread.get("version"))
         or "description" not in reread
         or (reread["description"] if reread["description"] is not None else "") != description
     ):

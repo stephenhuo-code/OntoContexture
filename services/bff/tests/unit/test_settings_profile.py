@@ -46,6 +46,7 @@ async def test_single_field(mode: str) -> None:
             )
         if mode != "mismatch":
             user["description"] = writes[-1][0]["value"]
+            user["version"] = 1.2
         return httpx.Response(200, json=user)
 
     om = OmClient(
@@ -169,3 +170,49 @@ async def test_concurrent_bio_snapshot(interleave: str) -> None:
             assert await submit("new") == "conflict"
             assert state["description"] == "old" and state["extension"] == {"k": "new"}
             assert attempts == ['W/"1.2"']
+
+
+@pytest.mark.parametrize(
+    "mode", ["malformed", "redirect", "stale_version", "invalid_version", "revoked"]
+)
+async def test_bio_requires_trustworthy_original_and_confirmation(mode: str) -> None:
+    uid = str(uuid4())
+    writes = []
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        if "permissions" in req.url.path:
+            assert req.url.path.endswith(f"/permissions/user/{uid}")
+            return httpx.Response(
+                200,
+                json={
+                    "resource": "user",
+                    "permissions": [{"operation": "EditDescription", "access": "allow"}],
+                },
+            )
+        entity = {"id": uid, "name": "user1", "version": 1.2, "description": "old"}
+        if req.method == "PATCH":
+            writes.append(req.headers["if-match"])
+            return httpx.Response(307 if mode == "redirect" else 200, json=entity)
+        if req.url.path.endswith("/loggedInUser"):
+            if mode == "revoked":
+                return httpx.Response(403)
+            return httpx.Response(
+                200,
+                json={
+                    **entity,
+                    "description": "new",
+                    "version": {"stale_version": 1.2, "invalid_version": True}.get(mode, 1.3),
+                },
+            )
+        return httpx.Response(
+            200, json={**entity, "description": {} if mode == "malformed" else "old"}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        om = OmClient(om_url="http://om", exchanger=FakeExchanger(), http=http)
+        with pytest.raises(ContextureError) as exc:
+            await save_bio(om, user_context(), uid, "old", "new", verified=True)
+    assert exc.value.code == (
+        "settings.profile_incomplete" if mode == "malformed" else "settings.write_unconfirmed"
+    )
+    assert writes == ([] if mode == "malformed" else ['W/"1.2"'])

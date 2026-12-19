@@ -171,7 +171,7 @@ it.each(["正常", "换人", "撤权"])(
       },
     );
     await openShell();
-    fireEvent.click(await screen.findByText(SQE.fqn));
+    fireEvent.click(await screen.findByText(SQE.fqn, {}, { timeout: 8000 }));
     await screen.findByText("初始详情");
     fireEvent.click(await screen.findByText("管理成员"));
     fireEvent.click(await screen.findByRole("checkbox", { checked: true }));

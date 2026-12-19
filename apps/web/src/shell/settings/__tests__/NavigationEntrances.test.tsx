@@ -22,6 +22,7 @@ for (const fromDetail of [true, false]) {
     "writeDenied",
     "pending_approval",
     "in_progress",
+    "unknown",
   ])((fromDetail ? "046 详情" : "042 独立入口") + " 导航 %s", async (mode) => {
     history.replaceState(null, "", fromDetail ? "#personas" : "#navigation");
     const persona = {
@@ -91,7 +92,11 @@ for (const fromDetail of [true, false]) {
         ["PUT " + path]: (body) => {
           if (mode === "writeDenied") return denied;
           saved = (body as { items: NavigationItem[] }).items;
-          const status = ["pending_approval", "in_progress"].includes(mode)
+          const status = [
+            "pending_approval",
+            "in_progress",
+            "unknown",
+          ].includes(mode)
             ? mode
             : "completed";
           return { body: { outcome: { status }, navigation: DEFAULT_NAV } };
@@ -131,7 +136,9 @@ for (const fromDetail of [true, false]) {
     }
     const commands = calls.filter((c) => c.path.includes("/shell/navigation/"));
     expect(commands.map((c) => c.method)).toEqual(
-      ["writeDenied", "pending_approval", "in_progress"].includes(mode)
+      ["writeDenied", "pending_approval", "in_progress", "unknown"].includes(
+        mode,
+      )
         ? ["GET", "PUT"]
         : ["GET", "PUT", "GET"],
     );
