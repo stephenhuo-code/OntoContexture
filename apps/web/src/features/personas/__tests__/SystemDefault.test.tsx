@@ -5,14 +5,14 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { SystemDefault } from "./SystemDefault";
-import { ApiFailure } from "../../api";
+import { SystemDefault } from "../SystemDefault";
+import { ApiFailure } from "../../../api";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   personalDefault,
   switchFeedback,
   refreshConfirmation,
-} from "./defaults";
+} from "../defaults";
 const a = { id: "A", name: "audit", displayName: "同名", nameCollision: true };
 const b = { id: "B", name: "build", displayName: "同名", nameCollision: true };
 it("displays a held personal default only after a fresh successful read", () => {

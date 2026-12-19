@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { loadPage, loadPersona, verificationMessage } from "./api";
+import { loadPage, loadPersona, verificationMessage } from "../api";
 
 afterEach(() => vi.unstubAllGlobals());
 it("requests only the same-origin management page, passing opaque cursors unchanged", async () => {

@@ -6,13 +6,13 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, it, expect, vi } from "vitest";
-import { PersonasAdapter, personaLabel } from "./index";
+import { PersonasAdapter, personaLabel } from "../index";
 
-vi.mock("../../shell/settings/SettingsHost", () => ({
+vi.mock("../../../shell/settings/SettingsHost", () => ({
   useCapabilities: () => ({ memberUsers: "visible" }),
 }));
 const session = { isAdmin: false };
-vi.mock("../../shell/ShellSessionProvider", () => ({
+vi.mock("../../../shell/ShellSessionProvider", () => ({
   useShellSession: () => ({ session }),
 }));
 const item = {

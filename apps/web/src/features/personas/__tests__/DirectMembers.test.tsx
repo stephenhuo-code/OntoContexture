@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { directChanges, refreshMembers } from "./directMembers";
+import { directChanges, refreshMembers } from "../directMembers";
 
 const a = { id: "a", type: "user" as const, name: "同名" };
 const b = { id: "b", type: "user" as const, name: "同名" };

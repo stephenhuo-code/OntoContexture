@@ -8,15 +8,15 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiFailure } from "../../api";
-import { createPersonasAdapter, PersonasAdapter } from "./PersonasSection";
-import { MemberDetailDialog } from "../members";
+import { ApiFailure } from "../../../api";
+import { createPersonasAdapter, PersonasAdapter } from "../PersonasSection";
+import { MemberDetailDialog } from "../../members";
 
 const access = vi.hoisted(() => ({ memberUsers: "visible" }));
-vi.mock("../../shell/settings/SettingsHost", () => ({
+vi.mock("../../../shell/settings/SettingsHost", () => ({
   useCapabilities: () => access,
 }));
-vi.mock("../../shell/ShellSessionProvider", () => ({
+vi.mock("../../../shell/ShellSessionProvider", () => ({
   useShellSession: () => ({ session: { isAdmin: false } }),
 }));
 const a = { id: "a", name: "alice", type: "user" };
