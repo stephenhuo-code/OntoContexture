@@ -70,3 +70,53 @@ async def test_safe_outbound(
     output = caplog.text + "".join(s.to_json() for s in children)
     for secret in ("private-user", "private-query", "private-bio", "om-token", '1.7"', path):
         assert secret not in output
+
+
+async def test_om_http_metrics_do_not_export_sensitive_attributes() -> None:
+    """先用普通请求验证内存采集器有效，再核验同客户端的 OM 出站。"""
+    from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(metric_readers=[reader], shutdown_on_exit=False)
+    identifier = "33333333-3333-4333-8333-333333333333"
+    requests: list[httpx.Request] = []
+
+    def send(req: httpx.Request) -> httpx.Response:
+        requests.append(req)
+        return httpx.Response(200, json={"id": identifier, "version": 9.8})
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(send)) as http:
+            HTTPXClientInstrumentor.instrument_client(http, meter_provider=provider)
+            await http.get("https://control.invalid/health")
+            control = reader.get_metrics_data()
+            assert control and control.resource_metrics
+            om = OmClient(om_url="https://private-om.invalid", exchanger=FakeExchanger(), http=http)
+            ctx = user_context()
+            path = "/users/" + identifier
+            _, tag = await om.request_versioned(ctx, path, params={"q": "private@invalid.example"})
+            await om.request_write_if_match(
+                ctx,
+                "PATCH",
+                path,
+                etag=tag,
+                patch=[{"op": "replace", "path": "/description", "value": "private-draft"}],
+            )
+            assert [r.method for r in requests] == ["GET", "GET", "PATCH"]
+            assert requests[-1].headers["if-match"] == 'W/"9.8"'
+            exported = reader.get_metrics_data()
+            assert exported and exported.resource_metrics
+            text = exported.to_json()
+            for private in (
+                "private-om",
+                identifier,
+                "om-token",
+                "private@invalid.example",
+                "private-draft",
+                "W/",
+            ):
+                assert private not in text
+    finally:
+        provider.shutdown()

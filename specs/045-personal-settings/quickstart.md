@@ -133,3 +133,25 @@ corepack pnpm --filter @contexture/web exec vitest run --maxWorkers=1 src/shell/
 - 根字段 build 为 69b4f421，actor 和 target 均以 self 表示已核对的本人。cases 包含 add、edit、clear、stale、stale_clear、race、extension、rollback、approval，每案使用独立 trace 代号。before、after、readback 包含数值 version、bio（空值为 null）和 extension、other_fields、other_user、history、relations、effects 的等价性代号。以独立读回核对最终快照。
 - condition 为从同次读取版本归一化的弱条件示意值（如 W/"1.2"），submitted 为输入代号或清空的 null。新增、修改和清空核对 completed。旧稿与过期清空核对 precheck 冲突。并发、扩展交错与审批核对 zero_rows 或 locked_reject，所有 conflict 都需提供 winner。审批另核对 queued 与 before 相等。rollback 要求 after_update 阶段 failed 且完整快照不变。
 - 脚本只核对材料内部一致性。仍须预约同构建真实事务、审批与独立读回验证，核实条件进入存储、失败回滚及副作用。不能以脚本通过启用写入或替代 T009、T035、T038、T072。
+
+## 第五轮复跑与交接
+
+在根目录使用锁定依赖和本地 Chromium。以下只收集真实用例并运行断网检查。共享重任务用同一把锁。Python 使用本树源码和已安装的项目解释器。
+
+```bash
+export PYTHONPATH="$PWD/services/bff/src:$PWD/packages/py-core/src:$PWD/services/bff/tests:$PWD"
+python -m pytest -q services/bff/tests/unit/test_settings_lab.py
+python -m pytest --collect-only -m cluster -q services/bff/tests/integration/test_{om_conditional,settings_bio,settings_scope}.py
+corepack pnpm exec tsc --noEmit --skipLibCheck --strict --module esnext --moduleResolution bundler --target es2022 tests/e2e/settings-*.spec.ts
+corepack pnpm exec playwright test -c tests/e2e/playwright.config.ts --list 'settings-.*spec.ts'
+flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web build
+node --experimental-strip-types tests/e2e/settings.offline.mjs
+```
+
+T069 需本地已有 Chromium 及动态库。本轮用 LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu 补齐本机动态库。脚本断网、禁服务工作线程、不监听端口，只处理本地文件和显式内存夹具。联合稿与分项稿各核对两种宽度的菜单、分组、资料、权限返回和偏好。构建另查键盘、焦点、层间返回、同名标签、冲突、权限部分失败、受限入口和撤权。对照交互及布局，不做像素比对。编辑入口文案按仅编辑简介取“编辑简介”。本轮未取用真实数据。
+
+### 仅供后续获批隔离窗口
+
+- T009、T035、T067 的三个 cluster 文件分别收集 4、8、5 例。需由获批 pytest 插件提供 settings045，接口见 services/bff/tests/settings_lab.py 的 Window 和 Lab。仓库不含该设施或凭据。逐案 open 分配独立数据并在退出时回收。先确认隔离授权和 OM 构建 69b4f421，再提供真实本人委托 OmClient、上下文、两个独立 BFF 会话及独立只读 OM 观察端（基址含 /api/v1/）。使用 t045- 专用用户与不同 UUID 对照用户。并发案两个会话对应同一人，分权案按用例分配不同主体。
+- 按 stage 名联动设施的预检后屏障、更新后提交前故障、排队审批、撤权传播与恢复。mutations 按本轮请求顺序提供实际 trace、版本、命中行数及阶段，effects 独立观测副作用。屏障、事务证据或观察端缺失时阻塞，不允许回放结论。先在批准的隔离设施核实 V7 上游原子性及回滚，再按批准范围验证 BFF。新增案原简介为空，其他写案使用已有非空原文。扩展交错另需 049 授权文本属性。分权案第一主体有本人和成员读取权限、扩展值、拥有和关注各有可读记录，第二主体仅织境管理员且无本人 ViewAll。未接入设施前不得将收集或离线拒绝证据测试计作实跑。
+- 真实浏览器六个文件共 17 例。预约后按授权设置 CTX_E2E_045=1。以下后缀均带 CTX_E2E_045_ 前缀，账号须为 t045- 专用夹具。ADMIN 双管理员可预选 t045-a 并关联 MEMBER，SECOND 用于换人，NAV_ONLY 无本人 ViewAll，LOGOUT_RETRY 首次退出返回服务端失败且会话仍有效。NAV_READ 可读 t045-nav-denied 且拒写，另需 NAV_DENY=1。GRANTS 和 GRANTS_REVOKE 提供直接与继承来源，恢复后替换旧角色。PREF_DOMAIN 和 DOMAIN 提供可切换的非当前根域。PERSONA_USER 和 PERSONA_CHANGE 提供同名 t045-a、t045-b，另需 PERSONA=1。BIO_USER 需 BIO=1，BIO_EXTENSION 另需 EXTENSION=1 及 t045-text。开关只控制测试选择，不能赋权。按控制台隔离步骤同步撤权、默认项与持有关系变化，脚本最多等 60 秒，以实际 BFF 读回判断结果。

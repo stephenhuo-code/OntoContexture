@@ -1,0 +1,341 @@
+// T069：仅拦截本地文件和显式内存夹具。不监听端口，不访问任何外部主机。
+import { chromium, expect } from "@playwright/test";
+import {
+  shellSession,
+  QE,
+  SQE,
+  DEFAULT_NAV,
+} from "../../apps/web/src/__tests__/shell-fixtures.ts";
+
+const origin = "https://settings.invalid";
+const references = {
+  "/joint": "specs/phase2-prototypes/batch-1/review.html",
+  "/feature": "specs/045-personal-settings/prototype/index.html",
+};
+const entries = ["当前领域", "当前 Persona", "我的数据与关注", "设置", "退出"];
+const sections = [
+  "个人资料",
+  "权限",
+  "偏好设置",
+  "Persona 管理",
+  "Persona 导航",
+  "成员与团队",
+  "自定义属性",
+  "治理设置",
+  "我的数据与关注",
+];
+const browser = await chromium.launch();
+
+async function fit(panel) {
+  await expect(panel).toBeVisible();
+  expect(
+    await panel.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        el.getBoundingClientRect().right <= globalThis.innerWidth &&
+        el.getBoundingClientRect().left >= 0,
+    ),
+  ).toBe(true);
+}
+async function ordered(rows, expected) {
+  await expect(rows).toHaveCount(expected.length);
+  for (const [i, label] of expected.entries())
+    await expect(rows.nth(i)).toContainText(label);
+}
+try {
+  for (const width of [1280, 390]) {
+    const narrow = width < 850;
+    const context = await browser.newContext({
+      viewport: { width, height: 840 },
+      offline: true,
+      serviceWorkers: "block",
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    const calls = [];
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const identity = shellSession({
+      loginInstance: "a".repeat(64),
+      isAdmin: true,
+      personas: [QE, SQE],
+      currentPersona: { state: "selected", persona: QE },
+    });
+    const access = {
+      personal: "visible",
+      members: "visible",
+      memberUsers: "visible",
+      memberTeams: "visible",
+      properties: "visible",
+      assets: "visible",
+      navigation: "visible",
+      personas: "visible",
+    };
+    const group = {
+      type: "team",
+      id: "d232f855-cc09-47b1-a023-c0b09e8d1343",
+      name: "联合测试组",
+    };
+    const member = {
+      type: "user",
+      id: "3fa3dfd7-69cf-40ed-82df-c85a0185c711",
+      name: "离线成员",
+    };
+    const node = {
+      team: group,
+      path: [group.id],
+      teamType: "Group",
+      hasVisibleChildren: false,
+    };
+    const teams = "/bff/v1/members/teams";
+    const profile = {
+      core: {
+        status: "ready",
+        description: "离线简介",
+        preferredName: "离线首选名",
+        canEditDescription: true,
+      },
+      affiliations: { status: "ready", teams: [group], domains: [] },
+      personalDefault: { status: "ready", persona: QE },
+    };
+    const json = {
+      [teams]: { items: [node] },
+      [teams + "/" + group.id]: {
+        node,
+        defaultRoles: { state: "ready", value: [] },
+        defaultPersona: { state: "denied" },
+      },
+      [teams + "/" + group.id + "/users"]: { items: [{ user: member }] },
+      [teams + "/" + group.id + "/assets"]: { state: "unverified" },
+      ["/bff/v1/members/users/" + member.id]: {
+        user: member,
+        description: "详情仅本次可见",
+        roles: { state: "denied" },
+        teams: { state: "denied" },
+        personas: { state: "denied" },
+      },
+      "/bff/v1/me": identity.user,
+      "/bff/v1/shell/session": identity,
+      "/bff/v1/shell/task-count": { count: 0 },
+      "/bff/v1/settings/access": access,
+      "/bff/v1/settings/profile": profile,
+      "/bff/v1/custom-properties/me/values": { items: [] },
+      "/bff/v1/settings/permissions": {
+        membership: {
+          status: "ready",
+          teams: [],
+          directRoles: [],
+          inheritedRoles: [],
+        },
+        digest: { status: "failed" },
+      },
+      "/bff/v1/shell/personas": { personas: [QE, SQE] },
+      ["/bff/v1/shell/navigation/" + QE.id]: { ...DEFAULT_NAV, raw: [] },
+    };
+    await context.route("**/*", (route) => {
+      const req = route.request();
+      const url = new globalThis.URL(req.url());
+      if (url.origin !== origin) return route.abort();
+      const path = url.pathname;
+      if (req.method() === "PATCH" && path === "/bff/v1/settings/profile/bio") {
+        calls.push(path);
+        return route.fulfill({
+          status: 409,
+          json: { code: "settings.bio_conflict" },
+        });
+      }
+      if (req.method() !== "GET") return route.abort();
+      if (Object.hasOwn(references, path))
+        return route.fulfill({ path: references[path] });
+      if (path === "/home")
+        return route.fulfill({ path: "apps/web/dist/index.html" });
+      if (/^\/static\/[\w.-]+\.(css|js)$/.test(path))
+        return route.fulfill({ path: "apps/web/dist" + path });
+      calls.push(path);
+      if (Object.hasOwn(json, path)) return route.fulfill({ json: json[path] });
+      return route.fulfill({ status: 404, json: { code: "test.unmatched" } });
+    });
+    for (const key of Object.keys(references)) {
+      await page.goto(origin + key + "#menu");
+      const menu = page.getByRole("dialog", { name: "用户菜单" });
+      await ordered(menu.locator("button"), ["", ...entries]);
+      await menu.locator("button").first().click();
+      const ref = page.getByRole("dialog", { name: "个人资料", exact: true });
+      await fit(ref);
+      await ref.getByRole("button", { name: "编辑资料", exact: true }).click();
+      await expect(page.getByRole("textbox")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("textbox")).toHaveCount(0);
+      await ref.getByText("查看权限", { exact: true }).click();
+      await expect(
+        page.getByRole("dialog", { name: "权限", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(ref).toBeVisible();
+      if (narrow) await ref.getByRole("button", { name: "设置导航" }).click();
+      await ordered(ref.locator("#side button.nav"), sections);
+      await ref.locator("#side").getByText("偏好设置", { exact: true }).click();
+      await expect(
+        page.getByRole("switch", { name: "紧凑侧栏" }),
+      ).toBeVisible();
+      globalThis.console.log(
+        width,
+        key,
+        "菜单、分组、资料、权限返回、偏好通过",
+      );
+    }
+    await page.goto(origin + "/home");
+    const avatar = page.getByLabel(/当前账号：/);
+    await avatar.click();
+    const rows = page.getByRole("menuitem");
+    await ordered(rows, ["", ...entries]);
+    await rows.first().click();
+    const panel = page.getByRole("dialog", { name: "设置", exact: true });
+    await fit(panel);
+    const edit = panel.getByRole("button", { name: "编辑简介", exact: true });
+    await edit.click();
+    const dialog = page.getByRole("dialog", { name: "编辑简介", exact: true });
+    await fit(dialog);
+    const input = dialog.getByRole("textbox");
+    await input.fill("冲突草稿");
+    const save = dialog.getByRole("button", { name: "保存", exact: true });
+    await save.click();
+    await expect(dialog).toContainText("冲突");
+    await expect(save).toBeDisabled();
+    await expect(input).toHaveValue("冲突草稿");
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    const teamLink = panel.getByRole("button", { name: group.name });
+    await teamLink.click();
+    await expect(panel.getByRole("tab", { name: "团队" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await panel.getByText(member.name, { exact: true }).click();
+    await expect(panel).toContainText("详情仅本次可见");
+    await page.keyboard.press("Escape");
+    await expect(panel).not.toContainText("详情仅本次可见");
+    await expect(panel.getByText("团队信息", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(teamLink).toBeFocused();
+    const check = panel.getByRole("button", { name: "查看权限" });
+    await check.click();
+    await expect(panel.getByText("直接角色", { exact: false })).toBeVisible();
+    await expect(panel.getByText(/读取失败/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(check).toBeFocused();
+    const nav = panel.getByRole("navigation", { name: "设置分区" });
+    if (narrow) {
+      await expect(nav).toBeHidden();
+      await panel.getByText("打开导航").click();
+      await page.keyboard.press("Escape");
+      await expect(nav).toBeHidden();
+      await panel.getByText("打开导航").click();
+    }
+    await ordered(nav.locator("button:not(.account-mobile)"), sections);
+    await nav.getByText("偏好设置", { exact: true }).click();
+    const toggle = panel.getByRole("switch", { name: "紧凑侧栏" });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(check).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(avatar).toBeFocused();
+    // 两个同名持有项，核对首次选择、菜单、本人默认、导航选择器的一致性。
+    const held = [QE, SQE].map((p) => ({
+      ...p,
+      name: "联合岗位",
+      fixedName: p.fqn,
+      disambiguate: true,
+    }));
+    const labels = held.map((p) => "联合岗位（" + p.fixedName + "）");
+    identity.personas = held;
+    identity.currentPersona = { state: "unselected", needsChoice: true };
+    json["/bff/v1/shell/personas"] = { personas: held };
+    profile.personalDefault.persona = held[0];
+    await page.goto(origin + "/home");
+    const picker = page.getByRole("dialog", { name: "选择你的 Persona" });
+    await ordered(picker.getByRole("radio"), labels);
+    await expect(picker.getByRole("button", { name: "确定" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeVisible();
+    identity.currentPersona = { state: "selected", persona: held[0] };
+    await page.reload();
+    await avatar.click();
+    const current = page.getByRole("menuitem", { name: /当前 Persona/ });
+    await expect(current).toContainText(labels[0]);
+    await current.click();
+    await ordered(page.getByRole("menuitemradio"), labels);
+    await page.keyboard.press("Escape");
+    await expect(current).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(avatar).toBeFocused();
+    await page.goto(origin + "/home#profile");
+    await expect(panel.getByText("本人默认")).toContainText(labels[0]);
+    for (const name of labels)
+      await expect(panel.getByRole("button", { name })).toBeVisible();
+    await page.goto(origin + "/home#navigation");
+    await ordered(
+      panel.getByRole("combobox", { name: "Persona" }).locator("option"),
+      labels,
+    );
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await page.goto(origin + "/home#profile");
+    await expect(teamLink).toBeVisible();
+    await expect(
+      panel.getByRole("region", { name: "自定义属性" }),
+    ).toBeVisible();
+    access.memberTeams = "denied";
+    await page.evaluate(() =>
+      globalThis.dispatchEvent(new globalThis.Event("focus")),
+    );
+    await expect(teamLink).toHaveCount(0);
+    await expect(panel.getByText(group.name, { exact: true })).toBeVisible();
+    await edit.click();
+    await input.fill("换人前草稿");
+    identity.loginInstance = "b".repeat(64);
+    await page.evaluate(() =>
+      globalThis.dispatchEvent(new globalThis.Event("focus")),
+    );
+    await expect(panel).toHaveCount(0);
+    await expect(input).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "自定义属性" })).toHaveCount(
+      0,
+    );
+    access.personal = "denied";
+    access.personas = "denied";
+    calls.length = 0;
+    await avatar.click();
+    await page.getByRole("menuitem", { name: "设置", exact: true }).click();
+    await expect(
+      panel.getByRole("combobox", { name: "Persona" }),
+    ).toBeVisible();
+    await page.evaluate(() => {
+      globalThis.location.hash = "profile";
+    });
+    await expect(panel).toContainText("无权访问此分区");
+    expect(
+      calls.filter(
+        (p) =>
+          p.includes("/settings/profile") ||
+          p.includes("/custom-properties/") ||
+          p.startsWith("/bff/v1/personas"),
+      ),
+    ).toEqual([]);
+    await page.keyboard.press("Escape");
+    identity.isAdmin = false;
+    access.navigation = "denied";
+    await page.goto(origin + "/home#navigation");
+    await expect(panel).toContainText("无权访问此分区");
+    await expect(panel.getByRole("combobox")).toHaveCount(0);
+    expect(errors).toEqual([]);
+    await context.close();
+    globalThis.console.log(
+      width,
+      "静态构建、焦点、简介冲突、部分失败、独立入口与撤权通过",
+    );
+  }
+} finally {
+  await browser.close();
+}
