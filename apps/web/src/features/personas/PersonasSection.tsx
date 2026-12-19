@@ -2,7 +2,7 @@ import { SystemDefault } from "./SystemDefault";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiFailure } from "../../api";
 import { useShellSession } from "../../shell/ShellSessionProvider";
-import { loadPage, loadPersona, personaClient } from "./api";
+import { loadPage, loadPersona, personaClient, type WritePath } from "./api";
 import { useCapabilities } from "../../shell/settings/SettingsHost";
 import { PersonaForm, type PersonaActions } from "./PersonaForm";
 import "./personas.css";
@@ -58,7 +58,10 @@ function restore(value: unknown): Position {
 }
 
 type Runtime = Host & { actions?: PersonaActions; visible: boolean };
-export function createPersonasAdapter(actions?: PersonaActions) {
+export function createPersonasAdapter(
+  actions?: PersonaActions,
+  approved: readonly WritePath[] = [],
+) {
   return function Section(props: Host) {
     const visible = useCapabilities()?.memberUsers === "visible";
     const host = {
@@ -67,7 +70,7 @@ export function createPersonasAdapter(actions?: PersonaActions) {
       actions:
         actions ??
         (props.refreshPersonas
-          ? personaClient(props.refreshPersonas, [])
+          ? personaClient(props.refreshPersonas, approved)
           : undefined),
     };
     const id = host.target.personaId;
@@ -177,7 +180,10 @@ function Directory({ host }: { host: Runtime }) {
           setCreating(false);
           refresh(revision + 1);
         }}
-        done={(id) => host.open({ section: "personas", personaId: id })}
+        done={(id) => {
+          host.remember({ q, cursors: [] });
+          host.open({ section: "personas", personaId: id });
+        }}
       />
     );
   }

@@ -32,6 +32,10 @@ const user = {
   type: "user" as const,
 };
 const detail = {
+  type: "persona",
+  nameCollision: false,
+  displayName: null,
+  description: null,
   id,
   name: "fixed",
   systemDefault: false,
@@ -218,7 +222,7 @@ it("re-reads current default after a stale cancellation without converting it in
     { current: detail, baseline: "v1", canChange: true },
     Response.json({}, { status: 409 }),
     {
-      current: { id: user.id, name: "latest" },
+      current: { ...detail, id: user.id, name: "latest" },
       baseline: "v2",
       canChange: true,
     },
@@ -270,7 +274,7 @@ it("refreshes live 047 lists, candidate and detail, holdings and 046 after verif
     });
   });
   vi.stubGlobal("fetch", fetch);
-  const Adapter = createPersonasAdapter(personaClient(refresh, ["members"]));
+  const Adapter = createPersonasAdapter(undefined, ["members"]);
   const props = host();
   render(<Adapter {...props} />);
   fireEvent.click(await screen.findByText("管理成员"));
@@ -292,4 +296,113 @@ it("refreshes live 047 lists, candidate and detail, holdings and 046 after verif
   expect(fetch.mock.calls.filter(([r]) => r.method === "PATCH")).toHaveLength(
     1,
   );
+});
+it.each([
+  { ...success, id: undefined },
+  { ...success, type: "user" },
+  { ...success, error: "failed" },
+  { ...success, outcome: { status: "completed", jobId: "still-running" } },
+  { ...success, outcome: { status: "completed", message: 123 } },
+  { ...success, outcome: { status: "completed", pendingChangeCount: 2 } },
+  { ...success, outcome: { status: "completed", changeRequestId: user.id } },
+  {
+    ...success,
+    outcome: { status: "pending_approval", changeRequestId: false },
+    verification: "deferred",
+  },
+  {
+    ...success,
+    outcome: { status: "in_progress", jobId: 42 },
+    verification: "deferred",
+  },
+  { ...success, outcome: { status: "other" } },
+  { ...success, verification: true },
+])("refuses ambiguous mutation envelopes %o", async (reply) => {
+  const fetch = serve(reply);
+  await expect(
+    personaClient(refresh, ["edit"]).write(edit, host().signal),
+  ).rejects.toMatchObject({ status: 502 });
+  expect(fetch).toHaveBeenCalledOnce();
+});
+it.each([401, 403])(
+  "clears restricted fields after %i without replay",
+  async (status) => {
+    const fetch = serve(detail, Response.json({}, { status }));
+    const Adapter = createPersonasAdapter(personaClient(refresh, ["edit"]));
+    render(<Adapter {...host()} />);
+    fireEvent.click(await screen.findByText("编辑"));
+    fireEvent.change(screen.getByLabelText("描述"), {
+      target: { value: "private" },
+    });
+    fireEvent.click(screen.getByText("保存"));
+    await screen.findByRole("alert");
+    expect(screen.queryByDisplayValue("private")).toBeNull();
+    expect(screen.queryByDisplayValue("fixed")).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  },
+);
+it.each([
+  { baseline: " " },
+  { baseline: 2 },
+  { current: { ...detail, type: "user", id: user.id } },
+  { current: { ...detail, id: user.id, nameCollision: "false" } },
+])("never confirms unknown default state %o", async (bad) => {
+  const fetch = serve(detail, {
+    canChange: true,
+    current: null,
+    baseline: "v",
+    ...bad,
+  });
+  const Adapter = createPersonasAdapter(personaClient(refresh, ["default"]));
+  render(<Adapter {...host()} />);
+  fireEvent.click(await screen.findByText("设为默认"));
+  await screen.findByRole("alert");
+  expect(screen.queryByText("确认")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+it("resets the closed directory cursor and returns to fresh data after a verified creation", async () => {
+  const props = host();
+  const fetch = serve(
+    { items: [], canCreate: true, canCreateWithMembers: false },
+    success,
+  );
+  const Adapter = createPersonasAdapter(undefined, ["create"]);
+  render(
+    <Adapter
+      {...props}
+      target={{ section: "personas" }}
+      restored={{ q: "old", cursors: ["old-cursor"] }}
+    />,
+  );
+  await screen.findByText("未找到匹配的 Persona");
+  fireEvent.click(screen.getByText("新建 Persona"));
+  fireEvent.change(screen.getByLabelText("名称（必填）"), {
+    target: { value: "new" },
+  });
+  fireEvent.click(screen.getByText("创建"));
+  await waitFor(() =>
+    expect(props.open).toHaveBeenCalledWith({
+      section: "personas",
+      personaId: id,
+    }),
+  );
+  expect(props.remember).toHaveBeenCalledWith({ q: "old", cursors: [] });
+  expect(refresh).toHaveBeenCalledWith(expect.any(AbortSignal));
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+it("re-reads the detail on write denial without displaying the old default", async () => {
+  const fetch = serve(
+    detail,
+    { canChange: true, current: null, baseline: "v" },
+    Response.json({}, { status: 403 }),
+    Response.json({}, { status: 403 }),
+  );
+  const Adapter = createPersonasAdapter(personaClient(refresh, ["default"]));
+  render(<Adapter {...host()} />);
+  fireEvent.click(await screen.findByText("设为默认"));
+  fireEvent.click(await screen.findByText("确认"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("无权");
+  fireEvent.click(screen.getByText("返回详情"));
+  await screen.findByText("无权查看 Persona");
+  expect(fetch).toHaveBeenCalledTimes(4);
 });

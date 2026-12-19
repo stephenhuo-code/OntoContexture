@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import type { components } from "@contexture/ts-api/src/bff";
 import { ApiFailure } from "../../api";
 import { WriteOutcomeNotice } from "../../shell/feedback/WriteOutcomeNotice";
-import { isPending, loadSystemDefault } from "./api";
+import { isPending, loadSystemDefault, writeFailure } from "./api";
 import { refreshConfirmation } from "./defaults";
 import { personaLabel } from "./label";
 
@@ -34,7 +34,7 @@ export function SystemDefault({
   const [state, setState] = useState<Schema["PersonaDefaultState"]>();
   const [stale, setStale] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [failedWrite, setFailedWrite] = useState(false);
+  const [failedWrite, setFailedWrite] = useState("");
   const [result, setResult] = useState<Schema["PersonaMutation"]>();
   const [busy, setBusy] = useState(false);
   const ctrl = useRef<AbortController>();
@@ -51,7 +51,16 @@ export function SystemDefault({
         const { current } = data;
         if (
           typeof data.canChange !== "boolean" ||
-          (current !== null && (!current?.id || !current.name))
+          (data.canChange &&
+            (typeof data.baseline !== "string" || !data.baseline.trim())) ||
+          (current !== null &&
+            (!current?.id ||
+              typeof current.name !== "string" ||
+              !current.name.trim() ||
+              (current.type !== undefined && current.type !== "persona") ||
+              typeof current.nameCollision !== "boolean" ||
+              (current.displayName != null &&
+                typeof current.displayName !== "string")))
         )
           setFailed(true);
         else setState(data);
@@ -117,7 +126,8 @@ export function SystemDefault({
         setStale(true);
         setState(undefined);
         reload((n) => n + 1);
-      } else setFailedWrite(true);
+      } else
+        setFailedWrite(accepted ? "刷新失败，请重新加载" : writeFailure(e));
     } finally {
       if (!c.signal.aborted) setBusy(false);
     }
@@ -137,7 +147,7 @@ export function SystemDefault({
         <WriteOutcomeNotice outcome={result.outcome} />
       )}
       {(failedWrite || (result && !isPending(result.outcome.status))) && (
-        <p role="alert">结果未核实，请重新查看</p>
+        <p role="alert">{failedWrite || "结果未核实，请重新查看"}</p>
       )}
       {closed || failedWrite ? (
         <button onClick={close}>返回详情</button>
