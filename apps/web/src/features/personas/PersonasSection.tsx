@@ -341,9 +341,10 @@ function DetailBody({
   admin: boolean;
   retry: () => void;
 }) {
+  const requireWriteTarget = !!host.actions?.permits;
   const load = useCallback(
-    (signal: AbortSignal) => loadPersona(id, signal),
-    [id],
+    (signal: AbortSignal) => loadPersona(id, signal, requireWriteTarget),
+    [id, requireWriteTarget],
   );
   const [changing, setChanging] = useState(false);
   const [mode, setMode] = useState<"edit" | "members">();

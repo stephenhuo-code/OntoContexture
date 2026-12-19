@@ -21,6 +21,38 @@ async function request<T>(
   }
 }
 
+function validLabel(row: {
+  id: string;
+  name: string;
+  displayName?: string | null;
+}) {
+  return (
+    typeof row.id === "string" &&
+    !!row.id.trim() &&
+    typeof row.name === "string" &&
+    !!row.name.trim() &&
+    (row.displayName == null || typeof row.displayName === "string")
+  );
+}
+
+function validRow(row: {
+  id: string;
+  name: string;
+  type: string;
+  description?: string | null;
+  systemDefault: boolean;
+  nameCollision: boolean;
+}) {
+  return (
+    validLabel(row) &&
+    (row.type === undefined || row.type === "persona") &&
+    (row.description == null || typeof row.description === "string") &&
+    (row.nameCollision === undefined ||
+      typeof row.nameCollision === "boolean") &&
+    (row.systemDefault === undefined || typeof row.systemDefault === "boolean")
+  );
+}
+
 export async function loadPage(
   q: string,
   after: string | undefined,
@@ -35,7 +67,7 @@ export async function loadPage(
   );
   if (
     !Array.isArray(page.items) ||
-    page.items.some((row) => !row?.id || !row.name) ||
+    page.items.some((row) => !row || !validRow(row)) ||
     new Set(page.items.map((row) => row.id)).size !== page.items.length ||
     (page.next !== undefined &&
       (typeof page.next !== "string" || !page.next || page.next === after))
@@ -48,7 +80,11 @@ export async function loadPage(
     canCreateWithMembers: canCreate && page.canCreateWithMembers === true,
   };
 }
-export async function loadPersona(personaId: string, signal: AbortSignal) {
+export async function loadPersona(
+  personaId: string,
+  signal: AbortSignal,
+  requireWriteTarget = false,
+) {
   const detail = await request(signal, () =>
     bff.GET("/bff/v1/personas/{personaId}", {
       signal,
@@ -56,7 +92,16 @@ export async function loadPersona(personaId: string, signal: AbortSignal) {
       params: { path: { personaId } },
     }),
   );
-  if (detail.id !== personaId || !detail.name) throw new ApiFailure(502);
+  if (detail.id !== personaId || !validRow(detail)) throw new ApiFailure(502);
+  // A wire mutation requires a fully identified Persona, even if partial metadata can be displayed.
+  if (
+    requireWriteTarget &&
+    (!uuid(detail.id) ||
+      detail.type !== "persona" ||
+      typeof detail.systemDefault !== "boolean" ||
+      typeof detail.nameCollision !== "boolean")
+  )
+    throw new ApiFailure(502);
   const baseline =
     typeof detail.baseline === "string" && !!detail.baseline.trim();
   const canEdit = baseline && detail.canEdit === true;
@@ -74,8 +119,8 @@ export async function loadPersona(personaId: string, signal: AbortSignal) {
   for (const row of rows) {
     if (
       row?.type !== "user" ||
-      !row.id ||
-      !row.name ||
+      !validLabel(row) ||
+      (requireWriteTarget && !uuid(row.id)) ||
       (users.has(row.id) && users.get(row.id)?.name !== row.name)
     )
       return unknown;
