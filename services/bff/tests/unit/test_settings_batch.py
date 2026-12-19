@@ -299,6 +299,7 @@ async def test_member_budget_lifespan(
     from unittest.mock import AsyncMock, Mock
 
     from contexture_bff import main
+    from contexture_bff.api import members
     from contexture_bff.settings import BffSettings
     from contexture_core.config import load_settings
 
@@ -312,9 +313,9 @@ async def test_member_budget_lifespan(
     assert cfg.member_aggregate_timeout_seconds == budget
     monkeypatch.setattr(main, "create_async_engine", Mock(return_value=AsyncMock()))
     monkeypatch.setattr(main, "_cleanup_loop", AsyncMock())
-    original = main.member_api.create_runtime
+    original = members.create_runtime
     factory = Mock(wraps=original)
-    monkeypatch.setattr(main.member_api, "create_runtime", factory)
+    monkeypatch.setattr(members, "create_runtime", factory)
     app = main.create_app(cfg)
     async with app.router.lifespan_context(app):
         services: Services = app.state.services
