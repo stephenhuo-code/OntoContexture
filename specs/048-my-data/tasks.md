@@ -16,7 +16,7 @@
 
 - [X] T004 在 `contracts/openapi/bff.yaml` 按草案增量合入六个操作及 MyData*，重定位公共引用，逐操作指定 security 为 session 单选，拒绝根级 Bearer 备选。核对 operationId、权限错误、Error 与 WriteOutcome，保持 042/006 兼容，单独提交契约。各故事按下列顺序接通路由。
 - [X] T005 [P] 在 `services/bff/tests/contract/test_my_data_schema.py` 分开编写六操作静态契约校验和 FastAPI 路由行为失败断言。静态组核对引用、session 单选、枚举与前缀/中断互斥。行为组分为 owned、summary、follow，分别对应 T023、T036、T051。
-- [ ] T006 [P] 在 `services/bff/tests/unit/test_my_data_access.py` 写 WebContext、仅 Bearer、伪造身份、跨租户、错把织境管理员当 OM 管理员、资格未知、字段失权与审计脱敏失败测试。 先断言 045 公共审计对读取、写入、拒绝和未知均记录受信主体、tenant_id、调用方、令牌来源、授权依据、实际目标范围和结果，凭据及证明不落日志。
+- [X] T006 [P] 在 `services/bff/tests/unit/test_my_data_access.py` 写 WebContext、仅 Bearer、伪造身份、跨租户、错把织境管理员当 OM 管理员、资格未知、字段失权与审计脱敏失败测试。 先断言 045 公共审计对读取、写入、拒绝和未知均记录受信主体、tenant_id、调用方、令牌来源、授权依据、实际目标范围和结果，凭据及证明不落日志。
 - [X] T007 [P] 在 `apps/web/src/features/my-data/__tests__/scope.test.ts` 写访问范围键、请求取消、身份切换清理缓存、在途响应、提示与返回历史的失败测试。
 - [X] T008 先按 T004 验证 T005 静态组通过，记录其行为组及 T006–T007 预期失败，先提交失败测试。在 `packages/ts-api/src/bff.d.ts` 通过 `pnpm --filter @contexture/ts-api generate` 重新生成，执行 `pnpm --filter @contexture/ts-api check`，冲突时从合并后的正式契约重生成。后续故事如契约变更须重走此顺序。
 - [X] T009 在 `services/bff/src/contexture_bff/app/my_data.py` 定义“tenant_id、会话代次、主体、OM user UUID、0..n 个实际 team UUID、shell_scope、授权代次”，复用 WebContext、045 require_personal 和 042 本人委托，限定签名租户、有效会话、Web 角色及 OM 管理员或本人 ViewAll，拒绝不确定资格。
@@ -84,8 +84,8 @@
 ### 测试先行
 
 - [ ] T040 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_read.py` 写 GET /bff/v1/my-data/tables/{tableId}/follow（getMyDataFollow）失败测试，覆盖关系未知、同步三态、非 UUID、失权、越域及异常。 覆盖任意 UUID、过期、伪造、错绑、换人、缺证明和撤权均不泄露范围外关系，验证有据核对只读。
-- [ ] T041 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_put.py` 写 PUT /bff/v1/my-data/tables/{tableId}/follow（followMyDataTable）失败测试，拒绝正文和代办，覆盖仅本人、ViewBasic、重复目标、审批和超时。
-- [ ] T042 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_delete.py` 写 DELETE /bff/v1/my-data/tables/{tableId}/follow（unfollowMyDataTable）失败测试，覆盖本人无所有权但已关注、删错主体、重复取消、失权与未知回执。 未证实受信证明能力时必须拒绝非拥有表取消，禁止仅凭 ViewBasic 放行。
+- [X] T041 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_put.py` 写 PUT /bff/v1/my-data/tables/{tableId}/follow（followMyDataTable）失败测试，拒绝正文和代办，覆盖仅本人、ViewBasic、重复目标、审批和超时。
+- [X] T042 [P] [US3] 在 `services/bff/tests/contract/test_my_data_follow_delete.py` 写 DELETE /bff/v1/my-data/tables/{tableId}/follow（unfollowMyDataTable）失败测试，覆盖本人无所有权但已关注、删错主体、重复取消、失权与未知回执。 未证实受信证明能力时必须拒绝非拥有表取消，禁止仅凭 ViewBasic 放行。
 - [ ] T043 [P] [US3] 在 `services/bff/tests/unit/test_my_data_follow.py` 写写前核权、直接关系裁剪、超时已写/未写、变更后旧索引、过滤和分页前差异合并、权限收回及审计失败测试。 增加 F 缺失、裁剪、超限、取消后换副本和刷新丢失证明的正反用例。
 - [X] T044 [P] [US3] 在 `apps/web/src/features/my-data/__tests__/TableFollow.test.tsx` 写双击互斥、非表禁写、审批提示、待核对、同步中、最后一项移除、重新进入与切人清理失败测试。 禁用时无非拥有表取消入口，刷新只按真实本人关系重取。
 - [X] T045 [P] [US3] 在 `services/bff/tests/integration/test_my_data_follow.py` 编写真实 OM 两主体委托、本人直接关系与索引双向收敛、拒绝审计及夹具恢复测试，执行待预约。
@@ -156,3 +156,29 @@
 **MVP** 完成 T001–T027，演示本人和当前团队拥有范围、去重、完整统计、浏览上限与切域恢复，仅验拥有页读路径。后续故事共用契约尚未全部接通，禁止据此发布完整特性。
 
 **增量交付** T039 后以预置关系独立验证筛选、两标签只读及摘要，T054 后验证本人表关注闭环。T055–T061 完成跨故事回归和放行审查。出现授权、索引或精确性缺口时按计划 G1–G5 停止相应验收，记录影响和待决事项。
+
+## 第六轮逐项拆分（0991a13）
+
+本表按第五轮遗留 ID 核对，复跑范围和提交见 [第六轮证据](test-evidence.md#第六轮--0991a13--关注操作的离线核验)。测试编写与真实委托分别计入对应任务，共用 PUT、DELETE 正反例位于 test_my_data_follow_flow.py，按方法参数化。
+
+|ID|离线部分|剩余条件|
+|---|---|---|
+|T006|经 ASGI 与公共审计核实受信身份、资格、读取、成功写、拒绝、未知、取消和脱敏|测试编写完成，现场审计留 T056、T058|
+|T010|同源、无正文、请求与响应会话复核、错误映射和公共审计覆盖实际路由|需 G4 生产委托与未知结果审计闭环|
+|T040|当前范围 GET 三态、拒绝越域、无效证明、换人及换副本|无独立受信签发与核验能力，合法证明只读正例待定|
+|T041|本人 PUT、ViewBasic、重复、拒绝代办、审批、超时已写及未写|契约测试完成，真实执行留 T058|
+|T042|本人 DELETE、重复取消、他人关系保留、失权、未知和非拥有拒绝|契约测试完成，真实执行留 T058|
+|T043|写前核验、裁剪、集合超限、旧索引、前缀漂移、换副本失去范围、异常审计|无可验证的合法证明，无法比较持证与丢失后的例外路径|
+|T048|适配层按已核实本人生成路径与正文，042 内存传输验证无重发|未将任何真实上游写入接入生产工厂|
+|T049|有权表复核、重复目标只读、提交后重取范围并核对、拒绝非拥有者取消|待 ViewBasic、完整 F、条件写和取消后受信复核实证|
+|T050|原始索引独立查 ID，完整 F 在过滤分页前生效，缺失冲突不报成功|待生产完整性、预算与两向延迟实证|
+|T051|三个关注操作经同一 API、身份及审计，生产拒写|待安全委托装配与真实审计|
+|T052|表按钮互斥、审批、同步、未知只读核对、失权清理|待批准证明能力和生命周期核实，当前无证明留存|
+|T053|生成客户端、列表回退、过滤保留、切标签恢复提示和撤权清理|待真实完整 F、重进及证明丢失后核权联验|
+|T054|按原型复核回执和重读转换、跨标签及撤权，既有 e0d4e74 分离状态转换|T040、T043 合法证明分组尚不完整|
+|T056|本区契约、单元、组件、静态检查、覆盖率和既有联合证据|待本轮联合套件和真实写结果审计，禁止提前放行|
+|T057|已编写两人三域窗口及逐类型脚本|待授权 G1–G3 样本、真实映射和完整计数对账|
+|T058|已编写两人闭环、索引延迟、清理和六组切域脚本|待 G4 批准、隔离窗口、真实审计与恢复|
+|T059|断网双宽度对照、红绿历史及局部覆盖率|待真实场景、性能、全量 CI、SBOM、许可和漏洞检查|
+|T060|准备工作仅在 quickstart 和证据文档中维护|T056–T059 完成前不编写验收文档|
+|T061|保留手验入口条件|待 T060、独立评审和负责人验收|
