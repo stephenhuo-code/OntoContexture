@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { SystemDefault } from "./SystemDefault";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiFailure } from "../../api";
@@ -181,6 +182,8 @@ function Directory({ host }: { host: Runtime }) {
           refresh(revision + 1);
         }}
         done={(id) => {
+          // SettingsHost rejects navigation while a form layer is registered.
+          flushSync(() => setCreating(false));
           host.remember({ q, cursors: [] });
           host.open({ section: "personas", personaId: id });
         }}

@@ -467,3 +467,36 @@ it("requires confirmation of a replacement with the latest baseline and refreshe
     baseline: "v2",
   });
 });
+it("releases the host layer before opening the verified new Persona", async () => {
+  const props = host();
+  let active = 0;
+  const pushLayer = () => {
+    active++;
+    return () => {
+      active--;
+    };
+  };
+  const open = vi.fn(() => {
+    if (active === 0) props.open();
+  });
+  serve({ items: [], canCreate: true, canCreateWithMembers: false }, success);
+  const Adapter = createPersonasAdapter(undefined, ["create"]);
+  render(
+    <Adapter
+      {...props}
+      target={{ section: "personas" }}
+      pushLayer={pushLayer}
+      open={open}
+    />,
+  );
+  await screen.findByText("暂无 Persona");
+  fireEvent.click(screen.getByText("新建 Persona"));
+  expect(active).toBe(1);
+  fireEvent.change(screen.getByLabelText("名称（必填）"), {
+    target: { value: "new" },
+  });
+  fireEvent.click(screen.getByText("创建"));
+  await waitFor(() => expect(open).toHaveBeenCalledOnce());
+  expect(props.open).toHaveBeenCalledOnce();
+  expect(active).toBe(0);
+});
