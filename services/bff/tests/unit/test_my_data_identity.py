@@ -217,3 +217,46 @@ async def test_ambiguous_deleted_flag_does_not_define_membership_or_follows(flag
         assert scope.teams is None and scope.followed_tables is None
     finally:
         current_om_scope.reset(token)
+
+
+@pytest.mark.parametrize("source", ["actor", "group", "membership", "follows"])
+async def test_invalid_deletion_evidence_is_not_authoritative(source: str) -> None:
+    member = {"type": "team", "id": GROUP}
+    follow = {"type": "table", "id": TABLE}
+    actor: dict[str, Any] = {"id": ME, "teams": [member], "follows": [follow]}
+    team: dict[str, Any] = {"id": GROUP, "teamType": "Group"}
+    if source == "actor":
+        actor["deleted"] = 0
+    if source == "group":
+        team["deleted"] = None
+    if source == "membership":
+        actor["teams"].append({**member, "deleted": True})
+    if source == "follows":
+        actor["follows"].append({**follow, "deleted": True})
+    lookup = AsyncMock()
+    lookup.request.side_effect = [actor, team]
+
+    async def read() -> om.Scope:
+        return await om.read_scope(
+            cast(OmClient, lookup),
+            user_context(),
+            user=ME,
+            team_types=None,
+            complete_follows=True,
+            verify_teams=True,
+        )
+
+    token = current_om_scope.set(OmScope())
+    try:
+        if source == "actor":
+            with pytest.raises(ContextureError):
+                await read()
+            assert lookup.request.await_count == 1
+        else:
+            scope = await read()
+            if source == "follows":
+                assert scope.followed_tables is None and scope.teams == (GROUP,)
+            else:
+                assert scope.teams is None and scope.followed_tables == frozenset({TABLE})
+    finally:
+        current_om_scope.reset(token)
