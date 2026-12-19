@@ -52,7 +52,8 @@ async def test_om_admin_and_unknown() -> None:
 
 
 async def test_members_are_independent() -> None:
-    async def lookup(ctx: Any) -> tuple[bool, None]:
+    async def lookup(ctx: Any, om_admin: bool) -> tuple[bool, None]:
+        assert not om_admin
         return True, None
 
     svc = SettingsAccessService(Stub(True), member_visibility=lookup)
