@@ -12,7 +12,15 @@ export function personalDefault(
   if (personal === undefined || systemId === undefined) return "读取失败";
   if (personal === null || personal.id === systemId) return "未设置";
   const current = held.find((row) => row.id === personal.id);
-  return current ? personaLabel(current) : "未设置";
+  if (!current) return "未设置";
+  const text = current.displayName || current.name;
+  const duplicate = held.some(
+    (other) =>
+      other.id !== current.id && (other.displayName || other.name) === text,
+  );
+  return personaLabel(
+    duplicate ? { ...current, nameCollision: true } : current,
+  );
 }
 
 export function switchFeedback(

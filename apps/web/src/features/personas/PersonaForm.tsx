@@ -267,11 +267,7 @@ export function PersonaForm({
           <DirectMembers
             selected={users}
             onReadyChange={setCandidateReady}
-            onChange={(selected) => {
-              // 047 只允许在已核实的当前页勾选。换页及失败会重新报告未就绪。
-              setCandidateReady(true);
-              setUsers(selected);
-            }}
+            onChange={setUsers}
             disabled={blocked}
             creating={kind === "create"}
           />

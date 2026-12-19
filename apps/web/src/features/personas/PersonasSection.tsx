@@ -300,7 +300,7 @@ function PersonaDetail({ host, id }: { host: Runtime; id: string }) {
     <>
       <button onClick={host.back}>全部 Persona</button>
       <DetailBody
-        key={revision}
+        key={revision + ":" + host.visible}
         id={id}
         host={host}
         admin={session.isAdmin}
