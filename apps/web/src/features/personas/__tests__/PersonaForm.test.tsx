@@ -461,3 +461,79 @@ it("does not remount stale candidates after an accepted change with failed holdi
   await screen.findByText("暂无直接成员");
   expect(write).toHaveBeenCalledOnce();
 });
+
+it("rechecks the roster after access returns and discards late 047 candidates", async () => {
+  const { Adapter, host, write } = setup("p");
+  let finish!: (value: Response) => void;
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(detail))
+    .mockReturnValueOnce(
+      new Promise<Response>((r) => {
+        finish = r;
+      }),
+    )
+    .mockImplementation(async (req: Request) =>
+      Response.json(
+        req.url.includes("/members/users")
+          ? { items: [{ user: b }] }
+          : { ...detail, directMembers: [b] },
+      ),
+    );
+  vi.stubGlobal("fetch", fetch);
+  const view = render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  await screen.findByRole("searchbox");
+  access.memberUsers = "denied";
+  view.rerender(<Adapter {...host} />);
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  access.memberUsers = "visible";
+  view.rerender(<Adapter {...host} />);
+  await act(async () => finish(Response.json({ items: [{ user: a }] })));
+  expect(screen.queryByText("alice")).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  await screen.findByText("bob");
+  fireEvent.click(screen.getByText("管理成员"));
+  expect(await screen.findByRole("checkbox", { name: /bob/ })).toBeChecked();
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("blocks real 047 loading and denial after a selection and rechecks the next open", async () => {
+  const { Adapter, host, write } = setup("p");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(detail))
+    .mockResolvedValueOnce(
+      Response.json({ items: [{ user: a }], next: "more" }),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "members.access_unknown", message: "private" },
+        { status: 503 },
+      ),
+    )
+    .mockResolvedValueOnce(Response.json({ items: [{ user: b }] }))
+    .mockResolvedValueOnce(
+      Response.json({ ...detail, directMembers: [], directCount: 0 }),
+    )
+    .mockResolvedValueOnce(Response.json({ items: [{ user: b }] }));
+  vi.stubGlobal("fetch", fetch);
+  render(<Adapter {...host} />);
+  fireEvent.click(await screen.findByText("管理成员"));
+  fireEvent.click(await screen.findByRole("checkbox"));
+  fireEvent.click(screen.getByText("下一页"));
+  expect(screen.getByText("保存")).toBeDisabled();
+  await screen.findByRole("alert");
+  fireEvent.submit(screen.getByRole("dialog"));
+  expect(write).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("重试"));
+  await screen.findByRole("checkbox", { name: /bob/ });
+  fireEvent.click(screen.getByText("保存"));
+  await screen.findByText("暂无直接成员");
+  fireEvent.click(screen.getByText("管理成员"));
+  expect(
+    await screen.findByRole("checkbox", { name: /bob/ }),
+  ).not.toBeChecked();
+  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(write).toHaveBeenCalledOnce();
+});

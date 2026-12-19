@@ -157,3 +157,13 @@ it("offers only a read retry on a failed first lookup without claiming a conflic
   expect(screen.queryByText(/本次修改未保存/)).toBeNull();
   expect(change).not.toHaveBeenCalled();
 });
+
+it("resolves old unflagged names from the latest direct and inherited UUID union", () => {
+  const one = { id: "1", name: "同名", fixedName: "audit" };
+  const two = { id: "2", name: "同名", fixedName: "build" };
+  expect(personalDefault(one, [one, one], null)).toBe("同名");
+  expect(personalDefault({ ...two, name: "旧名" }, [one, two], "1")).toBe(
+    "同名（build）",
+  );
+  expect(personalDefault(two, [one, two], "2")).toBe("未设置");
+});
