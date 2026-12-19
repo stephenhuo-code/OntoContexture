@@ -2,6 +2,19 @@
 
 **当前可核对只读主流程，整体验收未通过。** 2026-12-19 按负责人要求提前提供本单。共享环境限制了验证范围，不能用两名演示账号替代隔离样本。T054、T063–T068 仍开放。产品负责人可先检视下列可用流程，暂不签署整体通过。
 
+## 第九轮设置入口核权（仅 BFF 离线）
+
+- 基线 `fc6e14b`，红测 `e895231`，修复 `2ccd769`，回调异常补测与内部装配说明 `f578a89`。公开 API 不变。生产装配配合内存 OM 替身复现普通用户一次入口请求中两次读取本人、两次本人对象核权及重复审计。修复后各一次，受测成功路径的 OM 调用由 7 次减至 5 次。
+- 本人准入后，用户、团队和类型核权可以同时处于等待中。测试以事件同步验证取消后三项都退出。同会话切换 OM 管理员及撤权后重新核本人，拒绝时不预取。团队超时保留用户和类型判断，路由记录 partial。类型超时和成员回调异常分别保留另一侧结果。
+- 从仓库根目录运行下列定向测试，423 项通过，四个生产模块覆盖率 91.48%。使用 `tools.coverage_gate` 对照基线的零上下文差异和本次 JSON，变更行覆盖 41/41。Ruff 检查及格式通过，定向 Pyright 0 错误、7 警告。未执行全包覆盖率验收、部署或现场计时，调用次数不代表用户实际等待时长。
+
+```bash
+python -m pytest -q services/bff/tests/{unit,contract}/test_{members,settings}*.py \
+  --cov=contexture_bff.app.member_access --cov=contexture_bff.app.settings_access \
+  --cov=contexture_bff.app.access_checks --cov=contexture_bff.main \
+  --cov-report=json:.venv/nine-specific.json --cov-report=term
+```
+
 ## 第八轮配色复核（仅离线）
 
 - 基线 `a4170a7`。对照联合稿 `specs/phase2-prototypes/batch-1/review.html` 和色值报告 `phase2-batch1-colors-90c88cd.html` 的 047 项。红测 `6cc4009` 在 390 和 1280 像素下各检出 120 处计算属性差异（含不同状态下重复检查）。选中标签出现蓝底白字、字重 400。
