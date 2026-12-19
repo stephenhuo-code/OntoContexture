@@ -111,14 +111,18 @@ class PropertyReader:
         finally:
             record_read(start)
 
-    async def conditional(
-        self, operation: Operation, uid: UUID, tag: EntityTag | None, patch: list[dict[str, Any]]
-    ) -> tuple[Any, WriteOutcome]:
-        """仅传输本区构建的操作。会话、实体、版本和条件头统一由 045 复核。"""
+    @staticmethod
+    def require_verified(operation: Operation) -> None:
         if operation not in _VERIFIED_OPERATIONS:
             raise ContextureError(
                 "om.conditional_write_unavailable", "尚未确认安全写入能力", status_code=503
             )
+
+    async def conditional(
+        self, operation: Operation, uid: UUID, tag: EntityTag | None, patch: list[dict[str, Any]]
+    ) -> tuple[Any, WriteOutcome]:
+        """仅传输本区构建的操作。会话、实体、版本和条件头统一由 045 复核。"""
+        self.require_verified(operation)
         path, _ = _RESOURCES["user" if operation == "value" else "type"]
         return await self.om.request_write_if_match(
             self.ctx, "PATCH", f"{path}/{uid}", etag=tag, patch=patch
