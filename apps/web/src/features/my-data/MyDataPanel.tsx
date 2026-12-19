@@ -3,7 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@contexture/ui";
 import { TYPE_LABEL } from "../assets/labels";
 import { AssetBrowser } from "./AssetBrowser";
-import { denied, failure, stats, type Search, type Stats } from "./api";
+import {
+  denied,
+  failure,
+  followApi,
+  stats,
+  type Search,
+  type Stats,
+} from "./api";
 import { scopeKey, requestSlot, type MyDataScope } from "./scope";
 import "./my-data.css";
 
@@ -202,10 +209,14 @@ function Panel({
 }
 
 export function MyDataPanel(props: MyDataPanelProps) {
+  const port = Object.hasOwn(props, "followPort")
+    ? props.followPort
+    : followApi;
   return (
     <Panel
-      key={JSON.stringify([scopeKey(props.scope), !!props.followPort])}
+      key={JSON.stringify([scopeKey(props.scope), !!port])}
       {...props}
+      followPort={port}
     />
   );
 }

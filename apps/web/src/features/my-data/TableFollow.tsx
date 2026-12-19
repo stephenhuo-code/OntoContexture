@@ -7,7 +7,7 @@ import { denied, type Summary, type Item } from "./api";
 
 type Receipt = components["schemas"]["MyDataReceipt"];
 type Relation = Receipt["relation"];
-// G4 关闭期间，宿主没有写适配器。此端口只适用于可持续核实本人所有权的表。
+// G4 关闭时服务端不授予 canChangeFollow。此端口仅支持可持续核实所有权的表。
 export interface FollowPort {
   changeOwned: (
     id: string,
@@ -168,7 +168,7 @@ export function TableFollow({
   const { item } = summary;
   if (
     !state.port ||
-    !summary.canChangeFollow ||
+    summary.canChangeFollow !== true ||
     summary.recheckProof ||
     item.asset.entityType !== "table" ||
     summary.unavailable.includes("follow") ||
