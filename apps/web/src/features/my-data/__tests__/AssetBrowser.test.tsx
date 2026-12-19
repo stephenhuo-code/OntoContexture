@@ -223,3 +223,23 @@ it("中断保留旧页并能重启首页，无能力与空集分开提示", asyn
   await screen.findByText(/不支持读取关注关系/);
   expect(screen.queryByText("无匹配结果")).toBeNull();
 });
+
+it("未配置可重试，重试期间显示加载，失权清除内容", async () => {
+  let attempts = 0;
+  vi.stubGlobal("fetch", async (req: Request) => {
+    if (req.url.endsWith("stats")) return Response.json(count);
+    if (!attempts++)
+      return Response.json(
+        { code: "mydata.unconfigured", message: "尚未配置" },
+        { status: 503 },
+      );
+    return error(403);
+  });
+  mount();
+  expect(screen.getByText("加载中…")).toBeInTheDocument();
+  await screen.findByText(/我的数据与关注尚未配置/);
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await screen.findByText("无权查看当前内容");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.queryByText("10001")).toBeNull();
+});
