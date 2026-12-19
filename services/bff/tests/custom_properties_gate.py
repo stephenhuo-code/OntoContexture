@@ -1,7 +1,8 @@
 """049 预约隔离验证。固定对象与操作，不接受 URL、请求头或补丁输入。"""
 
 import asyncio
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Iterator
+from contextlib import AbstractAsyncContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
@@ -201,6 +202,45 @@ class Isolation(Protocol):
 
     async def evidence(self) -> Evidence: ...
     async def transition(self, event: str) -> None: ...
+    async def search_table(self, text: str) -> list[str]: ...
+
+
+class ReadTraffic:
+    """在专用测试客户端发出请求前观测，不保留请求对象、头或正文。"""
+
+    def __init__(self, om: OmClient) -> None:
+        self.prefix = httpx.URL(om.base).path
+        self.reads: list[tuple[str, str | None]] = []
+
+    async def observe(self, request: httpx.Request) -> None:
+        if request.method != "GET":
+            raise AssertionError("只读场景尝试向 OM 写入")
+        path = request.url.path.removeprefix(self.prefix)
+        self.reads.append((path, request.url.params.get("fields")))
+
+    def assert_creation(self, target: str) -> None:
+        assert self.reads == [(f"/metadata/types/name/{target}/customProperties", None)]
+
+
+@contextmanager
+def measure_reads(om: OmClient) -> Iterator[ReadTraffic]:
+    traffic = ReadTraffic(om)
+    hooks = om.http.event_hooks["request"]
+    hooks.append(traffic.observe)
+    try:
+        yield traffic
+    finally:
+        hooks.remove(traffic.observe)
+
+
+async def verify_filtering(env: Isolation, traffic: ReadTraffic, keys: list[str]) -> None:
+    """页面预先打开表类别且已加载。操作真实搜索框后读取实际可见原键。"""
+    assert keys and ("/metadata/types/name/table", "customProperties") in traffic.reads
+    count = len(traffic.reads)
+    assert await env.search_table("t049-no-match-fixture") == []
+    assert len(traffic.reads) == count
+    assert sorted(await env.search_table("")) == sorted(keys)
+    assert len(traffic.reads) == count
 
 
 class Window(Protocol):

@@ -1,7 +1,7 @@
 """本人值读取、拒绝、交错和独立写入条件。"""
 
 import pytest
-from custom_properties_gate import ROOT, Window, exercise
+from custom_properties_gate import ROOT, Window, exercise, measure_reads
 
 pytestmark = pytest.mark.cluster
 
@@ -19,7 +19,10 @@ pytestmark = pytest.mark.cluster
 async def test_personal(cp049: Window, case: str, status: int) -> None:
     async with cp049.open(case, "user") as env:
         path = ROOT + "me/values"
-        res = await env.browser.get(path)
+        with measure_reads(env.primary.om) as calls:
+            res = await env.browser.get(path)
+            extensions = [path for path, fields in calls.reads if fields == "extension"]
+            assert extensions == ([f"/users/{env.primary.user_id}"] if status == 200 else [])
         assert res.status_code == status
         if status == 200:
             rows = {r["definition"]["name"]: r for r in res.json()["items"]}
@@ -31,9 +34,10 @@ async def test_personal(cp049: Window, case: str, status: int) -> None:
                         rows[name]["state"] == "unrepresentable"
                         and "displayValue" not in rows[name]
                     )
-                refusal = await env.browser.patch(
-                    path, json={"name": name, "revision": "blocked", "value": None}
-                )
+                with measure_reads(env.primary.om):
+                    refusal = await env.browser.patch(
+                        path, json={"name": name, "revision": "blocked", "value": None}
+                    )
                 assert refusal.status_code == 403
         else:
             assert "items" not in res.json()
