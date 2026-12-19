@@ -1,3 +1,4 @@
+import { browser } from "../../browser";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, it, expect, vi } from "vitest";
@@ -10,6 +11,8 @@ import {
 } from "../../../__tests__/shell-fixtures";
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   history.replaceState(null, "", "/");
 });
@@ -484,3 +487,87 @@ it("重取持有后要求首次选择时先销毁旧设置层，稍后再进入�
   await userEvent.click(screen.getByRole("button", { name: "稍后" }));
   expect(await screen.findByRole("switch")).toBeEnabled();
 });
+
+for (const tab of ["owned", "following"] as const) {
+  it.each(["clear", "incomplete", "denied", "changed", "expired"])(
+    "048 " + tab + " 清除领域 %s 时核实读回和会话",
+    async (mode) => {
+      const replace = vi.spyOn(browser, "replace").mockImplementation(() => {});
+      history.replaceState(null, "", "/home?tab=kept#assets");
+      const old = { name: "原域", fqn: "old" };
+      const calls = stubShellApi(
+        { ...session, currentDomain: old },
+        {
+          "GET /bff/v1/settings/access": () => ({
+            body: { personal: "visible", assets: "visible" },
+          }),
+          "GET /bff/v1/my-data/stats": () => ({
+            body: { total: 0, database: 0, table: 0 },
+          }),
+          "POST /bff/v1/my-data/search": () => ({
+            body: {
+              items: [],
+              issues: [],
+              overflow: false,
+              more: false,
+              pageState: "end",
+            },
+          }),
+          "GET /bff/v1/shell/domains": () => ({ body: { domains: [old] } }),
+          "PUT /bff/v1/shell/domain": () => {
+            if (mode === "clear") return { body: { currentDomain: null } };
+            if (mode === "incomplete") return { body: {} };
+            return {
+              status: mode === "changed" ? 409 : mode === "expired" ? 401 : 403,
+              body: {
+                code:
+                  mode === "changed"
+                    ? "settings.session_changed"
+                    : "auth.denied",
+                message: "拒绝切域",
+                trace_id: "id",
+              },
+            };
+          },
+        },
+      );
+      await openShell();
+      await screen.findByText("暂无记录", {}, { timeout: 8000 });
+      if (tab === "following")
+        await userEvent.click(screen.getByRole("tab", { name: "关注" }));
+      const box = screen.getByRole("searchbox", { name: "搜索资产" });
+      fireEvent.change(box, { target: { value: "检索条件" } });
+      await userEvent.click(screen.getByRole("button", { name: "old" }));
+      const all = await screen.findByRole("treeitem", { name: /全部领域/ });
+      expect(screen.getByRole("button", { name: "应用" })).toBeDisabled();
+      await userEvent.click(all);
+      await userEvent.click(screen.getByRole("button", { name: "应用" }));
+      if (mode === "clear") {
+        await waitFor(() =>
+          expect(replace).toHaveBeenCalledWith("/home?tab=kept"),
+        );
+        expect(
+          JSON.parse(sessionStorage.getItem("settings.assetResume")!).filters,
+        ).toEqual({ tab, keyword: "检索条件" });
+      } else {
+        if (mode === "changed" || mode === "expired") {
+          await waitFor(() => expect(location.hash).toBe(""));
+          expect(screen.queryByRole("searchbox")).toBeNull();
+        } else {
+          await screen.findByText(
+            mode === "incomplete" ? "领域切换未确认" : "拒绝切域",
+          );
+          expect(box).toHaveValue("检索条件");
+          expect(screen.getByRole("button", { name: "old" })).toBeEnabled();
+        }
+        expect(sessionStorage.getItem("settings.assetResume")).toBeNull();
+        expect(replace).not.toHaveBeenCalled();
+      }
+      expect(
+        calls.filter((c) => c.method === "PUT").map((c) => c.body),
+      ).toEqual([
+        { domainFqn: null, expectedLoginInstance: session.loginInstance },
+      ]);
+    },
+  );
+}
