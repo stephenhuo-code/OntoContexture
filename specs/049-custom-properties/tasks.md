@@ -4,9 +4,9 @@
 
 ## Phase 1 准备
 
-ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与 G2 仅新增阻断。045 的宿主、资格、目录策略、审计与条件写已在共同基线合入。049 已接入只读路径，写入仍关闭。
+ADR-0003 §5 的 2026-12-19 补充已确认管理范围。G1 真实授权与 G2 原子新增仍待验证。045 的宿主、资格、目录策略、审计与条件写已在共同基线合入。049 已接入只读路径，写入仍关闭。
 
-- [ ] T001 [P] 对照 docs/adr/0003-前端架构与管理端策略.md §5 与 specs/049-custom-properties/plan.md G1 核定管理写边界，按路径保留脱敏测试证据，超界先交架构决策，未确认不得实施管理写。
+- [X] T001 [P] 对照 docs/adr/0003-前端架构与管理端策略.md §5 与 specs/049-custom-properties/plan.md G1 核定管理写边界，按路径保留脱敏测试证据，超界先交架构决策，未确认不得实施管理写。
 - [X] T002 [P] 核对 specs/045-personal-settings/contracts/integration.md 和 specs/047-members/contracts/integration.md 的实际交付，检查 apps/web/src/shell/settings/index.ts、services/bff/src/contexture_bff/app/settings_access.py、services/bff/src/contexture_bff/adapters/om_client.py 的签名和所有权，确认 045 先提供读写与拒绝审计、目录不注入领域及混合搜索无域页面策略，缺口退给 045，047 成员详情只读。
 - [X] T003 按 specs/049-custom-properties/quickstart.md §1 离线解析 specs/049-custom-properties/contracts/custom-properties.yaml 全部引用和六个操作，核对 Ref、WriteOutcome、Error 及根契约冲突，由主协调按 045 → 047 → 046 → 048 → 049 串行集成公共 OpenAPI、生成客户端及 main.py，合并后重生成。此顺序不限制各区并行开发。
 
@@ -196,12 +196,21 @@ ADR-0003 §5 未明确授权属性定义管理写入，保留 G1 架构核准与
 
 联合覆盖率仅作参考。核对 web6cov/lcov.info 和 snapcov.json 包含 049，delta.json 只涉及两个其他模块。主协调按 main 汇报 Web 1691/1765、BFF 3053/3230，合计 94.97%，按 9f492f5 为 267/274。T057 仍需实际 PR 基点的完整覆盖率门禁、真实依赖和完整 CI。主树组件和补丁检查不替代本区现场证据，未据此认定镜像、离线交付、实际 CI 或手验通过。
 
+### T001 管理写范围核定（2026-12-19）
+
+依据 [负责人确认记录](om-parity.md#产品确认记录) 与 ADR-0003 补充 `2c3a274`，对照 [计划 G1–G4](plan.md) 完成架构范围核定，累计 46/60。下表引用既有离线脱敏证据，本次未执行实测或调整写入口。
+
+| 路径 | 离线证据与剩余门禁 |
+| --- | --- |
+| 定义新增 | services/bff/tests/contract/test_custom_properties_definitions.py 第 68–80 行验证无 Create 返回 403，仅 Create 有效请求返回 503，上游只有 GET。T028 须分开核验仅 Create 和双权追加。禁止覆盖式新增，双权成功不能关闭仅 Create 的 SC-002 缺口。 |
+| 定义编辑 | services/bff/tests/unit/test_custom_properties_conditional.py 的 test_recheck_existing 覆盖按类别拒绝、撤权和读回拒绝。EditAll 仅限已核准类别与字段。T028 仍需真实委托和 Type 条件写证据。 |
+| 本人值 | 同组 value 用例及 280148d → 54ca7f9 的遮罩拒绝证据。T042 独立核实本人字段权限、User.extension 条件写与完整性，不能沿用定义或简介的结论。 |
+
 ### 尚未完成（逐项）
 
 | 任务 | 仍需补齐的证据或工作 |
 | --- | --- |
-| T001 | ADR-0003 §5 管理写范围待架构核准。仅 Create 未知安全只增路径，SC-002 未达，提交产品与架构决定。 |
-| T028 | 已写 Type 委托、同步点、撤权、回滚、双副本、缓存及三类集合预检。待 G1 和专用窗口，需分别证明字段目录、并发、关系、事务与已有值引用完整。缺根未获安全证据，只验阻断，不发送补根写。 |
+| T028 | 已写 Type 委托、同步点、撤权、回滚、双副本、缓存及三类集合预检。待专用窗口核实 G1 真实委托，需分别证明字段目录、并发、关系、事务与已有值引用完整。缺根未获安全证据，只验阻断，不发送补根写。 |
 | T029、T030 | 待 T028 分路径通过后才可实现正式补丁构造、追加配置与 field 身份核定、路由接线和读回。当前只有拒绝、通用核权与已有项内部比对，无覆盖式新增。 |
 | T034 | US1 脚本已写。待预约禁写与准入后版本分别回归，确认每类实际授权、表单引用、邻项、实测红绿和后续重构。双权不能抵消仅 Create 缺口。 |
 | T042 | 已写 User 双窗、单项、末项、简介交错、撤权、回滚与跨副本检查。待独立批准和现场事务、审批、遮罩与非条件写者干扰证据，不沿用简介结论。 |
