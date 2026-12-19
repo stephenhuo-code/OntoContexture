@@ -706,42 +706,45 @@ it.each(["资料", "菜单"])(
       disambiguate: true,
     };
     let switched = false;
-    stubShellApi(
-      {
-        ...session,
-        personas: [first, second],
-        currentPersona: { state: "selected", persona: first },
-      },
-      {
-        "GET /bff/v1/settings/access": () => ({
-          body: { personal: "visible" },
-        }),
-        "GET /bff/v1/settings/profile": () => ({
-          body: {
-            core: { status: "ready", canEditDescription: false },
-            affiliations: { status: "ready", teams: [], domains: [] },
-            personalDefault: {
-              status: "ready",
-              persona: switched ? null : first,
-            },
+    stubShellApi(session, {
+      "GET /bff/v1/shell/session": () => ({
+        body: shellSession({
+          ...session,
+          personas: [first, second],
+          currentPersona: {
+            state: "selected",
+            persona: switched ? second : first,
           },
         }),
-        "GET /bff/v1/custom-properties/me/values": () => ({
-          body: { items: [] },
-        }),
-        "PUT /bff/v1/shell/persona": () => {
-          switched = true;
-          return {
-            body: {
-              currentPersona: { state: "selected", persona: second },
-              navigation: DEFAULT_NAV,
-              savedAsDefault: false,
-              notSavedReason: "not_persisted",
-            },
-          };
+      }),
+      "GET /bff/v1/settings/access": () => ({
+        body: { personal: "visible" },
+      }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: { status: "ready", canEditDescription: false },
+          affiliations: { status: "ready", teams: [], domains: [] },
+          personalDefault: {
+            status: "ready",
+            persona: switched ? null : first,
+          },
         },
+      }),
+      "GET /bff/v1/custom-properties/me/values": () => ({
+        body: { items: [] },
+      }),
+      "PUT /bff/v1/shell/persona": () => {
+        switched = true;
+        return {
+          body: {
+            currentPersona: { state: "selected", persona: second },
+            navigation: DEFAULT_NAV,
+            savedAsDefault: false,
+            notSavedReason: "not_persisted",
+          },
+        };
       },
-    );
+    });
     await openShell();
     const name = "重名（" + second.fixedName + "）";
     expect(await screen.findByText("本人默认")).toHaveTextContent(
