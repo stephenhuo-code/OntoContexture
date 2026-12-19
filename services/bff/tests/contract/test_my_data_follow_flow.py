@@ -164,7 +164,8 @@ def test_summary_and_change_recheck(reason: str, status: int) -> None:
     assert c.post(BASE + "/summary", json=body).json()["canChangeFollow"] is True
     if reason == "denied":
         gate.view = False
-        assert c.post(BASE + "/summary", json=body).json()["canChangeFollow"] is False
+        denied = c.post(BASE + "/summary", json=body)
+        assert denied.status_code == 403 and "item" not in denied.json()
     elif reason == "unknown":
         gate.view = None
     elif reason == "deleted":
@@ -178,3 +179,57 @@ def test_summary_and_change_recheck(reason: str, status: int) -> None:
     r = c.request("DELETE" if reason == "nonowner" else "PUT", PATH)
     assert r.status_code == status and "relation" not in r.json()
     assert not gate.sent
+
+
+@pytest.mark.parametrize("reason", ["omitted", "different", "stale", "unknown-view"])
+def test_summary_does_not_infer_authority_from_stale_index(reason: str) -> None:
+    gate = Delegated()
+    original = gate.entity.copy()
+    c = mounted(gate)
+    search = {"tab": "owned", "page": 1, "type": "table"}
+    ref = c.post(BASE + "/search", json=search).json()["items"][0]["asset"]
+    if reason == "omitted":
+        gate.entity.pop("followers")
+    elif reason == "different":
+        gate.entity["followers"] = [{"id": ME}]
+    elif reason == "unknown-view":
+        gate.view = None
+    else:
+        gate.entity["fullyQualifiedName"] = "renamed"
+    result = c.post(BASE + "/summary", json={"asset": ref, "search": search})
+    if reason == "stale":
+        assert result.status_code == 409
+    elif reason == "unknown-view":
+        assert result.status_code == 503
+    else:
+        summary = result.json()
+        assert summary["item"]["follow"] == "unknown" and "follow" in summary["unavailable"]
+        assert summary["canChangeFollow"] is False
+    assert original["id"] == TABLE and not gate.sent
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_no_identity_override_with_enabled_actions(method: str) -> None:
+    gate = Delegated(method == "DELETE")
+    c = mounted(gate)
+    for kwargs in (
+        {"json": {"userId": OTHER}},
+        {"params": {"user": OTHER}},
+        {"headers": {"X-My-Data-Recheck": "secret-proof"}},
+    ):
+        assert c.request(method, PATH, **kwargs).status_code == 422
+    assert c.request(method, PATH, headers={"Origin": "https://other.invalid"}).status_code == 403
+    assert not gate.sent and not gate.params
+
+
+def test_new_replica_only_uses_current_relationship() -> None:
+    gate = Delegated(True)
+    assert mounted(gate).delete(PATH).status_code == 200
+    replica = Delegated()
+    replica.entity["owners"] = []
+    replica.row["_source"]["followers"] = [ME]
+    c = mounted(replica)
+    for proof in ("forged", "stale", "foreign"):
+        result = c.get(PATH, headers={"X-My-Data-Recheck": proof})
+        assert result.status_code == 404 and "following" not in result.json()
+    assert not replica.sent
