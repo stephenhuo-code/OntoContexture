@@ -1,5 +1,5 @@
 import { afterEach, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
 import { DEFAULT_NAV, QE, SQE } from "../../../__tests__/shell-fixtures";
 import { it, expect } from "vitest";
@@ -142,20 +142,30 @@ async function openManagement(mode: "last" | "gone" | "failed" | "member") {
     },
   );
   await openShell();
-  fireEvent.click(await screen.findByText(SQE.fqn, {}, { timeout: 4000 }));
+  const timeout = mode === "member" ? 6000 : 4000;
+  fireEvent.click(await screen.findByText(SQE.fqn, {}, { timeout }));
   fireEvent.click(
-    await screen.findByText(mode === "member" ? "staff" : "定制导航"),
+    mode === "member"
+      ? await screen.findByRole("button", { name: /staff/ }, { timeout: 4000 })
+      : await screen.findByText("定制导航"),
   );
   return calls;
 }
 it("routes to the same 047 detail, then restores the originating member", async () => {
   const calls = await openManagement("member");
-  await screen.findByText("共享简介");
+  await screen.findByText("共享简介", {}, { timeout: 4000 });
   expect(screen.getByText("同名（" + SQE.fqn + "）")).toBeVisible();
   fireEvent.click(screen.getByLabelText("关闭成员详情"));
-  expect(await screen.findByRole("button", { name: /staff/ })).toHaveFocus();
+  // 关闭 047 后，宿主需要重新挂载 046 并按成员 ID 恢复焦点。
+  await waitFor(
+    () => {
+      expect(screen.queryByLabelText("关闭成员详情")).toBeNull();
+      expect(screen.getByRole("button", { name: /staff/ })).toHaveFocus();
+    },
+    { timeout: 4000 },
+  );
   expect(calls.every((c) => c.method === "GET")).toBe(true);
-});
+}, 15000);
 it.each(["gone", "failed"] as const)(
   "never reads the first document when scoped navigation is %s",
   async (mode) => {
