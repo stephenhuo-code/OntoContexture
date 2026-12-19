@@ -291,3 +291,17 @@ Web `tsc --noEmit -p apps/web` 与 5 份 Persona 浏览器脚本的严格类型�
 | engineer1 | 两入口均不存在 | 403 / 403 | 已登录时直接 GET 两项均拒绝。未测试详情直达。 |
 
 两次均确认退出回到登录页。浏览器拦截规则拒绝非只读 BFF 请求，仅放行退出 POST，触发拒绝 0 次。未采集凭据、截图、业务正文或 trace。脚本运行后仅显式导入 Node 的 process 和 console 以满足 ESLint，ESLint、Prettier、默认关闭检查通过。复跑条件见 [手验说明](acceptance.md)。本次仅补 SC-001、002、005、007 的局部证据。未触发真实写、跨页、审计核验或故障注入，专用夹具准入条件不变。
+
+## 第八轮管理区配色回归
+
+基线 a4170a7。依据联合原型 review.html、phase2-batch1-colors-90c88cd.html 报告和负责人确认的禁用规范。红测 97ccde3 在 1280×820 和 390×820 各报 17 项计算样式差异，包括搜索边框 #dfe5ee（预期 #d9e0e9）、禁用透明度 0.5（预期 0.56）、列表与图标、成员数、详情提示、悬停、编辑器输入及主次按钮。修复 620d85d 后两种宽度差异均为零。两份原型、各 9 组静态状态与撤权迟到响应检查通过。
+
+断网 Chromium 只加载本地静态构建、原型与内存夹具。编辑器通过 Vite 内存打包挂载真实 PersonaForm，不注入写处理器，不更改生产权限。测试覆盖旧宿主下的局部变量回退，未合入 045。定向 Vitest 8 文件 108 项、ESLint、Prettier、Vite 构建通过。未执行联合全量、部署或现场复验，不改变验收状态。
+
+```bash
+(cd apps/web && flock /tmp/onto-phase2-b1-heavy.lock node_modules/.bin/vite build)
+LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu node --experimental-strip-types tests/e2e/personas.offline.mjs
+(cd apps/web && node_modules/.bin/vitest run src/features/personas --maxWorkers=1)
+node_modules/.bin/eslint apps/web/src/features/personas/PersonasSection.tsx tests/e2e/personas.offline.mjs
+node_modules/.bin/prettier --check apps/web/src/features/personas/{PersonasSection.tsx,personas.css} tests/e2e/personas.offline.mjs
+```
