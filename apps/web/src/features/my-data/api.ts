@@ -39,6 +39,12 @@ export function failure(reason: unknown) {
   if (denied(reason)) return "无权查看当前内容";
   if (
     reason instanceof ApiFailure &&
+    reason.status === 503 &&
+    reason.error.code === "mydata.unverified"
+  )
+    return "暂时无法核实资产范围";
+  if (
+    reason instanceof ApiFailure &&
     reason.error.code === "mydata.unconfigured"
   )
     return "我的数据与关注尚未配置";

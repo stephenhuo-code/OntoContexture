@@ -161,7 +161,9 @@ class MyData:
                 tables = self.scope.followed_tables
                 limit = self.access.evidence.follow_filter_limit
                 # 已确定空集无需 terms 条件。非空集合必须能够一次完整提交。
-                if tables is None or (tables and (type(limit) is not int or len(tables) > limit)):
+                if tables is None:
+                    return om.interrupted("incomplete")
+                if tables and (type(limit) is not int or len(tables) > limit):
                     return om.interrupted("syncing")
         evidence = self.access.evidence
         allowed = evidence.ownership if q.tab == "owned" else evidence.following
