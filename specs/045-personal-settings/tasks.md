@@ -8,7 +8,7 @@
 
 ## B1-R5-045 离线证据
 
-基线 9f492f5。新增完成 14 项，共 67/76。编写任务只登记脚本和离线检查，真实执行归 T072–T074。复跑步骤与隔离设施要求见 quickstart.md 第五轮。
+基线 9f492f5。含最终联验新增完成 15 项，共 68/76。编写任务只登记脚本和离线检查，真实执行归 T072–T074。复跑步骤与隔离设施要求见 quickstart.md 第五轮。
 
 | 任务 | 证据和边界 |
 | --- | --- |
@@ -23,12 +23,20 @@
 
 本轮 BFF 定向 353 通过（10 条警告），Web 38 文件 366 通过。以本轮基线、BFF api.shell 和 Web 变更生产文件的覆盖数据计算 40/43 行（93.02%）。生成客户端校验、Web 构建、变更代码的静态检查、组件清单与主题副本检查通过。此数据不代替 T073 的全基线门禁。
 
+### T071 第五轮联合验证
+
+生产基线 `f2b0e8f`，`bcbe651` 仅改 046 文档。核对主协调的 `/tmp/b1r5.MbGTCk/results` 和分项日志，以下均为联合结果，未另跑全量。
+
+- 生成一致性 tscheck、类型 tsc6、Web build6 与 UI uibuild 通过。Makefile 第 20–25 行的 lint 等价步骤 ruff6、fmt6、pyright6（0 错、1119 警告）和 lint6 均退出 0。components 日志确认清单和主题副本一致。补丁通过依据为主协调在主树的同版本检查，已核对 main 与本基线的检查工具、组件登记及 third_party 无差异，本树未拉取第三方源码。
+- BFF 单元及契约 bfffinal 1770 通过、28 未选、10 警告。pycore 首次路径错误未收集，纠正后的 pycorefinal 56 通过。Web 覆盖运行 web6 75 文件 651 通过，UI 覆盖运行 ui5 4 文件 24 通过。五区断网 Chromium 的各自 -final 结果均为 0，settings-final 包含桌面与窄屏两稿和构建。
+- 用 tools.coverage_gate 复算，web6cov/lcov.info 以 apps/web 为前缀，snapcov.json 中仅 adapters/om_my_data.py、app/my_data.py 用 delta.json 的对应记录替换。相对 main（cc488f1）Web 1691/1765、BFF 3053/3230，共 4744/4995（94.97%）。相对 9f492f5 共 267/274（97.45%）。两者均不替代 T073 指定基线的全套覆盖。
+- 已核对 `.github/workflows/ci.yml` 第 19–116、118–182 行。CI 还要求测试与覆盖汇总、PR 的 oasdiff 兼容性检查、构建 BFF、Web 和前端依赖三份镜像、Syft 输出 CycloneDX 清单、按许可白名单逐份检查、Grype 查清单与 Trivy 查镜像（可修复的严重级 Critical 漏洞阻断）。本项仅核查这些要求，未运行实际 CI、镜像构建及扫描、真实依赖或离线交付，未解除 T072–T076 门禁。
+
 | 未完成 | 现有证据及下一步 |
 | --- | --- |
 | T029 | b4697b1、4d1755e → 44cb92b，046 T060 两入口核对实际 raw 顺序及内容、读拒绝清稿、写拒绝留稿锁定、回退和审批未确认。原七项测试在实现前已恢复并独立保留。缺目标级 docStore 写权预判与异步终态信号，待提供可靠依据后接入复读。 |
 | T038 | BIO_WRITE_VERIFIED 为 False，缺原文拒写。新增、清空、条件入库、回滚及审批须过 V7 后按批准路径实现或放行。 |
 | T068 | 已验证共同装配、可见性、独立面板、本人插槽和详情失效。仍需 046、047 联测成员变更后活动候选及详情共同重取。未找到受信入口时限或获批上限，main.py 保持 timeout=None、mixed_verified=False，048 无已验范围类型。 |
-| T071 | 尚需全仓 lint、完整 Python/Web/UI 覆盖和补丁核查。当前树缺第三方源码，补丁工具可能拉取，离线未执行。已核 CI 要求，构建物清单、许可及漏洞扫描仍待 CI。 |
 | T072、T073 | settings045 外部插件、隔离事务观察与审批设施未获交付。待架构许可和排期，按 V7 及全套真实依赖、浏览器、全基线覆盖验收。 |
 | T074 | 现有联合脚本覆盖跨区入口与切换。需汇合各区脚本核对直接成员移除后团队来源、组资产、两标签域矩阵与完整统计、零与清空，缺项补测后核收。 |
 | T075、T076 | 自动化收齐后写 acceptance.md，再交负责人手验、联审及 CI 核收。 |
@@ -202,7 +210,7 @@ T071 定向结果：BFF 单元和契约 467 项通过，覆盖范围为整个 BF
 - [ ] T068 在 `services/bff/src/contexture_bff/main.py` 注入 047 用户和团队可见性判定，在 `apps/web/src/App.tsx` 逐项注册已交付的 046–049 适配器。验 MemberCandidateList、openMember、团队完整路径、048 无侧栏、049 本人插槽和共同注销，缺失分区继续关闭。复测 T067 本地部分后重构。仅 045 提供公共装配增量，主协调集成 main.py。046 成员变更后核实 047 候选和详情重新取数。
 - [X] T069 对照 `specs/phase2-prototypes/batch-1/review.html` 与 `specs/045-personal-settings/prototype/index.html` 复核菜单顺序、分组、点击预算、焦点、键盘、布局、反馈和权限显隐。差异先在 `apps/web/src/shell/settings/__tests__/SettingsHost.test.tsx` 补失败断言，再按归属修正，禁止复用原型代码。
 - [X] T070 在 `services/bff/tests/contract/test_settings_contract.py` 回归合并后的四项操作、FastAPI、生成客户端及旧调用。核对 `services/bff/src/contexture_bff/audit.py` 记录授权依据、字段、结果和 trace_id，OTel 日志、指标、追踪不得含凭据、正文、邮箱或条件标签，发现差异先红测。先验证公共审计用于各分区的本地拒绝、读写、主体及授权依据，再进入真实预约。
-- [ ] T071 依据 `specs/045-personal-settings/quickstart.md` 运行生成校验、make lint、组件和补丁检查、Python 与 Web 单元和契约测试、Web 及 UI test:coverage。核查 CI 构建、SBOM、许可和漏洞扫描要求，失败先修复再复测。
+- [X] T071 依据 `specs/045-personal-settings/quickstart.md` 运行生成校验、make lint、组件和补丁检查、Python 与 Web 单元和契约测试、Web 及 UI test:coverage。核查 CI 构建、SBOM、许可和漏洞扫描要求，失败先修复再复测。
 - [ ] T072 待预约，在隔离测试条件下按 `specs/045-personal-settings/quickstart.md` V7 执行 T009、T035 分项准入。045 核收同构建的上游事务证据，区分预检、条件更新零命中或锁内拒绝，逐项核实版本推进和写中失败回滚。与 046、049 仅补跨路径竞争和副作用。系统默认跨记录、定义追加及其他路径未证安全时禁写、未验收。隔离验证仅限获批测试设施，不能先开放生产写入来取得证据。通过者仅按批准范围放行并重测。
 - [ ] T073 待预约串行完成 `specs/045-personal-settings/quickstart.md` 的 make test、真实依赖集成、make coverage-check DIFF_BASE=219153a8b42bf65c5d83cf119ff91176bb07620f、make e2e 与 V1–V6，V7 分项证据引用 T072，完整套件仍全部运行。验证变更行 ≥80%，记录测试版本、管理员矩阵、重登、撤权与并发结果。
 - [ ] T074 核收 T073 中 `tests/e2e/settings-integration.spec.ts` 的证据，缺失、变更或失败场景才另约补跑，验证 046 移除直接成员仍保留团队来源，047 目录不缩小和组资产只读，048 两标签切域六例、普通域及子域排除前缀兄弟、纯标签、混合索引、无领域知识页、列继承不增统计，仅有权表可关注。10,000 条只限浏览，统计完整性未知不得报零。049 清空与整数零分开。
