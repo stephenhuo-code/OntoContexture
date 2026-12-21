@@ -64,4 +64,4 @@ G1 由 045 提供会话、公共规则和装配，046 提供完整判重及改�
 
 - OM 锁定源码 openmetadata-spec/src/main/resources/json/schema/entity/teams/user.json 定义 email、isAdmin、roles、defaultPersona、domains。J/jdbi3/UserRepository.java 的 fetchAndSetDefaultPersona 和 updateDefaultPersona 涉及系统默认值，不能据此认定个人直接持有。B/app/member_user_fields.py 仅展示已验证、非技术联系邮箱及能与当前可见分配匹配的默认 Persona，缺少证据时按状态呈现。
 - 同目录 team.json 的 profile、email、owners、domains 与 schema/type/profile.json 的 subscription 支持组织和团队投影。B/app/member_enrichment.py 只返回已核实的渠道名称，禁止传回端点和配置。childrenCount 和 userCount 不能证明当前身份下的可见数量。计数依赖完整可见范围和读取预算，组资产沿用 FR-015 和 FR-018。
-- 图中管理操作没有获得授权。管理员分类使用 OM isAdmin 过滤目标成员，查看者仍走个人空间及用户查看权。正式契约见仓库 contracts/openapi/bff.yaml，分区 members.yaml 保留首版七个操作快照。
+- 图中管理操作没有获得授权。管理员分类使用 OM isAdmin 过滤目标成员，查看者仍走个人空间及用户查看权。正式契约见仓库 contracts/openapi/bff.yaml，分区契约 `contracts/members.yaml` 已在 `dbb8d4f` 同步全部 8 个只读操作。
