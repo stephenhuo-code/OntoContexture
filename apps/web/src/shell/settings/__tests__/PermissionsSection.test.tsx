@@ -91,6 +91,8 @@ it("成员待配置不影响独立摘要，摘要失败可重试", async () => {
   failed = false;
   await userEvent.click(screen.getByRole("button", { name: "重试" }));
   await screen.findByText(/质量策略/);
+  expect(screen.getByText("按角色去重")).toBeVisible();
+  expect(screen.getByText("涉及的团队")).toBeVisible();
 });
 
 it("逐条区分直接、团队角色和团队策略，移除后不留旧来源", async () => {
