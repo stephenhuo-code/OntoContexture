@@ -125,7 +125,7 @@ try {
         panel.getByRole("heading", { name: "权限", exact: true }),
       ).toBeVisible();
       await expect(
-        panel.getByRole("heading", { name: /策略与规则/ }),
+        panel.locator(".account-stats").getByText("角色总数"),
       ).toBeVisible({ timeout: 15000 });
       await p.keyboard.press("Escape");
       await expect(button("查看权限")).toBeVisible();

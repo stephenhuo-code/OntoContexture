@@ -232,7 +232,9 @@ it("设置图标位于正文和导航，四区分别展示成员、统计和可�
   await openShell();
   await screen.findByText(/质量策略/);
   const nav = screen.getByRole("navigation", { name: "设置分区" });
-  expect(nav.querySelector('strong svg[data-icon="gear"] path')).toBeTruthy();
+  expect(
+    nav.querySelector('strong svg[data-icon="menu-gear"] path'),
+  ).toBeTruthy();
   for (const button of nav.querySelectorAll("button:not(.account-mobile)"))
     expect(button.querySelector('svg[aria-hidden="true"] path')).toBeTruthy();
   expect(

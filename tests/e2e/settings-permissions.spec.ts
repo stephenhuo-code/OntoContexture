@@ -43,7 +43,12 @@ test("直接与继承来源、返回和直接链接对应同一份本人授权",
           policy.displayName || policy.name || policy.id,
         );
     }
-    await expect(panel).toContainText("策略 " + digest.totalPolicies);
+    await expect(
+      panel
+        .locator(".account-stats > div")
+        .filter({ hasText: "策略" })
+        .locator("strong"),
+    ).toHaveText(String(digest.totalPolicies));
     await page.keyboard.press("Escape");
     if (route === "返回栈")
       await expect(
@@ -71,16 +76,21 @@ test("撤销本人权限后清空摘要与来源，返回不复用旧授权，�
     ...old.membership.inheritedRoles,
   ].map((r) => r.displayName || r.name || r.id);
   expect(roles.length).toBeGreaterThan(0);
-  await expect(panel).toContainText("策略 " + old.digest.totalPolicies);
+  await expect(
+    panel
+      .locator(".account-stats > div")
+      .filter({ hasText: "策略" })
+      .locator("strong"),
+  ).toHaveText(String(old.digest.totalPolicies));
   for (const role of roles) await expect(panel).toContainText(role);
   await waitForAccess(page, "撤销 GRANTS_REVOKE 本人 ViewAll", "denied");
   await expect(panel).toContainText("无权访问此分区");
-  await expect(panel).not.toContainText(/策略与规则|策略 \d|团队 \d/);
+  await expect(panel).not.toContainText(/角色总数|条规则|策略 \d|团队 \d/);
   for (const role of roles) await expect(panel).not.toContainText(role);
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await page.goBack();
-  await expect(page.getByText(/策略与规则/)).toHaveCount(0);
+  await expect(page.getByText(/角色总数|条规则/)).toHaveCount(0);
   await page.goto("/home#permissions");
   await expect(panel).toContainText("无权访问此分区");
   const again = page.waitForResponse(
@@ -96,6 +106,11 @@ test("撤销本人权限后清空摘要与来源，返回不复用旧授权，�
   if (next.digest.status !== "ready" || next.membership.status !== "ready")
     throw Error("未恢复权限读取");
   expect(next.membership).not.toEqual(old.membership);
-  await expect(panel).toContainText("策略 " + next.digest.totalPolicies);
+  await expect(
+    panel
+      .locator(".account-stats > div")
+      .filter({ hasText: "策略" })
+      .locator("strong"),
+  ).toHaveText(String(next.digest.totalPolicies));
   for (const role of roles) await expect(panel).not.toContainText(role);
 });
