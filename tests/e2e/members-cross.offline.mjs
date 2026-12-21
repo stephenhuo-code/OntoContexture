@@ -112,6 +112,40 @@ try {
         ).not.toContainText("林澄");
       }
       const entry = button(/offline-047/);
+      if (source === "profile") {
+        const name = panel
+          .getByRole("table", { name: "团队用户" })
+          .getByText(member.name, { exact: true });
+        await expect(name).toBeVisible();
+        // 在点击或自动横向滚动之前核对姓名首尾及所有裁剪边界。
+        const visible = await name.evaluate((el) => {
+          const range = el.ownerDocument.createRange();
+          range.selectNodeContents(el);
+          const rects = Array.from(range.getClientRects());
+          for (let parent = el; parent; parent = parent.parentElement) {
+            const style = el.ownerDocument.defaultView.getComputedStyle(parent);
+            if (style.overflowX === "visible") continue;
+            const box = parent.getBoundingClientRect();
+            const left = box.left + parent.clientLeft;
+            if (
+              rects.some(
+                (r) =>
+                  r.left < left - 1 || r.right > left + parent.clientWidth + 1,
+              )
+            )
+              return false;
+          }
+          return (
+            rects.length > 0 &&
+            rects.every(
+              (r) =>
+                r.left >= 0 &&
+                r.right <= el.ownerDocument.documentElement.clientWidth,
+            )
+          );
+        });
+        expect(visible, "团队用户姓名被遮挡或截断").toBe(true);
+      }
       await entry.click();
       const detail = panel.getByRole("dialog", { name: "成员详情" });
       for (const text of [

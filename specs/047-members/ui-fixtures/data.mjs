@@ -130,6 +130,18 @@ const domains = [{ fqn: "quality", name: "质量域" }];
 export function directory(users = true, teams = true) {
   const data = fixtures(users, teams);
   if (!users) return data;
+  const admin = data[root + "/users"].items[0];
+  admin.roles = ready({
+    direct: [
+      {
+        type: "role",
+        id: "00000000-0000-4000-8000-000000000009",
+        name: "数据审核",
+      },
+    ],
+    inherited: [],
+  });
+  data[root + "/users/" + admin.user.id].roles = admin.roles;
   const regular = {
     id: "00000000-0000-4000-8000-000000000005",
     type: "user",

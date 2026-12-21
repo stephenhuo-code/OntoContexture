@@ -217,6 +217,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         }
       ]
     },
@@ -436,6 +439,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         }
       ]
     },
@@ -539,6 +545,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "click": "[role=\"tab\"]:has-text(\"资产\")"
@@ -662,6 +671,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "click": "[role=\"tab\"]:has-text(\"资产\")"
         },
         {
@@ -686,7 +698,7 @@
       "requirement": "US2 FR-006/007 只读分组和局部失败",
       "viewport": [1280, 820],
       "hash": "#members",
-      "actual": "/home#members",
+      "actual": "/home?scenario=role-error#members",
       "referenceSteps": [
         {
           "visible": ".box button.item >> nth=0"
@@ -724,7 +736,7 @@
       "requirement": "US2 FR-006/007 只读分组和局部失败",
       "viewport": [390, 820],
       "hash": "#members",
-      "actual": "/home#members",
+      "actual": "/home?scenario=role-error#members",
       "referenceSteps": [
         {
           "visible": ".box button.item >> nth=0"
@@ -1016,6 +1028,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
         }
       ]
@@ -1085,6 +1100,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
@@ -1167,6 +1185,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
         },
         {
@@ -1244,6 +1265,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
         },
         {
@@ -1310,6 +1334,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "click": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
@@ -1384,6 +1411,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "click": "[role=\"tab\"]:has-text(\"资产\")"
@@ -1478,6 +1508,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
         }
       ]
@@ -1547,6 +1580,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
@@ -1629,6 +1665,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
         },
         {
@@ -1706,6 +1745,9 @@
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         },
         {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
+        },
+        {
           "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
         },
         {
@@ -1772,6 +1814,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "click": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
@@ -1846,6 +1891,9 @@
         },
         {
           "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] td:has-text(\"数据审核\")"
         },
         {
           "click": "[role=\"tab\"]:has-text(\"资产\")"
