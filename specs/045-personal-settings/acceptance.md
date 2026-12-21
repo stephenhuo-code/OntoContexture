@@ -124,3 +124,38 @@ LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu FONTCONFIG_FILE=/tmp/p
 红测提交 `27a9b70`、`27bacfe`、`fda9185`。浏览器修复前第二、三张统计卡低 12px，修复后上沿坐标相等，窄屏卡片与正文无横向溢出。Web 与权限 E2E 类型检查、Vite 构建、变更文件 ESLint 与 Prettier 通过。共享只读及专用夹具脚本仅更新定位并静态检查，未执行现场测试。
 
 实现 `c98e1a3`。Vitest 单 worker 分组复跑，PermissionsSection、ProfileSection、SettingsHost、AccessRefresh 共 58/58，JointSections 33/33。此前合跑出现过超时，复跑未改超时或断言。前四组的 LCOV 经 `tools.coverage_gate --base 1f5c380` 核验，变更可执行行覆盖 18/18。CSS 另由上述断网浏览器验证。
+
+## 2026-12-21 第一批只读收尾 · 离线补采
+
+在 `6cef15b`（应用源码 `66e338a`）使用主树工具补采 [12 个场景](ui-parity.json) 和 [并排图、差异图及断言](ui-review/report.html)。报告 SHA-256 为 `0b3c0de522b2214288e5578d3f334507326e0746b627838ac5ed6bd057e42eab`。输入摘要 `b707b86182d2c418ba386219aac7b48165deecc97b2c0117321e149338c82957`。prepare、capture 成功，已打开报告核对。check 退出 1，报告输入匹配，缺与本摘要相符的负责人验收记录。原手验登记未变更。**本次补采未获独立裁决，不能作为现行门禁通过凭据。**
+
+基准使用 [特性原型](prototype/index.html) 的确认提交，联合稿仍按规格优先，两个摘要及历史规则见[收尾清单](closeout.md)。工具固定读特性原型，本报告没有逐像素比较联合稿。实际页面来自 [本机夹具](ui-fixtures/server.mjs) 在内存构建的当前 Web，用独立测试身份和数据，只提供 GET，不启动开发代理。未使用旧 dist、真实账号或后端。复跑需 Node 22、工作树依赖、Playwright Chromium、中文字体及浏览器运行库。在 045 根目录启动以下进程，记录输出的回环地址。
+
+```bash
+node --experimental-strip-types specs/045-personal-settings/ui-fixtures/server.mjs
+```
+
+另一终端执行以下命令，提示时粘贴该地址。重采会更新报告，须重新核对摘要。完成后在首个终端按 Ctrl+C 停止夹具。
+
+```bash
+F=specs/045-personal-settings
+TOOL=/root/src/OntoContexture/tools/ui-parity.mjs
+read -r -p '本机夹具地址 ' LOCAL_ORIGIN
+node "$TOOL" prepare "$F" && node "$TOOL" capture "$F" "$LOCAL_ORIGIN"
+node "$TOOL" check "$F"
+```
+
+|核对组|观察与待核事项|
+|---|---|
+|头像菜单，两宽|资料、领域与 Persona 入口可见。原型有工具栏、模拟背景与遮罩，实际菜单后方是首页，背景明暗、定位及头像不同。域范围和身份行按 FR-001。遮罩差异交评审核对。|
+|本人资料，两宽及桌面普通工程师|实际双卡和用语按 FR-008、009，简介编辑因禁写隐藏，扩展为空。普通工程师未显示两项管理入口。封面图案、标题、面板留白及窄屏边距与旧稿有差异，未裁决。|
+|权限，两宽及桌面部分失败|实际按 FR-012 的四区及三卡，旧稿为成员关系和权限来源。摘要失败仍有成员关系和失败提示，未将失败显示为零。来源详情超出首屏的部分需滚动复核。|
+|返回资料和设置导航、偏好，两宽|Esc 回资料，窄屏打开导航，进入偏好见紧凑开关，未切换。抽屉高度、返回控件位置、底部入口和偏好说明的排版与原型有差异，按 FR-003、005、006、019 交独立评审。|
+
+共 12 组两侧交互断言执行成功。上述差异未自动认定获准。加载中、失权及恢复、键盘焦点、页内滚动、简介失败留稿、Persona 和切域、跨区深链、退出等没有本次成对截图。已有部分历史脚本证据见上文，不能推定真实授权、管理写、隔离或审批已通过。未跑全套、未连接共享或真实环境。
+
+## 2026-12-21 补采报告与联合交互确认
+
+产品负责人在本次协调对话收到第一批联合记录、补采报告包和差异说明后回复「确认合并」。本版界面按已验收的开放范围通过。此前待确认的报告状态以本条为准。未开放的写入和隔离验证仍按收尾清单跟踪。
+
+UI-PARITY PASS 0b3c0de522b2214288e5578d3f334507326e0746b627838ac5ed6bd057e42eab 产品负责人
