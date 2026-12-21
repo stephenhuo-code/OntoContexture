@@ -156,7 +156,7 @@
 .members-cards {
   display: grid;
   gap: 20px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   max-width: 1080px;
 }
 .members-view .members-cards button {
@@ -195,6 +195,14 @@
   background: #fdf2fa;
   color: #db3399;
 }
+.members-cards [aria-label="管理员"] .members-badge {
+  background: #ecfdf3;
+  color: #078346;
+}
+.members-admin {
+  display: block;
+  color: #078346;
+}
 .members-sheet,
 .members-detail dl,
 .members-teams article {
@@ -213,7 +221,11 @@
   background-repeat: no-repeat;
   background-size: 16px;
 }
+.members-sheet {
+  overflow-x: auto;
+}
 .members-sheet table {
+  min-width: 490px;
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
@@ -269,8 +281,17 @@
 .members-sheet > div {
   justify-content: center;
 }
+.members-teams table {
+  min-width: 710px;
+}
 .members-teams th:first-child {
-  width: 46%;
+  width: 29%;
+}
+.members-teams th:nth-child(2) {
+  width: 16%;
+}
+.members-teams th:last-child {
+  width: 25%;
 }
 .members-teams .members-node {
   white-space: normal;
@@ -285,18 +306,26 @@
   font-weight: 600;
   font-size: 19px;
 }
-.members-teams article > dl {
+.members-teams :is(article, .members-organization) > dl {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
-.members-teams article > dl > div {
+.members-teams :is(article, .members-organization) > dl > div {
   border: 1px solid var(--b1-line, #e4e9f1);
   border-radius: 10px;
   padding: 12px;
   overflow-wrap: anywhere;
 }
-.members-teams article dt {
+.members-organization h3 {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.members-description {
+  grid-column: 1/-1;
+  white-space: pre-wrap;
+}
+.members-teams :is(article, .members-organization) dt {
   color: var(--b1-blue, #245edc);
   margin-bottom: 4px;
 }

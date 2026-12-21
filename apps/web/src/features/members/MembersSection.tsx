@@ -22,6 +22,11 @@ function CategoryIcon({ kind }: { kind: string }) {
           <circle cx="12" cy="8" r="3.5" />
           <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M5 7a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M1 19a4 4 0 0 1 3-4m19 4a4 4 0 0 0-3-4" />
         </>
+      ) : kind === "管理员" ? (
+        <>
+          <circle cx="9" cy="7" r="4" />
+          <path d="M2 21v-2a6 6 0 0 1 6-6h2M18 12l1.6 3.2 3.4.5-2.5 2.5.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.5-2.5 3.4-.5z" />
+        </>
       ) : (
         <>
           <circle cx="12" cy="7" r="4" />
@@ -33,6 +38,7 @@ function CategoryIcon({ kind }: { kind: string }) {
 }
 const descriptions = {
   团队: "按组织层级查看团队及其可见信息。",
+  管理员: "查看组织中的管理员及其个人资料。",
   用户: "按姓名或用户名查找成员，查看个人资料。",
 };
 function Title({ kind }: { kind?: keyof typeof descriptions }) {
@@ -62,7 +68,8 @@ type Props = {
   domainFqn?: string | null;
 };
 type Position =
-  { tab: "用户"; value: SearchPosition } | { tab: "团队"; value: TreePosition };
+  | { tab: "用户" | "管理员"; value: SearchPosition }
+  | { tab: "团队"; value: TreePosition };
 function strings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((v) => typeof v === "string");
 }
@@ -77,13 +84,13 @@ function restore(data: unknown): Position | undefined {
   const value = data.value;
   if (!value || typeof value !== "object") return;
   if (
-    data.tab === "用户" &&
+    (data.tab === "用户" || data.tab === "管理员") &&
     "input" in value &&
     typeof value.input === "string" &&
     "pages" in value &&
     strings(value.pages)
   )
-    return { tab: "用户", value: { input: value.input, pages: value.pages } };
+    return { tab: data.tab, value: { input: value.input, pages: value.pages } };
   if (data.tab === "团队" && "expanded" in value && strings(value.expanded)) {
     const selection = "selection" in value ? value.selection : undefined;
     if (
@@ -139,7 +146,9 @@ export function MembersSection(props: Props) {
   const [tab, select] = useState<keyof typeof descriptions>(
     (teams && (target.initialTeamId || position?.tab === "团队")) || !users
       ? "团队"
-      : "用户",
+      : position?.tab === "管理员"
+        ? "管理员"
+        : "用户",
   );
   const current = useRef(position);
   const restored = props.restored;
@@ -238,7 +247,7 @@ export function MembersSection(props: Props) {
       <section className="members-view members-home">
         <Title />
         <nav aria-label="成员分类" className="members-cards">
-          {(["团队", "用户"] as const).map(
+          {(["团队", "用户", "管理员"] as const).map(
             (kind) =>
               (kind === "团队" ? teams : users) && (
                 <button
@@ -295,14 +304,16 @@ export function MembersSection(props: Props) {
             <span aria-hidden>← </span>返回成员分类
           </button>
         </div>
-        {tab === "用户" ? (
+        {tab !== "团队" ? (
           <MemberDirectory
             epoch={epoch}
             signal={signal}
             openMember={show}
             restoreFocus={restoreFocus}
-            initial={position?.tab === "用户" ? position.value : undefined}
-            save={(value) => remember({ tab: "用户", value })}
+            adminsOnly={tab === "管理员"}
+            showTeams={teams}
+            initial={position?.tab === tab ? position.value : undefined}
+            save={(value) => remember({ tab, value })}
           />
         ) : (
           <TeamDirectory

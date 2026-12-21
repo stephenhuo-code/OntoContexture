@@ -75,8 +75,31 @@ export function MemberLabel({ row }: { row: MemberRow }) {
     </>
   );
 }
+function RoleNames({
+  roles,
+  retry,
+}: {
+  roles: MemberRow["roles"];
+  retry: () => void;
+}) {
+  if (!roles) return "未核实";
+  if (roles.state === "denied") return "访问受限";
+  if (roles.state !== "ready")
+    return (
+      <button type="button" className="members-link" onClick={retry}>
+        加载失败，重试
+      </button>
+    );
+  const { direct, inherited } = roles.value;
+  return (
+    [...direct, ...inherited].map((r) => r.displayName || r.name).join("、") ||
+    "无"
+  );
+}
 export type SearchPosition = { input: string; pages: string[] };
 type PositionProps = MemberScope & {
+  adminsOnly?: boolean;
+  showTeams?: boolean;
   initial?: SearchPosition;
   save?: (position: SearchPosition) => void;
 };
@@ -86,6 +109,8 @@ export function UserList({
   initial,
   save,
   renderRow,
+  adminsOnly = false,
+  showTeams = false,
   table = false,
   disabled = false,
   onReadyChange,
@@ -108,19 +133,25 @@ export function UserList({
   const load = useCallback(
     (signal: AbortSignal) =>
       bff.GET("/bff/v1/members/users", {
-        params: { query: { q: q || undefined, after } },
+        params: {
+          query: {
+            q: q || undefined,
+            after,
+            adminsOnly: adminsOnly || undefined,
+          },
+        },
         signal,
       }),
-    [q, after],
+    [q, after, adminsOnly],
   );
   const { value, error, retry } = useTeamRead(
-    JSON.stringify([q, after]),
+    JSON.stringify([q, after, adminsOnly]),
     load,
     undefined,
     { epoch, signal },
   );
   const ready = !!value;
-  const showTeams = table && value?.items.some((r) => r.teams !== undefined);
+
   useLayoutEffect(() => {
     onReadyChange?.(ready);
   }, [ready, onReadyChange]);
@@ -174,26 +205,37 @@ export function UserList({
         <>
           {value!.items.length ? (
             table ? (
-              <table aria-label="用户列表">
+              <table aria-label={adminsOnly ? "管理员列表" : "用户列表"}>
                 <thead>
                   <tr>
-                    <th>名称</th>
-                    <th>用户名</th>
+                    <th>姓名</th>
+                    <th>电子邮箱</th>
                     {showTeams && <th>团队</th>}
+                    <th>角色</th>
                   </tr>
                 </thead>
                 <tbody>
                   {value!.items.map((row) => (
                     <tr key={row.user.id}>
                       <td>{renderRow(row)}</td>
-                      <td>{row.user.name}</td>
+                      <td>
+                        {row.contactEmail === undefined
+                          ? "未核实"
+                          : row.contactEmail || "无"}
+                      </td>
                       {showTeams && (
                         <td>
                           {row.teams
                             ?.map((t) => t.displayName || t.name)
-                            .join("、") || (row.teams ? "无" : "暂时无法核实")}
+                            .join("、") || (row.teams ? "无" : "未核实")}
                         </td>
                       )}
+                      <td>
+                        {row.isAdmin === true && (
+                          <strong className="members-admin">管理员</strong>
+                        )}
+                        <RoleNames roles={row.roles} retry={retry} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -288,7 +330,12 @@ export function MemberDirectory({
           <span className="members-avatar" aria-hidden>
             {Array.from(row.user.displayName || row.user.name)[0]}
           </span>
-          <span>{row.user.displayName || row.user.name}</span>
+          <span>
+            {row.user.displayName || row.user.name}
+            {row.user.displayName && row.user.displayName !== row.user.name && (
+              <small className="block">{row.user.name}</small>
+            )}
+          </span>
         </button>
       )}
     />

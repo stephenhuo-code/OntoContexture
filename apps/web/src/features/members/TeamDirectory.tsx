@@ -4,6 +4,7 @@ import { Fragment, useRef, useState, useCallback, useEffect } from "react";
 import type {
   ApiError,
   MemberTeamNode,
+  MemberOrganization,
   MemberTeamDetail,
 } from "@contexture/ts-api";
 import { bff } from "../../api";
@@ -28,6 +29,7 @@ type Props = MemberScope & {
   domainFqn?: string | null;
 };
 type TreeProps = {
+  users: boolean;
   filter: string;
   selected?: string;
   choose: (node: MemberTeamNode) => void;
@@ -73,7 +75,7 @@ function Level({
   if (error)
     return (
       <tr>
-        <td colSpan={3}>
+        <td colSpan={props.users ? 6 : 5}>
           <Failure error={error} retry={retry} />
         </td>
       </tr>
@@ -81,7 +83,7 @@ function Level({
   if (!value)
     return (
       <tr>
-        <td colSpan={3}>
+        <td colSpan={props.users ? 6 : 5}>
           <p role="status">加载中…</p>
         </td>
       </tr>
@@ -90,7 +92,7 @@ function Level({
     <>
       {value.items.length === 0 && (
         <tr>
-          <td colSpan={3}>暂无可见团队</td>
+          <td colSpan={props.users ? 6 : 5}>暂无可见团队</td>
         </tr>
       )}
       {value.items.map((node) => {
@@ -134,7 +136,14 @@ function Level({
                 </div>
               </td>
               <td>{node.teamType}</td>
-              <td>{node.hasVisibleChildren ? "有" : "无"}</td>
+              <td>{node.childCount ?? "未核实"}</td>
+              {props.users && <td>{node.userCount ?? "未核实"}</td>}
+              <td>
+                {node.teamType === "Group"
+                  ? (node.assetCount ?? "未核实")
+                  : "—"}
+              </td>
+              <td>{field(node.description)}</td>
             </tr>
             {node.hasVisibleChildren && expanded.has(key) && (
               <Level {...props} parent={node.path} />
@@ -147,7 +156,7 @@ function Level({
           <Level {...props} after={value.next} matched={found} />
         ) : (
           <tr>
-            <td colSpan={3}>
+            <td colSpan={props.users ? 6 : 5}>
               <button
                 className="members-link"
                 type="button"
@@ -249,7 +258,90 @@ const types = {
   Division: "分部",
   Group: "组",
 };
+function field(value?: string) {
+  return value === undefined ? "未核实" : value || "无";
+}
+function OverviewFields({
+  data,
+  users,
+}: {
+  data: MemberOrganization;
+  users: boolean;
+}) {
+  const owners = data.owners?.filter((owner) => users || owner.type === "team");
+  return (
+    <>
+      <div>
+        <dt>域</dt>
+        <dd>{field(data.domains?.map((domain) => domain.name).join("、"))}</dd>
+      </div>
+      <div>
+        <dt>所有者</dt>
+        <dd>
+          {owners?.length !== data.owners?.length && !owners?.length
+            ? "未核实"
+            : field(
+                owners
+                  ?.map((owner) => owner.displayName || owner.name || "未核实")
+                  .join("、"),
+              )}
+        </dd>
+      </div>
+      <div>
+        <dt>电子邮箱</dt>
+        <dd>{field(data.email)}</dd>
+      </div>
+      <div>
+        <dt>订阅</dt>
+        <dd>{field(data.subscription)}</dd>
+      </div>
+      {users && (
+        <div>
+          <dt>可见用户数</dt>
+          <dd>{data.userCount ?? "未核实"}</dd>
+        </div>
+      )}
+      <div className="members-description">
+        <dt>描述</dt>
+        <dd>{field(data.description)}</dd>
+      </div>
+    </>
+  );
+}
+function readOrganization(signal: AbortSignal) {
+  return bff.GET("/bff/v1/members/organization", { signal });
+}
+function Organization({ users, signal }: Pick<Props, "users" | "signal">) {
+  const { value, error, retry } = useTeamRead(
+    "organization",
+    readOrganization,
+    undefined,
+    { signal },
+  );
+  return (
+    <section aria-label="组织概览" className="members-organization space-y-3">
+      {error ? (
+        <Failure error={error} retry={retry} />
+      ) : value ? (
+        <>
+          <h3>{field(value.name)}</h3>
+          <dl>
+            <OverviewFields users={users} data={value} />
+          </dl>
+        </>
+      ) : (
+        <p role="status">加载中…</p>
+      )}
+    </section>
+  );
+}
+type RosterAccess = {
+  userFailure?: ApiError;
+  deny: (failure: ApiError | undefined) => void;
+};
 function TeamInfo({
+  userFailure,
+  deny,
   epoch,
   signal,
   pages,
@@ -266,14 +358,14 @@ function TeamInfo({
   retry: () => void;
   reveal: (title: HTMLHeadingElement | null) => void;
 } & Props &
-  Paging) {
-  const [userFailure, deny] = useState<ApiError>();
+  Paging &
+  RosterAccess) {
   const restrict = useCallback(
     (error: ApiError) => {
       setPages([]);
       deny(error);
     },
-    [setPages],
+    [setPages, deny],
   );
   const { node, defaultRoles: roles, defaultPersona: persona } = data;
   const block = (state: string) =>
@@ -318,6 +410,7 @@ function TeamInfo({
             </dd>
           </div>
         )}
+        <OverviewFields data={data} users={users && !userFailure} />
       </dl>
       {users &&
         (userFailure ? (
@@ -350,7 +443,8 @@ function SelectionPanel({
   lost,
   ...props
 }: Props &
-  Paging & {
+  Paging &
+  RosterAccess & {
     reveal: (title: HTMLHeadingElement | null) => void;
     selection: Selection;
     lost: (error: ApiError) => void;
@@ -410,6 +504,12 @@ export function TeamDirectory(props: Props) {
     setUnavailable(error);
   }, []);
   const [revision, restart] = useState(0);
+  const [userFailure, deny] = useState<ApiError>();
+  const showUsers = props.users && !userFailure;
+  const retryUsers = useCallback((error: ApiError | undefined) => {
+    deny(error);
+    if (!error) restart((n) => n + 1);
+  }, []);
   const { save } = props;
   useEffect(
     () =>
@@ -430,6 +530,7 @@ export function TeamDirectory(props: Props) {
   }, []);
   return (
     <div className="members-view members-teams space-y-4 text-sm">
+      <Organization users={showUsers} key={revision} signal={props.signal} />
       <nav aria-label="团队树" className="members-sheet">
         <input
           className="members-search"
@@ -449,11 +550,15 @@ export function TeamDirectory(props: Props) {
             <tr>
               <th>团队</th>
               <th>类型</th>
-              <th>可见子团队</th>
+              <th>子团队</th>
+              {showUsers && <th>用户</th>}
+              <th>资产</th>
+              <th>描述</th>
             </tr>
           </thead>
           <tbody>
             <Level
+              users={showUsers}
               filter={filter.trim().toLocaleLowerCase()}
               key={revision}
               selected={selection?.path?.join(",")}
@@ -494,6 +599,9 @@ export function TeamDirectory(props: Props) {
         />
       ) : selection ? (
         <SelectionPanel
+          key={revision}
+          deny={retryUsers}
+          userFailure={userFailure}
           reveal={reveal}
           lost={lost}
           {...props}
