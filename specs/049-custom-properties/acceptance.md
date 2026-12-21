@@ -1,6 +1,8 @@
 # 049 自定义属性 · 负责人验收记录
 
 **2026-12-21，产品负责人确认 049 自定义属性验收通过。** 见[负责人记录](#负责人记录)。本次覆盖共享环境已开放的只读功能。
+本批交付、解禁条件和合并前检查见[收尾清单](closeout.md)。[第十三轮联合记录](../Phase2-第一批共享环境手验.md#第十三轮自定义属性)补充新版双账号只读复验及 390、1280、1440 三宽度离线检查。下文 1d894e7 数据与分类改版初轮证据按各自版本保留。
+
 
 历史版本 `1d894e7` 的现场结论只适用于旧界面。新版按 [FR-003 与 US1](spec.md) 对照用户确认的两张截图。
 
@@ -26,7 +28,7 @@ CTX_E2E_BASE_URL=https://ctx.stephenwebsite.net CTX_E2E_049_SHARED_READ=1 \\
 node --experimental-strip-types tests/e2e/custom-properties.shared-read.mjs
 ```
 
-## 现场复验结果
+## 历史现场复验结果（1d894e7）
 
 2026-12-19 主协调确认共享站点已部署 1d894e7，包含 0bf2085。在该版本使用 e9d58ab 的独立脚本和 Chromium 默认桌面视口复验。每格为 HTTP 状态与条数，仅表示当时数据。手验按实时返回核对，不把本表条数作为固定业务预期。
 
@@ -43,11 +45,11 @@ node --experimental-strip-types tests/e2e/custom-properties.shared-read.mjs
 2. 搜索边框默认 #d9e0e9，聚焦变为 #245edc。进入空分类后不残留上一页列表。
 3. 共享禁写版不应出现编辑器。仅在[断网回归](quickstart.md#t055-断网-chromium-实跑)中验证编辑器输入、保存与取消悬停、禁用和错误色。未定义 --ctx-danger 时错误文字回退到 #c0392b。该检查不代表真实写入已通过。
 
-## 分类改版离线证据
+## 分类改版离线证据（37da290，后续 b1ba62a 调整桌面类型列宽）
 
 - 基线 `f159cf7`，红测 `8d70714` 在旧版定向运行 10 项中 5 项失败。补充红测 `3a2c223` 捕获可见“‹ 返回”缺少“分类”。实现 `37da290` 后 049 Vitest 91/91，V8 组件行 57/61，按基线差异与 LCOV 交集统计新增及修改可执行行 34/38（89.47%）。Web 与两份 E2E 规格类型检查、定向 ESLint、Prettier、Vite 构建通过。
 - Chromium 156.0.8078.4 离线拦截，390×844、1280×844 通过。覆盖入口禁用与重试、三类按需读取、加载、拒绝、返回焦点、只读、组合筛选、清除、空态和本人区回归。对长键与描述核对文本、单元格宽高和滚动尺寸。截图在本工作树 `test-results/049-categories/{390,1280}-{categories,table,long,empty}.png`，仅本地夹具。新增入口和编辑流程使用组件测试，生产写门禁保持关闭。
-- 两份预约规格仅收集 86 项。更新 049 与 045 共享只读脚本中的入口路径，本轮均未访问现场。隔离联验另需协调 `services/bff/tests/custom_properties_gate.py:371` 将旧 `li strong` 对齐定义原键 `tbody tr[data-property] td:first-child strong`，本次 Web 范围未改该文件。未据此签收真实读取、写入或手验。
+- 两份预约规格仅收集 86 项。更新 049 与 045 共享只读脚本中的入口路径，该次离线回归未访问现场。隔离联验另需协调 `services/bff/tests/custom_properties_gate.py:371` 将旧 `li strong` 对齐定义原键 `tbody tr[data-property] td:first-child strong`，本次 Web 范围未改该文件。未据此签收真实读取、写入或手验。
 
 ## 证据与未通过项
 
