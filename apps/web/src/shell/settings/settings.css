@@ -149,8 +149,7 @@
   margin: 26px 0 6px;
   font-size: 16px;
 }
-.account-row,
-.account-stats {
+.account-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -164,14 +163,6 @@
 }
 .account-row p {
   margin: 4px 0;
-}
-.account-stats {
-  background: var(--b1-surface);
-  border: 1px solid var(--b1-line);
-  border-radius: 12px;
-  padding: 22px;
-  margin: 24px 0;
-  color: var(--b1-ink);
 }
 .account-cover {
   height: 108px;
@@ -398,5 +389,184 @@ button.user-menu-profile {
   .profile-group > dl > div {
     padding: 12px;
     gap: 10px;
+  }
+}
+
+.account-panel > nav button:not(.account-mobile),
+.account-body > h2:has(.account-heading-icon) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-panel > nav strong .account-mobile {
+  width: auto;
+  margin-left: auto;
+  font-size: 13px;
+}
+.account-panel > nav svg,
+.permission-page svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.account-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--b1-blue);
+  color: var(--b1-surface);
+}
+.account-heading-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.permission-page > .account-message:first-child {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--b1-line);
+}
+.permission-card,
+.permission-empty {
+  border: 1px solid var(--b1-line);
+  border-radius: 12px;
+  background: var(--b1-surface);
+  color: var(--b1-ink);
+  padding: 16px;
+}
+.permission-empty {
+  text-align: center;
+  color: var(--b1-muted);
+  border-style: dashed;
+  padding: 24px;
+}
+.permission-page section > .permission-card + .permission-card {
+  margin-top: 12px;
+}
+.account-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.account-stats .permission-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: center;
+}
+.account-stats .permission-card > span:first-child {
+  grid-row: span 2;
+  background: #e3f7ef;
+  color: #17805c;
+  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.account-stats strong {
+  font-size: 20px;
+  line-height: 1.25;
+}
+.account-stats small {
+  grid-column: 1/-1;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--b1-line);
+  color: var(--b1-muted);
+}
+.permission-card h4 {
+  margin: 0;
+  color: var(--b1-blue);
+}
+.permission-card details {
+  border: 1px solid var(--b1-line);
+  border-radius: 9px;
+  margin-top: 12px;
+}
+.permission-card summary {
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--b1-bg);
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--b1-muted);
+}
+.permission-card summary::-webkit-details-marker {
+  display: none;
+}
+.permission-card summary:focus-visible {
+  outline: 2px solid var(--b1-focus);
+}
+.permission-card summary strong {
+  margin-right: auto;
+  color: var(--b1-blue);
+}
+.permission-card summary span {
+  flex: none;
+  font-size: 12px;
+}
+.permission-card details[open] summary svg {
+  transform: rotate(90deg);
+}
+.permission-operations {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 10px 0;
+  color: var(--b1-muted);
+}
+.permission-operations > span:first-child {
+  color: var(--b1-ink);
+  font-weight: 500;
+  margin-right: 6px;
+}
+.permission-card .permission-operations {
+  margin: 12px;
+}
+.permission-tag {
+  max-width: 100%;
+  border: 1px solid #cedfff;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: var(--b1-soft);
+  color: var(--b1-blue);
+  font-size: 13px;
+}
+.permission-page dl > div:first-child .permission-tag {
+  border-radius: 20px;
+}
+.permission-page dl > div + div .permission-tag {
+  border-color: var(--b1-line);
+  color: var(--b1-tip);
+  background: var(--b1-bg);
+}
+.permission-operations[aria-label="拒绝的操作"] .permission-tag {
+  border-color: #f5caca;
+  color: #ac3636;
+  background: #fff3f3;
+}
+@media (max-width: 600px) {
+  .account-stats {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .account-stats .permission-card {
+    grid-template-columns: auto 1fr 1fr;
+    padding: 12px;
+  }
+  .account-stats small {
+    grid-area: 1/3/3/4;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    text-align: right;
+  }
+  .permission-card {
+    padding: 12px;
   }
 }
