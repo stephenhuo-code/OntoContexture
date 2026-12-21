@@ -124,18 +124,19 @@ export function directory(users = true, teams = true) {
     displayName: "林澄",
   };
 
+  const persona = {
+    type: "persona",
+    id: "00000000-0000-4000-8000-000000000008",
+    name: "quality",
+    displayName: "质量视角",
+    disambiguate: false,
+  };
   data[root + "/users/" + regular.id] = {
     user: regular,
     isAdmin: false,
     contactEmail: "reader047@example.invalid",
     domains: ready(domains),
-    defaultPersona: ready({
-      type: "persona",
-      id: "00000000-0000-4000-8000-000000000008",
-      name: "quality",
-      displayName: "质量视角",
-      disambiguate: false,
-    }),
+    defaultPersona: ready(persona),
     description: "负责数据质量核对与报表维护。",
     teams: teams ? ready([dept.team]) : { state: "denied" },
     roles: {
@@ -157,7 +158,7 @@ export function directory(users = true, teams = true) {
         ],
       },
     },
-    personas: { state: "ready", value: { direct: [], inherited: [] } },
+    personas: ready({ direct: [persona], inherited: [] }),
   };
 
   const { user, roles, isAdmin, contactEmail } =

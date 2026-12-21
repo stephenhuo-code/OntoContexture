@@ -81,7 +81,7 @@
           "visible": "dd:text-is(\"质量复核\")"
         },
         {
-          "visible": ".members-detail dd:has-text(\"质量视角\")"
+          "visible": ".members-detail dd:has-text(\"质量视角\"):has(small)"
         },
         {
           "visible": ".members-detail dd:text-is(\"reader047@example.invalid\")"
@@ -282,7 +282,7 @@
           "visible": "dd:text-is(\"质量复核\")"
         },
         {
-          "visible": ".members-detail dd:has-text(\"质量视角\")"
+          "visible": ".members-detail dd:has-text(\"质量视角\"):has(small)"
         },
         {
           "visible": ".members-detail dd:text-is(\"reader047@example.invalid\")"
