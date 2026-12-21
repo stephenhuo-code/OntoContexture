@@ -145,6 +145,66 @@ try {
           );
         });
         expect(visible, "团队用户姓名被遮挡或截断").toBe(true);
+        if (width === 1280) {
+          const rows = await panel
+            .locator(
+              'article[aria-label="团队信息"] > dl > div:not(.members-description)',
+            )
+            .evaluateAll((cards) => {
+              const counts = new Map();
+              for (const card of cards) {
+                const top = Math.round(card.getBoundingClientRect().top);
+                counts.set(top, (counts.get(top) ?? 0) + 1);
+              }
+              return [...counts.values()];
+            });
+          expect(rows).toEqual([4, 4]);
+          console.log(width, "概览卡行布局", rows);
+        } else {
+          const table = panel.getByRole("table", { name: "团队用户" });
+          await expect(table.getByRole("columnheader")).toHaveText([
+            "名称",
+            "电子邮箱",
+            "角色",
+          ]);
+          await expect(table.getByRole("cell").last()).toContainText(
+            "数据审核",
+          );
+          const edges = await table.evaluate((el) => {
+            const scroller = el.closest('[role="tabpanel"]');
+            const initial = scroller.scrollLeft;
+            const bounds = scroller.getBoundingClientRect();
+            const left = bounds.left + scroller.clientLeft;
+            const right = left + scroller.clientWidth;
+            const fits = (side) =>
+              Array.from(el.rows).every((row) => {
+                const cell =
+                  side === "first"
+                    ? row.cells[0]
+                    : row.cells[row.cells.length - 1];
+                const box = cell.getBoundingClientRect();
+                return (
+                  box.left >= Math.max(left, 0) - 1 &&
+                  box.right <=
+                    Math.min(
+                      right,
+                      el.ownerDocument.documentElement.clientWidth,
+                    ) +
+                      1 &&
+                  cell.scrollWidth <= cell.clientWidth + 1
+                );
+              });
+            const first = fits("first");
+            scroller.scrollLeft = scroller.scrollWidth;
+            const end = scroller.scrollLeft;
+            const last = fits("last");
+            scroller.scrollLeft = initial;
+            return { initial, first, end, last };
+          });
+          console.log(width, "团队用户表边界", edges);
+          expect(edges).toMatchObject({ initial: 0, first: true, last: true });
+          expect(edges.end).toBeGreaterThan(0);
+        }
       }
       await entry.click();
       const detail = panel.getByRole("dialog", { name: "成员详情" });
