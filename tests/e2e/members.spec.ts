@@ -114,7 +114,13 @@ for (const width of [390, 1280])
           const hit = data.items.find((x) => x.user.name === target);
           if (!hit) throw Error("独立可见的用户夹具缺失");
           if (role === "USERS") expect(hit).not.toHaveProperty("teams");
-          const button = panel.getByText(target, { exact: true }).first();
+          const button = panel
+            .getByRole("table", { name: "用户列表" })
+            .getByRole("row")
+            .filter({
+              has: page.getByRole("cell", { name: target, exact: true }),
+            })
+            .getByRole("button");
           const detail = page.waitForResponse(
             (r) => new URL(r.url()).pathname === root + "/users/" + hit.user.id,
           );

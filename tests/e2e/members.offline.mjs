@@ -87,6 +87,17 @@ try {
         return route.fulfill({ path: "apps/web/dist" + path });
       if (path.startsWith(root)) calls.push(path);
       const data = fixtures(users, teams);
+      if (path === root + "/teams") {
+        const items = data[path].items;
+        for (let i = 10; i < 34; i++) {
+          const id = "00000000-0000-4000-8000-0000000000" + i;
+          items.push({
+            ...items[0],
+            team: { ...items[0].team, id, name: "offline-team-" + i },
+            path: [id],
+          });
+        }
+      }
       return Object.hasOwn(data, path)
         ? route.fulfill({ json: data[path] })
         : route.fulfill({ status: 404, json: { code: "test.unmatched" } });
@@ -274,6 +285,9 @@ try {
           await style(groupButton, "team hover", { backgroundColor: hover });
           await groupButton.click();
           await style(groupButton, "current team", activeNode);
+          await expect(
+            panel.getByRole("heading", { name: "团队信息" }),
+          ).toBeInViewport();
           await page.mouse.move(0, 0);
           if (users)
             await style(

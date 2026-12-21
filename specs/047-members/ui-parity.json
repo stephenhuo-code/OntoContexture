@@ -43,7 +43,7 @@
     },
     {
       "name": "1280 成员概览",
-      "requirement": "US2 FR-006/007 只读分组和局部失败",
+      "requirement": "US2 FR-006/007 概览、直接角色与继承角色",
       "viewport": [1280, 820],
       "hash": "#members",
       "actual": "/home#members",
@@ -69,10 +69,16 @@
           "visible": "table[aria-label=\"用户列表\"]"
         },
         {
-          "click": ".members-row"
+          "click": ".members-row:has-text(\"林澄\")"
         },
         {
           "visible": ".members-detail .members-overview"
+        },
+        {
+          "visible": "dd:text-is(\"报表维护\")"
+        },
+        {
+          "visible": "dd:text-is(\"质量复核\")"
         }
       ]
     },
@@ -110,7 +116,7 @@
           "visible": "table[aria-label=\"用户列表\"]"
         },
         {
-          "click": ".members-row"
+          "click": ".members-row:has-text(\"林澄\")"
         },
         {
           "visible": ".members-detail .members-overview"
@@ -181,6 +187,9 @@
         },
         {
           "visible": "button:has-text(\"asset-047\")"
+        },
+        {
+          "click": "article h3:text-is(\"团队信息\")"
         }
       ]
     },
@@ -226,7 +235,7 @@
     },
     {
       "name": "390 成员概览",
-      "requirement": "US2 FR-006/007 只读分组和局部失败",
+      "requirement": "US2 FR-006/007 概览、直接角色与继承角色",
       "viewport": [390, 820],
       "hash": "#members",
       "actual": "/home#members",
@@ -252,10 +261,16 @@
           "visible": "table[aria-label=\"用户列表\"]"
         },
         {
-          "click": ".members-row"
+          "click": ".members-row:has-text(\"林澄\")"
         },
         {
           "visible": ".members-detail .members-overview"
+        },
+        {
+          "visible": "dd:text-is(\"报表维护\")"
+        },
+        {
+          "visible": "dd:text-is(\"质量复核\")"
         }
       ]
     },
@@ -293,7 +308,7 @@
           "visible": "table[aria-label=\"用户列表\"]"
         },
         {
-          "click": ".members-row"
+          "click": ".members-row:has-text(\"林澄\")"
         },
         {
           "visible": ".members-detail .members-overview"
@@ -364,6 +379,9 @@
         },
         {
           "visible": "button:has-text(\"asset-047\")"
+        },
+        {
+          "click": "article h3:text-is(\"团队信息\")"
         }
       ]
     },
@@ -449,6 +467,12 @@
         },
         {
           "visible": "[aria-label=\"资产摘要\"] h4"
+        },
+        {
+          "click": "[aria-label=\"资产摘要\"] h4"
+        },
+        {
+          "click": "[aria-label=\"资产摘要\"] dt:text-is(\"负责团队\")"
         }
       ]
     },
@@ -534,6 +558,88 @@
         },
         {
           "visible": "[aria-label=\"资产摘要\"] h4"
+        },
+        {
+          "click": "[aria-label=\"资产摘要\"] h4"
+        },
+        {
+          "click": "[aria-label=\"资产摘要\"] dt:text-is(\"负责团队\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 角色局部失败",
+      "requirement": "US2 FR-006/007 只读分组和局部失败",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        },
+        {
+          "click": ".members-row:has-text(\"offline-047\")"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        },
+        {
+          "visible": "button:has-text(\"加载失败，重试\")"
+        }
+      ]
+    },
+    {
+      "name": "390 角色局部失败",
+      "requirement": "US2 FR-006/007 只读分组和局部失败",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        },
+        {
+          "click": ".members-row:has-text(\"offline-047\")"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        },
+        {
+          "visible": "button:has-text(\"加载失败，重试\")"
         }
       ]
     }

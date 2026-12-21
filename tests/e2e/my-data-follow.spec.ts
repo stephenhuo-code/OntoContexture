@@ -49,7 +49,10 @@ test("048 全部非表类型只读，047 同组表摘要只读", async ({ page }
   await expect(view.panel).toHaveCount(0);
   const panel = await account(page, "设置");
   await panel.getByRole("button", { name: "成员与团队", exact: true }).click();
-  await panel.getByRole("tab", { name: "团队" }).click();
+  await panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button", { name: "团队" })
+    .click();
   const tree = panel.getByRole("navigation", { name: "团队树" });
   const path = process.env.CTX_E2E_048_GROUP_PATH?.split("/");
   if (!path?.every((n) => n.trim())) throw Error("需要 047 可见团队路径");
