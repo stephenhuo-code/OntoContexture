@@ -6,56 +6,10 @@ import { MemberDirectory, type SearchPosition } from "./MemberDirectory";
 import { MemberDetailDialog } from "./MemberDetailDialog";
 import { TeamDirectory, type TreePosition } from "./TeamDirectory";
 
-function CategoryIcon({ kind }: { kind: string }) {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-    >
-      {kind === "团队" ? (
-        <>
-          <circle cx="12" cy="8" r="3.5" />
-          <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M5 7a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M1 19a4 4 0 0 1 3-4m19 4a4 4 0 0 0-3-4" />
-        </>
-      ) : kind === "管理员" ? (
-        <>
-          <circle cx="9" cy="7" r="4" />
-          <path d="M2 21v-2a6 6 0 0 1 6-6h2M18 12l1.6 3.2 3.4.5-2.5 2.5.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.5-2.5 3.4-.5z" />
-        </>
-      ) : (
-        <>
-          <circle cx="12" cy="7" r="4" />
-          <path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" />
-        </>
-      )}
-    </svg>
-  );
-}
-const descriptions = {
-  团队: "按组织层级查看团队及其可见信息。",
-  管理员: "查看组织中的管理员及其个人资料。",
-  用户: "按姓名或用户名查找成员，查看个人资料。",
-};
-function Title({ kind }: { kind?: keyof typeof descriptions }) {
-  return (
-    <div className="members-title">
-      <span className="account-heading-icon" aria-hidden>
-        <CategoryIcon kind={kind ?? "团队"} />
-      </span>
-      <div>
-        <h2>{kind === "团队" ? "组织" : (kind ?? "成员与团队")}</h2>
-        <p>{kind ? descriptions[kind] : "查看组织中的团队和成员。"}</p>
-      </div>
-    </div>
-  );
-}
+import { CategoryIcon, descriptions, Title } from "./MemberTitle";
 type Access = "visible" | "denied" | "unknown";
 type Props = {
+  breadcrumbHost?: HTMLElement | null;
   access?: { memberUsers: Access; memberTeams: Access };
   target: { section: string; initialTeamId?: string; userId?: string };
   epoch: number;
@@ -112,7 +66,11 @@ function restore(data: unknown): Position | undefined {
           loaded:
             "loaded" in value && strings(value.loaded) ? value.loaded : [],
           pages: "pages" in value && strings(value.pages) ? value.pages : [],
-          selection: { teamId: selection.teamId, path: selection.path },
+          selection: {
+            teamId: selection.teamId,
+            path: selection.path,
+            direct: "direct" in selection && selection.direct === true,
+          },
         },
       };
   }
@@ -286,24 +244,27 @@ export function MembersSection(props: Props) {
           if (
             event.key === "Escape" &&
             !event.nativeEvent.isComposing &&
-            !target.initialTeamId
+            !event.defaultPrevented &&
+            tab !== "团队"
           ) {
             event.preventDefault();
             home();
           }
         }}
       >
-        <div className="members-top">
-          <Title kind={tab} />
-          <button
-            type="button"
-            className="members-link"
-            autoFocus={!position && !target.initialTeamId}
-            onClick={home}
-          >
-            <span aria-hidden>← </span>返回成员分类
-          </button>
-        </div>
+        {tab !== "团队" && (
+          <div className="members-top">
+            <Title kind={tab} />
+            <button
+              type="button"
+              className="members-link"
+              autoFocus={!position && !target.initialTeamId}
+              onClick={home}
+            >
+              <span aria-hidden>← </span>返回成员分类
+            </button>
+          </div>
+        )}
         {tab !== "团队" ? (
           <MemberDirectory
             epoch={epoch}
@@ -317,6 +278,9 @@ export function MembersSection(props: Props) {
           />
         ) : (
           <TeamDirectory
+            breadcrumbHost={props.breadcrumbHost}
+            home={home}
+            back={back}
             epoch={epoch}
             signal={signal}
             initial={position?.tab === "团队" ? position.value : undefined}

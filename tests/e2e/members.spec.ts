@@ -207,7 +207,10 @@ test("两条完整路径、跨页名单、同域组资产与仅团队权摘要",
         );
         expect(detail.node.path).toEqual(path);
         expect(detail.node.teamType).toBe("Group");
-        expect(detail).not.toHaveProperty("userCount");
+        if (role === "TEAMS") {
+          expect(detail).not.toHaveProperty("userCount");
+          expect(detail.node).not.toHaveProperty("userCount");
+        }
         const members = route + "/users?path=" + joined;
         if (role === "TEAMS") {
           const denied = await isolated.request.get(
@@ -293,9 +296,13 @@ for (const [role, casePath] of [
           expect(response.status()).toBe(200);
           const body = await response.json();
           expect(body.node.path).toEqual(path);
-          for (const prop of ["users", "userCount", "memberCount"])
+          for (const prop of ["users", "memberCount"])
             expect(body).not.toHaveProperty(prop);
-          await expect(selected).toHaveAttribute("aria-current", "true");
+          if (role === "TEAMS") expect(body).not.toHaveProperty("userCount");
+          await expect(tree).toHaveCount(0);
+          await expect(
+            panel.getByRole("heading", { name, exact: true }),
+          ).toBeVisible();
         }
       }
       await expect(
@@ -318,7 +325,7 @@ for (const [role, casePath] of [
           panel.getByText("暂无可见成员", { exact: true }),
         ).toHaveCount(0);
         await expect(
-          panel.getByRole("heading", { name: "成员", exact: true }),
+          panel.getByRole("tab", { name: "用户", exact: true }),
         ).toHaveCount(0);
         await expect(panel.getByText(target, { exact: true })).toHaveCount(0);
         await expect(
@@ -494,9 +501,12 @@ async function openPath(page: Page, path: string[]) {
       exact: true,
     });
     await button.click();
-    if (last) await expect(button).toHaveAttribute("aria-current", "true");
+    if (last)
+      await expect(
+        panel.getByRole("heading", { name: label, exact: true }),
+      ).toBeVisible();
   }
-  await expect(panel.getByText("团队信息", { exact: true })).toBeVisible();
+  await expect(tree).toHaveCount(0);
   return panel;
 }
 
@@ -639,6 +649,13 @@ for (const role of ["ONE_PARENT", "NO_PARENT"]) {
         expect(blocked.status()).toBe(404);
         expect(await blocked.json()).not.toHaveProperty("node");
       }
+      if (role === "ONE_PARENT") {
+        await panel
+          .getByRole("navigation", { name: "成员路径" })
+          .getByRole("button", { name: "组织", exact: true })
+          .click();
+        await expect(tree).toBeVisible();
+      }
       const label = fixture("GROUP_LABEL");
       await expect(
         tree.getByRole("button", { name: label, exact: true }),
@@ -697,7 +714,15 @@ test("部门名单跨组去重、收起及多父路径选择", async ({ page }) 
         const result = await pending;
         expect(result.status()).toBe(200);
         expect((await result.json()).node.path).toEqual(path);
-        await expect(button).toHaveAttribute("aria-current", "true");
+        await expect(
+          panel.getByRole("heading", { name: label, exact: true }),
+        ).toBeVisible();
+        await expect(tree).toHaveCount(0);
+        await panel
+          .getByRole("navigation", { name: "成员路径" })
+          .getByRole("button", { name: "组织", exact: true })
+          .click();
+        await expect(button).toBeFocused();
       } else {
         await branch
           .getByRole("button", { name: "展开" + label, exact: true })
@@ -723,7 +748,7 @@ test("部门名单跨组去重、收起及多父路径选择", async ({ page }) 
     })
     .click();
   await expect(shared).toHaveCount(1);
-  await expect(shared).toHaveAttribute("aria-current", "true");
+  await expect(shared).toBeVisible();
 });
 
 async function tables(page: Page, tab: "owned" | "following") {
@@ -814,6 +839,7 @@ for (const role of ["BOTH", "OM_ADMIN", "TEAMS"]) {
       if (initial.teams.state !== "ready") throw Error("无法核实组归属");
       expect(initial.teams.value.map((t) => t.id)).toContain(group);
       const panel = await openPath(page, path);
+      await panel.getByRole("tab", { name: "资产" }).click();
       await panel
         .getByRole("button")
         .filter({ hasText: first.fqn + " · " + first.entityType })

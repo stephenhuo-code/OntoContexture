@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type {
   MemberTeamNode,
   ApiError,
@@ -54,7 +54,7 @@ function Info({
       aria-label="资产摘要"
       className="members-summary space-y-2 rounded border p-3"
     >
-      <button className="members-link" type="button" onClick={close}>
+      <button autoFocus className="members-link" type="button" onClick={close}>
         关闭摘要
       </button>
       {error ? (
@@ -90,7 +90,7 @@ function AssetPage({
   ...props
 }: PanelProps & {
   after?: string;
-  choose: (id: string) => void;
+  choose: (id: string, button: HTMLButtonElement) => void;
 }) {
   const [more, setMore] = useState(false);
   const { node } = props;
@@ -131,7 +131,7 @@ function AssetPage({
             <button
               type="button"
               className="members-row w-full py-2 text-left"
-              onClick={() => choose(asset.id)}
+              onClick={(e) => choose(asset.id, e.currentTarget)}
             >
               <span className="block font-medium">
                 {asset.displayName || asset.name}
@@ -160,6 +160,11 @@ function AssetPage({
 }
 function Panel(props: Props) {
   const [assetId, choose] = useState<string>();
+  const source = useRef<HTMLButtonElement | null>(null);
+  function close() {
+    choose(undefined);
+    source.current?.focus();
+  }
   const [failure, invalidate] = useState<ApiError>();
   if (failure)
     return (
@@ -172,7 +177,15 @@ function Panel(props: Props) {
       />
     );
   return (
-    <section className="space-y-2">
+    <section
+      className="space-y-2"
+      onKeyDown={(e) => {
+        if (assetId && e.key === "Escape" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          close();
+        }
+      }}
+    >
       <h3>团队资产</h3>
       {assetId && (
         <Info
@@ -180,10 +193,17 @@ function Panel(props: Props) {
           invalidate={invalidate}
           key={assetId}
           assetId={assetId}
-          close={() => choose(undefined)}
+          close={close}
         />
       )}
-      <AssetPage {...props} invalidate={invalidate} choose={choose} />
+      <AssetPage
+        {...props}
+        invalidate={invalidate}
+        choose={(id, button) => {
+          source.current = button;
+          choose(id);
+        }}
+      />
     </section>
   );
 }

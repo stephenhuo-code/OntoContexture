@@ -128,7 +128,7 @@
 .account-message {
   color: var(--b1-muted);
 }
-.account-main > header button:last-child {
+.account-main > header > button:last-child {
   margin-left: auto;
   color: #58677e;
   font-size: 22px;
@@ -569,4 +569,17 @@ button.user-menu-profile {
   .permission-card {
     padding: 12px;
   }
+}
+
+.account-breadcrumb:empty,
+.account-breadcrumb:not(:empty) + .account-current {
+  display: none;
+}
+.account-breadcrumb {
+  min-width: 0;
+  overflow-y: auto;
+  max-height: 22dvh;
+}
+.account-main > header:has(.account-breadcrumb:not(:empty)) > button {
+  flex: none;
 }

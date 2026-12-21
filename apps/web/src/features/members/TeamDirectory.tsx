@@ -1,3 +1,5 @@
+import { Title } from "./MemberTitle";
+import { TeamPath } from "./TeamPath";
 import type { MemberScope } from "./detailInvalidation";
 import { TeamAssets } from "./TeamAssets";
 import { Fragment, useRef, useState, useCallback, useEffect } from "react";
@@ -8,7 +10,12 @@ import type {
   MemberTeamDetail,
 } from "@contexture/ts-api";
 import { bff } from "../../api";
-import { Failure, MemberButton, type RestoreFocus } from "./MemberDirectory";
+import {
+  Failure,
+  MemberButton,
+  RoleNames,
+  type RestoreFocus,
+} from "./MemberDirectory";
 import { personaLabel as personaName } from "../personas/label";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
@@ -20,6 +27,9 @@ export type TreePosition = {
   loaded?: string[];
 };
 type Props = MemberScope & {
+  breadcrumbHost?: HTMLElement | null;
+  home?: () => void;
+  back?: () => void;
   initial?: TreePosition;
   save?: (position: TreePosition) => void;
   initialTeamId?: string;
@@ -32,6 +42,7 @@ type TreeProps = {
   users: boolean;
   filter: string;
   selected?: string;
+  focusRow: (button: HTMLButtonElement | null) => void;
   choose: (node: MemberTeamNode) => void;
   expanded: Set<string>;
   toggle: (key: string) => void;
@@ -128,6 +139,7 @@ function Level({
                   <button
                     type="button"
                     className="members-node truncate"
+                    ref={selected === key ? props.focusRow : undefined}
                     aria-current={selected === key}
                     onClick={() => choose(node)}
                   >
@@ -220,16 +232,39 @@ function Users({
   if (!value) return <p role="status">加载中…</p>;
   return (
     <>
-      <h3>{node.teamType === "Group" ? "成员" : "成员（含下级团队）"}</h3>
-      {value.items.map((row) => (
-        <MemberButton
-          key={row.user.id}
-          row={row}
-          openMember={openMember}
-          restoreFocus={restoreFocus}
-          className="flex w-full items-center gap-2 py-2"
-        />
-      ))}
+      {node.teamType !== "Group" && <p>成员（含下级团队）</p>}
+      {value.items.length > 0 && (
+        <table aria-label="团队用户">
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>电子邮箱</th>
+              <th>角色</th>
+            </tr>
+          </thead>
+          <tbody>
+            {value.items.map((row) => (
+              <tr key={row.user.id}>
+                <td>
+                  <MemberButton
+                    row={{ user: row.user }}
+                    openMember={openMember}
+                    restoreFocus={restoreFocus}
+                    className="flex w-full items-center gap-2 py-2"
+                  />
+                </td>
+                <td>{field(row.contactEmail)}</td>
+                <td>
+                  {row.isAdmin === true && (
+                    <strong className="members-admin">管理员</strong>
+                  )}
+                  <RoleNames roles={row.roles} retry={retry} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {!value.items.length && <p>暂无可见成员</p>}
       {after && (
         <button
@@ -360,6 +395,7 @@ function TeamInfo({
 } & Props &
   Paging &
   RosterAccess) {
+  const [tab, setTab] = useState(users ? "用户" : "资产");
   const restrict = useCallback(
     (error: ApiError) => {
       setPages([]);
@@ -377,11 +413,12 @@ function TeamInfo({
       </button>
     );
   return (
-    <article className="min-w-0 space-y-3">
-      <h2 ref={reveal} tabIndex={-1} className="font-semibold">
-        {node.team.displayName || node.team.name}
-      </h2>
-      <h3 className="font-medium">团队信息</h3>
+    <article aria-label="团队信息" className="min-w-0 space-y-4">
+      <Title
+        kind="团队"
+        reveal={reveal}
+        teamName={node.team.displayName || node.team.name}
+      />
       <dl>
         <div>
           <dt>团队类型</dt>
@@ -412,33 +449,88 @@ function TeamInfo({
         )}
         <OverviewFields data={data} users={users && !userFailure} />
       </dl>
-      {users &&
-        (userFailure ? (
-          <Failure error={userFailure} retry={() => deny(undefined)} />
-        ) : (
-          <Users
-            epoch={epoch}
-            signal={signal}
-            restrict={restrict}
-            pages={pages}
-            setPages={setPages}
-            key={node.path.join(",")}
-            node={node}
-            restoreFocus={restoreFocus}
-            openMember={openMember}
-          />
-        ))}
-      <TeamAssets
-        node={node}
-        domainFqn={domainFqn}
-        users={users && !userFailure}
-      />
+      {(users || node.teamType === "Group") && (
+        <div className="members-sheet members-team-content">
+          <div role="tablist" aria-label="团队内容">
+            {(["用户", "资产"] as const).map(
+              (name) =>
+                (name === "用户" ? users : node.teamType === "Group") && (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={"members-" + name}
+                    key={name}
+                    aria-selected={tab === name}
+                    aria-controls="members-team-panel"
+                    tabIndex={tab === name ? 0 : -1}
+                    onKeyDown={(e) => {
+                      if (
+                        !["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                          e.key,
+                        )
+                      )
+                        return;
+                      e.preventDefault();
+                      const tabs =
+                        e.currentTarget.parentElement!.querySelectorAll(
+                          "button",
+                        );
+                      const index =
+                        e.key === "Home"
+                          ? 0
+                          : e.key === "End"
+                            ? tabs.length - 1
+                            : tab === "用户"
+                              ? tabs.length - 1
+                              : 0;
+                      tabs[index].focus();
+                      tabs[index].click();
+                    }}
+                    onClick={() => setTab(name)}
+                  >
+                    {name}
+                  </button>
+                ),
+            )}
+          </div>
+          <div
+            role="tabpanel"
+            id="members-team-panel"
+            aria-labelledby={"members-" + tab}
+          >
+            {tab === "用户" ? (
+              userFailure ? (
+                <Failure error={userFailure} retry={() => deny(undefined)} />
+              ) : (
+                <Users
+                  epoch={epoch}
+                  signal={signal}
+                  restrict={restrict}
+                  pages={pages}
+                  setPages={setPages}
+                  node={node}
+                  restoreFocus={restoreFocus}
+                  openMember={openMember}
+                />
+              )
+            ) : (
+              <TeamAssets
+                node={node}
+                domainFqn={domainFqn}
+                users={users && !userFailure}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </article>
   );
 }
-type Selection = { teamId: string; path?: string[] };
+type Selection = { teamId: string; path?: string[]; direct?: boolean };
 function SelectionPanel({
   selection,
+  organization,
+  jump,
   located,
   lost,
   ...props
@@ -447,6 +539,8 @@ function SelectionPanel({
   RosterAccess & {
     reveal: (title: HTMLHeadingElement | null) => void;
     selection: Selection;
+    organization: () => void;
+    jump: (path: string[]) => void;
     lost: (error: ApiError) => void;
     located: (path: string[]) => void;
   }) {
@@ -468,29 +562,56 @@ function SelectionPanel({
   useEffect(() => {
     if (value && !path) located(value.node.path);
   }, [value, path, located]);
-  if (error) return <Failure error={error} retry={retry} />;
-  return value && path ? (
-    <TeamInfo key={path.join(",")} {...props} data={value} retry={retry} />
-  ) : (
-    <p role="status">加载中…</p>
+  const exact =
+    value &&
+    path &&
+    value.node.team.id === teamId &&
+    value.node.path.join(",") === path.join(",");
+  return (
+    <>
+      <TeamPath
+        host={props.breadcrumbHost}
+        home={props.home}
+        organization={organization}
+        node={exact ? value.node : undefined}
+        jump={jump}
+      />
+      {error ? (
+        <Failure error={error} retry={retry} />
+      ) : exact ? (
+        <TeamInfo key={path.join(",")} {...props} data={value} retry={retry} />
+      ) : value && path ? (
+        <p role="alert">团队路径已变化</p>
+      ) : (
+        <p role="status">加载中…</p>
+      )}
+    </>
   );
 }
 export function TeamDirectory(props: Props) {
-  // 只定位用户刚选中的团队。重读或从成员详情返回时保留原焦点。
-  const pending = useRef(false);
-  const title = useRef<HTMLHeadingElement | null>(null);
+  const pending = useRef(!props.initial?.selection);
   const reveal = useCallback((heading: HTMLHeadingElement | null) => {
-    title.current = heading;
     if (heading && pending.current) {
       pending.current = false;
       heading.focus({ preventScroll: true });
-      heading.scrollIntoView?.({ block: "start" });
+      heading.closest(".account-body")?.scrollTo?.(0, 0);
+    }
+  }, []);
+  const [selected, setSelected] = useState<string>();
+  const restoreRow = useRef(false);
+  const focusRow = useCallback((button: HTMLButtonElement | null) => {
+    if (button && restoreRow.current) {
+      restoreRow.current = false;
+      button.focus();
+      button.scrollIntoView?.({ block: "nearest" });
     }
   }, []);
   const [filter, setFilter] = useState(props.initial?.filter ?? "");
   const [selection, setSelection] = useState<Selection | undefined>(
     props.initial?.selection ??
-      (props.initialTeamId ? { teamId: props.initialTeamId } : undefined),
+      (props.initialTeamId
+        ? { teamId: props.initialTeamId, direct: true }
+        : undefined),
   );
   const [expanded, expand] = useState(new Set<string>(props.initial?.expanded));
   const [pages, setPages] = useState(
@@ -526,78 +647,37 @@ export function TeamDirectory(props: Props) {
     expand(
       new Set(path.slice(0, -1).map((_, i) => path.slice(0, i + 1).join(","))),
     );
-    setSelection({ teamId: path[path.length - 1], path });
+    setSelection({ teamId: path[path.length - 1], path, direct: true });
   }, []);
+  function organization() {
+    setSelected(selection?.path?.join(","));
+    restoreRow.current = true;
+    setSelection(undefined);
+    setPages([]);
+  }
+  function jump(path: string[]) {
+    pending.current = true;
+    setUnavailable(undefined);
+    setPages([]);
+    setSelection({ teamId: path[path.length - 1], path });
+  }
   return (
-    <div className="members-view members-teams space-y-4 text-sm">
-      <Organization users={showUsers} key={revision} signal={props.signal} />
-      <nav aria-label="团队树" className="members-sheet">
-        <input
-          className="members-search"
-          type="search"
-          placeholder="筛选已加载的团队"
-          aria-label="筛选已加载的团队"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        {filter.trim() && (
-          <p role="status">
-            仅筛选已加载的团队，保留展开的上级。可清空筛选后展开或加载更多。
-          </p>
-        )}
-        <table aria-label="团队列表">
-          <thead>
-            <tr>
-              <th>团队</th>
-              <th>类型</th>
-              <th>子团队</th>
-              {showUsers && <th>用户</th>}
-              <th>资产</th>
-              <th>描述</th>
-            </tr>
-          </thead>
-          <tbody>
-            <Level
-              users={showUsers}
-              filter={filter.trim().toLocaleLowerCase()}
-              key={revision}
-              selected={selection?.path?.join(",")}
-              loaded={loaded}
-              showPage={(cursor) =>
-                setLoaded((old) => new Set(old).add(cursor))
-              }
-              choose={(n) => {
-                pending.current = true;
-                if (selection?.path?.join(",") === n.path.join(","))
-                  reveal(title.current);
-                setUnavailable(undefined);
-                setPages([]);
-                setSelection({ teamId: n.team.id, path: n.path });
-              }}
-              expanded={expanded}
-              toggle={(key) =>
-                expand((old) => {
-                  const next = new Set(old);
-                  if (next.has(key)) next.delete(key);
-                  else next.add(key);
-                  return next;
-                })
-              }
-            />
-          </tbody>
-        </table>
-      </nav>
-      {unavailable ? (
-        <Failure
-          error={unavailable}
-          retry={() => {
-            setUnavailable(undefined);
-            setLoaded(new Set());
-            expand(new Set());
-            restart((n) => n + 1);
-          }}
-        />
-      ) : selection ? (
+    <div
+      className="members-view members-teams space-y-4 text-sm"
+      onKeyDown={(e) => {
+        if (
+          e.defaultPrevented ||
+          e.nativeEvent.isComposing ||
+          e.key !== "Escape"
+        )
+          return;
+        e.preventDefault();
+        if (selection?.direct && props.back) props.back();
+        else if (selection) organization();
+        else props.home?.();
+      }}
+    >
+      {selection ? (
         <SelectionPanel
           key={revision}
           deny={retryUsers}
@@ -609,8 +689,81 @@ export function TeamDirectory(props: Props) {
           setPages={setPages}
           selection={selection}
           located={locate}
+          organization={organization}
+          jump={jump}
         />
-      ) : null}
+      ) : (
+        <>
+          <TeamPath host={props.breadcrumbHost} home={props.home} />
+          <Title kind="团队" reveal={reveal} />
+          <Organization
+            users={showUsers}
+            key={revision}
+            signal={props.signal}
+          />
+          <nav aria-label="团队树" className="members-sheet">
+            <input
+              className="members-search"
+              type="search"
+              placeholder="筛选已加载的团队"
+              aria-label="筛选已加载的团队"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {filter.trim() && (
+              <p role="status">
+                仅筛选已加载的团队，保留展开的上级。可清空筛选后展开或加载更多。
+              </p>
+            )}
+            <table aria-label="团队列表">
+              <thead>
+                <tr>
+                  <th>团队</th>
+                  <th>类型</th>
+                  <th>子团队</th>
+                  {showUsers && <th>用户</th>}
+                  <th>资产</th>
+                  <th>描述</th>
+                </tr>
+              </thead>
+              <tbody>
+                <Level
+                  users={showUsers}
+                  filter={filter.trim().toLocaleLowerCase()}
+                  key={revision}
+                  selected={selected}
+                  focusRow={focusRow}
+                  loaded={loaded}
+                  showPage={(cursor) =>
+                    setLoaded((old) => new Set(old).add(cursor))
+                  }
+                  choose={(n) => jump(n.path)}
+                  expanded={expanded}
+                  toggle={(key) =>
+                    expand((old) => {
+                      const next = new Set(old);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    })
+                  }
+                />
+              </tbody>
+            </table>
+          </nav>
+          {unavailable ? (
+            <Failure
+              error={unavailable}
+              retry={() => {
+                setUnavailable(undefined);
+                setLoaded(new Set());
+                expand(new Set());
+                restart((n) => n + 1);
+              }}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

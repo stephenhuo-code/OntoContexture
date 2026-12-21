@@ -97,7 +97,12 @@ it("never requests user data in team-only mode", async () => {
   fireEvent.change(search, { target: { value: "甲" } });
   fireEvent.click(await screen.findByRole("button", { name: "甲组" }));
   expect(await screen.findByText("默认角色")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "团队信息" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "甲组" })).toBeVisible();
+  expect(screen.queryByRole("tab", { name: "用户" })).toBeNull();
+  expect(screen.getByRole("tab", { name: "资产" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   expect(screen.getByText("团队类型")).toBeVisible();
   expect(screen.getByText("组 · Group")).toBeVisible();
   expect(screen.getAllByText("未设置")).toHaveLength(2);
@@ -379,6 +384,8 @@ it.each([true, false])(
     expect(table).toHaveTextContent("Department未核实");
     fireEvent.click(screen.getByRole("button", { name: "甲组" }));
     await screen.findByText("团队说明");
+    expect(screen.queryByRole("region", { name: "组织概览" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "团队列表" })).toBeNull();
     for (const el of [overview, screen.getByRole("article")]) {
       expect(el.textContent?.includes("艾丽")).toBe(users);
       expect(el.textContent?.includes("237")).toBe(users);
