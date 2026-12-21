@@ -6,7 +6,7 @@
 
 - 045 在 apps/web/src/shell/settings/index.ts 导出 SettingsHost 的注册协议。049 在 apps/web/src/features/custom-properties/index.ts 仅导出组件适配器，不在 main.tsx、App.tsx 或模块加载时注册。仅 045 在 App.tsx 组合处负责注册和注销，使用 registerSettingsSection("properties", CustomPropertiesSection) 与 registerProfileExtension(MyCustomPropertyValuesSection)，各注册一次，可撤回。未注册不挂载、不预取。045 维护公共代码，不在 049 重写菜单、历史、OmClient 或权限提供器。
 - GET /bff/v1/settings/access 归 045。properties = personal 且 Type 可查看。仅 visible 挂载定义页，denied 拦截直达，unknown 提示重试。个人资料身份与访问区之后的值插槽仅依赖 personal 及本人定义和值授权，不要求 properties。无查看权不显示属性名称或旧值。正文或授权读取失败仅影响该区域。
-- 定义页使用 SectionContext 的 remember/restored 保留类别、查询、滚动位置，恢复先核权。用户→表→术语，默认用户，完整定义集合上搜索。取消、Esc、遮罩、焦点恢复走 pushLayer，先关内层。禁止把输入内容放入历史或 URL。页面导航使用 #properties 与 #profile，无锚点行为归 045。
+- 定义页使用 SectionContext 的 remember/restored 保留类别、查询、筛选类型和滚动位置，恢复先核权。新入口为表、术语、用户分类卡片，选择后才取该类完整定义并本地筛选。详情内 Esc 或右上返回分类聚焦原卡片，宿主返回沿用分区历史。编辑器取消、Esc、遮罩、焦点恢复走 pushLayer，先关内层。禁止把输入内容放入历史或 URL。页面导航使用 #properties 与 #profile，无锚点行为归 045。
 - 值组件只收 ProfileExtensionProps 的 signal、epoch、pushLayer、invalidateSelf。独立读取本人扩展，禁止任意用户参数。成功后失效本人、资料与值的版本快照，调用 invalidateSelf。简介更新也使值快照失效，两侧保留仍获权的在编草稿，禁止后台刷新替换编辑基线。简介冲突归 045，文本属性按 Q7。定义写成功后失效相应类别和关联的本人或创建读取。注册入口切换、身份或权限变更时取消请求，抛弃过期 epoch，清空旧身份缓存。047 MemberDetailDialog 保持只读，绝不挂本人插槽。
 - BFF 在 WebContext 基础上强制 session_row，拒绝无会话直调，沿用现有同源、防跨站与审计要求。每个设置和资料请求均在进程内调用 045 app/settings_access.py 的 require_personal(ctx)。入口判定走 resolve_access(ctx) 的 properties 语义，不经 HTTP 回调。设置还要 Type 查看权及目标分类权限。创建定义 GET 的上下文仅由受信 WebContext、session_row 和目标枚举确定。使用本人委托，由 OM 定义读取接口核验 Type.ViewBasic。无会话 401，明确拒绝 403，无法确认权限或依赖异常按第 5 项失败且不返回定义。不另查 personal、Create、表单权或 033 页面状态，不接受浏览器声称的创建资格。所有请求复用同一登录身份和委托，不用服务账号。
 
