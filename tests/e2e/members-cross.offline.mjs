@@ -1,0 +1,122 @@
+import { URL } from "node:url";
+import console from "node:console";
+import { chromium, expect } from "@playwright/test";
+import { shellSession } from "../../apps/web/src/__tests__/shell-fixtures.ts";
+import {
+  directory,
+  root,
+  response,
+} from "../../specs/047-members/ui-fixtures/data.mjs";
+
+const origin = "https://members-cross.invalid";
+const browser = await chromium.launch();
+try {
+  for (const width of [390, 1280]) {
+    const context = await browser.newContext({
+      offline: true,
+      serviceWorkers: "block",
+      viewport: { width, height: 820 },
+    });
+    const data = directory();
+    const group = data[root + "/teams"].items[0].team;
+    const member = data[root + "/users"].items.find((row) => row.isAdmin).user;
+    const persona = {
+      type: "persona",
+      id: "00000000-0000-4000-8000-000000000046",
+      name: "offline-046",
+      systemDefault: false,
+      nameCollision: false,
+      directCount: 1,
+    };
+    const session = shellSession({
+      isAdmin: true,
+      loginInstance: "a".repeat(64),
+    });
+    data["/bff/v1/shell/session"] = session;
+    data["/bff/v1/me"] = session.user;
+    data["/bff/v1/settings/access"].personas = "visible";
+    data["/bff/v1/settings/profile"] = {
+      core: {
+        status: "ready",
+        preferredName: "离线核对",
+        canEditDescription: false,
+      },
+      affiliations: { status: "ready", teams: [group], domains: [] },
+      personalDefault: { status: "ready", persona: null },
+    };
+    data["/bff/v1/personas"] = {
+      items: [persona],
+      canCreate: false,
+      canCreateWithMembers: false,
+    };
+    data["/bff/v1/personas/" + persona.id] = {
+      ...persona,
+      directMembers: [member],
+      canEdit: false,
+      canManageMembers: false,
+    };
+    data[root + "/users/" + member.id].personas.value.direct = [
+      {
+        type: "persona",
+        name: persona.name,
+        id: persona.id,
+        disambiguate: false,
+      },
+    ];
+    const blocked = [];
+    await context.route("**/*", (route) => {
+      const request = route.request(),
+        url = new URL(request.url()),
+        path = url.pathname;
+      if (url.origin !== origin || request.method() !== "GET") {
+        blocked.push(path);
+        return route.abort();
+      }
+      if (path === "/home")
+        return route.fulfill({ path: "apps/web/dist/index.html" });
+      if (/^\/static\/[\w.-]+\.(css|js)$/.test(path))
+        return route.fulfill({ path: "apps/web/dist" + path });
+      return Object.hasOwn(data, path)
+        ? route.fulfill({ json: response(data, url) })
+        : route.fulfill({ status: 404, json: { code: "test.unmatched" } });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const panel = page.getByRole("dialog", { name: "设置", exact: true });
+    const button = (name) => panel.getByRole("button", { name });
+    const esc = () => page.keyboard.press("Escape");
+    for (const source of ["profile", "personas", "members"]) {
+      await page.goto(origin + "/home?from=" + source + "#" + source);
+      if (source === "profile") await button(group.name).click();
+      if (source === "personas") await button(/offline-046/).click();
+      if (source === "members") {
+        await button("管理员").click();
+        await expect(
+          panel.getByRole("table", { name: "管理员列表" }),
+        ).not.toContainText("林澄");
+      }
+      const entry = button(/offline-047/);
+      await entry.click();
+      const detail = panel.getByRole("dialog", { name: "成员详情" });
+      for (const text of [
+        "offline profile",
+        "admin047@example.invalid",
+        "质量域",
+        "offline-046",
+      ])
+        await expect(detail).toContainText(text);
+      await esc();
+      await expect(detail).toHaveCount(0);
+      await expect(entry).toBeFocused();
+      if (source === "profile") {
+        await esc();
+        await expect(button(group.name)).toBeFocused();
+      }
+      console.log(width, source, "成员概览及返回通过");
+    }
+    expect(blocked).toEqual([]);
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

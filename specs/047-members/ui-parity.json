@@ -79,6 +79,12 @@
         },
         {
           "visible": "dd:text-is(\"质量复核\")"
+        },
+        {
+          "visible": ".members-detail dd:text-is(\"质量视角\")"
+        },
+        {
+          "visible": ".members-detail dd:text-is(\"reader047@example.invalid\")"
         }
       ]
     },
@@ -190,6 +196,9 @@
         },
         {
           "click": "article h3:text-is(\"团队信息\")"
+        },
+        {
+          "visible": "article dd:text-is(\"group047@example.invalid\")"
         }
       ]
     },
@@ -271,6 +280,12 @@
         },
         {
           "visible": "dd:text-is(\"质量复核\")"
+        },
+        {
+          "visible": ".members-detail dd:text-is(\"质量视角\")"
+        },
+        {
+          "visible": ".members-detail dd:text-is(\"reader047@example.invalid\")"
         }
       ]
     },
@@ -382,6 +397,9 @@
         },
         {
           "click": "article h3:text-is(\"团队信息\")"
+        },
+        {
+          "visible": "article dd:text-is(\"group047@example.invalid\")"
         }
       ]
     },
@@ -640,6 +658,198 @@
         },
         {
           "visible": "button:has-text(\"加载失败，重试\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 管理员目录",
+      "requirement": "US2 FR-019 管理员筛选，旧原型仅对照用户列表",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".members-cards [aria-label=\"管理员\"]"
+        },
+        {
+          "visible": "table[aria-label=\"管理员列表\"]"
+        },
+        {
+          "visible": "td:text-is(\"admin047@example.invalid\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 管理员详情返回",
+      "requirement": "US1/2 FR-003/019/020 概览返回管理员原行，旧原型仅对照成员详情",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".members-cards [aria-label=\"管理员\"]"
+        },
+        {
+          "visible": "table[aria-label=\"管理员列表\"]"
+        },
+        {
+          "visible": "td:text-is(\"admin047@example.invalid\")"
+        },
+        {
+          "click": ".members-row:has-text(\"offline-047\")"
+        },
+        {
+          "visible": ".members-detail dd:text-is(\"质量域\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "table[aria-label=\"管理员列表\"] .members-row:focus"
+        }
+      ]
+    },
+    {
+      "name": "1280 组织与团队统计",
+      "requirement": "US3 FR-021/022 组织及可见组信息，原型仅对照团队树",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization dd:text-is(\"org047@example.invalid\")"
+        },
+        {
+          "visible": "td:text-is(\"维护质量报表\")"
+        }
+      ]
+    },
+    {
+      "name": "390 管理员目录",
+      "requirement": "US2 FR-019 管理员筛选，旧原型仅对照用户列表",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".members-cards [aria-label=\"管理员\"]"
+        },
+        {
+          "visible": "table[aria-label=\"管理员列表\"]"
+        },
+        {
+          "visible": "td:text-is(\"admin047@example.invalid\")"
+        }
+      ]
+    },
+    {
+      "name": "390 管理员详情返回",
+      "requirement": "US1/2 FR-003/019/020 概览返回管理员原行，旧原型仅对照成员详情",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".members-cards [aria-label=\"管理员\"]"
+        },
+        {
+          "visible": "table[aria-label=\"管理员列表\"]"
+        },
+        {
+          "visible": "td:text-is(\"admin047@example.invalid\")"
+        },
+        {
+          "click": ".members-row:has-text(\"offline-047\")"
+        },
+        {
+          "visible": ".members-detail dd:text-is(\"质量域\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "table[aria-label=\"管理员列表\"] .members-row:focus"
+        }
+      ]
+    },
+    {
+      "name": "390 组织与团队统计",
+      "requirement": "US3 FR-021/022 组织及可见组信息，原型仅对照团队树",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization dd:text-is(\"org047@example.invalid\")"
+        },
+        {
+          "visible": "td:text-is(\"维护质量报表\")"
         }
       ]
     }
