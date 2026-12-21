@@ -82,9 +82,48 @@ def test_write_failure_still_switches(status: int) -> None:
     assert body["notSavedReason"] == "write_failed"
     assert body["currentPersona"] == {
         "state": "selected",
-        "persona": {"id": qe["id"], "fqn": "QualityEngineer", "name": "质量工程师"},
+        "persona": {
+            "id": qe["id"],
+            "fqn": "QualityEngineer",
+            "name": "质量工程师",
+            "fixedName": "QualityEngineer",
+            "disambiguate": False,
+        },
     }
     assert sessions.sessions[SESSION_ID].persona_id == qe["id"]
+    assert sessions.sessions[SESSION_ID].persona_state == "selected"
+    assert len(user_patches(om)) == 1
+    assert om.me["defaultPersona"] is None
+
+
+@pytest.mark.parametrize("status", [403, 503])
+def test_write_failure_keeps_default_and_disambiguates_held_personas(status: int) -> None:
+    om, qe, sqe = setup()
+    sqe["displayName"] = qe["displayName"]
+    om.assign(qe, inherited=(sqe,))
+    om.set_default(sqe)
+    om.fail_user_patch = status
+    client, sessions = make_shell(om)
+
+    resp = select(client, qe["id"])
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["savedAsDefault"] is False
+    assert body["notSavedReason"] == "write_failed"
+    assert body["currentPersona"] == {
+        "state": "selected",
+        "persona": {
+            "id": qe["id"],
+            "fqn": "QualityEngineer",
+            "name": "质量工程师",
+            "fixedName": "QualityEngineer",
+            "disambiguate": True,
+        },
+    }
+    assert sessions.sessions[SESSION_ID].persona_id == qe["id"]
+    assert len(user_patches(om)) == 1
+    assert om.me["defaultPersona"] == om.ref(sqe, "persona")
+    assert client.get("/bff/v1/shell/session").json()["currentPersona"] == body["currentPersona"]
 
 
 def test_select_returns_navigation_of_new_persona() -> None:

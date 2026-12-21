@@ -1,3 +1,4 @@
+import { SettingsHost } from "./settings/SettingsHost";
 // 042 外壳布局（FR-001）：左侧侧栏 + 右侧内容区，无全局顶栏；页面标题与操作由各页面页头承载
 import type { ReactNode } from "react";
 import { Outlet } from "react-router";
@@ -11,14 +12,16 @@ export function ShellLayout() {
   return (
     // 沿用 006：资产搜索条件在外壳内保留（离开探索再返回时不丢失），不写入地址
     <AssetsCriteriaProvider>
-      <div className="app-shell">
-        <Sidebar />
-        <main className="shell-main">
-          <NavNotice />
-          <Outlet />
-        </main>
-        <PersonaPicker />
-      </div>
+      <SettingsHost>
+        <div className="app-shell">
+          <Sidebar />
+          <main className="shell-main">
+            <NavNotice />
+            <Outlet />
+          </main>
+          <PersonaPicker />
+        </div>
+      </SettingsHost>
     </AssetsCriteriaProvider>
   );
 }

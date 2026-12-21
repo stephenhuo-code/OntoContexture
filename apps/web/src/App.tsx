@@ -1,3 +1,10 @@
+import { registerBatch, type Batch } from "./shell/settings/batch";
+import { useEffect } from "react";
+import { registerSettingsSection } from "./shell/settings";
+import { ProfileSection } from "./shell/settings/ProfileSection";
+import { PermissionsSection } from "./shell/settings/PermissionsSection";
+import { PreferencesSection } from "./shell/settings/PreferencesSection";
+import { PersonaNavEditor } from "./shell/PersonaNavEditor";
 import { Navigate, Route, Routes } from "react-router";
 import { SessionProvider } from "./auth/SessionProvider";
 import { SessionBoundary } from "./auth/SessionBoundary";
@@ -18,7 +25,35 @@ import { zh } from "./i18n/zh-CN";
 const UiExamplesPage = uiExamplesEnabled
   ? lazy(() => import("./pages/UiExamplesPage"))
   : null;
+// 构建期只识别已合入的四个特性入口。未安装的分区不注册，授权前不加载模块。
+type Entry<K extends keyof Batch> = Awaited<ReturnType<NonNullable<Batch[K]>>>;
+const batch: Batch = {
+  personas: Object.values(
+    import.meta.glob<Entry<"personas">>("./features/personas/index.ts"),
+  )[0],
+  members: Object.values(
+    import.meta.glob<Entry<"members">>("./features/members/index.ts"),
+  )[0],
+  assets: Object.values(
+    import.meta.glob<Entry<"assets">>("./features/my-data/section.ts"),
+  )[0],
+  properties: Object.values(
+    import.meta.glob<Entry<"properties">>(
+      "./features/custom-properties/index.ts",
+    ),
+  )[0],
+};
 function ProtectedShell() {
+  useEffect(() => {
+    const dispose = [
+      registerSettingsSection("profile", ProfileSection),
+      registerSettingsSection("permissions", PermissionsSection),
+      registerSettingsSection("preferences", PreferencesSection),
+      registerSettingsSection("navigation", PersonaNavEditor),
+      registerBatch(batch),
+    ];
+    return () => dispose.reverse().forEach((remove) => remove());
+  }, []);
   // 042：身份核验通过后读取一次外壳会话（FR-055），再显示侧栏与页面
   return (
     <SessionProvider>

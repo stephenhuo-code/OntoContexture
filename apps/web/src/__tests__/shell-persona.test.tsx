@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { DEFAULT_NAV, QE, SQE } from "./shell-fixtures";
+import { DEFAULT_NAV, QE, SQE, shellSession } from "./shell-fixtures";
 import { openShell, stubShellApi } from "./shell-test-utils";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -41,14 +41,21 @@ it("needsChoice 时弹出首次选择：列出全部持有 Persona，未选时�
   ).toBeVisible();
 });
 
-it("首次选择确定后写入并提示已保存为默认 Persona", async () => {
+it.each([
+  [{ savedAsDefault: true }, "已切换并保存为默认 Persona"],
+  [{ savedAsDefault: false, notSavedReason: "not_persisted" }, "已切换"],
+  [
+    { savedAsDefault: false, notSavedReason: "write_failed" },
+    "已切换，默认 Persona 保存失败",
+  ],
+] as const)("首次选择确定后按读回结果提示 %j", async (outcome, message) => {
   const calls = stubShellApi(
     { ...two, currentPersona: { state: "unselected", needsChoice: true } },
     {
       "PUT /bff/v1/shell/persona": () => ({
         body: {
           currentPersona: choose("selected", SQE),
-          savedAsDefault: true,
+          ...outcome,
           navigation: DEFAULT_NAV,
         },
       }),
@@ -62,7 +69,7 @@ it("首次选择确定后写入并提示已保存为默认 Persona", async () =>
     within(dialog).getByRole("radio", { name: "供应商质量工程师" }),
   );
   await userEvent.click(within(dialog).getByRole("button", { name: "确定" }));
-  expect(await screen.findByText(/已保存为默认 Persona/)).toBeVisible();
+  expect(await screen.findByText(message, { exact: true })).toBeVisible();
   expect(
     screen.queryByRole("dialog", { name: "选择你的 Persona" }),
   ).not.toBeInTheDocument();
@@ -129,8 +136,8 @@ it("无 Persona：菜单显示“未设置”且不可点", async () => {
 });
 
 it.each([
-  [true, /已切换到 供应商质量工程师.*已保存为默认 Persona/],
-  [false, /^已切换到 供应商质量工程师，侧栏已按该 Persona 更新$/],
+  [true, "已切换并保存为默认 Persona"],
+  [false, "已切换"],
 ])(
   "子菜单切换（savedAsDefault=%s）：3 次点击内完成，侧栏先加载后刷新，页面不跳转",
   async (saved, message) => {
@@ -280,4 +287,66 @@ it("“更多”弹出层：展开与图标条都可打开，子模块为当前�
   expect(railMore).toHaveAttribute("aria-current", "page");
   await userEvent.click(railMore);
   expect(screen.getByRole("menu", { name: "更多" })).toBeVisible();
+});
+
+it("选择已生效但默认写失败时须明确提示", async () => {
+  stubShellApi(
+    { ...two, currentPersona: choose("selected", QE) },
+    {
+      "PUT /bff/v1/shell/persona": () => ({
+        body: {
+          currentPersona: choose("selected", SQE),
+          savedAsDefault: false,
+          notSavedReason: "write_failed",
+          navigation: DEFAULT_NAV,
+        },
+      }),
+    },
+  );
+  await openShell();
+  await openMenu();
+  await userEvent.click(screen.getByRole("menuitem", { name: /当前 Persona/ }));
+  await userEvent.click(
+    screen.getByRole("menuitemradio", { name: "供应商质量工程师" }),
+  );
+  expect(
+    await screen.findByText("已切换，默认 Persona 保存失败", { exact: true }),
+  ).toBeVisible();
+});
+
+it("原当前项和切换目标同时失效时重新计算当前项", async () => {
+  let expired = false;
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/shell/session": () => ({
+        body: shellSession(
+          expired ? {} : { ...two, currentPersona: choose("selected", QE) },
+        ),
+      }),
+      "PUT /bff/v1/shell/persona": () => {
+        expired = true;
+        return {
+          status: 409,
+          body: {
+            code: "shell.persona_not_held",
+            message: "已失效",
+            trace_id: "t",
+            details: { personas: [] },
+          },
+        };
+      },
+    },
+  );
+  await openShell();
+  await openMenu();
+  await userEvent.click(screen.getByRole("menuitem", { name: /当前 Persona/ }));
+  await userEvent.click(
+    screen.getByRole("menuitemradio", { name: "供应商质量工程师" }),
+  );
+  await screen.findByText(/所选 Persona 已不可用/);
+  await openMenu();
+  expect(
+    screen.getByRole("menuitem", { name: /当前 Persona/ }),
+  ).not.toHaveTextContent("质量工程师");
 });

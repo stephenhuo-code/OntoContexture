@@ -1,3 +1,4 @@
+import { personaLabel as label } from "./settings/PersonaLabel";
 // 首次选择（FR-032）：只能通过“稍后”或确认选择关闭，Esc 与点击外部不关闭
 import { Button } from "@contexture/ui";
 import { useState } from "react";
@@ -46,7 +47,7 @@ export function PersonaPicker() {
                 }
                 onClick={() => setPicked(p.id)}
               >
-                {p.name}
+                {label(p)}
               </button>
             ))}
           </div>

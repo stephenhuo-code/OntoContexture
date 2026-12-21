@@ -193,3 +193,37 @@ def test_save_is_audited(caplog: pytest.LogCaptureFixture) -> None:
     [event] = [e for e in events if e["operation"] == "shell.navigation.save"]
     assert event["target"] == qe["id"]
     assert event["outcome"] == "completed"
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT"])
+@pytest.mark.parametrize("fqn", [None, "", "  \t "])
+def test_navigation_requires_real_persona_fqn(method: str, fqn: str | None) -> None:
+    om, qe = setup()
+    if fqn is None:
+        del qe["fullyQualifiedName"]
+    else:
+        qe["fullyQualifiedName"] = fqn
+    client, _ = make_shell(om, roles=("admin",))
+    response = (
+        client.get(f"/bff/v1/shell/navigation/{qe['id']}")
+        if method == "GET"
+        else put(client, qe["id"], editor(DEFAULT))
+    )
+    assert response.status_code == 502
+    assert om.calls == [("GET", f"/personas/{qe['id']}")]
+    assert not om.documents
+
+
+@pytest.mark.parametrize("method", ["GET", "PUT"])
+def test_wrong_navigation_document_type_is_not_a_page(method: str) -> None:
+    om, qe = setup({"askCollateSidebar": [item("home")]})
+    om.documents["persona.QualityEngineer"]["entityType"] = "table"
+    client, _ = make_shell(om, roles=("admin",))
+    if method == "GET":
+        response = client.get(f"/bff/v1/shell/navigation/{qe['id']}")
+        assert response.json()["source"] == "fallback_error"
+        assert not response.json().get("raw")
+    else:
+        response = put(client, qe["id"], editor(DEFAULT))
+        assert response.status_code == 502
+    assert not any(r.method in {"POST", "PATCH"} for r in om.requests)

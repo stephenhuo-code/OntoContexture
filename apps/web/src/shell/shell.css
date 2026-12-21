@@ -283,28 +283,55 @@
   flex: 0 0 auto;
   padding: 8px;
 }
+/* 侧栏保留自己的滚动及裁切，浮层相对视口定位。 */
 .user-menu {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 8px);
+  position: fixed;
+  left: 18px;
+  bottom: 74px;
   z-index: 40;
-  width: 260px;
+  box-sizing: border-box;
+  width: min(300px, 93vw);
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
   padding: 8px;
-  border-radius: var(--ctx-radius);
-  border: 1px solid var(--ctx-border);
-  background: var(--ctx-surface);
-  color: var(--ctx-ink);
-  box-shadow: 0 8px 24px #0f172a33;
+  border-radius: 14px;
+  border: 1px solid var(--b1-line, #e4e9f1);
+  background: var(--b1-surface, #fff);
+  color: var(--b1-ink, #172338);
+  box-shadow: 0 14px 55px #17233830;
+  font-size: 14px;
+  line-height: 1.45;
 }
-.user-menu-profile {
-  padding: 8px;
-  border-bottom: 1px solid var(--ctx-border);
+.user-menu > [role="separator"] {
+  margin: 6px;
+  border-top: 1px solid var(--b1-line, #e4e9f1);
+}
+.user-menu .user-menu-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 8px;
+}
+.user-menu-profile .menu-portrait {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  background: #deebff;
+  border-radius: 50%;
+}
+.menu-identity {
+  flex: 1;
+  min-width: 0;
+  display: grid;
   overflow-wrap: anywhere;
 }
-.user-menu-profile p {
-  margin: 4px 0 0;
+.menu-identity > span {
+  color: var(--b1-muted, #627087);
+}
+.menu-identity small,
+.user-menu .menu-row small {
   font-size: 12px;
-  color: var(--ctx-muted);
 }
 /* 覆盖 001 全局 main 规则（1200px 限宽居中、24px 内边距），内容区随窗口铺满，与 042 前的 .page-content 一致 */
 .shell-main {
@@ -408,54 +435,58 @@
 }
 
 /* ---------- US2：菜单、弹出层、对话框、提示 ---------- */
-.user-menu .menu-row,
-.persona-menu .menu-row {
+.user-menu .menu-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  margin-top: 4px;
-  padding: 8px;
+  padding: 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--ctx-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.menu-row svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
+.user-menu .menu-row svg,
+.user-menu-profile [data-icon="chevron"] {
+  width: 19px;
+  height: 19px;
+  flex: none;
 }
-.menu-row:hover,
-.menu-row:focus-visible,
-.menu-row[aria-checked="true"] {
-  background: var(--ctx-background);
-}
-.menu-row:disabled {
-  color: var(--ctx-muted);
+.user-menu .menu-row:disabled {
   cursor: default;
 }
-.menu-caption {
-  display: grid;
-  min-width: 0;
+.user-menu .menu-row > span:not(.ellipsis) {
+  flex: none;
 }
-.menu-caption small,
+.user-menu .menu-row small {
+  margin-left: auto;
+  max-width: 136px;
+  min-width: 0;
+  white-space: normal;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 .menu-hint {
   font-size: 12px;
-  color: var(--ctx-muted);
-}
-.menu-hint {
+  color: var(--b1-muted, #627087);
   margin: 4px 8px;
 }
 .menu-hint strong {
   display: block;
-  color: var(--ctx-ink);
+  color: var(--b1-ink, #172338);
 }
 .persona-menu {
-  left: calc(100% + 8px);
+  left: 326px;
+}
+@media (max-width: 650px) {
+  .user-menu {
+    left: 8px;
+  }
+  .persona-menu {
+    z-index: 41;
+  }
 }
 .more-entry {
   position: relative;

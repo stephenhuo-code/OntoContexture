@@ -390,9 +390,13 @@ class FakeOM:
             return self._patch_user(json.loads(req.content))
         if path == "/personas" and m == "GET":
             limit, offset = int(q.get("limit", "10")), int(q.get("offset", "0"))
+            offset = int(q.get("after", offset))
             everyone = list(self.personas.values())
             page = everyone[offset : offset + limit]
-            return self._ok({"data": page, "paging": {"total": len(everyone)}})
+            paging: dict[str, Any] = {"total": len(everyone)}
+            if offset + len(page) < len(everyone):
+                paging["after"] = str(offset + len(page))
+            return self._ok({"data": page, "paging": paging})
         if (mm := re.fullmatch(r"/personas/([0-9a-f-]{36})", path)) and m == "GET":
             if self.fail_persona_read:
                 return httpx.Response(

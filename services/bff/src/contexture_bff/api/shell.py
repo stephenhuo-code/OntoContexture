@@ -1,11 +1,13 @@
 """/bff/v1/shell/*（042）：会话初始化、Persona 与领域、侧栏定制与待办数；仅 admin / ai-engineer。"""
 
+import hashlib
+import hmac
 import json
 import logging
 import time
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Path, Request
+from fastapi import APIRouter, Body, Path, Request, Response
 from pydantic import BaseModel, Field
 
 from contexture_bff.adapters.om_client import OmScope, current_om_scope
@@ -13,6 +15,8 @@ from contexture_bff.adapters.om_shell import ShellService, domain_ref, holdings
 from contexture_bff.adapters.sessions import SessionRecord
 from contexture_bff.api.deps import services, session_row
 from contexture_bff.api.sources import WebContext
+from contexture_bff.app import personas
+from contexture_bff.audit import audit_operation
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError, UpstreamUnavailable
 
@@ -50,17 +54,23 @@ def _user(ctx: RequestContext) -> dict[str, Any]:
     }
 
 
+def _login_instance(session_id: str) -> str:
+    """只作登录连续性比较，不能用于授权或签名。"""
+    return hashlib.sha256(f"contexture:settings:resume:v1:{session_id}".encode()).hexdigest()
+
+
 @router.get("/session")
-async def get_shell_session(request: Request, ctx: WebContext) -> dict[str, Any]:
+async def get_shell_session(
+    request: Request, response: Response, ctx: WebContext
+) -> dict[str, Any]:
     """会话初始化（FR-055，research R3）：读用户 → 判定当前 Persona → 写回会话行。"""
     started = time.monotonic()
     svc = shell_service(request)
     row = await session_row(request)
     try:
-        user = await svc.load_user(ctx)
-        resolution = await svc.resolve(
+        user, resolution = await personas.load_current_persona(
+            svc,
             ctx,
-            user,
             persona_id=row[1].persona_id if row else None,
             persona_state=row[1].persona_state if row else None,
         )
@@ -87,7 +97,9 @@ async def get_shell_session(request: Request, ctx: WebContext) -> dict[str, Any]
         has_domain=domain_fqn is not None,
         navigation_source=navigation["source"],
     )
+    response.headers["Cache-Control"] = "no-store"
     return {
+        **({"loginInstance": _login_instance(row[0])} if row else {}),
         "user": _user(ctx),
         "isAdmin": "admin" in ctx.roles,
         "personas": holdings(user),
@@ -164,6 +176,13 @@ async def put_persona(
     try:
         _, result = await svc.switch_persona(ctx, choice.personaId)
     except ContextureError as exc:
+        if exc.code == "shell.persona_not_held" and row and row[1].persona_id:
+            latest = (exc.details or {}).get("personas", [])
+            if not any(p["id"] == row[1].persona_id for p in latest):
+                # 先清会话，后续初始化失败也不能携带已失效的作用域。
+                await _save_shell(
+                    request, row, persona_id=None, persona_state=None, domain_fqn=domain_fqn
+                )
         _log(
             ctx,
             "shell.persona.select",
@@ -207,6 +226,7 @@ async def get_domains(request: Request, ctx: WebContext) -> dict[str, Any]:
 
 
 class DomainChoice(BaseModel):
+    expectedLoginInstance: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None  # noqa: N815
     domainFqn: Annotated[str | None, Field(min_length=1, max_length=512)]  # noqa: N815 契约字段名
 
 
@@ -216,6 +236,13 @@ async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) ->
     started = time.monotonic()
     svc = shell_service(request)
     row = await session_row(request)
+    if choice.expectedLoginInstance is not None:
+        if row is None:
+            raise ContextureError("auth.invalid_token", "请重新登录", status_code=401)
+        if row[1].user_id != ctx.user_id or not hmac.compare_digest(
+            choice.expectedLoginInstance, _login_instance(row[0])
+        ):
+            raise ContextureError("settings.session_changed", "当前会话已改变", status_code=409)
     try:
         current = await svc.apply_domain(ctx, choice.domainFqn)
     except ContextureError as exc:
@@ -239,21 +266,50 @@ async def put_domain(request: Request, ctx: WebContext, choice: DomainChoice) ->
     return {"currentDomain": current}
 
 
+def _audit_navigation(
+    request: Request, ctx: RequestContext, persona_id: str, *, outcome: str
+) -> None:
+    audit_operation(
+        ctx,
+        caller="shell.navigation",
+        token_source="session" if getattr(request.state, "session", None) else "unknown",
+        basis="shell.admin.om"
+        if "admin" in ctx.roles
+        else ("shell.current_persona.om" if request.method == "GET" else "shell.admin"),
+        target=f"persona/{persona_id}/navigation",
+        action="read" if request.method == "GET" else "write",
+        outcome=outcome,
+    )
+
+
 @router.get("/navigation/{persona_id}")
 async def get_navigation(
     request: Request, ctx: WebContext, persona_id: PersonaIdPath
 ) -> dict[str, Any]:
     """读取某 Persona 的侧栏定制：非管理员只能读当前 Persona；管理员附 raw。"""
-    svc = shell_service(request)
-    admin = "admin" in ctx.roles
-    if not admin:
-        row = await session_row(request)
-        if row is None or row[1].persona_id != persona_id:
-            raise ContextureError(
-                "shell.persona_not_current", "只能读取当前 Persona 的导航", status_code=403
-            )
-    persona = await svc.persona(ctx, persona_id)
-    navigation = await svc.read_navigation(ctx, persona)
+    try:
+        svc = shell_service(request)
+        admin = "admin" in ctx.roles
+        if not admin:
+            row = await session_row(request)
+            if row is None or row[1].persona_id != persona_id:
+                raise ContextureError(
+                    "shell.persona_not_current", "只能读取当前 Persona 的导航", status_code=403
+                )
+        persona = await svc.persona(ctx, persona_id)
+        navigation = await svc.read_navigation(ctx, persona)
+    except ContextureError as exc:
+        _audit_navigation(
+            request,
+            ctx,
+            persona_id,
+            outcome="denied" if exc.status_code in (401, 403) else "failed",
+        )
+        raise
+    outcome = "completed"
+    if navigation["source"] == "fallback_error":
+        outcome = "denied" if navigation["error"]["code"] == "auth.om_forbidden" else "failed"
+    _audit_navigation(request, ctx, persona_id, outcome=outcome)
     if admin:
         return {**navigation, "raw": navigation.get("raw", [])}
     return _public(navigation)
@@ -277,11 +333,17 @@ async def put_navigation(
 ) -> dict[str, Any]:
     """管理员保存某 Persona 的侧栏定制（FR-043–FR-045）。"""
     started = time.monotonic()
-    _require_admin(ctx, "只有织境管理员可以编辑 Persona 导航")
-    items = [i.model_dump(exclude_none=True) for i in body.items]
     try:
+        _require_admin(ctx, "只有织境管理员可以编辑 Persona 导航")
+        items = [i.model_dump(exclude_none=True) for i in body.items]
         outcome, navigation = await shell_service(request).save_navigation(ctx, persona_id, items)
     except ContextureError as exc:
+        _audit_navigation(
+            request,
+            ctx,
+            persona_id,
+            outcome="denied" if exc.status_code in (401, 403) else "failed",
+        )
         _log(
             ctx,
             "shell.navigation.save",

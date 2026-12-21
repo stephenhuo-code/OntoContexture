@@ -1,3 +1,5 @@
+import { scope } from "./settings/domainResume";
+import { personaLabel as label } from "./settings/PersonaLabel";
 // 设置 → Persona 导航（FR-043–FR-045，D7 乙）：仅管理员；以管理员本人身份写 OM
 import type {
   NavigationItem,
@@ -8,7 +10,7 @@ import type {
 import { Button } from "@contexture/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import type { SectionContext } from "./settings/registry";
 import { ApiFailure } from "../api";
 import { zh } from "../i18n/zh-CN";
 import { loadAllPersonas, loadNavigation, saveNavigation } from "./api";
@@ -76,6 +78,30 @@ export function itemsFrom(draft: Draft): NavigationItem[] {
   );
 }
 
+// 读回不能用草稿补齐缺失模块。只核对编辑器管理的项，保留 OM 独有项。
+function matchesSaved(
+  raw: NavigationItem[],
+  expected: NavigationItem[],
+): boolean {
+  const actual = raw.filter((i) => known(i.id) || i.id === MORE);
+  return (
+    actual.length === expected.length &&
+    actual.every((entry, index) => {
+      const wanted = expected[index];
+      return (
+        entry.id === wanted.id &&
+        entry.pageId === wanted.pageId &&
+        entry.title === wanted.title &&
+        entry.isHidden === wanted.isHidden &&
+        (wanted.children
+          ? Array.isArray(entry.children) &&
+            matchesSaved(entry.children, wanted.children)
+          : !entry.children?.length)
+      );
+    })
+  );
+}
+
 export function anyVisible(draft: Draft) {
   return (
     draft.top.some((r) => r.id !== MORE && !r.hidden) ||
@@ -91,6 +117,18 @@ function move<T>(list: T[], from: number, to: number) {
   const [it] = next.splice(from, 1);
   next.splice(to, 0, it);
   return next;
+}
+
+function expireLogin(error: unknown, lifetime: AbortSignal) {
+  if (
+    !lifetime.aborted &&
+    error instanceof ApiFailure &&
+    error.status === 401
+  ) {
+    window.dispatchEvent(new Event("settings-expired"));
+    return true;
+  }
+  return false;
 }
 
 function failureText(error: unknown) {
@@ -228,42 +266,94 @@ function EditorBody({
   persona,
   personas,
   onPersona,
+  lifetime,
   onClose,
 }: {
   persona: PersonaRef;
   personas: PersonaRef[];
   onPersona: (id: string) => void;
+  lifetime: AbortSignal;
   onClose: () => void;
 }) {
   const { session, update, notify } = useShellSession();
   const nav = useQuery({
-    queryKey: ["session", "shell", "nav-editor", persona.id],
+    queryKey: ["session", "shell", "nav-editor", scope(session), persona.id],
     queryFn: ({ signal }) => loadNavigation(persona.id, signal),
     retry: false,
     gcTime: 0,
     staleTime: Infinity,
   });
+  useEffect(() => {
+    expireLogin(nav.error, lifetime);
+  }, [nav.error, lifetime]);
+  const [denied, deny] = useState(false);
+  const readable =
+    nav.data?.source === "default" ||
+    (nav.data?.source === "persona" && Array.isArray(nav.data.raw));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
-    if (nav.data) setDraft(draftFrom(navRaw(nav.data)));
-  }, [nav.data]);
+    if (nav.data && readable) setDraft(draftFrom(navRaw(nav.data)));
+  }, [nav.data, readable]);
 
   const save = async () => {
-    if (!draft) return;
+    if (!draft || denied || lifetime.aborted || !readable) return;
     setSaving(true);
     setFailure(null);
     try {
-      const result = await saveNavigation(persona.id, itemsFrom(draft));
+      const submitted = itemsFrom(draft);
+      const result = await saveNavigation(persona.id, submitted);
+      if (lifetime.aborted) return;
       const current =
         session.currentPersona.state === "selected" &&
         session.currentPersona.persona?.id === persona.id;
-      if (current && result.outcome.status === "completed")
-        update({ navigation: result.navigation });
+      if (result.outcome.status === "completed") {
+        const verified = await loadNavigation(persona.id, lifetime).catch(
+          (err: unknown) => {
+            if (!lifetime.aborted && err instanceof ApiFailure) {
+              expireLogin(err, lifetime);
+              if (err.status === 403) {
+                deny(true);
+                setDraft(null);
+              }
+            }
+            return undefined;
+          },
+        );
+        if (lifetime.aborted) return;
+        if (
+          verified?.source === "fallback_error" &&
+          verified.error?.code === "auth.om_forbidden"
+        ) {
+          deny(true);
+          setDraft(null);
+        }
+        if (
+          !verified ||
+          verified.source !== "persona" ||
+          !Array.isArray(verified.raw) ||
+          !matchesSaved(verified.raw, submitted)
+        ) {
+          setFailure("未确认导航已保存，请重新读取配置");
+          setSaving(false);
+          return;
+        }
+        if (current) update({ navigation: verified });
+      } else if (
+        result.outcome.status !== "pending_approval" &&
+        result.outcome.status !== "in_progress"
+      ) {
+        setFailure("未确认导航已保存，请重新读取配置");
+        setSaving(false);
+        return;
+      }
       notify(outcomeText(result.outcome, current));
       onClose();
     } catch (error) {
+      if (lifetime.aborted) return;
+      if (expireLogin(error, lifetime)) return;
+      if (error instanceof ApiFailure && error.status === 403) deny(true);
       setFailure(failureText(error));
       setSaving(false);
     }
@@ -277,17 +367,18 @@ function EditorBody({
             <span>{t.persona}</span>
             <select
               className="ctx-input"
+              disabled={saving}
               value={persona.id}
               onChange={(e) => onPersona(e.target.value)}
             >
               {personas.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {label(p)}
                 </option>
               ))}
             </select>
           </label>
-          {nav.data && (
+          {readable && nav.data && (
             <span className="shell-muted">
               {nav.data.source === "persona" ? t.customized : t.usingDefault}
             </span>
@@ -300,7 +391,20 @@ function EditorBody({
           </p>
         )}
         {nav.isError && <p role="alert">{failureText(nav.error)}</p>}
-        {draft && <Lists draft={draft} setDraft={setDraft} />}
+        {nav.data && !readable && (
+          <p role="alert">
+            无法读取导航配置{" "}
+            <button onClick={() => void nav.refetch()}>重试</button>
+          </p>
+        )}
+        {draft && readable && (
+          <fieldset
+            style={{ border: 0, padding: 0, margin: 0 }}
+            disabled={saving || denied}
+          >
+            <Lists draft={draft} setDraft={setDraft} />
+          </fieldset>
+        )}
         {draft && !visible && (
           <p className="shell-warn" role="status">
             {t.allHidden}
@@ -316,7 +420,7 @@ function EditorBody({
         <span className="shell-muted">{t.footHint}</span>
         <Button
           variant="secondary"
-          disabled={!draft}
+          disabled={!draft || saving || denied || !readable}
           onClick={() => setDraft(draftFrom(undefined))}
         >
           {t.reset}
@@ -324,106 +428,86 @@ function EditorBody({
         <Button variant="secondary" onClick={onClose} disabled={saving}>
           {zh.shell.cancel}
         </Button>
-        <Button
-          disabled={!draft || !visible}
-          busy={saving}
-          onClick={() => void save()}
-        >
-          {t.save}
-        </Button>
+        {readable && !denied && (
+          <Button
+            disabled={!draft || !visible}
+            busy={saving}
+            onClick={() => void save()}
+          >
+            {t.save}
+          </Button>
+        )}
       </div>
     </>
   );
 }
 
-/** 已定制时编辑器从原文（含隐藏项）恢复；未定制或读取失败时为默认 */
+/** 已定制时编辑器从原文（含隐藏项）恢复；未定制时为默认，读取失败不允许写入 */
 function navRaw(nav: ShellNavigation): NavigationItem[] | undefined {
   return nav.source === "persona"
     ? (nav.raw as NavigationItem[] | undefined)
     : undefined;
 }
 
-export function PersonaNavEditor({ onClose }: { onClose: () => void }) {
+export function PersonaNavEditor({
+  close,
+  back,
+  target,
+  signal,
+}: SectionContext) {
   const { session } = useShellSession();
   // OM 中的全部 Persona（与 OM 设置 → Personas 一致）；管理员本人通常不持有 Persona
   const all = useQuery({
-    queryKey: ["session", "shell", "all-personas", session.user.user_id],
+    queryKey: ["session", "shell", "all-personas", scope(session)],
     queryFn: ({ signal }) => loadAllPersonas(signal),
     retry: false,
     gcTime: 0,
   });
+  useEffect(() => {
+    expireLogin(all.error, signal);
+  }, [all.error, signal]);
   const personas = all.data ?? [];
   const current = session.currentPersona.persona;
-  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const [picked, setPicked] = useState<string | undefined>(
+    target.section === "navigation" ? target.personaId : undefined,
+  );
   const personaId =
     picked ??
     (current && personas.some((p) => p.id === current.id)
       ? current.id
       : personas[0]?.id);
   const persona = personas.find((p) => p.id === personaId);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return createPortal(
-    <div className="shell-scrim">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-        className="shell-modal is-wide"
-      >
-        <div className="shell-modal-head">
-          <h2 id="settings-title">{t.title}</h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={zh.shell.close}
-            onClick={onClose}
-          >
-            ×
-          </button>
+  return (
+    <div className="settings-main">
+      {all.isPending ? (
+        <div className="shell-modal-body">
+          <p role="status" className="shell-muted">
+            {t.loading}
+          </p>
         </div>
-        <div className="settings">
-          <nav aria-label={t.sections} className="settings-nav">
-            <span className="shell-item" aria-current="page">
-              <NavIcon name="user" strokeWidth={1.5} />
-              <span>{t.section}</span>
-            </span>
-            <p className="shell-muted">{t.sectionHint}</p>
-          </nav>
-          <div className="settings-main">
-            {all.isPending ? (
-              <div className="shell-modal-body">
-                <p role="status" className="shell-muted">
-                  {t.loading}
-                </p>
-              </div>
-            ) : all.isError ? (
-              <div className="shell-modal-body">
-                <p role="alert" className="shell-warn">
-                  {failureText(all.error)}
-                </p>
-              </div>
-            ) : persona ? (
-              <EditorBody
-                key={persona.id}
-                persona={persona}
-                personas={personas}
-                onPersona={setPicked}
-                onClose={onClose}
-              />
-            ) : (
-              <div className="shell-modal-body">
-                <h3>{t.noPersona}</h3>
-                <p className="shell-muted">{t.noPersonaHint}</p>
-              </div>
-            )}
-          </div>
+      ) : all.isError ? (
+        <div className="shell-modal-body">
+          <p role="alert" className="shell-warn">
+            {failureText(all.error)}
+          </p>
         </div>
-      </div>
-    </div>,
-    document.body,
+      ) : persona ? (
+        <EditorBody
+          key={persona.id}
+          persona={persona}
+          personas={personas}
+          lifetime={signal}
+          onPersona={setPicked}
+          onClose={
+            target.section === "navigation" && target.personaId ? back : close
+          }
+        />
+      ) : (
+        <div className="shell-modal-body">
+          <h3>{t.noPersona}</h3>
+          <p className="shell-muted">{t.noPersonaHint}</p>
+        </div>
+      )}
+    </div>
   );
 }

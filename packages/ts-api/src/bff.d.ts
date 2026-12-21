@@ -636,10 +636,941 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bff/v1/settings/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/settings/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/settings/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettingsPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/settings/profile/bio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description 只接收原文与新文。本人版本校验、条件写及读回要求见 integration.md。 */
+        patch: operations["updateSettingsBio"];
+        trace?: never;
+    };
+    "/bff/v1/members/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前身份可核实的组织信息 */
+        get: operations["getMemberOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 目录与 046 已建档非 Bot 候选，按本人权限过滤 */
+        get: operations["listMemberUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 046 和 047 共用的只读成员详情 */
+        get: operations["getMemberUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 完整可见父路径下的一层团队 */
+        get: operations["listMemberTeams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 校验或定位完整路径后读取团队 */
+        get: operations["getMemberTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 仅对具备两项权限者返回可见成员，部门含下级并去重 */
+        get: operations["listMemberTeamUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本组在当前领域的可见资产。不可核实无 items 或 next */
+        get: operations["listMemberTeamAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/members/teams/{teamId}/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 经归属与权限复核的只读资产摘要 */
+        get: operations["getMemberTeamAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在完整管理范围匹配固定名称、显示名和描述 */
+        get: operations["listManagedPersonas"];
+        put?: never;
+        /** 创建职能，可一次提交初始直接成员 */
+        post: operations["createManagedPersona"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/personas/{personaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        /** 读取管理详情、直接关系和可用操作 */
+        get: operations["getManagedPersona"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 只改显示名或描述。省略保留，null 清空 */
+        patch: operations["editManagedPersona"];
+        trace?: never;
+    };
+    "/bff/v1/personas/{personaId}/direct-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 按打开时的完整名单基线提交直接关系增删 */
+        patch: operations["changePersonaDirectMembers"];
+        trace?: never;
+    };
+    "/bff/v1/personas/system-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取最新默认项与确认基线 */
+        get: operations["getPersonaSystemDefault"];
+        /** 明确目标，禁止按提交时状态反转。跨记录保护未证实时拒绝 */
+        put: operations["changePersonaSystemDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["searchMyData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyDataStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["getMyDataSummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/my-data/tables/{tableId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getMyDataFollow"];
+        put: operations["followMyDataTable"];
+        post?: never;
+        delete: operations["unfollowMyDataTable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bff/v1/custom-properties/definitions/{category}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        /** 取得所选类别的完整属性定义及可用操作 */
+        get: operations["listCustomPropertyDefinitions"];
+        put?: never;
+        /** 只新增。需 Create 及获验证的原子新增能力 */
+        post: operations["createCustomPropertyDefinition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 用原键定位，只改显示名和描述 */
+        patch: operations["editCustomPropertyDefinition"];
+        trace?: never;
+    };
+    "/bff/v1/custom-properties/me/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本人获准的用户属性和扩展值 */
+        get: operations["getMyCustomPropertyValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 保存或清空本人一项，value 必传 */
+        patch: operations["updateMyCustomPropertyValue"];
+        trace?: never;
+    };
+    "/bff/v1/custom-properties/creation/{target}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 向 033 提供定义，不读取表单 */
+        get: operations["listCreationCustomProperties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        Visibility: "visible" | "denied" | "unknown";
+        EntityReference: components["schemas"]["Ref"];
+        Unavailable: {
+            /** @enum {string} */
+            status: "denied" | "failed" | "unconfigured";
+        };
+        SettingsAccess: {
+            personal: components["schemas"]["Visibility"];
+            navigation: components["schemas"]["Visibility"];
+            personas: components["schemas"]["Visibility"];
+            members: components["schemas"]["Visibility"];
+            memberUsers: components["schemas"]["Visibility"];
+            memberTeams: components["schemas"]["Visibility"];
+            properties: components["schemas"]["Visibility"];
+            assets: components["schemas"]["Visibility"];
+        };
+        ProfileCoreResult: components["schemas"]["Unavailable"] | components["schemas"]["ProfileCore"];
+        ProfileAffiliationsResult: components["schemas"]["Unavailable"] | components["schemas"]["ProfileAffiliations"];
+        MembershipResult: components["schemas"]["Unavailable"] | components["schemas"]["Membership"];
+        PermissionDigestResult: components["schemas"]["Unavailable"] | components["schemas"]["PermissionDigest"];
+        SettingsProfile: {
+            core: components["schemas"]["ProfileCoreResult"];
+            affiliations: components["schemas"]["ProfileAffiliationsResult"];
+            /** @description 本人有效默认独立读取。ready 且 persona 为空表示核实后未设置，其他状态禁止回填。 */
+            personalDefault: components["schemas"]["Unavailable"] | components["schemas"]["SettingsPersonalDefault"];
+        };
+        SettingsPersonalDefault: {
+            /** @constant */
+            status: "ready";
+            persona: components["schemas"]["SettingsPersonaLabel"] | null;
+        };
+        SettingsPersonaLabel: {
+            /** @constant */
+            type: "persona";
+            /** Format: uuid */
+            id: string;
+            /** @description 展示名称，沿用 042 回退规则 */
+            name: string;
+            fixedName: string;
+            disambiguate: boolean;
+        };
+        ProfileCore: {
+            /** @constant */
+            status: "ready";
+            preferredName: string | null;
+            /** Format: email */
+            contactEmail: string | null;
+            description: string | null;
+            canEditDescription: boolean;
+        };
+        ProfileAffiliations: {
+            /** @constant */
+            status: "ready";
+            teams: components["schemas"]["EntityReference"][];
+            domains: components["schemas"]["EntityReference"][];
+        };
+        SettingsPermissions: {
+            membership: components["schemas"]["MembershipResult"];
+            digest: components["schemas"]["PermissionDigestResult"];
+        };
+        Membership: {
+            /** @constant */
+            status: "ready";
+            teams: components["schemas"]["EntityReference"][];
+            directRoles: components["schemas"]["EntityReference"][];
+            inheritedRoles: components["schemas"]["EntityReference"][];
+        };
+        PermissionDigest: {
+            /** @constant */
+            status: "ready";
+            totalRoles: number;
+            totalPolicies: number;
+            totalRules: number;
+            teamCount: number;
+            effectiveOperations: string[];
+            deniedOperations: string[];
+            grants: components["schemas"]["PermissionGrant"][];
+        };
+        PermissionGrant: {
+            source: string;
+            teamPath: components["schemas"]["EntityReference"][];
+            role: components["schemas"]["EntityReference"] | null;
+            policies: components["schemas"]["PolicySummary"][];
+        };
+        PolicySummary: {
+            policy: components["schemas"]["EntityReference"];
+            ruleCount: number;
+            /** @description 仅本授予路径的本策略中允许规则操作 */
+            allowedOperations: string[];
+            /** @description 仅本授予路径的本策略中拒绝规则操作，可与允许集合重叠 */
+            deniedOperations: string[];
+        };
+        BioEdit: {
+            originalDescription: string | null;
+            description: string;
+        };
+        BioConfirmed: {
+            description: string | null;
+            outcome: components["schemas"]["WriteOutcome"] & {
+                /** @enum {string} */
+                status?: "completed";
+            };
+        };
+        BioPending: {
+            outcome: components["schemas"]["WriteOutcome"] & {
+                /** @enum {string} */
+                status?: "pending_approval" | "in_progress";
+            };
+        };
+        UserRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "user";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        TeamRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "team";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        RoleRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "role";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        MemberDomainRef: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "domain";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+        };
+        PersonaLabel: {
+            /** Format: uuid */
+            id: string;
+            /** @constant */
+            type: "persona";
+            name: string;
+            displayName?: string;
+            fullyQualifiedName?: string;
+            /** @description 完整获准集合中的显示名冲突，须同时展示固定名 */
+            disambiguate: boolean;
+        };
+        MemberBlockIssue: {
+            /** @enum {string} */
+            state: "denied" | "unavailable";
+        };
+        MemberRoles: {
+            /** @constant */
+            state: "ready";
+            value: components["schemas"]["RoleSet"];
+        } | components["schemas"]["MemberBlockIssue"];
+        MemberDefaultPersona: {
+            /** @constant */
+            state: "ready";
+            value: components["schemas"]["PersonaLabel"] | null;
+        } | components["schemas"]["MemberBlockIssue"];
+        MemberRow: {
+            user: components["schemas"]["UserRef"];
+            teams?: components["schemas"]["TeamRef"][];
+            contactEmail?: string;
+            isAdmin?: boolean;
+            roles?: components["schemas"]["MemberRoles"];
+        };
+        RoleSet: {
+            direct: components["schemas"]["RoleRef"][];
+            inherited: components["schemas"]["RoleRef"][];
+        };
+        MemberInheritedPersona: {
+            persona: components["schemas"]["PersonaLabel"];
+            sources: components["schemas"]["TeamRef"][];
+        };
+        PersonaSet: {
+            direct: components["schemas"]["PersonaLabel"][];
+            inherited: components["schemas"]["MemberInheritedPersona"][];
+        };
+        MemberDetail: {
+            user: components["schemas"]["UserRef"];
+            description?: string;
+            teams: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["TeamRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            roles: components["schemas"]["MemberRoles"];
+            personas: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["PersonaSet"];
+            } | components["schemas"]["MemberBlockIssue"];
+            contactEmail?: string;
+            isAdmin?: boolean;
+            domains?: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["DomainRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            defaultPersona?: components["schemas"]["MemberDefaultPersona"];
+        };
+        MemberPath: string[];
+        TeamNode: {
+            team: components["schemas"]["TeamRef"];
+            /** @enum {string} */
+            teamType: "BusinessUnit" | "Division" | "Department" | "Group";
+            path: components["schemas"]["MemberPath"];
+            hasVisibleChildren: boolean;
+            description?: string;
+            childCount?: number;
+            userCount?: number;
+            assetCount?: number;
+        };
+        /** @description 仅返回有权查看的非敏感信息，缺失字段表示未核实。 */
+        MemberOrganization: {
+            name?: string;
+            description?: string;
+            email?: string;
+            subscription?: string;
+            domains?: components["schemas"]["DomainRef"][];
+            owners?: components["schemas"]["EntityReference"][];
+            userCount?: number;
+        };
+        TeamDetail: {
+            node: components["schemas"]["TeamNode"];
+            defaultRoles: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["RoleRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            description?: string;
+            email?: string;
+            subscription?: string;
+            domains?: components["schemas"]["DomainRef"][];
+            owners?: components["schemas"]["EntityReference"][];
+            userCount?: number;
+            defaultPersona?: components["schemas"]["MemberDefaultPersona"];
+        };
+        TeamAsset: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entityType: "table" | "storedProcedure" | "databaseSchema" | "database" | "chart" | "dashboard" | "dashboardDataModel" | "pipeline" | "topic" | "container" | "directory" | "file" | "spreadsheet" | "worksheet" | "searchIndex" | "mlmodel" | "dataProduct" | "metric" | "glossaryTerm" | "tag" | "apiCollection" | "apiEndpoint" | "page";
+            fqn: string;
+            name: string;
+            displayName?: string;
+        };
+        TeamAssetSummary: {
+            asset: components["schemas"]["TeamAsset"];
+            domains: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["MemberDomainRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            teams: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["TeamRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            users?: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["UserRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+        };
+        MemberUserPage: {
+            items: components["schemas"]["MemberRow"][];
+            next?: string;
+        };
+        MemberTeamPage: {
+            items: components["schemas"]["TeamNode"][];
+            next?: string;
+        };
+        MemberAssetPage: {
+            /** @constant */
+            state: "ready";
+            items: components["schemas"]["TeamAsset"][];
+            next?: string;
+        } | {
+            /** @constant */
+            state: "unverified";
+        };
+        MemberError: components["schemas"]["error"];
+        /** @description 本次读取的条件凭据，绑定目标、操作者、作用和原状态，不得透传为请求头 */
+        PersonaBaseline: string;
+        PersonaActorRef: {
+            /** @enum {string} */
+            type: "user";
+            /** Format: uuid */
+            id: string;
+        };
+        PersonaUserRefs: components["schemas"]["PersonaActorRef"][];
+        ManagedPersonaRef: {
+            /** @enum {string} */
+            type: "persona";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            displayName: string | null;
+            nameCollision: boolean;
+        };
+        ManagedPersona: components["schemas"]["ManagedPersonaRef"] & {
+            description: string | null;
+            systemDefault: boolean;
+            directCount: number | null;
+        };
+        ManagedPersonaPage: {
+            /** @description 本人基础创建权限及能力均已核实 */
+            canCreate: boolean;
+            /** @description 基础创建且初始成员授权及事务保障均已核实 */
+            canCreateWithMembers: boolean;
+            items: components["schemas"]["ManagedPersona"][];
+            next?: string;
+        };
+        ManagedPersonaDetail: components["schemas"]["ManagedPersona"] & {
+            canEdit: boolean;
+            canManageMembers: boolean;
+            baseline?: components["schemas"]["PersonaBaseline"];
+            /** @description null 表示无法核实完整关系。数组项与 047 UserRef 同形 */
+            directMembers: {
+                /** @enum {string} */
+                type: "user";
+                /** Format: uuid */
+                id: string;
+                name: string;
+                displayName?: string;
+                fullyQualifiedName?: string;
+            }[] | null;
+        };
+        PersonaCreate: {
+            name: string;
+            displayName?: string;
+            description?: string;
+            directMembers?: components["schemas"]["PersonaUserRefs"];
+        };
+        PersonaEdit: {
+            baseline: components["schemas"]["PersonaBaseline"];
+            displayName?: string | null;
+            description?: string | null;
+        };
+        PersonaMemberChange: {
+            baseline: components["schemas"]["PersonaBaseline"];
+            add: components["schemas"]["PersonaUserRefs"];
+            remove: components["schemas"]["PersonaUserRefs"];
+        } | {
+            add?: unknown;
+        } | {
+            remove?: unknown;
+        };
+        PersonaDefaultState: {
+            current: components["schemas"]["ManagedPersonaRef"] | null;
+            canChange: boolean;
+            baseline?: components["schemas"]["PersonaBaseline"];
+        };
+        /** @description expectedId 为确认时默认 UUID 或 null，targetId 为要设置的 UUID，null 仅表示取消原默认，两值须不同 */
+        PersonaDefaultChange: {
+            baseline: components["schemas"]["PersonaBaseline"];
+            /** Format: uuid */
+            expectedId: string | null;
+            /** Format: uuid */
+            targetId: string | null;
+        };
+        PersonaMutation: {
+            /**
+             * Format: uuid
+             * @description 已知时返回本次直接修改的 Persona ID
+             */
+            id?: string;
+            outcome: components["schemas"]["WriteOutcome"];
+            /** @enum {string} */
+            verification: "verified" | "unverified" | "deferred";
+        };
+        MyDataSearch: {
+            /** @enum {unknown} */
+            tab: "owned" | "following";
+            page: number;
+            priorPrefix?: string;
+            /** @description 前后端先去除首尾空白再校验 */
+            keyword?: string;
+            type?: components["schemas"]["EntityType"];
+        };
+        MyDataRef: components["schemas"]["AssetRef"] & {
+            entityType?: unknown;
+            id?: unknown;
+            fqn?: unknown;
+            /** Format: uuid */
+            parentTableId?: string;
+        };
+        MyDataSelection: {
+            search: components["schemas"]["MyDataSearch"];
+            asset: components["schemas"]["MyDataRef"];
+        };
+        MyDataItem: {
+            asset: components["schemas"]["MyDataRef"];
+            name: string;
+            displayName?: string;
+            /** @enum {unknown} */
+            follow: "following" | "absent" | "unknown" | "unsupported";
+        };
+        MyDataPage: {
+            items: components["schemas"]["MyDataItem"][];
+            /** @enum {string} */
+            pageState: "next" | "end" | "interrupted";
+            prefix?: string;
+            /** @enum {string} */
+            stopReason?: "duplicate" | "drift" | "incomplete" | "syncing";
+            /** @description 已证实窗口内有下一页 */
+            more: boolean;
+            /** @description null 表示不能证实是否超限 */
+            overflow: boolean | null;
+            issues: {
+                type: components["schemas"]["EntityType"];
+                /** @enum {unknown} */
+                reason: "unsupported" | "unavailable" | "syncing";
+            }[];
+        } & ({
+            /** @constant */
+            pageState?: "next";
+            /** @constant */
+            more?: true;
+            items?: unknown;
+        } | {
+            /** @constant */
+            pageState?: "end";
+            /** @constant */
+            more?: false;
+            overflow?: boolean;
+        } | {
+            /** @constant */
+            pageState?: "interrupted";
+            /** @constant */
+            more?: false;
+            items?: unknown;
+        });
+        MyDataCount: number | null;
+        MyDataStats: {
+            total: components["schemas"]["MyDataCount"];
+            table: components["schemas"]["MyDataCount"];
+            database: components["schemas"]["MyDataCount"];
+        };
+        MyDataSummary: {
+            item: components["schemas"]["MyDataItem"];
+            description?: string;
+            owners: components["schemas"]["Ref"][];
+            domains: components["schemas"]["Ref"][];
+            canChangeFollow: boolean;
+            /** @description 仅在已核实可取消的非拥有表摘要中提供，禁止进入日志、URL 或持久缓存 */
+            recheckProof?: string;
+            unavailable: ("owners" | "domains" | "description" | "follow")[];
+        };
+        MyDataRelation: {
+            /** @description 本人直接关系，null 为未核实 */
+            following: boolean | null;
+            /** @enum {unknown} */
+            indexStatus: "synced" | "lagging" | "unknown";
+        };
+        MyDataReceipt: {
+            outcome: components["schemas"]["WriteOutcome"];
+            relation: components["schemas"]["MyDataRelation"];
+        };
+        /** @description 编辑基线，不接受浏览器请求头或 OM 版本替代 */
+        PropertyRevision: string;
+        PropertyDefinition: {
+            name: string;
+            displayName?: string;
+            description?: string;
+            fieldType: string;
+            /** @description 仅 string 和 integer 为真，与授权独立 */
+            supported: boolean;
+        };
+        PropertyCatalog: {
+            /** @enum {string} */
+            category: "user" | "table" | "glossaryTerm";
+            typeRef: components["schemas"]["Ref"];
+            items: components["schemas"]["PropertyDefinition"][];
+            revision?: components["schemas"]["PropertyRevision"];
+            canCreate: boolean;
+            canEdit: boolean;
+            createTypes: ("string" | "integer")[];
+            unavailable?: ("configuration" | "fieldTypes" | "createProtection" | "editProtection" | "permissions")[];
+        };
+        PropertyCreate: {
+            revision: components["schemas"]["PropertyRevision"];
+            name: string;
+            /** @enum {string} */
+            fieldType: "string" | "integer";
+            displayName?: string;
+            description: string;
+        };
+        PropertyEdit: {
+            revision: components["schemas"]["PropertyRevision"];
+            /** @description 现有属性原键 */
+            name: string;
+            displayName: string | null;
+            description?: string;
+        } | {
+            revision: components["schemas"]["PropertyRevision"];
+            /** @description 现有属性原键 */
+            name: string;
+            displayName?: string | null;
+            description: string;
+        };
+        MyPropertyValues: {
+            revision?: components["schemas"]["PropertyRevision"];
+            /** @enum {string} */
+            unavailable?: "configuration" | "editProtection" | "permissions";
+            items: components["schemas"]["MyPropertyRow"][];
+        };
+        MyPropertyRow: {
+            definition: components["schemas"]["PropertyDefinition"];
+            /** @enum {string} */
+            state: "absent" | "present" | "unrepresentable";
+            displayValue?: string;
+            editable: boolean;
+        };
+        MyPropertyEdit: {
+            revision: components["schemas"]["PropertyRevision"];
+            name: string;
+            /** @description 输入原文。整数按 FR-015 校验。文本按 Q7 修剪。null 或修剪后为空仅清空本项。 */
+            value: string | null;
+        };
         Me: {
             tenant_id: string;
             user_id: string;
@@ -1112,6 +2043,8 @@ export interface components {
             deprecated?: boolean;
         };
         PersonaRef: {
+            fixedName?: string;
+            disambiguate?: boolean;
             /** Format: uuid */
             id: string;
             fqn: string;
@@ -1133,6 +2066,8 @@ export interface components {
             needsChoice?: boolean;
         };
         ShellSession: {
+            /** @description 仅比较登录实例，不作为授权依据 */
+            loginInstance?: string;
             user: {
                 tenant_id: string;
                 user_id: string;
@@ -1237,6 +2172,99 @@ export interface components {
         };
     };
     responses: {
+        /** @description 会话失效 */
+        MemberError401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 没有权限 */
+        MemberError403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 对象或路径不可用 */
+        MemberError404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 查询范围或可见前缀已变化 */
+        MemberError409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 无效参数或不适用的团队类型 */
+        MemberError422: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 上游结果无效 */
+        MemberError502: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 本区未配置、当前请求资格未知或依赖暂不可用，按 code 区分 */
+        MemberError503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"] & {
+                    /** @enum {unknown} */
+                    code?: "members.not_configured" | "members.access_unknown" | "members.unavailable";
+                };
+            };
+        };
+        /** @description 超时 */
+        MemberError504: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 统一错误。401 未认证，403 无权，404 不存在，409 冲突，422 输入错误，502/503/504 依赖失败、能力不可用或超时 */
+        PersonaFailure: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["error"];
+            };
+        };
+        /** @description 受理结果。只有 verified 且 completed 时显示成功 */
+        Mutation: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PersonaMutation"];
+            };
+        };
         /** @description 浏览器登录未完成，跳转同源公共恢复页；原因只影响展示，不授予身份或权限。 */
         LoginFailure: {
             headers: {
@@ -1284,10 +2312,35 @@ export interface components {
                 "application/json": components["schemas"]["error"];
             };
         };
+        /** @description 沿用 042 写结果。仅 completed 且无未决变更并读回确认后报告已保存 */
+        CustomPropertyWrite: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WriteOutcome"];
+            };
+        };
     };
     parameters: {
+        /** @description 姓名或用户名的字面子串，去首尾空白后空串等同未提供 */
+        MemberQ: string;
+        MemberLimit: number;
+        /** @description 上页 next，作用域或可见前缀失效返回 409 */
+        MemberAfter: string;
+        /** @description 完整父路径，省略表示组织标题下的第一层 */
+        MemberParent: string[];
+        /** @description 完整可见路径，末项必须是 teamId */
+        MemberPath: string[];
+        /** @description 省略时按团队 ID 定位第一条完整可见路径 */
+        MemberLocate: string[];
+        MemberUserId: string;
+        MemberTeamId: string;
+        MemberAssetId: string;
+        PersonaId: string;
         SourceName: string;
         PipelineKind: "metadata" | "lineage";
+        CustomPropertyCategory: "user" | "table" | "glossaryTerm";
     };
     requestBodies: never;
     headers: never;
@@ -2219,6 +3272,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    expectedLoginInstance?: string;
                     domainFqn: string | null;
                 };
             };
@@ -2239,6 +3293,8 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description shell.domain_not_found */
             404: components["responses"]["Error"];
+            /** @description settings.session_changed */
+            409: components["responses"]["Error"];
             502: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
@@ -2355,6 +3411,814 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             502: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回本人获准投影，模块状态独立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsAccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回本人获准投影，模块状态独立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsProfile"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回本人获准投影，模块状态独立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPermissions"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateSettingsBio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BioEdit"];
+            };
+        };
+        responses: {
+            /** @description 已完成且重读一致 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BioConfirmed"];
+                };
+            };
+            /** @description 待审批或进行中，未确认更新 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BioPending"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getMemberOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回已核实且有权查看的非敏感字段 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOrganization"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberUsers: {
+        parameters: {
+            query?: {
+                /** @description 为 true 时只列出 OM isAdmin 为真的用户，省略或 false 时保留全部可见候选。 */
+                adminsOnly?: boolean;
+                /** @description 姓名或用户名的字面子串，去首尾空白后空串等同未提供 */
+                q?: components["parameters"]["MemberQ"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUserPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    getMemberUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["MemberUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberDetail"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberTeams: {
+        parameters: {
+            query?: {
+                /** @description 完整父路径，省略表示组织标题下的第一层 */
+                parentPath?: components["parameters"]["MemberParent"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTeamPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    getMemberTeam: {
+        parameters: {
+            query?: {
+                /** @description 省略时按团队 ID 定位第一条完整可见路径 */
+                path?: components["parameters"]["MemberLocate"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDetail"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberTeamUsers: {
+        parameters: {
+            query: {
+                /** @description 完整可见路径，末项必须是 teamId */
+                path: components["parameters"]["MemberPath"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberUserPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listMemberTeamAssets: {
+        parameters: {
+            query: {
+                /** @description 完整可见路径，末项必须是 teamId */
+                path: components["parameters"]["MemberPath"];
+                limit?: components["parameters"]["MemberLimit"];
+                /** @description 上页 next，作用域或可见前缀失效返回 409 */
+                after?: components["parameters"]["MemberAfter"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberAssetPage"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    getMemberTeamAsset: {
+        parameters: {
+            query: {
+                /** @description 完整可见路径，末项必须是 teamId */
+                path: components["parameters"]["MemberPath"];
+            };
+            header?: never;
+            path: {
+                teamId: components["parameters"]["MemberTeamId"];
+                assetId: components["parameters"]["MemberAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅包含已授权投影，关系状态与分页见数据模型 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamAssetSummary"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
+    listManagedPersonas: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                /** @description 回送上页 next，不是 OM 游标 */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 完整扫描后的一个展示页。缺 next 表示结束 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPersonaPage"];
+                };
+            };
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    createManagedPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    getManagedPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回授权字段 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedPersonaDetail"];
+                };
+            };
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    editManagedPersona: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    changePersonaDirectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personaId: components["parameters"]["PersonaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaMemberChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    getPersonaSystemDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 完整确认后无默认才返回 null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonaDefaultState"];
+                };
+            };
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    changePersonaSystemDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonaDefaultChange"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Mutation"];
+            409: components["responses"]["PersonaFailure"];
+            default: components["responses"]["PersonaFailure"];
+        };
+    };
+    searchMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDataSearch"];
+            };
+        };
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyDataStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataStats"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyDataSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDataSelection"];
+            };
+        };
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyDataFollow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 仅供非拥有者取消后只读核对，不替代权限 */
+                "X-My-Data-Recheck"?: string;
+            };
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 当前授权范围的读取结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataRelation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    followMyDataTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 写入回执，按 outcome 与直接关系判断是否生效 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataReceipt"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unfollowMyDataTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 写入回执，按 outcome 与直接关系判断是否生效 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDataReceipt"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listCustomPropertyDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功空集返回 items 空数组 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PropertyCatalog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createCustomPropertyDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CustomPropertyWrite"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    editCustomPropertyDefinition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category: components["parameters"]["CustomPropertyCategory"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PropertyEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CustomPropertyWrite"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyCustomPropertyValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已获权且读取完整，未填项仍返回定义 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPropertyValues"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateMyCustomPropertyValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyPropertyEdit"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CustomPropertyWrite"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listCreationCustomProperties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: "glossary" | "glossaryTerm";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功空集与失败分开 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        target: "glossary" | "glossaryTerm";
+                        items: components["schemas"]["PropertyDefinition"][];
+                    };
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

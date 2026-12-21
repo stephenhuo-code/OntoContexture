@@ -5,6 +5,8 @@ import contextlib
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from importlib import import_module
+from types import ModuleType
 
 from fastapi import FastAPI, Request, Response
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -15,21 +17,49 @@ from contexture_bff.adapters.keycloak import KeycloakOidc, Oidc
 from contexture_bff.adapters.om import ObjectTypes, OmObjectTypes
 from contexture_bff.adapters.om_assets import AssetReader
 from contexture_bff.adapters.om_client import OmClient
+from contexture_bff.adapters.om_my_data import build_my_data
 from contexture_bff.adapters.om_search import SearchService
 from contexture_bff.adapters.om_shell import ShellService
 from contexture_bff.adapters.om_sources import SourcesService
 from contexture_bff.adapters.om_users import OmUserSync
 from contexture_bff.adapters.sessions import PostgresSessionStore, SessionStore
-from contexture_bff.api import assets, auth, catalog, deps, me, objects, shell, sources
+from contexture_bff.api import (
+    assets,
+    auth,
+    catalog,
+    custom_properties,
+    deps,
+    me,
+    my_data,
+    objects,
+    personas,
+    shell,
+    sources,
+)
+from contexture_bff.api import members as member_api
+from contexture_bff.api import settings as personal_settings
+from contexture_bff.app.custom_properties import CustomProperties
+from contexture_bff.app.my_data import TrustedReads
+from contexture_bff.app.settings_access import MemberVisibility
 from contexture_bff.settings import BffSettings
-from contexture_core.auth import Authenticator, TokenVerifier
+from contexture_core.auth import Authenticator, RequestContext, TokenVerifier
 from contexture_core.config import load_settings
-from contexture_core.errors import install_error_handlers
+from contexture_core.errors import ContextureError, install_error_handlers
 from contexture_core.mcp import McpClient, TokenExchanger
 from contexture_core.ontology import OntologyClient
 from contexture_core.telemetry import configure_logging, setup_telemetry
 
 logger = logging.getLogger(__name__)
+
+
+def _batch_module(name: str) -> ModuleType | None:
+    """只接入同一构建中的固定模块。模块内部依赖错误不能冒充未安装。"""
+    try:
+        return import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name != name:
+            raise
+        return None
 
 
 @dataclass
@@ -47,6 +77,43 @@ class Services:
     asset_reader: AssetReader | None = None
     # 042：AI 视图外壳（会话初始化、Persona 与领域、侧栏定制、待办数）
     shell: ShellService | None = None
+    member_visibility: MemberVisibility | None = None
+
+    def __post_init__(self) -> None:
+        if self.shell is None:
+            return
+        om = self.shell.om
+        personas = _batch_module("contexture_bff.adapters.om_personas")
+        if personas is not None:
+            self.shell.navigation_directory = personas.list_navigation_personas
+            self.shell.collisions = personas.collisions
+        members = _batch_module("contexture_bff.app.member_access")
+        if members is not None and self.member_visibility is None:
+
+            async def permission(ctx: RequestContext, path: str) -> object:
+                if path not in ("/permissions/user", "/permissions/team"):
+                    raise ContextureError("authz.denied", "不支持的成员权限目标", status_code=403)
+                return await om.request(ctx, "GET", path, persona=False)
+
+            self.member_visibility = members.member_visibility(permission)
+
+    members: member_api.MemberRuntime | None = None
+    my_data: TrustedReads | None = None
+    # 049 生产路径按请求构造，保留个人审计目标和管理门禁。
+    custom_properties: CustomProperties | None = None
+
+    def bind_settings_reads(self, settings: BffSettings | None = None) -> None:
+        if self.shell is None:
+            return
+        om = self.shell.om
+        if self.members is None:
+            # 由成员工厂在判重前逐项核权，仅接受受信进程配置或更早的入口截止点。
+            timeout = settings.member_aggregate_timeout_seconds if settings else None
+            self.members = member_api.create_runtime(
+                om, timeout=timeout, mixed_verified=False, unscoped_verified=True
+            )
+        if self.my_data is None:
+            self.my_data = build_my_data(om)
 
 
 def build_authenticator(settings: BffSettings) -> Authenticator:
@@ -116,6 +183,7 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
             asset_reader=AssetReader(om_client),
             shell=ShellService(om_client),
         )
+        app.state.services.bind_settings_reads(cfg)
         cleanup = asyncio.create_task(_cleanup_loop(store, cfg.session_cleanup_interval_seconds))
         try:
             yield
@@ -139,6 +207,8 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     ) -> Response:
         """同一路径按方法拆成多个路由时，405 的 Allow 合并该路径全部方法（RFC 9110 §15.5.6）。"""
         response = await call_next(request)
+        if request.url.path.startswith("/bff/v1/my-data/"):
+            response.headers["Cache-Control"] = "private, no-store"
         if response.status_code == 405:
             methods = [
                 m
@@ -159,7 +229,12 @@ def create_app(settings: BffSettings | None = None, *, services: Services | None
     app.include_router(sources.router)
     app.include_router(catalog.router)
     app.include_router(assets.router)
+    app.include_router(my_data.router)
     app.include_router(shell.router)
+    app.include_router(personal_settings.router)
+    app.include_router(member_api.router)
+    app.include_router(personas.router)
+    app.include_router(custom_properties.router)
     return app
 
 

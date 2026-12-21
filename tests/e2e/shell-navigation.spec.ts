@@ -272,17 +272,23 @@ test("首次选择、稍后与切换 Persona（US2，SC-003、SC-004、SC-005）
   const dialog2 = page2.getByRole("dialog", { name: "选择你的 Persona" });
   await dialog2.getByRole("radio", { name: first }).check();
   await dialog2.getByRole("button", { name: "确定" }).click();
-  await expect(page2.getByText(/已保存为默认 Persona/)).toBeVisible();
+  const saved = page2.getByText("已切换并保存为默认 Persona", { exact: true });
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveCount(0, { timeout: 10000 });
 
   // 切换：从打开用户菜单起不超过 3 次点击，2 秒内更新（SC-004）
   await page2.getByLabel(/当前账号：/).click(); // 1
   await page2.getByRole("menuitem", { name: /当前 Persona/ }).click(); // 2
   const started = Date.now();
   await page2.getByRole("menuitemradio", { name: second }).click(); // 3
-  await expect(page2.getByText(new RegExp(`已切换到 ${second}`))).toBeVisible({
+  await expect(saved).toBeVisible({
     timeout: 2_000,
   });
   expect(Date.now() - started).toBeLessThanOrEqual(2_000);
+  await page2.getByLabel(/当前账号：/).click();
+  await expect(
+    page2.getByRole("menuitem", { name: /当前 Persona/ }),
+  ).toContainText(second);
   await page2.context().close();
 
   // 另一个新会话：不再弹出，当前 Persona 为刚才保存的默认值（SC-005）
@@ -307,7 +313,7 @@ test("应用当前领域后保存为默认，新会话相同（US2，SC-005）",
   const domain = fixture.domain!;
   await member(page);
   await page.getByLabel(/当前账号：/).click();
-  await page.getByRole("menuitem", { name: /当前领域/ }).click();
+  await page.getByRole("menuitem", { name: "域范围", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "选择当前领域" });
   await picker.getByRole("treeitem", { name: domain }).first().click();
   await picker.getByRole("button", { name: "应用" }).click();
@@ -319,7 +325,7 @@ test("应用当前领域后保存为默认，新会话相同（US2，SC-005）",
   await expect(page2.getByLabel(/当前账号：/)).toContainText(domain);
   // 恢复为全部领域，避免影响后续用例
   await page2.getByLabel(/当前账号：/).click();
-  await page2.getByRole("menuitem", { name: /当前领域/ }).click();
+  await page2.getByRole("menuitem", { name: "域范围", exact: true }).click();
   const picker2 = page2.getByRole("dialog", { name: "选择当前领域" });
   await picker2
     .getByRole("treeitem", { name: "全部领域（不按领域过滤）" })
@@ -340,6 +346,9 @@ test("管理员定制 Persona 侧栏，成员下次进入生效（US3，SC-008�
   await page.getByLabel(/当前账号：/).click();
   await page.getByRole("menuitem", { name: "设置", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "设置" });
+  await settings
+    .getByRole("button", { name: "Persona 导航", exact: true })
+    .click();
   const select = settings.getByRole("combobox", { name: "Persona" });
   await select.selectOption({ label: persona });
   await expect(settings.getByText("使用默认导航")).toBeVisible();

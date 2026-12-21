@@ -6,7 +6,10 @@ import type { NavigationItem, ShellNavigation } from "@contexture/ts-api";
 import { DEFAULT_NAV, MODULE_IDS, QE, SQE } from "./shell-fixtures";
 import { openShell, stubShellApi } from "./shell-test-utils";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
 
 const admin = {
   isAdmin: true,
@@ -217,13 +220,19 @@ it("保存当前正在使用的 Persona：写入编辑器输出并立即刷新�
       { type: "module", id: "context-center" },
     ],
   };
+  let persisted: NavigationItem[] | undefined;
   const calls = stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
-      body: { ...DEFAULT_NAV, raw: [] },
+      body: persisted
+        ? { ...saved, source: "persona", raw: persisted }
+        : { ...DEFAULT_NAV, raw: [] },
     }),
-    [`PUT /bff/v1/shell/navigation/${QE.id}`]: () => ({
-      body: { outcome: { status: "completed" }, navigation: saved },
-    }),
+    [`PUT /bff/v1/shell/navigation/${QE.id}`]: (payload) => {
+      persisted = (payload as { items: NavigationItem[] }).items;
+      return {
+        body: { outcome: { status: "completed" }, navigation: saved },
+      };
+    },
   });
   await openShell();
   const dialog = await openEditor();
@@ -261,22 +270,28 @@ it("保存当前正在使用的 Persona：写入编辑器输出并立即刷新�
 });
 
 it("保存其他 Persona：提示成员下次加载时生效，侧栏不变", async () => {
+  let persisted: NavigationItem[] | undefined;
   stubAdmin(admin, {
     [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
       body: { ...DEFAULT_NAV, raw: [] },
     }),
     [`GET /bff/v1/shell/navigation/${SQE.id}`]: () => ({
-      body: { ...DEFAULT_NAV, raw: [] },
+      body: persisted
+        ? { ...DEFAULT_NAV, source: "persona", raw: persisted }
+        : { ...DEFAULT_NAV, raw: [] },
     }),
-    [`PUT /bff/v1/shell/navigation/${SQE.id}`]: () => ({
-      body: {
-        outcome: { status: "completed" },
-        navigation: {
-          source: "persona",
-          items: [{ type: "module", id: "home" }],
+    [`PUT /bff/v1/shell/navigation/${SQE.id}`]: (payload) => {
+      persisted = (payload as { items: NavigationItem[] }).items;
+      return {
+        body: {
+          outcome: { status: "completed" },
+          navigation: {
+            source: "persona",
+            items: [{ type: "module", id: "home" }],
+          },
         },
-      },
-    }),
+      };
+    },
   });
   await openShell();
   const dialog = await openEditor();
@@ -403,4 +418,20 @@ it("没有 Persona 时显示空状态，不显示保存", async () => {
   expect(
     within(dialog).queryByRole("button", { name: "保存" }),
   ).not.toBeInTheDocument();
+});
+
+it("导航 PUT 回显不能替代独立读取配置", async () => {
+  stubAdmin(admin, {
+    [`GET /bff/v1/shell/navigation/${QE.id}`]: () => ({
+      body: { ...DEFAULT_NAV, raw: [] },
+    }),
+    [`PUT /bff/v1/shell/navigation/${QE.id}`]: () => ({
+      body: { outcome: { status: "completed" }, navigation: customized },
+    }),
+  });
+  await openShell();
+  const dialog = await openEditor();
+  await within(dialog).findByText("使用默认导航");
+  await userEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+  expect(await within(dialog).findByText(/未确认/)).toBeVisible();
 });

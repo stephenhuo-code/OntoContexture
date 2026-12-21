@@ -1,0 +1,788 @@
+{
+  "prototypeSha256": "6d7ed239600a0fc931f2ca284336b22304716e1878eb8ad2b7992a82bbea4d35",
+  "scenes": [
+    {
+      "name": "头像菜单 1280",
+      "requirement": "US1 FR-001、014 核对身份与领域、Persona 入口",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        }
+      ]
+    },
+    {
+      "name": "本人资料 1280",
+      "requirement": "US2 FR-008、009 只读资料、身份与访问、扩展空态",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        }
+      ]
+    },
+    {
+      "name": "本人权限 1280",
+      "requirement": "US3 FR-012 成员资格、摘要和来源",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "visible": ".section:has-text(\"权限来源\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "visible": "text=未分配直接角色"
+        },
+        {
+          "visible": "text=离线审核策略"
+        }
+      ]
+    },
+    {
+      "name": "返回资料与设置导航 1280",
+      "requirement": "US1 FR-003、006 Esc 返回，窄屏展开导航",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "visible": "#side button:has-text(\"Persona 导航\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "nav button:has-text(\"Persona 导航\")"
+        }
+      ]
+    },
+    {
+      "name": "偏好设置 1280",
+      "requirement": "US5 FR-019 查看紧凑侧栏，不操作开关",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "#side button:has-text(\"偏好设置\")"
+        },
+        {
+          "visible": "[role=switch]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "click": "nav button:has-text(\"偏好设置\")"
+        },
+        {
+          "visible": "[role=switch]"
+        }
+      ]
+    },
+    {
+      "name": "普通工程师 1280",
+      "requirement": "US1 FR-002、004 隐藏管理入口",
+      "hash": "#menu",
+      "actual": "/home?member",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "[aria-label=\"评审身份\"]"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#side button:has-text(\"偏好设置\")"
+        },
+        {
+          "hidden": "#side button:has-text(\"Persona 导航\")"
+        },
+        {
+          "hidden": "#side button:has-text(\"Persona 管理\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "visible": "nav button:has-text(\"偏好设置\")"
+        },
+        {
+          "hidden": "nav button:has-text(\"Persona 导航\")"
+        },
+        {
+          "hidden": "nav button:has-text(\"Persona 管理\")"
+        }
+      ]
+    },
+    {
+      "name": "权限部分失败 1280",
+      "requirement": "US3 FR-013 摘要失败时保留成员关系",
+      "hash": "#menu",
+      "actual": "/home?partial",
+      "viewport": [1280, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "text=读取失败"
+        },
+        {
+          "visible": "text=成员关系"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "visible": "text=读取失败"
+        },
+        {
+          "visible": "text=质量审核员"
+        }
+      ]
+    },
+    {
+      "name": "头像菜单 390",
+      "requirement": "US1 FR-001、014 核对身份与领域、Persona 入口",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [390, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        }
+      ]
+    },
+    {
+      "name": "本人资料 390",
+      "requirement": "US2 FR-008、009 只读资料、身份与访问、扩展空态",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [390, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        }
+      ]
+    },
+    {
+      "name": "本人权限 390",
+      "requirement": "US3 FR-012 成员资格、摘要和来源",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [390, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "visible": ".section:has-text(\"权限来源\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "visible": "text=未分配直接角色"
+        },
+        {
+          "visible": "text=离线审核策略"
+        }
+      ]
+    },
+    {
+      "name": "返回资料与设置导航 390",
+      "requirement": "US1 FR-003、006 Esc 返回，窄屏展开导航",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [390, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "button[title=\"设置导航\"], button[aria-label=\"设置导航\"]"
+        },
+        {
+          "visible": "#side button:has-text(\"Persona 导航\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "click": "text=打开导航"
+        },
+        {
+          "visible": "nav button:has-text(\"Persona 导航\")"
+        }
+      ]
+    },
+    {
+      "name": "偏好设置 390",
+      "requirement": "US5 FR-019 查看紧凑侧栏，不操作开关",
+      "hash": "#menu",
+      "actual": "/home",
+      "viewport": [390, 840],
+      "referenceSteps": [
+        {
+          "visible": ".menu button:has-text(\"当前领域\")"
+        },
+        {
+          "visible": ".menu button:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": ".menu button >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"个人资料\"]"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": "text=我的权限"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "click": "button[title=\"设置导航\"], button[aria-label=\"设置导航\"]"
+        },
+        {
+          "click": "#side button:has-text(\"偏好设置\")"
+        },
+        {
+          "visible": "[role=switch]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "[aria-label^=\"当前账号：\"]"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"域范围\")"
+        },
+        {
+          "visible": "[role=menuitem]:has-text(\"当前 Persona\")"
+        },
+        {
+          "click": "[role=menuitem] >> nth=0"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "hidden": "button:has-text(\"编辑简介\")"
+        },
+        {
+          "click": "text=查看权限"
+        },
+        {
+          "visible": ".permission-page h3:has-text(\"团队权限\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "text=查看权限"
+        },
+        {
+          "visible": "text=暂无自定义属性"
+        },
+        {
+          "click": "text=打开导航"
+        },
+        {
+          "click": "nav button:has-text(\"偏好设置\")"
+        },
+        {
+          "visible": "[role=switch]"
+        }
+      ]
+    }
+  ]
+}

@@ -921,6 +921,8 @@ paths:
               type: object
               required: [domainFqn]
               properties:
+                expectedLoginInstance:
+                  { type: string, pattern: "^[a-f0-9]{64}$" }
                 domainFqn:
                   { type: [string, "null"], minLength: 1, maxLength: 512 }
       responses:
@@ -942,6 +944,11 @@ paths:
           {
             description: shell.domain_not_found,
             $ref: "#/components/responses/Error",
+          }
+        "409":
+          {
+            $ref: "#/components/responses/Error",
+            description: settings.session_changed,
           }
         "502": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
@@ -1049,8 +1056,758 @@ paths:
         "502": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
+  /bff/v1/settings/access:
+    get:
+      operationId: getSettingsAccess
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: 仅返回本人获准投影，模块状态独立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsAccess" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/settings/profile:
+    get:
+      operationId: getSettingsProfile
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: 仅返回本人获准投影，模块状态独立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsProfile" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/settings/permissions:
+    get:
+      operationId: getSettingsPermissions
+      security: [{ session: [] }]
+      responses:
+        "200":
+          description: 仅返回本人获准投影，模块状态独立
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SettingsPermissions" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/settings/profile/bio:
+    patch:
+      operationId: updateSettingsBio
+      security: [{ session: [] }]
+      description: 只接收原文与新文。本人版本校验、条件写及读回要求见 integration.md。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BioEdit" }
+      responses:
+        "200":
+          description: 已完成且重读一致
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BioConfirmed" }
+        "202":
+          description: 待审批或进行中，未确认更新
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BioPending" }
+        "409": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /bff/v1/members/organization:
+    get:
+      security: [{ session: [] }]
+      operationId: getMemberOrganization
+      summary: 当前身份可核实的组织信息
+      responses:
+        "200":
+          description: 仅返回已核实且有权查看的非敏感字段
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberOrganization"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/users:
+    get:
+      security: [{ session: [] }]
+      operationId: listMemberUsers
+      summary: 目录与 046 已建档非 Bot 候选，按本人权限过滤
+      parameters:
+        - name: adminsOnly
+          in: query
+          description: 为 true 时只列出 OM isAdmin 为真的用户，省略或 false 时保留全部可见候选。
+          schema: { type: boolean }
+        - $ref: "#/components/parameters/MemberQ"
+        - $ref: "#/components/parameters/MemberLimit"
+        - $ref: "#/components/parameters/MemberAfter"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberUserPage"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/users/{userId}:
+    get:
+      security: [{ session: [] }]
+      operationId: getMemberUser
+      summary: 046 和 047 共用的只读成员详情
+      parameters:
+        - $ref: "#/components/parameters/MemberUserId"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberDetail"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/teams:
+    get:
+      security: [{ session: [] }]
+      operationId: listMemberTeams
+      summary: 完整可见父路径下的一层团队
+      parameters:
+        - $ref: "#/components/parameters/MemberParent"
+        - $ref: "#/components/parameters/MemberLimit"
+        - $ref: "#/components/parameters/MemberAfter"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberTeamPage"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/teams/{teamId}:
+    get:
+      security: [{ session: [] }]
+      operationId: getMemberTeam
+      summary: 校验或定位完整路径后读取团队
+      parameters:
+        - $ref: "#/components/parameters/MemberTeamId"
+        - $ref: "#/components/parameters/MemberLocate"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamDetail"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/teams/{teamId}/users:
+    get:
+      security: [{ session: [] }]
+      operationId: listMemberTeamUsers
+      summary: 仅对具备两项权限者返回可见成员，部门含下级并去重
+      parameters:
+        - $ref: "#/components/parameters/MemberTeamId"
+        - $ref: "#/components/parameters/MemberPath"
+        - $ref: "#/components/parameters/MemberLimit"
+        - $ref: "#/components/parameters/MemberAfter"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberUserPage"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/teams/{teamId}/assets:
+    get:
+      security: [{ session: [] }]
+      operationId: listMemberTeamAssets
+      summary: 本组在当前领域的可见资产。不可核实无 items 或 next
+      parameters:
+        - $ref: "#/components/parameters/MemberTeamId"
+        - $ref: "#/components/parameters/MemberPath"
+        - $ref: "#/components/parameters/MemberLimit"
+        - $ref: "#/components/parameters/MemberAfter"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberAssetPage"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/members/teams/{teamId}/assets/{assetId}:
+    get:
+      security: [{ session: [] }]
+      operationId: getMemberTeamAsset
+      summary: 经归属与权限复核的只读资产摘要
+      parameters:
+        - $ref: "#/components/parameters/MemberTeamId"
+        - $ref: "#/components/parameters/MemberAssetId"
+        - $ref: "#/components/parameters/MemberPath"
+      responses:
+        "200":
+          description: 仅包含已授权投影，关系状态与分页见数据模型
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamAssetSummary"
+        "401":
+          $ref: "#/components/responses/MemberError401"
+        "403":
+          $ref: "#/components/responses/MemberError403"
+        "404":
+          $ref: "#/components/responses/MemberError404"
+        "409":
+          $ref: "#/components/responses/MemberError409"
+        "422":
+          $ref: "#/components/responses/MemberError422"
+        "502":
+          $ref: "#/components/responses/MemberError502"
+        "503":
+          $ref: "#/components/responses/MemberError503"
+        "504":
+          $ref: "#/components/responses/MemberError504"
+  /bff/v1/personas:
+    get:
+      security: [{ session: [] }]
+      operationId: listManagedPersonas
+      summary: 在完整管理范围匹配固定名称、显示名和描述
+      parameters:
+        - { in: query, name: q, schema: { type: string } }
+        - {
+            in: query,
+            name: limit,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+        - {
+            in: query,
+            name: after,
+            schema: { type: string, minLength: 1 },
+            description: 回送上页 next，不是 OM 游标,
+          }
+      responses:
+        "200":
+          description: 完整扫描后的一个展示页。缺 next 表示结束
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedPersonaPage" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+    post:
+      security: [{ session: [] }]
+      operationId: createManagedPersona
+      summary: 创建职能，可一次提交初始直接成员
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaCreate" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/personas/{personaId}:
+    parameters:
+      - { $ref: "#/components/parameters/PersonaId" }
+    get:
+      security: [{ session: [] }]
+      operationId: getManagedPersona
+      summary: 读取管理详情、直接关系和可用操作
+      responses:
+        "200":
+          description: 仅返回授权字段
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedPersonaDetail" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+    patch:
+      security: [{ session: [] }]
+      operationId: editManagedPersona
+      summary: 只改显示名或描述。省略保留，null 清空
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/personas/{personaId}/direct-members:
+    parameters:
+      - { $ref: "#/components/parameters/PersonaId" }
+    patch:
+      security: [{ session: [] }]
+      operationId: changePersonaDirectMembers
+      summary: 按打开时的完整名单基线提交直接关系增删
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaMemberChange" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/personas/system-default:
+    get:
+      security: [{ session: [] }]
+      operationId: getPersonaSystemDefault
+      summary: 获取最新默认项与确认基线
+      responses:
+        "200":
+          description: 完整确认后无默认才返回 null
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PersonaDefaultState" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+    put:
+      security: [{ session: [] }]
+      operationId: changePersonaSystemDefault
+      summary: 明确目标，禁止按提交时状态反转。跨记录保护未证实时拒绝
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersonaDefaultChange" }
+      responses:
+        "200": { $ref: "#/components/responses/Mutation" }
+        "409": { $ref: "#/components/responses/PersonaFailure" }
+        default: { $ref: "#/components/responses/PersonaFailure" }
+  /bff/v1/my-data/search:
+    post:
+      security: [{ session: [] }]
+      operationId: searchMyData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MyDataSearch" }
+      responses:
+        "200":
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDataPage" }
+        default:
+          $ref: "#/components/responses/Error"
+  /bff/v1/my-data/stats:
+    get:
+      security: [{ session: [] }]
+      operationId: getMyDataStats
+      responses:
+        "200":
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDataStats" }
+        default:
+          $ref: "#/components/responses/Error"
+  /bff/v1/my-data/summary:
+    post:
+      security: [{ session: [] }]
+      operationId: getMyDataSummary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MyDataSelection" }
+      responses:
+        "200":
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDataSummary" }
+        default:
+          $ref: "#/components/responses/Error"
+  /bff/v1/my-data/tables/{tableId}/follow:
+    parameters:
+      - name: tableId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      security: [{ session: [] }]
+      operationId: getMyDataFollow
+      parameters:
+        - name: X-My-Data-Recheck
+          in: header
+          required: false
+          description: 仅供非拥有者取消后只读核对，不替代权限
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: 当前授权范围的读取结果
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDataRelation" }
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      security: [{ session: [] }]
+      operationId: followMyDataTable
+      responses:
+        "200":
+          description: 写入回执，按 outcome 与直接关系判断是否生效
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDataReceipt" }
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      security: [{ session: [] }]
+      operationId: unfollowMyDataTable
+      responses:
+        "200":
+          description: 写入回执，按 outcome 与直接关系判断是否生效
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyDataReceipt" }
+        default:
+          $ref: "#/components/responses/Error"
+  /bff/v1/custom-properties/definitions/{category}:
+    parameters:
+      - $ref: "#/components/parameters/CustomPropertyCategory"
+    get:
+      security: [{ session: [] }]
+      operationId: listCustomPropertyDefinitions
+      summary: 取得所选类别的完整属性定义及可用操作
+      responses:
+        "200":
+          description: 成功空集返回 items 空数组
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PropertyCatalog" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      security: [{ session: [] }]
+      operationId: createCustomPropertyDefinition
+      summary: 只新增。需 Create 及获验证的原子新增能力
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PropertyCreate" }
+      responses:
+        "200": { $ref: "#/components/responses/CustomPropertyWrite" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      security: [{ session: [] }]
+      operationId: editCustomPropertyDefinition
+      summary: 用原键定位，只改显示名和描述
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PropertyEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/CustomPropertyWrite" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/custom-properties/me/values:
+    get:
+      security: [{ session: [] }]
+      operationId: getMyCustomPropertyValues
+      summary: 本人获准的用户属性和扩展值
+      responses:
+        "200":
+          description: 已获权且读取完整，未填项仍返回定义
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MyPropertyValues" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      security: [{ session: [] }]
+      operationId: updateMyCustomPropertyValue
+      summary: 保存或清空本人一项，value 必传
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MyPropertyEdit" }
+      responses:
+        "200": { $ref: "#/components/responses/CustomPropertyWrite" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /bff/v1/custom-properties/creation/{target}:
+    get:
+      security: [{ session: [] }]
+      operationId: listCreationCustomProperties
+      summary: 向 033 提供定义，不读取表单
+      parameters:
+        - name: target
+          in: path
+          required: true
+          schema: { type: string, enum: [glossary, glossaryTerm] }
+      responses:
+        "200":
+          description: 成功空集与失败分开
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [target, items]
+                properties:
+                  target: { type: string, enum: [glossary, glossaryTerm] }
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/PropertyDefinition" }
+        default: { $ref: "#/components/responses/Error" }
 components:
   parameters:
+    MemberQ:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+      description: 姓名或用户名的字面子串，去首尾空白后空串等同未提供
+    MemberLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    MemberAfter:
+      name: after
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+        pattern: ^[A-Za-z0-9_-]+$
+      description: 上页 next，作用域或可见前缀失效返回 409
+    MemberParent:
+      name: parentPath
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+        minItems: 1
+        uniqueItems: true
+      style: form
+      explode: false
+      description: 完整父路径，省略表示组织标题下的第一层
+    MemberPath:
+      name: path
+      in: query
+      required: true
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+        minItems: 1
+        uniqueItems: true
+      style: form
+      explode: false
+      description: 完整可见路径，末项必须是 teamId
+    MemberLocate:
+      name: path
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+        minItems: 1
+        uniqueItems: true
+      style: form
+      explode: false
+      description: 省略时按团队 ID 定位第一条完整可见路径
+    MemberUserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemberTeamId:
+      name: teamId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemberAssetId:
+      name: assetId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PersonaId:
+      in: path
+      name: personaId
+      required: true
+      schema: { type: string, format: uuid }
     SourceName:
       name: name
       in: path
@@ -1066,10 +1823,83 @@ components:
       in: path
       required: true
       schema: { type: string, enum: [metadata, lineage] }
+    CustomPropertyCategory:
+      name: category
+      in: path
+      required: true
+      schema: { type: string, enum: [user, table, glossaryTerm] }
   securitySchemes:
     session: { type: apiKey, in: cookie, name: ctx_session }
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
   responses:
+    MemberError401:
+      description: 会话失效
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    MemberError403:
+      description: 没有权限
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    MemberError404:
+      description: 对象或路径不可用
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    MemberError409:
+      description: 查询范围或可见前缀已变化
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    MemberError422:
+      description: 无效参数或不适用的团队类型
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    MemberError502:
+      description: 上游结果无效
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    MemberError503:
+      description: 本区未配置、当前请求资格未知或依赖暂不可用，按 code 区分
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/MemberError"
+              - type: object
+                properties:
+                  code:
+                    enum:
+                      [
+                        members.not_configured,
+                        members.access_unknown,
+                        members.unavailable,
+                      ]
+    MemberError504:
+      description: 超时
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/MemberError"
+    PersonaFailure:
+      description: 统一错误。401 未认证，403 无权，404 不存在，409 冲突，422 输入错误，502/503/504 依赖失败、能力不可用或超时
+      content:
+        application/json:
+          schema: { $ref: "../schemas/error.json" }
+    Mutation:
+      description: 受理结果。只有 verified 且 completed 时显示成功
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PersonaMutation" }
     LoginFailure:
       description: 浏览器登录未完成，跳转同源公共恢复页；原因只影响展示，不授予身份或权限。
       headers:
@@ -1105,7 +1935,1201 @@ components:
       content:
         application/json:
           schema: { $ref: "../schemas/error.json" }
+    CustomPropertyWrite:
+      description: 沿用 042 写结果。仅 completed 且无未决变更并读回确认后报告已保存
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/WriteOutcome" }
   schemas:
+    Visibility:
+      type: string
+      enum: [visible, denied, unknown]
+    EntityReference: { $ref: "#/components/schemas/Ref" }
+    Unavailable:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [denied, failed, unconfigured] }
+    SettingsAccess:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          personal,
+          navigation,
+          personas,
+          members,
+          memberUsers,
+          memberTeams,
+          properties,
+          assets,
+        ]
+      properties:
+        personal: { $ref: "#/components/schemas/Visibility" }
+        navigation: { $ref: "#/components/schemas/Visibility" }
+        personas: { $ref: "#/components/schemas/Visibility" }
+        members: { $ref: "#/components/schemas/Visibility" }
+        memberUsers: { $ref: "#/components/schemas/Visibility" }
+        memberTeams: { $ref: "#/components/schemas/Visibility" }
+        properties: { $ref: "#/components/schemas/Visibility" }
+        assets: { $ref: "#/components/schemas/Visibility" }
+    ProfileCoreResult:
+      oneOf:
+        - { $ref: "#/components/schemas/Unavailable" }
+        - { $ref: "#/components/schemas/ProfileCore" }
+    ProfileAffiliationsResult:
+      oneOf:
+        - { $ref: "#/components/schemas/Unavailable" }
+        - { $ref: "#/components/schemas/ProfileAffiliations" }
+    MembershipResult:
+      oneOf:
+        - { $ref: "#/components/schemas/Unavailable" }
+        - { $ref: "#/components/schemas/Membership" }
+    PermissionDigestResult:
+      oneOf:
+        - { $ref: "#/components/schemas/Unavailable" }
+        - { $ref: "#/components/schemas/PermissionDigest" }
+    SettingsProfile:
+      type: object
+      additionalProperties: false
+      required: [core, affiliations, personalDefault]
+      properties:
+        core: { $ref: "#/components/schemas/ProfileCoreResult" }
+        affiliations: { $ref: "#/components/schemas/ProfileAffiliationsResult" }
+        personalDefault:
+          description: 本人有效默认独立读取。ready 且 persona 为空表示核实后未设置，其他状态禁止回填。
+          oneOf:
+            - { $ref: "#/components/schemas/Unavailable" }
+            - { $ref: "#/components/schemas/SettingsPersonalDefault" }
+    SettingsPersonalDefault:
+      type: object
+      additionalProperties: false
+      required: [status, persona]
+      properties:
+        status: { type: string, const: ready }
+        persona:
+          oneOf:
+            - { $ref: "#/components/schemas/SettingsPersonaLabel" }
+            - { type: "null" }
+    SettingsPersonaLabel:
+      type: object
+      additionalProperties: false
+      required: [type, id, name, fixedName, disambiguate]
+      properties:
+        type: { type: string, const: persona }
+        id: { type: string, format: uuid }
+        name:
+          {
+            type: string,
+            minLength: 1,
+            description: 展示名称，沿用 042 回退规则,
+          }
+        fixedName: { type: string, minLength: 1 }
+        disambiguate: { type: boolean }
+    ProfileCore:
+      type: object
+      additionalProperties: false
+      required:
+        [status, preferredName, contactEmail, description, canEditDescription]
+      properties:
+        status: { type: string, const: ready }
+        preferredName: { type: [string, "null"] }
+        contactEmail: { type: [string, "null"], format: email }
+        description: { type: [string, "null"] }
+        canEditDescription: { type: boolean }
+    ProfileAffiliations:
+      type: object
+      additionalProperties: false
+      required: [status, teams, domains]
+      properties:
+        status: { type: string, const: ready }
+        teams:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/EntityReference" },
+          }
+        domains:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/EntityReference" },
+          }
+    SettingsPermissions:
+      type: object
+      additionalProperties: false
+      required: [membership, digest]
+      properties:
+        membership: { $ref: "#/components/schemas/MembershipResult" }
+        digest: { $ref: "#/components/schemas/PermissionDigestResult" }
+    Membership:
+      type: object
+      additionalProperties: false
+      required: [status, teams, directRoles, inheritedRoles]
+      properties:
+        status: { type: string, const: ready }
+        teams:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/EntityReference" },
+          }
+        directRoles:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/EntityReference" },
+          }
+        inheritedRoles:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/EntityReference" },
+          }
+    PermissionDigest:
+      type: object
+      additionalProperties: false
+      required:
+        [
+          status,
+          totalRoles,
+          totalPolicies,
+          totalRules,
+          teamCount,
+          effectiveOperations,
+          deniedOperations,
+          grants,
+        ]
+      properties:
+        status: { type: string, const: ready }
+        totalRoles: { type: integer, minimum: 0 }
+        totalPolicies: { type: integer, minimum: 0 }
+        totalRules: { type: integer, minimum: 0 }
+        teamCount: { type: integer, minimum: 0 }
+        effectiveOperations: { type: array, items: { type: string } }
+        deniedOperations: { type: array, items: { type: string } }
+        grants:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/PermissionGrant" },
+          }
+    PermissionGrant:
+      type: object
+      additionalProperties: false
+      required: [source, teamPath, role, policies]
+      properties:
+        source: { type: string }
+        teamPath:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/EntityReference" },
+          }
+        role:
+          {
+            oneOf:
+              [
+                { $ref: "#/components/schemas/EntityReference" },
+                { type: "null" },
+              ],
+          }
+        policies:
+          { type: array, items: { $ref: "#/components/schemas/PolicySummary" } }
+    PolicySummary:
+      type: object
+      additionalProperties: false
+      required: [policy, ruleCount, allowedOperations, deniedOperations]
+      properties:
+        policy: { $ref: "#/components/schemas/EntityReference" }
+        ruleCount: { type: integer, minimum: 0 }
+        allowedOperations:
+          description: 仅本授予路径的本策略中允许规则操作
+          type: array
+          uniqueItems: true
+          items: { type: string, minLength: 1 }
+        deniedOperations:
+          description: 仅本授予路径的本策略中拒绝规则操作，可与允许集合重叠
+          type: array
+          uniqueItems: true
+          items: { type: string, minLength: 1 }
+    BioEdit:
+      type: object
+      additionalProperties: false
+      required: [originalDescription, description]
+      properties:
+        originalDescription: { type: [string, "null"] }
+        description: { type: string }
+    BioConfirmed:
+      type: object
+      additionalProperties: false
+      required: [description, outcome]
+      properties:
+        description: { type: [string, "null"] }
+        outcome:
+          allOf:
+            - { $ref: "#/components/schemas/WriteOutcome" }
+            - type: object
+              properties:
+                status: { type: string, enum: [completed] }
+    BioPending:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome:
+          allOf:
+            - { $ref: "#/components/schemas/WriteOutcome" }
+            - type: object
+              properties:
+                status: { type: string, enum: [pending_approval, in_progress] }
+    UserRef:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: user
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    TeamRef:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: team
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    RoleRef:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: role
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    MemberDomainRef:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: domain
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+    PersonaLabel:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+        - disambiguate
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          const: persona
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+        fullyQualifiedName:
+          type: string
+          minLength: 1
+        disambiguate:
+          type: boolean
+          description: 完整获准集合中的显示名冲突，须同时展示固定名
+    MemberBlockIssue:
+      type: object
+      additionalProperties: false
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - denied
+            - unavailable
+    MemberRoles:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - state
+            - value
+          properties:
+            state:
+              type: string
+              const: ready
+            value:
+              $ref: "#/components/schemas/RoleSet"
+        - $ref: "#/components/schemas/MemberBlockIssue"
+    MemberDefaultPersona:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - state
+            - value
+          properties:
+            state:
+              type: string
+              const: ready
+            value:
+              oneOf:
+                - $ref: "#/components/schemas/PersonaLabel"
+                - type: "null"
+        - $ref: "#/components/schemas/MemberBlockIssue"
+    MemberRow:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+      properties:
+        user:
+          $ref: "#/components/schemas/UserRef"
+        teams:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamRef"
+        contactEmail: { type: string }
+        isAdmin: { type: boolean }
+        roles:
+          $ref: "#/components/schemas/MemberRoles"
+    RoleSet:
+      type: object
+      additionalProperties: false
+      required:
+        - direct
+        - inherited
+      properties:
+        direct:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleRef"
+        inherited:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleRef"
+    MemberInheritedPersona:
+      type: object
+      additionalProperties: false
+      required:
+        - persona
+        - sources
+      properties:
+        persona:
+          $ref: "#/components/schemas/PersonaLabel"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamRef"
+    PersonaSet:
+      type: object
+      additionalProperties: false
+      required:
+        - direct
+        - inherited
+      properties:
+        direct:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonaLabel"
+        inherited:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberInheritedPersona"
+    MemberDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+        - teams
+        - roles
+        - personas
+      properties:
+        user:
+          $ref: "#/components/schemas/UserRef"
+        description:
+          type: string
+        teams:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/TeamRef"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+        roles:
+          $ref: "#/components/schemas/MemberRoles"
+        personas:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  $ref: "#/components/schemas/PersonaSet"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+        contactEmail: { type: string }
+        isAdmin: { type: boolean }
+        domains:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/DomainRef"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+        defaultPersona:
+          $ref: "#/components/schemas/MemberDefaultPersona"
+    MemberPath:
+      type: array
+      items:
+        type: string
+        format: uuid
+      minItems: 1
+      uniqueItems: true
+    TeamNode:
+      type: object
+      additionalProperties: false
+      required:
+        - team
+        - teamType
+        - path
+        - hasVisibleChildren
+      properties:
+        team:
+          $ref: "#/components/schemas/TeamRef"
+        teamType:
+          type: string
+          enum:
+            - BusinessUnit
+            - Division
+            - Department
+            - Group
+        path:
+          $ref: "#/components/schemas/MemberPath"
+        hasVisibleChildren:
+          type: boolean
+        description: { type: string }
+        childCount: { type: integer, minimum: 0 }
+        userCount: { type: integer, minimum: 0 }
+        assetCount: { type: integer, minimum: 0 }
+      if:
+        required: [assetCount]
+      then:
+        properties:
+          teamType: { const: Group }
+    MemberOrganization:
+      type: object
+      additionalProperties: false
+      description: 仅返回有权查看的非敏感信息，缺失字段表示未核实。
+      properties:
+        name: { type: string }
+        description: { type: string }
+        email: { type: string }
+        subscription: { type: string }
+        domains:
+          type: array
+          items: { $ref: "#/components/schemas/DomainRef" }
+        owners:
+          type: array
+          items: { $ref: "#/components/schemas/EntityReference" }
+        userCount: { type: integer, minimum: 0 }
+    TeamDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - node
+        - defaultRoles
+      properties:
+        node:
+          $ref: "#/components/schemas/TeamNode"
+        defaultRoles:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/RoleRef"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+        description: { type: string }
+        email: { type: string }
+        subscription: { type: string }
+        domains:
+          type: array
+          items: { $ref: "#/components/schemas/DomainRef" }
+        owners:
+          type: array
+          items: { $ref: "#/components/schemas/EntityReference" }
+        userCount: { type: integer, minimum: 0 }
+        defaultPersona:
+          $ref: "#/components/schemas/MemberDefaultPersona"
+      if:
+        properties:
+          node:
+            properties:
+              teamType:
+                const: Group
+      then:
+        required:
+          - defaultPersona
+      else:
+        not:
+          required:
+            - defaultPersona
+    TeamAsset:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - entityType
+        - fqn
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        entityType:
+          type: string
+          enum:
+            - table
+            - storedProcedure
+            - databaseSchema
+            - database
+            - chart
+            - dashboard
+            - dashboardDataModel
+            - pipeline
+            - topic
+            - container
+            - directory
+            - file
+            - spreadsheet
+            - worksheet
+            - searchIndex
+            - mlmodel
+            - dataProduct
+            - metric
+            - glossaryTerm
+            - tag
+            - apiCollection
+            - apiEndpoint
+            - page
+        fqn:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        displayName:
+          type: string
+          minLength: 1
+    TeamAssetSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - asset
+        - domains
+        - teams
+      properties:
+        asset:
+          $ref: "#/components/schemas/TeamAsset"
+        domains:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/MemberDomainRef"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+        teams:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/TeamRef"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+        users:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - state
+                - value
+              properties:
+                state:
+                  type: string
+                  const: ready
+                value:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/UserRef"
+            - $ref: "#/components/schemas/MemberBlockIssue"
+    MemberUserPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberRow"
+        next:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: ^[A-Za-z0-9_-]+$
+    MemberTeamPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamNode"
+        next:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: ^[A-Za-z0-9_-]+$
+    MemberAssetPage:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - state
+            - items
+          properties:
+            state:
+              type: string
+              const: ready
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/TeamAsset"
+            next:
+              type: string
+              minLength: 1
+              maxLength: 512
+              pattern: ^[A-Za-z0-9_-]+$
+        - type: object
+          additionalProperties: false
+          required:
+            - state
+          properties:
+            state:
+              type: string
+              const: unverified
+    MemberError:
+      $ref: ../schemas/error.json
+    PersonaBaseline:
+      type: string
+      minLength: 1
+      description: 本次读取的条件凭据，绑定目标、操作者、作用和原状态，不得透传为请求头
+    PersonaActorRef:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type: { type: string, enum: [user] }
+        id: { type: string, format: uuid }
+    PersonaUserRefs:
+      type: array
+      uniqueItems: true
+      items: { $ref: "#/components/schemas/PersonaActorRef" }
+    ManagedPersonaRef:
+      type: object
+      required: [type, id, name, displayName, nameCollision]
+      properties:
+        type: { type: string, enum: [persona] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        displayName: { type: [string, "null"] }
+        nameCollision: { type: boolean }
+    ManagedPersona:
+      allOf:
+        - { $ref: "#/components/schemas/ManagedPersonaRef" }
+        - type: object
+          required: [description, systemDefault, directCount]
+          properties:
+            description: { type: [string, "null"] }
+            systemDefault: { type: boolean }
+            directCount: { type: [integer, "null"], minimum: 0 }
+    ManagedPersonaPage:
+      type: object
+      required: [items, canCreate, canCreateWithMembers]
+      if:
+        properties:
+          canCreateWithMembers: { const: true }
+      then:
+        properties:
+          canCreate: { const: true }
+      properties:
+        canCreate:
+          { type: boolean, description: 本人基础创建权限及能力均已核实 }
+        canCreateWithMembers:
+          {
+            type: boolean,
+            description: 基础创建且初始成员授权及事务保障均已核实,
+          }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ManagedPersona" }
+        next: { type: string, minLength: 1 }
+    ManagedPersonaDetail:
+      allOf:
+        - { $ref: "#/components/schemas/ManagedPersona" }
+        - type: object
+          required: [canEdit, canManageMembers, directMembers]
+          properties:
+            canEdit: { type: boolean }
+            canManageMembers: { type: boolean }
+            baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+            directMembers:
+              type: [array, "null"]
+              description: null 表示无法核实完整关系。数组项与 047 UserRef 同形
+              items:
+                type: object
+                additionalProperties: false
+                required: [type, id, name]
+                properties:
+                  type: { type: string, enum: [user] }
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  displayName: { type: string }
+                  fullyQualifiedName: { type: string }
+    PersonaCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^(?=[\s\S]*\S)(?![\s\S]*::)[^>"\u0000-\u001F]+(?![\s\S])'
+        displayName: { type: string, maxLength: 128 }
+        description: { type: string }
+        directMembers: { $ref: "#/components/schemas/PersonaUserRefs" }
+    PersonaEdit:
+      type: object
+      additionalProperties: false
+      required: [baseline]
+      minProperties: 2
+      properties:
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+        displayName: { type: [string, "null"], maxLength: 128 }
+        description: { type: [string, "null"] }
+    PersonaMemberChange:
+      type: object
+      additionalProperties: false
+      required: [baseline, add, remove]
+      anyOf:
+        - properties: { add: { minItems: 1 } }
+        - properties: { remove: { minItems: 1 } }
+      properties:
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+        add: { $ref: "#/components/schemas/PersonaUserRefs" }
+        remove: { $ref: "#/components/schemas/PersonaUserRefs" }
+    PersonaDefaultState:
+      type: object
+      required: [current, canChange]
+      properties:
+        current:
+          oneOf:
+            - { $ref: "#/components/schemas/ManagedPersonaRef" }
+            - { type: "null" }
+        canChange: { type: boolean }
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+    PersonaDefaultChange:
+      type: object
+      required: [baseline, expectedId, targetId]
+      additionalProperties: false
+      description: expectedId 为确认时默认 UUID 或 null，targetId 为要设置的 UUID，null 仅表示取消原默认，两值须不同
+      properties:
+        baseline: { $ref: "#/components/schemas/PersonaBaseline" }
+        expectedId: { type: [string, "null"], format: uuid }
+        targetId: { type: [string, "null"], format: uuid }
+    PersonaMutation:
+      type: object
+      required: [outcome, verification]
+      properties:
+        id:
+          {
+            type: string,
+            format: uuid,
+            description: 已知时返回本次直接修改的 Persona ID,
+          }
+        outcome: { $ref: "#/components/schemas/WriteOutcome" }
+        verification: { type: string, enum: [verified, unverified, deferred] }
+    MyDataSearch:
+      type: object
+      additionalProperties: false
+      required: [tab, page]
+      properties:
+        tab: { enum: [owned, following] }
+        page: { type: integer, minimum: 1, maximum: 400 }
+        priorPrefix: { type: string, pattern: "^[a-f0-9]{64}$" }
+        keyword:
+          {
+            type: string,
+            maxLength: 200,
+            description: 前后端先去除首尾空白再校验,
+          }
+        type: { $ref: "#/components/schemas/EntityType" }
+      if:
+        properties:
+          page: { minimum: 2 }
+      then:
+        required: [priorPrefix]
+      else:
+        not: { required: [priorPrefix] }
+    MyDataRef:
+      allOf:
+        - $ref: "#/components/schemas/AssetRef"
+        - type: object
+          properties:
+            entityType: {}
+            id: { minLength: 1 }
+            fqn: { minLength: 1 }
+            parentTableId: { type: string, format: uuid }
+          additionalProperties: false
+          if:
+            properties:
+              entityType: { const: tableColumn }
+          then:
+            required: [parentTableId]
+          else:
+            not: { required: [parentTableId] }
+            properties:
+              id: { format: uuid }
+    MyDataSelection:
+      type: object
+      required: [search, asset]
+      additionalProperties: false
+      properties:
+        search: { $ref: "#/components/schemas/MyDataSearch" }
+        asset: { $ref: "#/components/schemas/MyDataRef" }
+    MyDataItem:
+      type: object
+      required: [asset, name, follow]
+      additionalProperties: false
+      properties:
+        asset: { $ref: "#/components/schemas/MyDataRef" }
+        name: { type: string, minLength: 1 }
+        displayName: { type: string }
+        follow: { enum: [following, absent, unknown, unsupported] }
+    MyDataPage:
+      type: object
+      additionalProperties: false
+      required: [items, more, overflow, issues, pageState]
+      oneOf:
+        - properties:
+            pageState: { const: next }
+            more: { const: true }
+            items: { minItems: 25 }
+          required: [prefix]
+          not: { required: [stopReason] }
+        - properties:
+            pageState: { const: end }
+            more: { const: false }
+            overflow: { type: boolean }
+          not:
+            anyOf: [{ required: [prefix] }, { required: [stopReason] }]
+        - properties:
+            pageState: { const: interrupted }
+            more: { const: false }
+            items: { maxItems: 0 }
+          required: [stopReason]
+          not: { required: [prefix] }
+      properties:
+        items:
+          type: array
+          maxItems: 25
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/MyDataItem" }
+        pageState: { type: string, enum: [next, end, interrupted] }
+        prefix: { type: string, pattern: "^[a-f0-9]{64}$" }
+        stopReason:
+          { type: string, enum: [duplicate, drift, incomplete, syncing] }
+        more: { type: boolean, description: 已证实窗口内有下一页 }
+        overflow:
+          { type: [boolean, "null"], description: null 表示不能证实是否超限 }
+        issues:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, reason]
+            properties:
+              type: { $ref: "#/components/schemas/EntityType" }
+              reason: { enum: [unsupported, unavailable, syncing] }
+    MyDataCount:
+      type: [integer, "null"]
+      minimum: 0
+    MyDataStats:
+      type: object
+      additionalProperties: false
+      required: [total, table, database]
+      properties:
+        total: { $ref: "#/components/schemas/MyDataCount" }
+        table: { $ref: "#/components/schemas/MyDataCount" }
+        database: { $ref: "#/components/schemas/MyDataCount" }
+    MyDataSummary:
+      type: object
+      additionalProperties: false
+      required: [item, owners, domains, canChangeFollow, unavailable]
+      properties:
+        item: { $ref: "#/components/schemas/MyDataItem" }
+        description: { type: string }
+        owners:
+          type: array
+          items: { $ref: "#/components/schemas/Ref" }
+        domains:
+          type: array
+          items: { $ref: "#/components/schemas/Ref" }
+        canChangeFollow: { type: boolean }
+        recheckProof:
+          type: string
+          minLength: 1
+          description: 仅在已核实可取消的非拥有表摘要中提供，禁止进入日志、URL 或持久缓存
+        unavailable:
+          type: array
+          items: { enum: [owners, domains, description, follow] }
+    MyDataRelation:
+      type: object
+      additionalProperties: false
+      required: [following, indexStatus]
+      properties:
+        following:
+          { type: [boolean, "null"], description: 本人直接关系，null 为未核实 }
+        indexStatus: { enum: [synced, lagging, unknown] }
+    MyDataReceipt:
+      type: object
+      additionalProperties: false
+      required: [outcome, relation]
+      properties:
+        outcome: { $ref: "#/components/schemas/WriteOutcome" }
+        relation: { $ref: "#/components/schemas/MyDataRelation" }
+    PropertyRevision:
+      type: string
+      minLength: 1
+      description: 编辑基线，不接受浏览器请求头或 OM 版本替代
+    PropertyDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, fieldType, supported]
+      properties:
+        name: { type: string, minLength: 1 }
+        displayName: { type: string }
+        description: { type: string }
+        fieldType: { type: string, minLength: 1 }
+        supported:
+          { type: boolean, description: 仅 string 和 integer 为真，与授权独立 }
+    PropertyCatalog:
+      type: object
+      additionalProperties: false
+      required: [category, typeRef, items, canCreate, canEdit, createTypes]
+      properties:
+        category: { type: string, enum: [user, table, glossaryTerm] }
+        typeRef: { $ref: "#/components/schemas/Ref" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PropertyDefinition" }
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        canCreate: { type: boolean }
+        canEdit: { type: boolean }
+        createTypes:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [string, integer] }
+        unavailable:
+          type: array
+          items:
+            {
+              type: string,
+              enum:
+                [
+                  configuration,
+                  fieldTypes,
+                  createProtection,
+                  editProtection,
+                  permissions,
+                ],
+            }
+    PropertyCreate:
+      type: object
+      additionalProperties: false
+      required: [revision, name, fieldType, description]
+      properties:
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: "^[A-Za-z0-9][A-Za-z0-9 _\\-.,;%#@!'(){}\\[\\]|=+?`]*$"
+        fieldType: { type: string, enum: [string, integer] }
+        displayName: { type: string }
+        description: { type: string, pattern: '\S' }
+    PropertyEdit:
+      anyOf:
+        - type: object
+          additionalProperties: false
+          required: [revision, name, displayName]
+          properties: &customPropertyEditFields
+            revision: { $ref: "#/components/schemas/PropertyRevision" }
+            name: { type: string, minLength: 1, description: 现有属性原键 }
+            displayName: { type: [string, "null"] }
+            description: { type: string, pattern: '\S' }
+        - type: object
+          additionalProperties: false
+          required: [revision, name, description]
+          properties: *customPropertyEditFields
+    MyPropertyValues:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        unavailable:
+          { type: string, enum: [configuration, editProtection, permissions] }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MyPropertyRow" }
+    MyPropertyRow:
+      type: object
+      additionalProperties: false
+      required: [definition, state, editable]
+      properties:
+        definition: { $ref: "#/components/schemas/PropertyDefinition" }
+        state: { type: string, enum: [absent, present, unrepresentable] }
+        displayValue: { type: string, minLength: 1 }
+        editable: { type: boolean }
+      if:
+        properties:
+          state: { const: present }
+      then:
+        required: [displayValue]
+      else:
+        not: { required: [displayValue] }
+    MyPropertyEdit:
+      type: object
+      additionalProperties: false
+      required: [revision, name, value]
+      properties:
+        revision: { $ref: "#/components/schemas/PropertyRevision" }
+        name: { type: string, minLength: 1 }
+        value:
+          type: [string, "null"]
+          description: 输入原文。整数按 FR-015 校验。文本按 Q7 修剪。null 或修剪后为空仅清空本项。
     Me:
       type: object
       required: [tenant_id, user_id]
@@ -1901,6 +3925,8 @@ components:
       type: object
       required: [id, fqn, name]
       properties:
+        fixedName: { type: string }
+        disambiguate: { type: boolean }
         id: { type: string, format: uuid }
         fqn: { type: string }
         name:
@@ -1941,6 +3967,12 @@ components:
           permissions,
         ]
       properties:
+        loginInstance:
+          {
+            type: string,
+            pattern: "^[a-f0-9]{64}$",
+            description: 仅比较登录实例，不作为授权依据,
+          }
         user:
           type: object
           required: [tenant_id, user_id, display_name, roles]

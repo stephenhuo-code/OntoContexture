@@ -1,3 +1,4 @@
+import { useCompact } from "./settings/compact";
 // 042 侧栏（FR-001–FR-003、FR-015）：主栏（展开或图标条）+ 当前模块的二级栏（展开或图标条）
 import { useLocation } from "react-router";
 import { MainPanel } from "./MainPanel";
@@ -20,7 +21,11 @@ export function Sidebar() {
       ? match.module.id
       : null;
   const subModule = match.module?.subItems?.length ? match.module : null;
-  const collapse = useCollapse(match.module?.id ?? null, !!subModule);
+  const collapse = useCollapse(
+    match.module?.id ?? null,
+    !!subModule,
+    useCompact(session.user),
+  );
   const { layout } = collapse;
   const primary = {
     entries,

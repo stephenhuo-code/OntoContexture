@@ -1,3 +1,4 @@
+import { switchFeedback } from "../features/personas/defaults";
 // 042 外壳会话（FR-013、FR-055、SC-002）：进入工作空间时读取一次 /bff/v1/shell/session，
 // 模块与二级项切换、身份重新核验均不重新读取；初始化完成前不显示外壳导航。
 import type { ShellSession } from "@contexture/ts-api";
@@ -32,7 +33,7 @@ interface ShellContextValue {
   /** 切换 Persona 期间侧栏导航显示加载状态（FR-035） */
   navLoading: boolean;
   /** 选择 Persona（action = select）或“稍后”（personaId 为 null） */
-  choose: (personaId: string | null) => Promise<void>;
+  choose: (personaId: string | null, signal?: AbortSignal) => Promise<void>;
   notify: (message: string) => void;
 }
 
@@ -49,7 +50,9 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const auth = useSession();
   const userId =
-    auth.state.status === "authenticated" ? auth.state.user.user_id : "";
+    auth.state.status === "authenticated"
+      ? JSON.stringify([auth.state.user.tenant_id, auth.state.user.user_id])
+      : "";
   const key = shellSessionKey(userId);
   const query = useQuery({
     queryKey: key,
@@ -60,24 +63,36 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const instance = query.data?.loginInstance;
   const update = useCallback(
     (change: Partial<ShellSession>) =>
       client.setQueryData<ShellSession>(shellSessionKey(userId), (old) =>
-        old ? { ...old, ...change } : old,
+        old && old.loginInstance === instance ? { ...old, ...change } : old,
       ),
-    [client, userId],
+    [client, userId, instance],
   );
-  const ui = useShellUi(update);
+  const refreshIfLost = useCallback(
+    async (held: ShellSession["personas"]) => {
+      const key = shellSessionKey(userId);
+      const old = client.getQueryData<ShellSession>(key);
+      if (!old || old.loginInstance !== instance) return;
+      const current = old.currentPersona.persona;
+      if (!current || !held.some((p) => p.id === current.id)) {
+        await client.resetQueries({ queryKey: key, exact: true });
+      } else update({ personas: held });
+    },
+    [client, userId, instance, update],
+  );
   if (query.data)
     return (
-      <ShellContext.Provider value={{ session: query.data, update, ...ui }}>
+      <ShellInstance
+        key={JSON.stringify([userId, instance])}
+        session={query.data}
+        update={update}
+        refreshIfLost={refreshIfLost}
+      >
         {children}
-        {ui.toast && (
-          <div className="shell-toast" role="status">
-            {ui.toast}
-          </div>
-        )}
-      </ShellContext.Provider>
+      </ShellInstance>
     );
   if (query.isError)
     return (
@@ -95,9 +110,35 @@ export function ShellSessionProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// 通知、选择等待和定时器都属于单次登录。旧请求完成后不能影响新实例。
+function ShellInstance({
+  session,
+  update,
+  refreshIfLost,
+  children,
+}: Pick<ShellContextValue, "session" | "update"> & {
+  refreshIfLost: (held: ShellSession["personas"]) => Promise<void>;
+  children: ReactNode;
+}) {
+  const ui = useShellUi(update, refreshIfLost);
+  return (
+    <ShellContext.Provider value={{ session, update, ...ui }}>
+      {children}
+      {ui.toast && (
+        <div className="shell-toast" role="status">
+          {ui.toast}
+        </div>
+      )}
+    </ShellContext.Provider>
+  );
+}
+
 const t = zh.shell;
 
-function useShellUi(update: (change: Partial<ShellSession>) => void) {
+function useShellUi(
+  update: (change: Partial<ShellSession>) => void,
+  refreshIfLost: (held: ShellSession["personas"]) => Promise<void>,
+) {
   const [navLoading, setNavLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -108,32 +149,44 @@ function useShellUi(update: (change: Partial<ShellSession>) => void) {
     timer.current = window.setTimeout(() => setToast(null), 6000);
   }, []);
   const choose = useCallback(
-    async (personaId: string | null) => {
+    async (personaId: string | null, signal?: AbortSignal) => {
       setNavLoading(true);
       try {
         const result = await choosePersona(
           personaId ? { action: "select", personaId } : { action: "defer" },
+          signal,
         );
+        if (signal?.aborted) return;
         update({
           currentPersona: result.currentPersona,
           navigation: result.navigation,
         });
-        const persona = result.currentPersona.persona;
-        if (personaId && persona)
-          notify(t.persona.switched(persona.name, result.savedAsDefault));
-        else notify(t.persona.deferred);
+        if (personaId && result.currentPersona.persona) {
+          if (result.savedAsDefault) notify(t.persona.saved);
+          else if (result.notSavedReason === "write_failed")
+            notify(t.persona.saveFailed);
+          else notify(switchFeedback(result));
+        } else notify(t.persona.deferred);
       } catch (error) {
+        if (signal?.aborted) return;
         const failure = error instanceof ApiFailure ? error : null;
+        if (signal && failure?.status === 401) {
+          window.dispatchEvent(new Event("settings-expired"));
+          return;
+        }
         const latest = failure?.error.details?.personas;
-        if (failure?.error.code === "shell.persona_not_held" && latest) {
-          update({ personas: latest as ShellSession["personas"] });
-          notify(t.persona.notHeld);
+        if (
+          failure?.error.code === "shell.persona_not_held" &&
+          Array.isArray(latest)
+        ) {
+          await refreshIfLost(latest as ShellSession["personas"]);
+          if (!signal?.aborted) notify(t.persona.notHeld);
         } else notify(failure?.error.message ?? t.persona.failed);
       } finally {
         setNavLoading(false);
       }
     },
-    [notify, update],
+    [notify, update, refreshIfLost],
   );
   return { navLoading, choose, notify, toast };
 }

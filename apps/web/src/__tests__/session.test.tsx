@@ -33,14 +33,14 @@ function open(path = "/home") {
 }
 afterEach(() => vi.unstubAllGlobals());
 /** 042：外壳会话初始化与未结任务数由此应答，不计入各用例自己的请求桩 */
-function stubFetch(fn: (...args: never[]) => unknown) {
+function stubFetch(fn: (...args: never[]) => unknown, shellName?: string) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request | string, ...rest: never[]) => {
       const url = typeof input === "string" ? input : input.url;
       const path = new URL(url, "http://localhost").pathname;
       if (path === "/bff/v1/shell/session")
-        return Promise.resolve(response(200, shellSession()));
+        return Promise.resolve(response(200, shellSession({}, shellName)));
       if (path === "/bff/v1/shell/task-count")
         return Promise.resolve(response(200, { open: 0 }));
       return (fn as (...a: unknown[]) => unknown)(input, ...rest);
@@ -262,9 +262,14 @@ it("公共登录失败页不依赖 Me，只渲染安全恢复说明", async () =
 
 it("长账号可展开完整身份", async () => {
   const name = "很长的中文姓名".repeat(12);
-  stubFetch(vi.fn(async () => response(200, { ...USER, display_name: name })));
+  stubFetch(
+    vi.fn(async () => response(200, { ...USER, display_name: name })),
+    name,
+  );
   open();
   await screen.findByRole("heading", { name: new RegExp("你好，" + name) });
   await userEvent.click(screen.getByLabelText(new RegExp("当前账号：")));
-  expect(screen.getByText("用户 ID：subject-1")).toBeVisible();
+  const menu = screen.getByRole("menu", { name });
+  expect(within(menu).getByText(name)).toBeVisible();
+  expect(menu).not.toHaveTextContent("subject-1");
 });

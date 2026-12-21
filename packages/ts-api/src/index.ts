@@ -26,6 +26,14 @@ export type GovernanceValues = components["schemas"]["GovernanceValues"];
 export type GovernancePatch = components["schemas"]["GovernancePatch"];
 export type CatalogEntity = components["schemas"]["CatalogEntity"];
 export type EntityRef = components["schemas"]["Ref"];
+export type UserRef = components["schemas"]["UserRef"];
+export type MemberRow = components["schemas"]["MemberRow"];
+export type MemberOrganization = components["schemas"]["MemberOrganization"];
+export type MemberRoles = components["schemas"]["MemberRoles"];
+export type MemberDefaultPersona =
+  components["schemas"]["MemberDefaultPersona"];
+export type MemberDetail = components["schemas"]["MemberDetail"];
+export type PersonaLabel = components["schemas"]["PersonaLabel"];
 export type GovernanceOptions = components["schemas"]["GovernanceOptions"];
 export type PipelineKind = "metadata" | "lineage";
 export type CatalogEntityType = CatalogEntity["entityType"];
@@ -51,6 +59,9 @@ export type TagDetail = components["schemas"]["TagDetail"];
 
 // 042 AI 视图外壳
 export type ShellSession = components["schemas"]["ShellSession"];
+export type SettingsAccess = components["schemas"]["SettingsAccess"];
+export type SettingsProfile = components["schemas"]["SettingsProfile"];
+export type SettingsPermissions = components["schemas"]["SettingsPermissions"];
 export type CurrentPersona = components["schemas"]["CurrentPersona"];
 export type PersonaRef = components["schemas"]["PersonaRef"];
 export type DomainRef = components["schemas"]["DomainRef"];
@@ -80,3 +91,7 @@ export function createBffClient(baseUrl = "") {
 }
 
 export type BffClient = ReturnType<typeof createBffClient>;
+export type MemberTeamNode = components["schemas"]["TeamNode"];
+export type MemberTeamDetail = components["schemas"]["TeamDetail"];
+export type MemberTeamAsset = components["schemas"]["TeamAsset"];
+export type MemberTeamAssetSummary = components["schemas"]["TeamAssetSummary"];

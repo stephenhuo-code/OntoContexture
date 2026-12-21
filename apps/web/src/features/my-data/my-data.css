@@ -1,0 +1,201 @@
+.md-panel {
+  color: var(--b1-ink, #172338);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.md-panel header,
+.md-panel nav,
+.md-panel .md-tools,
+.md-panel [role="tablist"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.md-panel h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+.md-panel h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 20px 0 12px;
+}
+.md-panel button {
+  cursor: pointer;
+}
+.md-panel button.ctx-button--primary {
+  color: var(--b1-surface, #fff);
+  background: var(--b1-blue, #245edc);
+  border-color: var(--b1-blue, #245edc);
+}
+.md-panel button.ctx-button--primary:hover:not(:disabled) {
+  color: var(--b1-surface, #fff);
+  background: var(--b1-primary-hover, #194bb7);
+}
+.md-panel button.ctx-button--secondary {
+  background: var(--b1-surface, #fff);
+  border-color: var(--b1-plain, #d9e0eb);
+  color: var(--b1-ink, #172338);
+}
+.md-panel button.ctx-button--ghost {
+  color: var(--b1-blue, #245edc);
+  background: transparent;
+}
+.md-panel button.ctx-button--secondary:hover:not(:disabled),
+.md-panel button.ctx-button--ghost:hover:not(:disabled) {
+  background: var(--b1-hover, #edf1f7);
+}
+.md-panel button.ctx-button--secondary:hover:not(:disabled) {
+  color: var(--b1-ink, #172338);
+}
+.md-panel button.ctx-button--ghost:hover:not(:disabled) {
+  color: var(--b1-blue, #245edc);
+}
+.md-panel button.ctx-button:disabled {
+  cursor: default;
+  background: transparent;
+  color: var(--b1-muted, #627087);
+  opacity: 0.56;
+}
+.md-panel [role="tablist"] {
+  border-bottom: 1px solid var(--b1-line, #e4e9f1);
+}
+.md-panel [role="tablist"] button[role="tab"] {
+  padding: 9px 3px;
+  background: transparent;
+  color: var(--b1-muted, #627087);
+  font: inherit;
+  font-weight: 400;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.md-panel [role="tablist"] button[aria-selected="false"]:hover {
+  background: var(--b1-hover, #edf1f7);
+}
+.md-panel [role="tablist"] button[aria-selected="true"] {
+  color: var(--b1-blue, #245edc);
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+.md-panel button:focus-visible,
+.md-panel input:focus,
+.md-panel select:focus {
+  outline: 2px solid var(--b1-focus, #6292ef);
+  outline-offset: 2px;
+}
+.md-panel input,
+.md-panel select,
+.md-counts > div,
+.md-split > div,
+.md-asset {
+  background: var(--b1-surface, #fff);
+  border: 1px solid var(--b1-line, #e4e9f1);
+  border-radius: var(--ctx-radius);
+  padding: 10px 14px;
+  min-width: 0;
+}
+.md-panel input,
+.md-panel select {
+  color: var(--b1-ink, #172338);
+  border-color: var(--b1-field, #d9e0e9);
+}
+.md-panel input::placeholder {
+  color: var(--b1-muted, #627087);
+}
+.md-panel input {
+  flex: 1 1 180px;
+}
+.md-counts,
+.md-split {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.md-counts > div {
+  color: var(--b1-muted, #627087);
+  font-size: 13px;
+}
+.md-counts strong {
+  display: block;
+  color: var(--b1-ink, #172338);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.md-split {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.md-split > div {
+  padding: 6px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.md-panel .md-split button[aria-pressed] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  font: inherit;
+  background: transparent;
+  color: var(--b1-ink, #172338);
+  border: 0;
+  border-radius: 0;
+}
+.md-panel .md-split button[aria-pressed]:hover {
+  background: var(--b1-hover, #edf1f7);
+}
+.md-panel .md-split button[aria-pressed="true"] {
+  background: #f1f6ff;
+  box-shadow: inset 3px 0 #2563eb;
+}
+.md-split [aria-pressed="true"] > span {
+  color: #2056ca;
+}
+.md-split [aria-label="已关注"] {
+  color: #df9313;
+}
+.md-panel small {
+  color: var(--b1-muted, #627087);
+  display: block;
+}
+.md-asset dt {
+  color: #5a6980;
+}
+.md-asset {
+  padding: 18px;
+}
+.md-asset dl {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: 12px;
+  margin: 0;
+}
+.md-asset dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.md-panel [role="alert"],
+.md-panel [role="status"] {
+  margin: 0;
+  background: var(--b1-bg, #f5f7fb);
+  color: var(--b1-tip, #53627a);
+  padding: 10px;
+  border-radius: var(--ctx-radius);
+}
+@container (max-width:560px) {
+  .md-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .md-counts > div {
+    padding: 8px;
+  }
+  .md-split > div {
+    max-height: 30vh;
+  }
+}
