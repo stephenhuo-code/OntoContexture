@@ -1,8 +1,8 @@
 # 049 自定义属性 · 负责人验收记录
 
 **2026-12-21，产品负责人确认 049 自定义属性验收通过。** 见[负责人记录](#负责人记录)。本次覆盖共享环境已开放的只读功能。
-本批交付、解禁条件和合并前检查见[收尾清单](closeout.md)。[第十三轮联合记录](../Phase2-第一批共享环境手验.md#第十三轮自定义属性)补充新版双账号只读复验及 390、1280、1440 三宽度离线检查。下文 1d894e7 数据与分类改版初轮证据按各自版本保留。
 
+本批交付、解禁条件和合并前检查见[收尾清单](closeout.md)。[第十三轮联合记录](../Phase2-第一批共享环境手验.md#第十三轮自定义属性)补充新版双账号只读复验及 390、1280、1440 三宽度离线检查。下文 1d894e7 数据与分类改版初轮证据按各自版本保留。
 
 历史版本 `1d894e7` 的现场结论只适用于旧界面。新版按 [FR-003 与 US1](spec.md) 对照用户确认的两张截图。
 
@@ -68,6 +68,38 @@ node --experimental-strip-types tests/e2e/custom-properties.shared-read.mjs
 | 跨区及工程 | 仅上述小流量检查 | T056–059。G5 仍需两视口、撤权退出、七组并发、真实审计、全量自动化及实际 PR 覆盖门禁和独立评审。 |
 
 隔离窗口预计用时由环境负责人按快照与恢复安排核定。完整前置、按用例命令和通过标准见 [quickstart §3–4](quickstart.md#3-真实依赖与端到端验证)。需专用 cp049 插件、独立副本与可丢弃快照。不得在本次共享窗口执行这些写入、拒绝写、故障或恢复操作。
+
+## 2026-12-21 只读 UI 离线补采（待统一核验）
+
+[最终报告](ui-review/report.html) SHA-256 `d849ecabb3035278ac80a25a0dba20c43ac3f3af02729cfa7c4b2ad118404982`。输入摘要 `3cf78a929653be7d441327848571a1af2c16260f73792e4e9a69780534528be0`。初采 `875cdadf2a4f448953647d99bc4eb373fd9229087f00d9dd6e50e3dc28d9cebb` 已废弃。初采 26 场景，中文缺字。最终使用 Noto CJK，增加两屏长原键场景，原型资料区滚动至属性行。未修改原型或生产代码。
+
+- 基于 `003ef94` 工作树，实际页面由[本地 GET 夹具](ui-fixtures/server.mjs)从 Web 源码内存构建，未启动代理。按[场景](ui-parity.json)使用 Chromium 156.0.8078.4 单浏览器串行采集。1280×844 和 390×844 各 14 项，prepare、capture 成功。离线打开报告，84 张图全部加载，逐场景查看，中文可读。核对分类、只读行、长键换行、组合无匹配、清除、Esc 和按钮返回焦点、空定义、拒绝、加载、失败及重试、本人的零与未填、无定义、字段拒绝。
+- [历史基准与确认范围](closeout.md#ui-证据边界)适用。FR-003 卡片与五列表格替代历史标签和列表，窄屏分行显示。原型管理按钮按禁写范围隐藏。历史整区空态、失败和拒绝在实现中保留当前类别或本人区上下文。加载中及本人无定义没有同构原型，以正常页为参照。旧评审栏、身份、夹具文本、滚动位置也造成像素差。没有用构建截图替代缺失的两张新版原图。
+- 截图仅记录最终视口。1440、菜单与登录退出沿用既有记录。未在本报告复验撤权、待配置、真实委托、管理编辑、保存、审批、并发或跨区表单。check 退出 1，输入匹配，缺与最终摘要对应的负责人记录。历史手验原文保留，开发方未签字，由主协调在原独立验收中统一核验。
+
+在本工作树根按下列命令复核。交付前只需执行 check。重采会覆盖已冻结报告，以下另列复现方法。
+
+```bash
+F=specs/049-custom-properties
+TOOL=/root/src/OntoContexture/tools/ui-parity.mjs
+node "$TOOL" check "$F"
+```
+
+需要重新采集时，在同一终端沿用以上变量。等待本地构建完成后再执行 capture。
+
+```bash
+export FONTCONFIG_FILE=/tmp/phase2-r9.3hIwliPp/fonts.conf
+export LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu
+node "$TOOL" prepare "$F"
+node --experimental-strip-types "$F/ui-fixtures/server.mjs" &
+fixture_pid=$!
+until curl -fsS http://127.0.0.1:14049/home >/dev/null; do
+  kill -0 "$fixture_pid" || break
+  sleep 1
+done
+kill -0 "$fixture_pid" && node "$TOOL" capture "$F" http://127.0.0.1:14049
+kill "$fixture_pid"
+```
 
 ## 负责人记录
 

@@ -113,7 +113,7 @@ ADR-0003 §5 的 2026-12-19 补充已确认管理范围。G1 真实授权与 G2 
 - [ ] T057 待预约，按 specs/049-custom-properties/quickstart.md 执行 make test、Web/UI test:coverage、`make coverage-check DIFF_BASE="$(git merge-base HEAD main)"`（按实际 PR 目标分支核对基点）和完整 CI，审核变更行覆盖率 ≥80%、非空收集、未跳过真实依赖及红绿重构历史，失败阻止合并。
 
 - [ ] T058 已按第七轮要求提前交付只读验收单，待 T057 全部自动化验证结束后补全 specs/049-custom-properties/acceptance.md。逐项记录隔离数据准备、预计用时、可复制命令、步骤和预期、US 与 FR/SC、G1–G5、版本来源、自动化结果与覆盖率、脱敏证据、偏差及已知限制、环境阻塞原因和处理方式，预留日期、验收人、结果与问题记录。明确仅 Create 新增能力缺口，不把禁写当通过。
-- [ ] T059 自动验证通过且 049 验收阻断解除后，待预约流水线指定提交版本，由负责人按 specs/049-custom-properties/acceptance.md 手验并记录结果，问题先提交失败测试、修复复验，在第一批联合 PR 中单列本特性评审结论，全部通过后才可非 squash 合并。
+- [ ] T059 共享只读手验已登记。待核联合 PR 自动验证、版本、原型证据及独立评审，未开放专项解除阻断后另约指定版本并补充 specs/049-custom-properties/acceptance.md，问题先提交失败测试、修复复验，在第一批联合 PR 中单列本特性评审结论，全部通过后才可非 squash 合并。
 
 ### 033 后续联合回归（独立排期）
 
