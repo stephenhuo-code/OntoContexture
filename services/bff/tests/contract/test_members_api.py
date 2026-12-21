@@ -29,6 +29,7 @@ NODE = {
     "hasVisibleChildren": False,
 }
 CASES = {
+    "/organization": {"name": "组织", "owners": [USER], "userCount": 1},
     "/users": {"items": [{"user": USER}]},
     "/users/{userId}": {"user": USER, "teams": BLOCK, "roles": BLOCK, "personas": BLOCK},
     "/teams": {"items": [NODE]},
@@ -172,6 +173,34 @@ async def test_invalid(session: tuple[LocalClient, Any], q: str) -> None:
     client, rt = session
     assert (await client.get(url("/users") + "?" + q)).status_code == 422
     rt.read.assert_not_awaited()
+
+
+@pytest.mark.parametrize("users", ["visible", "denied", "unknown"])
+@pytest.mark.parametrize(("teams", "status"), [("visible", 200), ("denied", 403), ("unknown", 503)])
+async def test_organization_permissions(
+    session: tuple[LocalClient, Any], users: str, teams: str, status: int
+) -> None:
+    client, rt = session
+    rt.access.return_value = {"memberUsers": users, "memberTeams": teams}
+    path = "/organization"
+    team_only = {"name": "组织", "owners": [NODE["team"]]}
+    expected = CASES[path] if users == "visible" else team_only
+    rt.read.return_value = expected
+    response = await client.get(url(path))
+    assert response.status_code == status
+    rt.personal.assert_awaited_once()
+    event = rt.audit.await_args.args[1]
+    assert event["operation"] == "getMemberOrganization"
+    assert event["basis"] == "personal+memberTeams" and event["status"] == status
+    if status == 200:
+        assert response.json() == expected
+        rt.read.assert_awaited_once()
+        assert rt.read.await_args.args[3] == rt.access.return_value
+    else:
+        rt.read.assert_not_awaited()
+        assert response.json()["code"] == (
+            "auth.om_forbidden" if status == 403 else "members.access_unknown"
+        )
 
 
 async def test_protected_refs(session: tuple[LocalClient, Any]) -> None:
@@ -721,15 +750,18 @@ def test_merged_contract_keeps_members_read_only() -> None:
     source = Path(__file__).resolve().parents[4]
     draft = yaml.safe_load((source / "specs/047-members/contracts/members.yaml").read_text())
     merged = {p: v for p, v in SPEC["paths"].items() if p.startswith(PREFIX + "/")}
-    assert len(merged) == 7 and set(merged) == set(draft["paths"])
-    for path, operations in merged.items():
+    assert len(merged) == 8
+    assert set(merged) == {PREFIX + path for path in CASES}
+    assert merged == draft["paths"]
+    for operations in merged.values():
         assert set(operations) == {"get"}
-        op = operations["get"]
-        expected = draft["paths"][path]["get"]
-        assert op["operationId"] == expected["operationId"]
-        assert op["parameters"] == expected["parameters"]
-        assert op["security"] == [{"session": []}]
-        assert set(op["responses"]) == set(expected["responses"])
+        assert operations["get"]["security"] == [{"session": []}]
+    for section, entries in draft["components"].items():
+        for name, component in entries.items():
+            if section == "schemas" and name == "MemberError":
+                # 独立契约和正式契约的外部错误引用相对路径不同。
+                continue
+            assert component == SPEC["components"][section][name], name
 
 
 @pytest.mark.parametrize("verified", [False, True])
