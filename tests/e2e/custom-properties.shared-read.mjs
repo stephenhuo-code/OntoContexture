@@ -84,10 +84,16 @@ async function smoke(browser, user) {
       expect(body.category === path.split("/")[1]).toBe(true);
       expect(body.canCreate === false && body.canEdit === false).toBe(true);
     }
-    const rows = section.getByRole("listitem");
+    const rows =
+      path === "me/values"
+        ? section.getByRole("listitem")
+        : section.locator("tbody tr[data-property]");
     await expect(section).toBeVisible();
     await expect(
-      section.getByText("暂无自定义属性", { exact: true }),
+      section.getByText(
+        path === "me/values" ? "暂无自定义属性" : "未找到自定义属性",
+        { exact: true },
+      ),
     ).toHaveCount(count ? 0 : 1);
     await expect(rows).toHaveCount(count);
     await expect(rows.filter({ hasText: "只读" })).toHaveCount(count);
@@ -111,19 +117,21 @@ async function smoke(browser, user) {
     authenticated = me.status() === 200;
     expect(authenticated).toBe(true);
     await menu("设置");
-    await read("definitions/user", () =>
-      dialog
-        .getByRole("navigation", { name: "设置分区" })
-        .getByRole("button", { name: "自定义属性", exact: true })
-        .click(),
-    );
+    await dialog
+      .getByRole("navigation", { name: "设置分区" })
+      .getByRole("button", { name: "自定义属性", exact: true })
+      .click();
+    await expect(section.getByText("数据资产")).toBeVisible();
+    expect(calls).toBe(0);
     for (const [category, name] of [
+      ["user", "用户"],
       ["table", "表"],
       ["glossaryTerm", "术语"],
     ]) {
       await read("definitions/" + category, () =>
         section.getByRole("button", { name, exact: true }).click(),
       );
+      await section.getByRole("button", { name: "返回分类" }).click();
     }
     await closePanel();
     expect(calls).toBe(3);

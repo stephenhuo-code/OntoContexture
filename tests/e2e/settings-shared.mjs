@@ -179,6 +179,11 @@ try {
                 .catch(() => null)
             : null;
         await nav.click();
+        if (key === "properties")
+          await panel
+            .getByRole("region", { name: "自定义属性" })
+            .getByRole("button", { name: "用户", exact: true })
+            .click();
         if ((await read)?.status() !== 200) bad(key + "-read");
         if (key === "assets") {
           const assets = p.getByRole("dialog", { name: "我的数据与关注" });

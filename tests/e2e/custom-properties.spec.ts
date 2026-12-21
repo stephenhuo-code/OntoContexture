@@ -63,6 +63,11 @@ for (const width of [1280, 390]) {
         await entry.focus();
         await entry.press("Enter");
         const section = panel.getByRole("region", { name: "自定义属性" });
+        await expect(section.getByText("数据资产")).toBeVisible();
+        expect(reads).toEqual([]);
+        await section
+          .getByRole("button", { name: "用户", exact: true })
+          .click();
         if (role === "READ") {
           try {
             await expect(section.getByRole("status")).toHaveText(
@@ -81,15 +86,22 @@ for (const width of [1280, 390]) {
           ["table", "表"],
           ["glossaryTerm", "术语"],
         ]) {
-          const tab = section.getByRole("button", { name: title, exact: true });
-          if (category !== "user") await tab.click();
-          await expect(tab).toHaveAttribute("aria-pressed", "true");
+          const card = section.getByRole("button", {
+            name: title,
+            exact: true,
+          });
+          if (category !== "user") await card.click();
+          await expect(
+            section.getByRole("heading", { name: title, exact: true }),
+          ).toBeVisible();
           expected.push("GET definitions/" + category);
           if (role === "RESTRICTED" && category === "table") {
             await expect(section.getByRole("alert")).toBeVisible();
-            await expect(section.getByRole("listitem")).toHaveCount(0);
+            await expect(
+              section.locator("tbody tr[data-property]"),
+            ).toHaveCount(0);
           } else {
-            const rows = section.getByRole("listitem");
+            const rows = section.locator("tbody tr[data-property]");
             await expect(rows.first()).toContainText("只读");
             const other = rows.filter({ hasText: "t049.enum" });
             await expect(other).toContainText("只读");
@@ -108,6 +120,7 @@ for (const width of [1280, 390]) {
           expect(
             await section.evaluate((n) => n.scrollWidth <= n.clientWidth),
           ).toBe(true);
+          await section.getByRole("button", { name: "返回分类" }).click();
         }
         await page.keyboard.press("Escape");
         await expect(section).toBeHidden();
