@@ -42,27 +42,30 @@ export function fixtures(users, teams) {
     memberUsers: users ? "visible" : "denied",
     memberTeams: teams ? "visible" : "denied",
   };
+  const admin = {user, isAdmin:true, contactEmail:"admin047@example.invalid", roles:{state:"unavailable"}, ...(teams?{teams:[group.team]}:{})};
+  const node = {...group, description:"维护质量报表", childCount:0,assetCount:1,...(users?{userCount:1}:{})};
   const data = {
     "/bff/v1/me": session.user,
     "/bff/v1/shell/session": session,
     "/bff/v1/settings/access": access,
     [root + "/users"]: {
-      items: [{ user, ...(teams ? { teams: [group.team] } : {}) }],
+      items: [admin],
     },
     [root + "/users/" + user.id]: {
-      user,
+      ...admin, domains:ready(domains), defaultPersona: ready(null),
       description: "offline profile",
       teams: teams ? ready([group.team]) : { state: "denied" },
       roles: { state: "unavailable" },
       personas: empty,
     },
-    [root + "/teams"]: { items: [group, dept] },
+    [root+"/organization"]:{name:"离线组织",description:"离线组织说明",email:"org047@example.invalid",subscription:"组织订阅",domains,owners:[group.team],...(users?{userCount:1}:{})},
+    [root + "/teams"]: { items: [node, dept] },
     [teamPath]: {
-      node: group,
+      node, description:node.description,email:"group047@example.invalid",subscription:"团队订阅",domains,owners:users?[user]:[],...(users?{userCount:1}:{}),
       defaultRoles: ready([]),
       defaultPersona: ready(null),
     },
-    [teamPath + "/users"]: { items: [{ user }] },
+    [teamPath + "/users"]: { items: [admin] },
     [teamPath + "/assets"]: { state: "ready", items: [asset] },
     [teamPath + "/assets/" + asset.id]: {
       asset,
@@ -70,5 +73,63 @@ export function fixtures(users, teams) {
       domains: ready([]),
     },
   };
+  if (!users) {
+    delete data[root+"/users"];
+    delete data[root+"/users/"+user.id];
+    delete data[teamPath+"/users"];
+  }
+  if (!teams) for(const path of Object.keys(data)) if(path.startsWith(root+"/teams")||path===root+"/organization") delete data[path];
   return data;
+}
+
+const domains=[{fqn:"quality",name:"质量域"}];
+export function directory(users=true,teams=true){
+ const data=fixtures(users,teams);
+ if(!users)return data;
+const regular = {
+  id: "00000000-0000-4000-8000-000000000005",
+  type: "user",
+  name: "offline-reader",
+  displayName: "林澄",
+};
+
+
+data[root + "/users/" + regular.id] = {
+  user: regular,isAdmin:false,contactEmail:"reader047@example.invalid",
+ domains:ready(domains),defaultPersona:ready({type:"persona",id:"00000000-0000-4000-8000-000000000008",name:"quality",displayName:"质量视角",disambiguate:false}),
+  description: "负责数据质量核对与报表维护。",
+  teams: teams?ready([dept.team]):{state:"denied"},
+  roles: {
+    state: "ready",
+    value: {
+      direct: [
+        {
+          type: "role",
+          id: "00000000-0000-4000-8000-000000000006",
+          name: "报表维护",
+        },
+      ],
+      inherited: [
+        {
+          type: "role",
+          id: "00000000-0000-4000-8000-000000000007",
+          name: "质量复核",
+        },
+      ],
+    },
+  },
+  personas: { state: "ready", value: { direct: [], inherited: [] } },
+};
+
+const {user,roles,isAdmin,contactEmail}=data[root+"/users/"+regular.id];
+data[root+"/users"].items.unshift({user,roles,isAdmin,contactEmail,...(teams?{teams:[dept.team]}:{})});
+if(teams)data[root+"/organization"].userCount=2;
+return data;
+}
+
+export function response(data,url){
+const result=data[url.pathname];
+if(url.pathname!==root+"/users"||!result)return result;
+const q=(url.searchParams.get("q")??"").trim().toLowerCase();
+return {items:result.items.filter(({user,isAdmin})=>(url.searchParams.get("adminsOnly")!=="true"||isAdmin===true)&&[user.name,user.displayName].some(name=>name?.toLowerCase().includes(q)))};
 }
