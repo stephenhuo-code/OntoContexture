@@ -61,6 +61,8 @@ test("048 全部非表类型只读，047 同组表摘要只读", async ({ page }
       .getByRole("button", { name: "展开" + name, exact: true })
       .click();
   await tree.getByRole("button", { name: path.at(-1)!, exact: true }).click();
+  await expect(tree).toHaveCount(0);
+  await panel.getByRole("tab", { name: "资产", exact: true }).click();
   const table = process.env.CTX_E2E_048_TABLE_FQN;
   if (!table) throw Error("需要同组表全名");
   await panel.getByText(table + " · table", { exact: true }).click();
