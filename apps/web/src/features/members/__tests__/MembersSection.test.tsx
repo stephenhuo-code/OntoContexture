@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { within, act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi, afterEach } from "vitest";
 import { MembersAdapter } from "../index";
 
@@ -179,3 +179,209 @@ it("restores search under fresh permissions without persisting results", async (
   expect(JSON.stringify(state)).not.toContain("alice");
   await screen.findByRole("button", { name: /alice/ });
 });
+
+const user = { id: "u", name: "alice", displayName: "艾丽", type: "user" };
+const ready = (value: unknown) => ({ state: "ready", value });
+const visible = { memberUsers: "visible", memberTeams: "visible" } as const;
+const signal = new AbortController().signal;
+it("keeps the OM admin filter through search, paging and return but omits it for all users", async () => {
+  const calls: URL[] = [];
+  vi.stubGlobal("fetch", async (req: Request) => {
+    const url = new URL(req.url);
+    calls.push(url);
+    return Response.json({
+      items: [
+        {
+          user,
+          isAdmin: true,
+          contactEmail: "a@example.org",
+          teams: [],
+          roles: ready({
+            direct: [{ name: "审核" }],
+            inherited: [{ name: "浏览" }],
+          }),
+        },
+      ],
+      next: "two",
+    });
+  });
+  let restored: unknown;
+  const view = render(
+    <MembersAdapter
+      {...props}
+      signal={signal}
+      access={visible}
+      remember={(v) => {
+        restored = v;
+      }}
+    />,
+  );
+  expect(
+    screen.getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+  ).toEqual(["团队", "用户", "管理员"]);
+  fireEvent.click(screen.getByRole("button", { name: "管理员" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ali" } });
+  fireEvent.click(await screen.findByText("下一页"));
+  const table = await screen.findByRole("table", { name: "管理员列表" });
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((c) => c.textContent),
+  ).toEqual(["姓名", "电子邮箱", "团队", "角色"]);
+  for (const text of ["a@example.org", "审核", "浏览", "无", "alice", "艾丽"])
+    expect(table).toHaveTextContent(text);
+  fireEvent.click(screen.getByRole("button", { name: /alice/ }));
+  view.unmount();
+  render(
+    <MembersAdapter
+      {...props}
+      signal={signal}
+      access={visible}
+      restored={restored}
+    />,
+  );
+  expect(await screen.findByRole("button", { name: /alice/ })).toHaveFocus();
+  expect(calls.every((c) => c.searchParams.get("adminsOnly") === "true")).toBe(
+    true,
+  );
+  expect(calls.at(-1)?.searchParams.get("after")).toBe("two");
+  expect(calls.at(-1)?.searchParams.get("q")).toBe("ali");
+  fireEvent.click(screen.getByText(/返回成员分类/));
+  expect(screen.getByRole("button", { name: "管理员" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
+  await screen.findByRole("table", { name: "用户列表" });
+  expect(calls.at(-1)?.search).toBe("");
+});
+it("distinguishes omitted, denied and empty list fields", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      items: [
+        { user, roles: { state: "denied" } },
+        {
+          user: { ...user, id: "b" },
+          contactEmail: "",
+          teams: [],
+          roles: ready({ direct: [], inherited: [] }),
+        },
+      ],
+    }),
+  );
+  render(<MembersAdapter {...props} signal={signal} access={visible} />);
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
+  const rows = within(await screen.findByRole("table")).getAllByRole("row");
+  expect(rows[1]).toHaveTextContent("未核实未核实访问受限");
+  expect(rows[2]).toHaveTextContent("无无无");
+});
+it("shows contact, confirmed admin flag, domains and personal default independently", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      user,
+      contactEmail: "contact@example.org",
+      isAdmin: false,
+      domains: ready([{ name: "制造" }]),
+      defaultPersona: ready({ name: "ops", displayName: "运营" }),
+      roles: { state: "denied" },
+      teams: ready([]),
+      personas: ready({ direct: [], inherited: [] }),
+    }),
+  );
+  render(
+    <MembersAdapter
+      {...props}
+      signal={signal}
+      access={visible}
+      target={{ section: "members", userId: "u" }}
+    />,
+  );
+  await screen.findByText("contact@example.org");
+  for (const text of [
+    "管理员否",
+    "所属领域制造",
+    "默认 Persona运营",
+    "角色访问受限",
+  ])
+    expect(screen.getByRole("dialog")).toHaveTextContent(text);
+});
+it.each([true, false])(
+  "protects organization, team owners and verified counts with users=%s",
+  async (users) => {
+    const node = {
+      team: { name: "甲组", id: "a", type: "team" },
+      path: ["a"],
+      teamType: "Group",
+      description: "组说明",
+      childCount: 0,
+      userCount: 237,
+      assetCount: 0,
+      hasVisibleChildren: false,
+    };
+    const meta = {
+      email: "org@example.org",
+      description: "组织说明",
+      owners: [user, { type: "team", name: "运营组" }],
+      domains: [],
+      subscription: "订阅值",
+      userCount: 237,
+    };
+    vi.stubGlobal("fetch", async (req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path.endsWith("/organization"))
+        return Response.json({ ...meta, name: "总公司" });
+      if (path.endsWith("/teams"))
+        return Response.json({
+          items: [
+            node,
+            {
+              ...node,
+              team: { id: "b", name: "乙部门" },
+              path: ["b"],
+              teamType: "Department",
+              childCount: undefined,
+              assetCount: undefined,
+            },
+          ],
+        });
+      if (path.endsWith("/a"))
+        return Response.json({
+          ...meta,
+          node,
+          description: "团队说明",
+          defaultRoles: ready([]),
+        });
+      if (path.endsWith("/assets"))
+        return Response.json({ state: "unverified" });
+      return Response.json({ items: [] });
+    });
+    render(
+      <MembersAdapter
+        {...props}
+        signal={signal}
+        access={{ ...visible, memberUsers: users ? "visible" : "denied" }}
+      />,
+    );
+    expect(!!screen.queryByRole("button", { name: "管理员" })).toBe(users);
+    fireEvent.click(screen.getByRole("button", { name: "团队" }));
+    await screen.findByText("总公司");
+    const overview = screen.getByRole("region", { name: "组织概览" });
+    for (const text of [
+      "组织说明",
+      "运营组",
+      "org@example.org",
+      "订阅值",
+      "域无",
+    ])
+      expect(overview).toHaveTextContent(text);
+    const table = await screen.findByRole("table");
+    expect(table).toHaveTextContent(
+      users ? "Group02370组说明" : "Group00组说明",
+    );
+    expect(table).toHaveTextContent("Department未核实");
+    fireEvent.click(screen.getByRole("button", { name: "甲组" }));
+    await screen.findByText("团队说明");
+    for (const el of [overview, screen.getByRole("article")]) {
+      expect(el.textContent?.includes("艾丽")).toBe(users);
+      expect(el.textContent?.includes("237")).toBe(users);
+    }
+    expect(table.textContent?.includes("237")).toBe(users);
+  },
+);

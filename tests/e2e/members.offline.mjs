@@ -86,6 +86,11 @@ try {
       if (/^\/static\/[\w.-]+\.(css|js)$/.test(path))
         return route.fulfill({ path: "apps/web/dist" + path });
       if (path.startsWith(root)) calls.push(path);
+      if (
+        path === root + "/users" &&
+        url.searchParams.get("adminsOnly") === "true"
+      )
+        calls.push("adminsOnly");
       const data = fixtures(users, teams);
       if (path === root + "/teams") {
         const items = data[path].items;
@@ -170,7 +175,7 @@ try {
         );
         const cards = panel.getByRole("navigation", { name: "成员分类" });
         await expect(cards.getByRole("button")).toHaveCount(
-          Number(users) + Number(teams),
+          2 * Number(users) + Number(teams),
         );
         expect(calls).toEqual([]);
         await cards
@@ -248,11 +253,32 @@ try {
           await page.keyboard.press("Escape");
           await expect(row).toBeFocused();
         }
+        if (users) {
+          await page.keyboard.press("Escape");
+          await expect(
+            cards.getByRole("button", { name: "用户" }),
+          ).toBeFocused();
+          expect(calls).not.toContain("adminsOnly");
+          await cards.getByRole("button", { name: "管理员" }).click();
+          const admins = panel.getByRole("table", { name: "管理员列表" });
+          await expect(admins.getByRole("columnheader")).toHaveText(
+            users && teams
+              ? ["姓名", "电子邮箱", "团队", "角色"]
+              : ["姓名", "电子邮箱", "角色"],
+          );
+          expect(calls).toContain("adminsOnly");
+          await admins.getByRole("button", { name: /offline-047/ }).click();
+          await expect(panel.getByText("所属领域")).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(
+            admins.getByRole("button", { name: /offline-047/ }),
+          ).toBeFocused();
+        }
         if (teams) {
           if (users) {
             await page.keyboard.press("Escape");
             await expect(
-              cards.getByRole("button", { name: "用户" }),
+              cards.getByRole("button", { name: "管理员" }),
             ).toBeFocused();
             await cards.getByRole("button", { name: "团队" }).click();
           }
@@ -264,6 +290,12 @@ try {
           await expect(
             panel.getByRole("heading", { name: "组织", exact: true }),
           ).toBeVisible();
+          await expect(
+            panel.getByRole("region", { name: "组织概览" }),
+          ).toBeVisible();
+          await expect
+            .poll(() => calls.includes(root + "/organization"))
+            .toBe(true);
           const tree = panel.getByRole("navigation", { name: "团队树" });
           await expect(
             tree.getByRole("table", { name: "团队列表" }),
