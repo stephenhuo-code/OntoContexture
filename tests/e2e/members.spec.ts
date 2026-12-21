@@ -1,6 +1,6 @@
 import type { components } from "../../packages/ts-api/src/bff";
 // 仅在已授权的 047 隔离窗口运行。未预约不读取账号，不计入验收。
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { login, logout, APP_ORIGIN } from "./helpers/login";
 import { account } from "./helpers/settings";
 import type {
@@ -44,8 +44,25 @@ function watch(page: Page) {
   return { reads, writes };
 }
 
+async function expectMemberCards(
+  panel: Locator,
+  role: "BOTH" | "USERS" | "TEAMS",
+) {
+  const names = {
+    BOTH: ["团队", "用户", "管理员"],
+    USERS: ["用户", "管理员"],
+    TEAMS: ["团队"],
+  }[role];
+  const buttons = panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button");
+  await expect(buttons).toHaveCount(names.length);
+  for (const [index, name] of names.entries())
+    await expect(buttons.nth(index)).toHaveAccessibleName(name);
+}
+
 for (const width of [390, 1280])
-  for (const role of ["BOTH", "USERS", "TEAMS", "NEITHER"]) {
+  for (const role of ["BOTH", "USERS", "TEAMS", "NEITHER"] as const) {
     test(width + " " + role + " 设置入口与成员独立资格", async ({ page }) => {
       await page.setViewportSize({ width, height: 820 });
       await login(page, fixture(role));
@@ -64,16 +81,13 @@ for (const width of [390, 1280])
           location.hash = "members";
         });
         await expect(page.getByText("无权访问此分区")).toBeVisible();
+        await expect(
+          panel.getByRole("navigation", { name: "成员分类" }),
+        ).toHaveCount(0);
         expect(reads).toEqual([]);
       } else {
         await entry.click();
-        const cards = panel.getByRole("navigation", { name: "成员分类" });
-        await expect(cards.getByRole("button", { name: "团队" })).toHaveCount(
-          role === "USERS" ? 0 : 1,
-        );
-        await expect(cards.getByRole("button", { name: "用户" })).toHaveCount(
-          role === "TEAMS" ? 0 : 1,
-        );
+        await expectMemberCards(panel, role);
         await expect(
           panel.getByRole("heading", { name: "成员与团队", exact: true }),
         ).toHaveCount(1);
@@ -380,7 +394,7 @@ async function shell(page: Page) {
 }
 
 for (const width of [390, 1280])
-  for (const role of ["BOTH", "USERS", "TEAMS", "NEITHER"]) {
+  for (const role of ["BOTH", "USERS", "TEAMS", "NEITHER"] as const) {
     test(width + " " + role + " 直达无来源与键盘关闭", async ({ page }) => {
       await page.setViewportSize({ width, height: 820 });
       await login(page, fixture(role));
@@ -388,14 +402,13 @@ for (const width of [390, 1280])
       const panel = await direct(page);
       if (role === "NEITHER") {
         await expect(panel.getByText("无权访问此分区")).toBeVisible();
+        await expect(
+          panel.getByRole("navigation", { name: "成员分类" }),
+        ).toHaveCount(0);
         expect(reads).toEqual([]);
       } else {
         const first = role === "TEAMS" ? "团队" : "用户";
-        await expect(
-          panel
-            .getByRole("navigation", { name: "成员分类" })
-            .getByRole("button"),
-        ).toHaveCount(role === "BOTH" ? 2 : 1);
+        await expectMemberCards(panel, role);
         await panel
           .getByRole("navigation", { name: "成员分类" })
           .getByRole("button", { name: first })
