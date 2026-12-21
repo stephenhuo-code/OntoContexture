@@ -53,7 +53,7 @@ async def test_admin_scan_search_cursor_and_batch_roles() -> None:
             return permission(path)
         assert path == "/users"
         assert "roles" in params["fields"] and "teams" not in params["fields"]
-        return {
+        pages: dict[str | None, Any] = {
             None: {"data": [USER, dict(USER, id=B, isAdmin=False)], "paging": {"after": "mid"}},
             "mid": {"data": [], "paging": {"after": "tail"}},
             "tail": {
@@ -64,7 +64,8 @@ async def test_admin_scan_search_cursor_and_batch_roles() -> None:
                 ],
                 "paging": {},
             },
-        }[params.get("after")]
+        }
+        return pages[params.get("after")]
 
     read = MemberReader(get)
     ctx = user_context()
@@ -174,3 +175,24 @@ async def test_enrich_only_delivered_nodes(monkeypatch: pytest.MonkeyPatch) -> N
     data = await read(ctx, "getMemberTeam", {"teamId": B}, access)
     assert data["node"]["childCount"] == 0 and data["subscription"] == "news"
     assert calls[2:] == [(B, False), (B, True)]
+
+
+@pytest.mark.parametrize("missing", [True, False])
+async def test_default_never_grants_a_persona(missing: bool) -> None:
+    async def get(ctx: Any, path: str, params: dict[str, Any]) -> Any:
+        if path.startswith("/permissions/"):
+            return permission(path)
+        user = dict(USER, inheritedPersonas=[], domains=[], isAdmin=False)
+        if missing:
+            user.pop("defaultPersona")
+        return user
+
+    labels = AsyncMock()
+    detail = await MemberReader(get, labels=labels)(
+        user_context(), "getMemberUser", {"userId": A}, ACCESS
+    )
+    assert detail["isAdmin"] is False
+    assert detail["domains"] == {"state": "ready", "value": []}
+    assert detail["defaultPersona"] == {"state": "unavailable" if missing else "denied"}
+    assert detail["personas"]["value"] == {"direct": [], "inherited": []}
+    labels.assert_not_awaited()
