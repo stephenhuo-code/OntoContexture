@@ -75,7 +75,7 @@ export function MemberLabel({ row }: { row: MemberRow }) {
     </>
   );
 }
-function RoleNames({
+export function RoleNames({
   roles,
   retry,
 }: {

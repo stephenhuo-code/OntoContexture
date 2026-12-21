@@ -21,6 +21,7 @@ export type AssetResume = {
   type?: string;
 };
 export type SectionContext = {
+  breadcrumbHost?: HTMLElement | null;
   target: Target;
   signal: AbortSignal;
   epoch: number;

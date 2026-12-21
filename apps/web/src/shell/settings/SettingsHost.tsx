@@ -87,6 +87,9 @@ function Container({ children }: { children: ReactNode }) {
   const { recheck } = useSession();
   useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const [view, set] = useState<View>();
+  const [breadcrumbHost, setBreadcrumbHost] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [mobile, toggle] = useState(false);
   const historyStack = useRef<Frame[]>([]);
   const layers = useRef<(() => void)[]>([]);
@@ -544,8 +547,13 @@ function Container({ children }: { children: ReactNode }) {
                     ←
                   </button>
                 )}
-                {!assets && <span>设置 / </span>}
-                {titles[page]}
+                {page === "members" && (
+                  <div className="account-breadcrumb" ref={setBreadcrumbHost} />
+                )}
+                <div className="account-current">
+                  {!assets && <span>设置 / </span>}
+                  {titles[page]}
+                </div>
                 <button aria-label="关闭" onClick={close}>
                   ×
                 </button>
@@ -573,6 +581,9 @@ function Container({ children }: { children: ReactNode }) {
                 ) : (
                   <Capabilities.Provider value={access}>
                     <Component
+                      breadcrumbHost={
+                        page === "members" ? breadcrumbHost : null
+                      }
                       target={target}
                       signal={view.signal}
                       epoch={view.epoch}
