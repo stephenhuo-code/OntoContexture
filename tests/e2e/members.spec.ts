@@ -649,6 +649,13 @@ for (const role of ["ONE_PARENT", "NO_PARENT"]) {
         expect(blocked.status()).toBe(404);
         expect(await blocked.json()).not.toHaveProperty("node");
       }
+      if (role === "ONE_PARENT") {
+        await panel
+          .getByRole("navigation", { name: "成员路径" })
+          .getByRole("button", { name: "组织", exact: true })
+          .click();
+        await expect(tree).toBeVisible();
+      }
       const label = fixture("GROUP_LABEL");
       await expect(
         tree.getByRole("button", { name: label, exact: true }),

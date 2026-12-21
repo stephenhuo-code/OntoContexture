@@ -134,6 +134,54 @@ try {
       }
       console.log(width, source, "成员概览及返回通过");
     }
+    await page.goto(origin + "/home?from=team#members");
+    const cards = panel.getByRole("navigation", { name: "成员分类" });
+    const teamCard = cards.getByRole("button", { name: "团队", exact: true });
+    await teamCard.click();
+    const tree = panel.getByRole("navigation", { name: "团队树" });
+    const filter = tree.getByRole("searchbox");
+    const dept = data[root + "/teams"].items[1].team;
+    const parent = tree.getByRole("button", { name: dept.name, exact: true });
+    const nested = tree
+      .locator('tr[data-path="' + [dept.id, group.id].join(",") + '"]')
+      .getByRole("button", { name: group.name, exact: true });
+    const trail = panel.getByRole("navigation", { name: "成员路径" });
+    const crumb = (name) => trail.getByRole("button", { name, exact: true });
+    await tree.getByRole("button", { name: "展开" + dept.name }).click();
+    await expect(nested).toBeVisible();
+    await expect(
+      tree.getByRole("button", { name: group.name, exact: true }),
+    ).toHaveCount(2);
+    await filter.fill("group");
+    await nested.click();
+    await expect(tree).toHaveCount(0);
+    await expect(trail).toHaveCount(1);
+    await expect(trail.getByRole("button")).toHaveText([
+      "成员与团队",
+      "组织",
+      dept.name,
+    ]);
+    await expect(trail.locator('[aria-current="page"]')).toHaveText(group.name);
+    await expect(crumb(group.name)).toHaveCount(0);
+    await crumb("组织").click();
+    await expect(filter).toHaveValue("group");
+    await expect(nested).toBeFocused();
+    await expect(nested).toBeInViewport();
+    await nested.click();
+    await crumb(dept.name).click();
+    await expect(
+      panel.getByRole("heading", { name: dept.name, exact: true }),
+    ).toBeFocused();
+    await expect(trail.getByRole("button")).toHaveText(["成员与团队", "组织"]);
+    await expect(panel.getByRole("tab", { name: "资产" })).toHaveCount(0);
+    await esc();
+    await expect(parent).toBeFocused();
+    await expect(filter).toHaveValue("group");
+    await expect(nested).toBeVisible();
+    await nested.click();
+    await crumb("成员与团队").click();
+    await expect(teamCard).toBeFocused();
+    console.log(width, "多路径、祖先、组织和分类返回通过");
     expect(blocked).toEqual([]);
     await context.close();
   }

@@ -56,6 +56,12 @@ export function fixtures(users, teams) {
     assetCount: 1,
     ...(users ? { userCount: 1 } : {}),
   };
+  const departmentPath = root + "/teams/" + dept.team.id;
+  const department = {
+    ...dept,
+    childCount: 1,
+    ...(users ? { userCount: 1 } : {}),
+  };
   const data = {
     "/bff/v1/me": session.user,
     "/bff/v1/shell/session": session,
@@ -81,7 +87,14 @@ export function fixtures(users, teams) {
       owners: [group.team],
       ...(users ? { userCount: 1 } : {}),
     },
-    [root + "/teams"]: { items: [node, dept] },
+    [root + "/teams"]: { items: [node, department] },
+    [departmentPath]: {
+      node: department,
+      description: "部门汇总说明",
+      defaultRoles: ready([]),
+      ...(users ? { userCount: 1 } : {}),
+    },
+    ...(users ? { [departmentPath + "/users"]: { items: [admin] } } : {}),
     [teamPath]: {
       node,
       description: node.description,
@@ -170,13 +183,35 @@ export function directory(users = true, teams = true) {
     contactEmail,
     ...(teams ? { teams: [dept.team] } : {}),
   });
-  if (teams) data[root + "/organization"].userCount = 2;
+  if (teams) {
+    data[root + "/organization"].userCount = 2;
+    const path = root + "/teams/" + dept.team.id;
+    data[path].node.userCount = data[path].userCount = 2;
+    data[path + "/users"].items = [...data[root + "/users"].items];
+  }
   return data;
 }
 
 export function response(data, url) {
   const result = data[url.pathname];
-  if (url.pathname !== root + "/users" || !result) return result;
+  if (!result) return result;
+  // 同一组有两条完整路径。详情应保留点击时选择的路径。
+  const nested = [dept.team.id, group.team.id];
+  if (url.pathname === root + "/teams" && url.searchParams.has("parentPath")) {
+    return {
+      items:
+        url.searchParams.get("parentPath") === dept.team.id
+          ? [{ ...data[teamPath].node, path: nested }]
+          : [],
+    };
+  }
+  if (
+    url.pathname === teamPath &&
+    url.searchParams.get("path") === nested.join(",")
+  ) {
+    return { ...result, node: { ...result.node, path: nested } };
+  }
+  if (url.pathname !== root + "/users") return result;
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
   return {
     items: result.items.filter(

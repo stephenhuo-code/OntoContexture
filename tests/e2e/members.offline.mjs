@@ -387,7 +387,13 @@ try {
           await expect(groupButton).toBeFocused();
           await expect(groupButton).toBeInViewport();
         }
-        await panel.getByRole("button", { name: "返回成员分类" }).click();
+        if (teams) {
+          await panel
+            .getByRole("navigation", { name: "成员路径" })
+            .getByRole("button", { name: "成员与团队" })
+            .click();
+        } else
+          await panel.getByRole("button", { name: "返回成员分类" }).click();
         await expect(cards).toBeVisible();
       }
       expect(

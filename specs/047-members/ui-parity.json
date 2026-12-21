@@ -163,7 +163,7 @@
     },
     {
       "name": "1280 组详情",
-      "requirement": "US3/4 FR-010/011 选择团队查看成员与只读资产",
+      "requirement": "US3 FR-023 独立详情替换组织区，显示概览、用户和资产页签",
       "viewport": [1280, 820],
       "hash": "#members",
       "actual": "/home#members",
@@ -189,16 +189,34 @@
           "visible": "table[aria-label=\"团队列表\"]"
         },
         {
+          "visible": ".members-organization"
+        },
+        {
           "click": ".members-node:text-is(\"group-047\")"
         },
         {
-          "visible": "button:has-text(\"asset-047\")"
+          "visible": ".members-title h2:text-is(\"group-047\")"
         },
         {
-          "click": "article h3:text-is(\"团队信息\")"
+          "visible": ".members-title svg"
         },
         {
-          "visible": "article dd:text-is(\"group047@example.invalid\")"
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         }
       ]
     },
@@ -364,7 +382,7 @@
     },
     {
       "name": "390 组详情",
-      "requirement": "US3/4 FR-010/011 选择团队查看成员与只读资产",
+      "requirement": "US3 FR-023 独立详情替换组织区，显示概览、用户和资产页签",
       "viewport": [390, 820],
       "hash": "#members",
       "actual": "/home#members",
@@ -390,16 +408,34 @@
           "visible": "table[aria-label=\"团队列表\"]"
         },
         {
+          "visible": ".members-organization"
+        },
+        {
           "click": ".members-node:text-is(\"group-047\")"
         },
         {
-          "visible": "button:has-text(\"asset-047\")"
+          "visible": ".members-title h2:text-is(\"group-047\")"
         },
         {
-          "click": "article h3:text-is(\"团队信息\")"
+          "visible": ".members-title svg"
         },
         {
-          "visible": "article dd:text-is(\"group047@example.invalid\")"
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
         }
       ]
     },
@@ -475,7 +511,37 @@
           "visible": "table[aria-label=\"团队列表\"]"
         },
         {
+          "visible": ".members-organization"
+        },
+        {
           "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "click": "[role=\"tab\"]:has-text(\"资产\")"
         },
         {
           "visible": "button:has-text(\"asset-047\")"
@@ -566,7 +632,37 @@
           "visible": "table[aria-label=\"团队列表\"]"
         },
         {
+          "visible": ".members-organization"
+        },
+        {
           "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "click": "[role=\"tab\"]:has-text(\"资产\")"
         },
         {
           "visible": "button:has-text(\"asset-047\")"
@@ -850,6 +946,930 @@
         },
         {
           "visible": "td:text-is(\"维护质量报表\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 可见祖先路径",
+      "requirement": "SC-008 US3 FR-024 箭头展开后点击下级，当前路径含部门",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 返回祖先",
+      "requirement": "SC-008 US3 FR-024 点击部门回到对应详情",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "click": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "visible": ".members-title h2:focus:text-is(\"dept-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"dept-047\")"
+        },
+        {
+          "hidden": "[role=\"tab\"]:has-text(\"资产\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 返回组织",
+      "requirement": "SC-008 US3 FR-025 恢复展开和原路径焦点",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "click": "header nav[aria-label=\"成员路径\"] button:text-is(\"组织\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": "[aria-label=\"收起dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\"):focus"
+        }
+      ]
+    },
+    {
+      "name": "1280 返回成员分类",
+      "requirement": "SC-008 US1 FR-024 直接返回分类并聚焦团队卡",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "click": "header nav[aria-label=\"成员路径\"] button:text-is(\"成员与团队\")"
+        },
+        {
+          "visible": ".members-cards [aria-label=\"团队\"]:focus"
+        }
+      ]
+    },
+    {
+      "name": "1280 组员返回",
+      "requirement": "SC-008 US3 FR-025 关闭成员概览恢复用户页签与焦点",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "click": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:focus"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        }
+      ]
+    },
+    {
+      "name": "1280 资产页签返回",
+      "requirement": "SC-008 US4 FR-025 Esc 关闭摘要保留资产页签与焦点",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "click": "[role=\"tab\"]:has-text(\"资产\")"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\")"
+        },
+        {
+          "click": "button:has-text(\"asset-047\")"
+        },
+        {
+          "visible": "[aria-label=\"资产摘要\"] h4"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "hidden": "[aria-label=\"资产摘要\"]"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\"):focus"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"资产\")[aria-selected=\"true\"]"
+        }
+      ]
+    },
+    {
+      "name": "390 可见祖先路径",
+      "requirement": "SC-008 US3 FR-024 箭头展开后点击下级，当前路径含部门",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        }
+      ]
+    },
+    {
+      "name": "390 返回祖先",
+      "requirement": "SC-008 US3 FR-024 点击部门回到对应详情",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "click": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "visible": ".members-title h2:focus:text-is(\"dept-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"dept-047\")"
+        },
+        {
+          "hidden": "[role=\"tab\"]:has-text(\"资产\")"
+        }
+      ]
+    },
+    {
+      "name": "390 返回组织",
+      "requirement": "SC-008 US3 FR-025 恢复展开和原路径焦点",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "click": "header nav[aria-label=\"成员路径\"] button:text-is(\"组织\")"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": "[aria-label=\"收起dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\"):focus"
+        }
+      ]
+    },
+    {
+      "name": "390 返回成员分类",
+      "requirement": "SC-008 US1 FR-024 直接返回分类并聚焦团队卡",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": "[aria-label=\"展开dept-047\"]"
+        },
+        {
+          "visible": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "click": "tr[data-path*=\",\"] .members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] button:text-is(\"dept-047\")"
+        },
+        {
+          "click": "header nav[aria-label=\"成员路径\"] button:text-is(\"成员与团队\")"
+        },
+        {
+          "visible": ".members-cards [aria-label=\"团队\"]:focus"
+        }
+      ]
+    },
+    {
+      "name": "390 组员返回",
+      "requirement": "SC-008 US3 FR-025 关闭成员概览恢复用户页签与焦点",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "click": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:focus"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        }
+      ]
+    },
+    {
+      "name": "390 资产页签返回",
+      "requirement": "SC-008 US4 FR-025 Esc 关闭摘要保留资产页签与焦点",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-organization"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title h2:text-is(\"group-047\")"
+        },
+        {
+          "visible": ".members-title svg"
+        },
+        {
+          "hidden": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "hidden": ".members-organization"
+        },
+        {
+          "visible": "header nav[aria-label=\"成员路径\"] [aria-current=\"page\"]:text-is(\"group-047\")"
+        },
+        {
+          "visible": "dd:text-is(\"group047@example.invalid\")"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"用户\")[aria-selected=\"true\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队用户\"] button:has-text(\"offline-047\")"
+        },
+        {
+          "click": "[role=\"tab\"]:has-text(\"资产\")"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\")"
+        },
+        {
+          "click": "button:has-text(\"asset-047\")"
+        },
+        {
+          "visible": "[aria-label=\"资产摘要\"] h4"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "hidden": "[aria-label=\"资产摘要\"]"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\"):focus"
+        },
+        {
+          "visible": "[role=\"tab\"]:has-text(\"资产\")[aria-selected=\"true\"]"
         }
       ]
     }
