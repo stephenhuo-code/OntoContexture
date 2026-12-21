@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from pydantic.alias_generators import to_camel
 
 Text = Annotated[str, Field(min_length=1)]
+Count = Annotated[int, Field(strict=True, ge=0)]
 Cursor = Annotated[str, Field(min_length=1, max_length=512, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
@@ -58,14 +59,20 @@ class Issue(Projection):
     state: Literal["denied", "unavailable"]
 
 
-class MemberRow(Projection):
-    user: UserRef
-    teams: list[TeamRef] | None = None
-
-
 class RoleSet(Projection):
     direct: list[RoleRef]
     inherited: list[RoleRef]
+
+
+class MemberProfile(Projection):
+    user: UserRef
+    contact_email: str | None = None
+    is_admin: StrictBool | None = None
+
+
+class MemberRow(MemberProfile):
+    teams: list[TeamRef] | None = None
+    roles: Ready[RoleSet] | Issue | None = None
 
 
 class Inherited(Projection):
@@ -78,8 +85,16 @@ class PersonaSet(Projection):
     inherited: list[Inherited]
 
 
-class MemberDetail(Projection):
-    user: UserRef
+class DirectoryDomain(Projection):
+    """公共 DomainRef，区别于资产摘要的 MemberDomainRef。"""
+
+    fqn: str
+    name: str
+
+
+class MemberDetail(MemberProfile):
+    domains: Ready[list[DirectoryDomain]] | Issue | None = None
+    default_persona: Ready[PersonaLabel | None] | Issue | None = None
     description: str | None = None
     teams: Ready[list[TeamRef]] | Issue
     roles: Ready[RoleSet] | Issue
@@ -91,15 +106,42 @@ class TeamNode(Projection):
     team_type: Literal["BusinessUnit", "Division", "Department", "Group"]
     path: list[UUID] = Field(min_length=1)
     has_visible_children: StrictBool
+    description: str | None = None
+    child_count: Count | None = None
+    user_count: Count | None = None
+    asset_count: Count | None = None
 
     @model_validator(mode="after")
-    def validate_path(self) -> Self:
+    def validate_node(self) -> Self:
+        if self.asset_count is not None and self.team_type != "Group":
+            raise ValueError("仅组提供资产数")
         if self.path[-1] != self.team.id or len(set(self.path)) != len(self.path):
             raise ValueError("无效路径")
         return self
 
 
-class TeamDetail(Projection):
+class EntityReference(Projection):
+    id: UUID
+    type: Text
+    name: str | None = None
+    display_name: str | None = None
+    fully_qualified_name: str | None = None
+
+
+class TeamProfile(Projection):
+    description: str | None = None
+    email: str | None = None
+    subscription: str | None = None
+    domains: list[DirectoryDomain] | None = None
+    owners: list[EntityReference] | None = None
+    user_count: Count | None = None
+
+
+class MemberOrganization(TeamProfile):
+    name: str | None = None
+
+
+class TeamDetail(TeamProfile):
     node: TeamNode
     default_roles: Ready[list[RoleRef]] | Issue
     default_persona: Ready[PersonaLabel | None] | Issue | None = None

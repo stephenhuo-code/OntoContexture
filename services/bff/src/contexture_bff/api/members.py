@@ -25,6 +25,7 @@ from contexture_bff.app.member_assets import Incomplete, Summary, batch, verifie
 from contexture_bff.app.member_models import (
     Assets,
     MemberDetail,
+    MemberOrganization,
     MemberRow,
     Page,
     TeamAssetSummary,
@@ -375,6 +376,12 @@ def validate_query(request: Request, params: dict[str, Any]) -> None:
 def redact(body: dict[str, Any], access: dict[str, Visibility], operation: str) -> None:
     if access.get("memberUsers") != "visible":
         body.pop("users", None)
+        if any(owner["type"] != "team" for owner in body.get("owners", [])):
+            body.pop("owners")
+        # 未获用户读取权时，读取层不得提供任何层级的成员计数。
+        nodes = body["items"] if operation == "listMemberTeams" else [body.get("node", {})]
+        if "userCount" in body or any("userCount" in node for node in nodes):
+            raise error("upstream.unavailable", 502)
     if access.get("memberTeams") != "visible":
         if operation == "listMemberUsers":
             for item in body["items"]:
@@ -504,6 +511,16 @@ TeamId = Annotated[UUID, Path(alias="teamId")]
 
 
 @router.get(
+    "/organization",
+    operation_id="getMemberOrganization",
+    response_model=MemberOrganization,
+    response_model_exclude_unset=True,
+)
+async def organization(request: Request, response: Response, ctx: MemberContext) -> Any:
+    return await execute(request, response, ctx, "getMemberOrganization", MemberOrganization)
+
+
+@router.get(
     "/users",
     operation_id="listMemberUsers",
     response_model=Page[MemberRow],
@@ -514,11 +531,20 @@ async def users(
     response: Response,
     ctx: MemberContext,
     q: str | None = None,
+    admins_only: Annotated[bool, Query(alias="adminsOnly")] = False,
     limit: Limit = 20,
     after: After = None,
 ) -> Any:
     return await execute(
-        request, response, ctx, "listMemberUsers", Page[MemberRow], q=q, limit=limit, after=after
+        request,
+        response,
+        ctx,
+        "listMemberUsers",
+        Page[MemberRow],
+        q=q,
+        adminsOnly=admins_only,
+        limit=limit,
+        after=after,
     )
 
 
