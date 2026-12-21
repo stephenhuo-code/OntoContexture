@@ -1,5 +1,11 @@
 import { shellSession } from "../../../__tests__/shell-fixtures";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, afterEach, expect, vi } from "vitest";
 import { openShell, stubShellApi } from "../../../__tests__/shell-test-utils";
@@ -52,8 +58,9 @@ it("重新聚焦重核权限，摘要撤权和外层撤权分别清理", async (
   );
   await openShell();
   await screen.findByText(/质量策略/);
-  expect(screen.getByText(/^拒绝 View/)).toBeVisible();
-  expect(screen.getByText(/^允许 View/)).toBeVisible();
+  const policy = screen.getByText(/质量策略/).closest("details")!;
+  expect(within(policy).getByLabelText("拒绝的操作")).toHaveTextContent("View");
+  expect(within(policy).getByLabelText("允许的操作")).toHaveTextContent("View");
   denied = true;
   fireEvent.focus(window);
   await screen.findByText("无权查看权限摘要");
@@ -84,6 +91,8 @@ it("成员待配置不影响独立摘要，摘要失败可重试", async () => {
   failed = false;
   await userEvent.click(screen.getByRole("button", { name: "重试" }));
   await screen.findByText(/质量策略/);
+  expect(screen.getByText("按角色去重")).toBeVisible();
+  expect(screen.getByText("涉及的团队")).toBeVisible();
 });
 
 it("逐条区分直接、团队角色和团队策略，移除后不留旧来源", async () => {
@@ -153,7 +162,9 @@ it("完整失败后重试，两块分别报错且无旧统计", async () => {
   await userEvent.click(screen.getByText("重试"));
   await screen.findByText(/成员关系读取失败/);
   expect(screen.getByText(/权限摘要读取失败/)).toBeVisible();
-  expect(screen.queryByText(/策略与规则/)).toBeNull();
+  expect(
+    screen.queryByText(/角色总数|条规则|未分配直接角色|暂无团队授权路径/),
+  ).toBeNull();
 });
 
 it("切换登录实例时取消在途权限摘要，迟到内容不能重新显示", async () => {
@@ -205,4 +216,49 @@ it("浏览器改用另一账号时不将原权限返回栈或摘要带给新主�
   expect(
     calls.filter((c) => c.path.endsWith("/settings/permissions")),
   ).toHaveLength(1);
+});
+
+it("设置图标位于正文和导航，四区分别展示成员、统计和可折叠的授权路径", async () => {
+  history.replaceState(null, "", "#permissions");
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/permissions": () => ({
+        body: { membership, digest },
+      }),
+    },
+  );
+  await openShell();
+  await screen.findByText(/质量策略/);
+  const nav = screen.getByRole("navigation", { name: "设置分区" });
+  expect(
+    nav.querySelector('strong svg[data-icon="menu-gear"] path'),
+  ).toBeTruthy();
+  for (const button of nav.querySelectorAll("button:not(.account-mobile)"))
+    expect(button.querySelector('svg[aria-hidden="true"] path')).toBeTruthy();
+  expect(
+    screen
+      .getByRole("heading", { name: "权限", level: 2 })
+      .querySelector('svg[data-icon="govern"] path'),
+  ).toBeTruthy();
+  for (const name of ["成员资格", "权限摘要", "直接角色", "团队权限"])
+    expect(screen.getByRole("heading", { name, level: 3 })).toBeVisible();
+  expect(screen.getByText("未分配直接角色")).toBeVisible();
+  expect(screen.getByText("角色总数")).toBeVisible();
+  expect(screen.getByText("Delete")).toBeVisible();
+  const policy = screen.getByText(/质量策略/).closest("summary")!;
+  expect(policy).toHaveTextContent("2 条规则");
+  const allowed = within(policy.parentElement!).getByLabelText("允许的操作");
+  expect(allowed).toBeVisible();
+  await userEvent.click(policy);
+  expect(allowed).not.toBeVisible();
+  await userEvent.click(policy);
+  expect(allowed).toBeVisible();
+  await userEvent.click(within(nav).getByRole("button", { name: "个人资料" }));
+  expect(
+    (
+      await screen.findByRole("heading", { name: "个人资料", level: 2 })
+    ).querySelector('svg[data-icon="user"] path'),
+  ).toBeTruthy();
 });

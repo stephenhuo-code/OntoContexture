@@ -124,6 +124,44 @@ async function hostColors(page, panel) {
     palette.blue,
   );
 }
+async function fullPanel(page, panel, width, name, icon) {
+  const heading = panel.locator(".account-body > h2");
+  const tile = heading.locator(".account-heading-icon:first-child");
+  await expect(
+    tile
+      .locator('svg[data-icon="' + icon + '"][aria-hidden=true] path')
+      .first(),
+  ).toBeVisible();
+  await color(tile, "background-color", palette.blue);
+  await color(tile.locator("svg"), "color", "#ffffff");
+  expect(await style(tile, "border-radius")).toBe("11px");
+  await expect(panel.locator(".account-main > header svg")).toHaveCount(0);
+  const body = panel.locator(".account-body");
+  await fit(body);
+  // 仅为导出长图解除面板高度上限，保持实际宽度。交互与布局检查使用原视口。
+  const height = await panel.evaluate(
+    (el) =>
+      el.querySelector(".account-body").scrollHeight +
+      el.querySelector("header").offsetHeight +
+      2,
+  );
+  const original = page.viewportSize();
+  try {
+    await page.setViewportSize({ width, height: height + 40 });
+    await panel.evaluate((el, h) => {
+      el.style.height = h + "px";
+    }, height);
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollHeight <= el.clientHeight))
+      .toBe(true);
+    await panel.screenshot({
+      path: "test-results/045-permissions/" + width + "-" + name + ".png",
+    });
+  } finally {
+    await panel.evaluate((el) => el.style.removeProperty("height"));
+    await page.setViewportSize(original);
+  }
+}
 async function fit(panel) {
   await expect(panel).toBeVisible();
   expect(
@@ -286,6 +324,10 @@ try {
       await expect(ref).toBeVisible();
       if (narrow) await ref.getByRole("button", { name: "设置导航" }).click();
       await ordered(ref.locator("#side button.nav"), sections);
+      await expect(ref.locator("#side .sidehead > svg")).toBeVisible();
+      await expect(ref.locator("#side button.nav > svg")).toHaveCount(
+        sections.length,
+      );
       await ref.locator("#side").getByText("偏好设置", { exact: true }).click();
       await expect(
         page.getByRole("switch", { name: "紧凑侧栏" }),
@@ -309,6 +351,8 @@ try {
     const panel = page.getByRole("dialog", { name: "设置", exact: true });
     await fit(panel);
     await hostColors(page, panel);
+    await expect(panel.getByText("暂无自定义属性")).toBeVisible();
+    await fullPanel(page, panel, width, "profile", "user");
     for (const [title, labels] of [
       ["基本信息", ["首选名称", "邮箱", "所属团队"]],
       ["身份与访问", ["用户角色", "默认用户角色", "所属领域", "权限"]],
@@ -382,7 +426,9 @@ try {
     await expect(teamLink).toBeFocused();
     const check = panel.getByRole("button", { name: "查看权限" });
     await check.click();
-    await expect(panel.getByText("直接角色", { exact: false })).toBeVisible();
+    await expect(
+      panel.getByRole("heading", { name: "直接角色", exact: true }),
+    ).toBeVisible();
     await expect(panel.getByText(/读取失败/)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(check).toBeFocused();
@@ -397,10 +443,99 @@ try {
       grants: [],
     };
     await check.click();
-    const stats = panel.locator(".account-stats");
+    await expect(panel.getByText("未分配直接角色")).toBeVisible();
+    await expect(panel.getByText("暂无团队授权路径")).toBeVisible();
+    const stats = panel.locator(".account-stats > div").first();
     await color(stats, "background-color", "#ffffff");
     await color(stats, "color", palette.ink);
     await color(stats, "border-top-color", palette.line);
+    await page.keyboard.press("Escape");
+    await expect(check).toBeFocused();
+    const direct = { id: "r1", name: "资料维护员" },
+      inherited = { id: "r2", name: "质量审核员" };
+    const policy = (name, allowedOperations, deniedOperations) => ({
+      policy: { id: name, name },
+      ruleCount: allowedOperations.length + deniedOperations.length,
+      allowedOperations,
+      deniedOperations,
+    });
+    json["/bff/v1/settings/permissions"] = {
+      membership: {
+        status: "ready",
+        teams: [group],
+        directRoles: [direct],
+        inheritedRoles: [inherited],
+      },
+      digest: {
+        status: "ready",
+        totalRoles: 2,
+        totalPolicies: 3,
+        totalRules: 4,
+        teamCount: 1,
+        effectiveOperations: ["ViewAll", "EditDescription"],
+        deniedOperations: ["Delete"],
+        grants: [
+          {
+            source: "direct",
+            role: direct,
+            teamPath: [],
+            policies: [policy("资料维护策略", ["EditDescription"], [])],
+          },
+          {
+            source: "teamRole",
+            role: inherited,
+            teamPath: [group],
+            policies: [policy("质量审核策略", ["ViewAll"], ["Delete"])],
+          },
+          {
+            source: "teamPolicy",
+            role: null,
+            teamPath: [group],
+            policies: [policy("团队只读策略", ["ViewAll"], [])],
+          },
+        ],
+      },
+    };
+    await check.click();
+    const permissions = panel.locator(".permission-page");
+    await ordered(permissions.locator("h3"), [
+      "成员资格",
+      "权限摘要",
+      "直接角色",
+      "团队权限",
+    ]);
+    await ordered(permissions.locator("dd"), [
+      group.name,
+      direct.name,
+      inherited.name,
+    ]);
+    const cards = permissions.locator(".account-stats > div");
+    await expect(cards).toHaveCount(3);
+    for (const card of await cards.all()) await fit(card);
+    if (!narrow) {
+      const tops = await cards.evaluateAll((nodes) =>
+        nodes.map((n) => n.getBoundingClientRect().top),
+      );
+      expect(tops).toEqual([tops[0], tops[0], tops[0]]);
+    }
+    await ordered(permissions.locator(".account-stats strong"), [
+      "2",
+      "3",
+      "1",
+    ]);
+    await ordered(permissions.locator("h4"), [
+      "直接角色 / 资料维护员",
+      "团队继承角色 / 联合测试组 / 质量审核员",
+      "团队策略 / 联合测试组",
+    ]);
+    const policyRow = permissions.locator("details").nth(1);
+    await expect(policyRow.locator("summary")).toContainText("2 条规则");
+    await policyRow.locator("summary").press("Enter");
+    await expect(policyRow.getByText("Delete")).toBeHidden();
+    await policyRow.locator("summary").press("Space");
+    await expect(policyRow.getByText("Delete")).toBeVisible();
+    await expect(policyRow.getByText("ViewAll")).toBeVisible();
+    await fullPanel(page, panel, width, "permissions", "govern");
     await page.keyboard.press("Escape");
     await expect(check).toBeFocused();
     const nav = panel.getByRole("navigation", { name: "设置分区" });
@@ -412,6 +547,27 @@ try {
       await panel.getByText("打开导航").click();
     }
     await ordered(nav.locator("button:not(.account-mobile)"), sections);
+    expect(await style(nav, "width")).toBe("224px");
+    await expect(
+      nav.locator('strong > svg[data-icon="menu-gear"]'),
+    ).toBeVisible();
+    const icons = nav.locator("button:not(.account-mobile) > svg:first-child");
+    expect(
+      await icons.evaluateAll((nodes) => nodes.map((n) => n.dataset.icon)),
+    ).toEqual([
+      "user",
+      "govern",
+      "sliders",
+      "menu-persona",
+      "menu",
+      "team",
+      "tags",
+      "govern",
+      "database",
+    ]);
+    for (const icon of await icons.all())
+      await expect(icon.locator("path").first()).toBeVisible();
+    await expect(nav.getByRole("button", { name: /治理设置/ })).toBeDisabled();
     await color(nav, "background-color", "#f8fafd");
     await color(nav, "border-right-color", palette.line);
     await color(nav.locator("small").first(), "color", "#72819a");

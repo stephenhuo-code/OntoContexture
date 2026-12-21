@@ -107,3 +107,16 @@ python -m tools.coverage_gate --base fc6e14b --lcov apps/web/coverage-045-r9/lco
 flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web exec vite build
 LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu FONTCONFIG_FILE=/tmp/phase2-r9.3hIwliPp/fonts.conf node --experimental-strip-types tests/e2e/settings.offline.mjs
 ```
+
+## 2026-12-21 个人资料与权限分区复核（仅离线）
+
+本次基于 `1f5c380`，按 FR-003、FR-012 及 US3 复核。上方历史环境记录不覆盖本轮改动。本轮未部署，真实授权组合和负责人手验待安排。
+
+1. 打开个人资料，核对正文标题左侧的用户图标及侧栏齿轮。逐项检查账户、工作空间、功能及底部入口图标，治理设置保持禁用。受限身份只能看到原有获准入口，侧栏保持 224px。窄屏需先打开导航。
+2. 选择“查看权限”，核对蓝底白线盾牌位于正文标题旁。按顺序检查成员资格、权限摘要、直接角色、团队权限。成员资格三行分别展示团队、直接授予及继承的角色。摘要三卡上沿对齐，窄屏纵排。以摘要返回的去重角色数、策略数、规则总数及涉及团队数为准，不按成员列表拼算。
+3. 对照权限来源逐条核实路径。用鼠标、Enter 或空格折叠并展开策略，核实规则数及允许、拒绝两组操作。相同操作可同时出现。检查空态、成员或摘要独立失败及撤权，确认无旧内容，故障不冒充零权限。Esc 返回原资料入口。
+4. 离线复跑先构建 Web，再执行 `node --experimental-strip-types tests/e2e/settings.offline.mjs`。断网 Chromium 对照两份原型与静态构建，1280×840 和 390×840 均通过。脚本只在导出全图时按正文高度拉长面板并恢复。内存夹具画像与授权仅用于测试。输出位于工作树 `test-results/045-permissions/{1280,390}-{profile,permissions}.png`，不纳入 Git。
+
+红测提交 `27a9b70`、`27bacfe`、`fda9185`。浏览器修复前第二、三张统计卡低 12px，修复后上沿坐标相等，窄屏卡片与正文无横向溢出。Web 与权限 E2E 类型检查、Vite 构建、变更文件 ESLint 与 Prettier 通过。共享只读及专用夹具脚本仅更新定位并静态检查，未执行现场测试。
+
+实现 `c98e1a3`。Vitest 单 worker 分组复跑，PermissionsSection、ProfileSection、SettingsHost、AccessRefresh 共 58/58，JointSections 33/33。此前合跑出现过超时，复跑未改超时或断言。前四组的 LCOV 经 `tools.coverage_gate --base 1f5c380` 核验，变更可执行行覆盖 18/18。CSS 另由上述断网浏览器验证。

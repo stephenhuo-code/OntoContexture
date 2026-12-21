@@ -1,3 +1,4 @@
+import { NavIcon } from "../icons";
 import {
   titles,
   anchor,
@@ -33,6 +34,16 @@ import { matches, rememberDomain, scope, takeDomain } from "./domainResume";
 import { readAccess } from "./access";
 import "./settings.css";
 
+const sectionIcons: Record<Section, string> = {
+  profile: "user",
+  permissions: "govern",
+  preferences: "sliders",
+  personas: "menu-persona",
+  navigation: "menu",
+  members: "team",
+  properties: "tags",
+  assets: "database",
+};
 const groups: Record<string, Section[]> = {
   账户: ["profile", "permissions", "preferences"],
   工作空间: ["personas", "navigation", "members", "properties"],
@@ -444,6 +455,7 @@ function Container({ children }: { children: ReactNode }) {
           else toggle(false);
         }}
       >
+        <NavIcon name={sectionIcons[key]} />
         {titles[key]}
       </button>
     );
@@ -480,6 +492,7 @@ function Container({ children }: { children: ReactNode }) {
                 aria-label="设置分区"
               >
                 <strong>
+                  <NavIcon name="menu-gear" />
                   设置{" "}
                   <button
                     className="account-mobile"
@@ -500,7 +513,10 @@ function Container({ children }: { children: ReactNode }) {
                 {session.isAdmin && access?.personal === "visible" && (
                   <div>
                     <small>功能</small>
-                    <button disabled>治理设置 · 第二批</button>
+                    <button disabled>
+                      <NavIcon name="govern" />
+                      治理设置 · 第二批
+                    </button>
                   </div>
                 )}
                 {nav("assets")}
@@ -535,7 +551,14 @@ function Container({ children }: { children: ReactNode }) {
                 </button>
               </header>
               <div className="account-body" key={view.epoch} ref={body}>
-                <h2>{titles[page]}</h2>
+                <h2>
+                  {(page === "profile" || page === "permissions") && (
+                    <span className="account-heading-icon">
+                      <NavIcon name={sectionIcons[page]} />
+                    </span>
+                  )}
+                  {titles[page]}
+                </h2>
                 {!view.loaded ? (
                   <CheckingAccess />
                 ) : allowed(target) === "denied" ? (
