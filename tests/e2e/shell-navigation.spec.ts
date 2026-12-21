@@ -313,7 +313,7 @@ test("应用当前领域后保存为默认，新会话相同（US2，SC-005）",
   const domain = fixture.domain!;
   await member(page);
   await page.getByLabel(/当前账号：/).click();
-  await page.getByRole("menuitem", { name: /当前领域/ }).click();
+  await page.getByRole("menuitem", { name: "域范围", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "选择当前领域" });
   await picker.getByRole("treeitem", { name: domain }).first().click();
   await picker.getByRole("button", { name: "应用" }).click();
@@ -325,7 +325,7 @@ test("应用当前领域后保存为默认，新会话相同（US2，SC-005）",
   await expect(page2.getByLabel(/当前账号：/)).toContainText(domain);
   // 恢复为全部领域，避免影响后续用例
   await page2.getByLabel(/当前账号：/).click();
-  await page2.getByRole("menuitem", { name: /当前领域/ }).click();
+  await page2.getByRole("menuitem", { name: "域范围", exact: true }).click();
   const picker2 = page2.getByRole("dialog", { name: "选择当前领域" });
   await picker2
     .getByRole("treeitem", { name: "全部领域（不按领域过滤）" })

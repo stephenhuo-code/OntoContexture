@@ -334,7 +334,7 @@ it("普通头像菜单切域不创建资产恢复意图", async () => {
   await openShell();
   await userEvent.click(screen.getByLabelText(/当前账号：/));
   await userEvent.click(
-    await screen.findByRole("menuitem", { name: /当前领域/ }),
+    await screen.findByRole("menuitem", { name: "域范围" }),
   );
   await userEvent.click(await screen.findByText("目标域"));
   await userEvent.click(screen.getByRole("button", { name: "应用" }));

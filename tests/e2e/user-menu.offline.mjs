@@ -125,7 +125,7 @@ try {
       ),
     );
     expect(lines[0].y < lines[1].y && lines[1].y < lines[2].y).toBe(true);
-    for (const label of ["当前领域", "当前 Persona"]) {
+    for (const label of ["域范围", "当前 Persona"]) {
       const row = menu.getByRole("menuitem", { name: new RegExp(label) });
       expect(await styles(row, navProps)).toEqual(nav);
       const [icon, caption, value] = await Promise.all(

@@ -47,7 +47,7 @@ export async function waitForAccess(
 
 export async function changeDomain(page: Page) {
   await page.getByLabel(/当前账号：/).click();
-  await page.getByRole("menuitem", { name: /当前领域/ }).click();
+  await page.getByRole("menuitem", { name: "域范围", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "选择当前领域" });
   const name = fixture("DOMAIN");
   const option = modal.getByRole("treeitem", { name, exact: true });

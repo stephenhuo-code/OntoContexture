@@ -12,7 +12,7 @@ const references = {
   "/joint": "specs/phase2-prototypes/batch-1/review.html",
   "/feature": "specs/045-personal-settings/prototype/index.html",
 };
-const entries = ["当前领域", "当前 Persona", "我的数据与关注", "设置", "退出"];
+const entries = ["当前 Persona", "我的数据与关注", "设置", "退出"];
 const sections = [
   "个人资料",
   "权限",
@@ -262,7 +262,7 @@ try {
     for (const key of Object.keys(references)) {
       await page.goto(origin + key + "#menu");
       const menu = page.getByRole("dialog", { name: "用户菜单" });
-      await ordered(menu.locator("button"), ["", ...entries]);
+      await ordered(menu.locator("button"), ["", "当前领域", ...entries]);
       await color(menu, "border-top-color", palette.line);
       await color(menu.locator("button").first(), "color", "#37465e");
       await menu.locator("button").first().click();
@@ -300,7 +300,7 @@ try {
     const avatar = page.getByLabel(/当前账号：/);
     await avatar.click();
     const rows = page.getByRole("menuitem");
-    await ordered(rows, ["", ...entries]);
+    await ordered(rows, ["", "域范围", ...entries]);
     await color(page.locator(".user-menu"), "border-top-color", palette.line);
     await color(rows.first(), "color", "#37465e");
     await rows.nth(1).hover();
