@@ -1,11 +1,14 @@
 // 049 离线对照。仅允许本地文件和受控 GET 夹具，禁止透传。
 import { chromium, expect } from "@playwright/test";
 import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import console from "node:console";
 import { URL } from "node:url";
 import { shellSession } from "../../apps/web/src/__tests__/shell-fixtures.ts";
 
+const shots = resolve("test-results/049-categories");
+await mkdir(shots, { recursive: true });
 const origin = "https://properties.invalid";
 const root = "/bff/v1/custom-properties/";
 const refs = {
@@ -24,7 +27,22 @@ const items = ["string", "integer", "enum"].map((fieldType) => ({
 const definitions = {
   category: "user",
   typeRef: { type: "type", id: "00000000-0000-4000-8000-000000000049" },
-  items,
+  items: items.map((item, i) => ({
+    ...item,
+    name: [
+      "officeLocation",
+      "employeeNumber",
+      "employmentType" + "ExtendedMetadataField".repeat(3),
+    ][i],
+    displayName: ["办公地点", "员工编号", "用工类型及归属组织的历史分类信息"][
+      i
+    ],
+    description: [
+      "日常办公所在的城市",
+      "内部人员编号",
+      "员工的用工形式与所属单位信息，用于核对历史记录中保存的用工分类及相关说明。",
+    ][i],
+  })),
   canCreate: false,
   canEdit: false,
   createTypes: [],
@@ -279,6 +297,7 @@ async function run(browser, width) {
     errors.push("未匹配 " + path);
     return route.abort();
   });
+  // 历史原型仅回归原有交互及编辑器。分类和定义表以确认截图为准。
   for (const path of Object.keys(refs)) {
     await page.goto(origin + path + "#properties");
     await fit(page.locator(".panel"));
@@ -320,7 +339,17 @@ async function run(browser, width) {
   }
   const panel = page.getByRole("dialog", { name: "设置", exact: true });
   const section = panel.getByRole("region", { name: "自定义属性" });
-  const rows = section.getByRole("listitem");
+  const rows = section.locator("tbody tr[data-property]");
+  async function capture(name) {
+    await fit(panel);
+    expect(
+      await section.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await panel.screenshot({
+      path: resolve(shots, width + "-" + name + ".png"),
+      animations: "disabled",
+    });
+  }
   const nav = panel.getByRole("navigation", { name: "设置分区" });
   const entry = button(nav, "自定义属性");
   async function settings(mode) {
@@ -344,6 +373,10 @@ async function run(browser, width) {
   expect(calls.filter((c) => c.startsWith("definitions/"))).toEqual([]);
   access.properties = "visible";
   await button(panel, "重试").click();
+  const user = button(section, "用户");
+  await expect(user).toBeVisible();
+  expect(calls).toEqual([]);
+  await user.click();
   try {
     await expect(section.getByRole("status")).toHaveText("正在加载属性定义…");
     await readOnly(section);
@@ -353,60 +386,77 @@ async function run(browser, width) {
   await expect(rows).toHaveCount(items.length);
   await readOnly(section);
   await page.keyboard.press("Escape");
+  await expect(user).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
   await page.goto(origin + "/home?case=direct#properties");
-  await expect(
-    section.getByRole("heading", { level: 1, name: "自定义属性" }),
-  ).toBeVisible();
+  await user.click();
   await expect(rows).toHaveCount(items.length);
   await readOnly(section);
   await settings("visible");
   await entry.focus();
   await expect(entry).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(section.getByText("数据资产")).toBeVisible();
+  for (const name of categories)
+    await expect(button(section, name).locator("svg")).toBeVisible();
+  await capture("categories");
+  await user.click();
   await expect(rows).toHaveCount(items.length);
   await fit(panel);
   await readOnly(section);
   for (const [i, label] of ["文本", "整数", "enum"].entries())
-    await expect(rows.nth(i)).toContainText(label + " · 只读");
+    await expect(rows.nth(i).getByRole("cell").nth(2)).toHaveText(label);
+  await expect(rows.filter({ hasText: "只读" })).toHaveCount(items.length);
+  await capture("table");
   const search = section.getByRole("searchbox", { name: "搜索属性名称" });
   await page.mouse.move(0, 0);
-  await tabs(section, "用户", "构建版");
-  await button(section, "表").hover();
-  await style(button(section, "表"), "未选悬停", {
-    backgroundColor: rgb("edf1f7"),
-    color: muted,
-  });
-  await button(section, "用户").hover();
-  await style(button(section, "用户"), "选中悬停", {
-    backgroundColor: transparent,
+  await style(section.locator(".cp-caption"), "定义标题", {
     color: blue,
+    borderBottomColor: blue,
   });
   await style(search, "搜索", fieldColors);
   await search.focus();
   await style(search, "搜索焦点", { borderTopColor: blue });
-  await style(section.locator(".cp-note"), "说明", tipColors);
-  await style(rows.first().locator(".cp-symbol"), "图标", iconColors);
-  await style(rows.first().locator(".ctx-badge"), "类型", {
-    backgroundColor: rgb("f0f3f8"),
-    color: rgb("647087"),
-  });
   const count = calls.length;
-  await search.fill("offline.enum");
+  const type = section.getByRole("combobox", { name: "筛选类型" });
+  await type.selectOption("enum");
+  await search.fill("用工");
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("offline.enum");
-  await search.fill("no-match");
+  await expect(rows).toContainText("employmentType");
+  await expect(rows.getByRole("cell").first()).toHaveText(
+    definitions.items[2].name,
+  );
+  await expect(rows.getByRole("cell").nth(3)).toHaveText(
+    definitions.items[2].description,
+  );
+  const fits = await rows
+    .locator("td")
+    .evaluateAll((cells) =>
+      cells.every(
+        (cell) =>
+          cell.scrollWidth <= cell.clientWidth &&
+          cell.scrollHeight <= cell.clientHeight,
+      ),
+    );
+  expect(fits).toBe(true);
+  await capture("long");
+  await expect(button(section, "返回分类")).toContainText("返回分类");
+  await type.selectOption("integer");
   await expect(rows).toHaveCount(0);
   await button(section, "清除筛选").click();
   await expect(rows).toHaveCount(items.length);
   expect(calls.length).toBe(count);
+  const back = button(section, "返回分类");
+  await back.click();
   await button(section, "表").click();
   await expect(section.getByRole("alert")).toBeVisible();
   await expect(rows).toHaveCount(0);
   await readOnly(section);
+  await back.click();
   await button(section, "术语").click();
-  await expect(section.getByText("暂无自定义属性")).toBeVisible();
-  await tabs(section, "术语", "切换后");
+  await expect(section.getByText("未找到自定义属性")).toBeVisible();
+  await capture("empty");
   await readOnly(section);
   expect(calls.filter((c) => c.startsWith("definitions/"))).toEqual([
     "definitions/user",
@@ -417,6 +467,7 @@ async function run(browser, width) {
   ]);
   access.properties = "denied";
   for (denyValues of [false, true]) {
+    const rows = section.getByRole("listitem");
     const before = calls.length;
     await page.goto(origin + "/home?deny=" + denyValues + "#profile");
     if (denyValues) {

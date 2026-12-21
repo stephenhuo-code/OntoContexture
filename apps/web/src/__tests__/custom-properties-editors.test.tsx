@@ -73,7 +73,7 @@ function setup(
   render(
     <MemoryRouter>
       {fieldType === "catalog" ? (
-        <CustomPropertiesSection {...props} />
+        <CustomPropertiesSection {...props} restored={{ category: "user" }} />
       ) : (
         <MyCustomPropertyValuesSection {...props} />
       )}
@@ -360,6 +360,7 @@ it("仅有编辑能力可改现有说明，不能新增、编辑历史定义或�
   vi.stubGlobal("fetch", get);
   render(
     <CustomPropertiesSection
+      restored={{ category: "user" }}
       epoch={1}
       signal={new AbortController().signal}
       write={write}
@@ -559,6 +560,7 @@ it.each(["user", "table", "glossaryTerm"] as const)(
           createTypes: [],
         }),
       );
+      fireEvent.click(screen.getByRole("button", { name: "返回分类" }));
       fireEvent.click(
         screen.getByRole("button", {
           name: category === "table" ? "表" : "术语",
@@ -716,7 +718,7 @@ it.each(["create", "edit", "value"] as const)(
         {kind === "value" ? (
           <MyCustomPropertyValuesSection {...props} />
         ) : (
-          <CustomPropertiesSection {...props} />
+          <CustomPropertiesSection {...props} restored={{ category: "user" }} />
         )}
       </MemoryRouter>,
     );

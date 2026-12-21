@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { openShell, stubShellApi } from "./shell-test-utils";
 
@@ -42,6 +42,10 @@ it.each(["visible", "unknown", "denied"])(
         { name: "自定义属性" },
         { timeout: 8000 },
       );
+      expect(
+        calls.filter((c) => c.path.includes("/definitions/")),
+      ).toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: "用户" }));
       expect(await screen.findByText("current.key")).toBeVisible();
       expect(
         screen.queryByRole("button", { name: /新增属性|编辑 current/ }),
@@ -242,6 +246,9 @@ it("045 从本人资料切到定义再返回，确认读回前不失效，返回
     const nav = () =>
       within(screen.getByRole("navigation", { name: "设置分区" }));
     fireEvent.click(nav().getByRole("button", { name: "自定义属性" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "用户" }, { timeout: 8000 }),
+    );
     fireEvent.click(
       await screen.findByRole(
         "button",

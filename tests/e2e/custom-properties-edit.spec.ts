@@ -14,7 +14,7 @@ const key = "t049.key",
   number = "t049.a~/0";
 const button = (where: Locator, name: string) =>
   where.getByRole("button", { name, exact: true });
-async function open(page: Page, management: boolean) {
+async function open(page: Page, management: boolean, category = "用户") {
   const panel = await account(page, management ? "设置" : "个人资料");
   if (management) {
     if (page.viewportSize()?.width === 390)
@@ -25,7 +25,30 @@ async function open(page: Page, management: boolean) {
     ).click();
   }
   const section = panel.getByRole("region", { name: "自定义属性" });
-  await expect(section.getByRole("listitem").first()).toBeVisible();
+  if (management) {
+    const key =
+      category === "用户"
+        ? "user"
+        : category === "表"
+          ? "table"
+          : "glossaryTerm";
+    const loaded = page.waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        new URL(r.url()).pathname ===
+          "/bff/v1/custom-properties/definitions/" + key,
+    );
+    await button(section, category).click();
+    expect((await loaded).status()).toBe(200);
+    await expect(
+      section.getByRole("heading", { name: category, exact: true }),
+    ).toBeVisible();
+  }
+  await expect(
+    section
+      .locator(management ? "tbody tr[data-property]" : ".cp-list > li")
+      .first(),
+  ).toBeVisible();
   return section;
 }
 async function editor(section: Locator, name: string, management = false) {
@@ -47,16 +70,18 @@ async function save(dialog: Locator) {
   await expect(dialog).toHaveCount(0);
 }
 const rowFor = (section: Locator, name: string) =>
-  section.getByRole("listitem").filter({ hasText: name });
+  section
+    .locator("tbody tr[data-property], .cp-list > li")
+    .filter({ hasText: name });
 function entry(page: Page) {
   const url = new URL(page.url());
   url.hash = "";
   return url.href;
 }
-async function reopen(page: Page, management: boolean) {
+async function reopen(page: Page, management: boolean, category = "用户") {
   await page.goto(entry(page));
   await page.reload();
-  return open(page, management);
+  return open(page, management, category);
 }
 function observe(page: Page) {
   const statuses: number[] = [];
@@ -93,25 +118,12 @@ for (const width of [1280, 390]) {
           gate("EDIT");
           await login(page, fixture("CP_BOTH"));
           async function select(section: Locator) {
-            const tab = button(section, category);
-            if (category !== "用户") {
-              const loaded = page.waitForResponse(
-                (r) =>
-                  r.request().method() === "GET" &&
-                  new URL(r.url()).pathname ===
-                    "/bff/v1/custom-properties/definitions/" +
-                      (category === "表" ? "table" : "glossaryTerm"),
-              );
-              await tab.click();
-              expect((await loaded).status()).toBe(200);
-            }
-            await expect(tab).toHaveAttribute("aria-pressed", "true");
             await expect(rowFor(section, "t049.enum")).toContainText("只读");
             await expect(
               rowFor(section, "t049.enum").getByRole("button"),
             ).toHaveCount(0);
           }
-          const section = await open(page, true);
+          const section = await open(page, true, category);
           await select(section);
           const before = await rowFor(section, "t049.enum").innerText();
           const { statuses, attempts } = observe(page);
@@ -124,7 +136,9 @@ for (const width of [1280, 390]) {
           const added = rowFor(section, "t049.new");
           await expect(added).toContainText("t049 original");
           await section.getByRole("searchbox").fill("t049.new");
-          await expect(section.getByRole("listitem")).toHaveCount(1);
+          await expect(
+            section.locator("tbody tr[data-property], .cp-list > li"),
+          ).toHaveCount(1);
           const edit = await editor(section, "t049.new", true);
           await expect(edit.getByLabel("属性名", { exact: true })).toHaveValue(
             "t049.new",
@@ -133,7 +147,7 @@ for (const width of [1280, 390]) {
           await edit.getByLabel("描述").fill("t049 revised");
           await save(edit);
           await expect(added).toContainText("t049 revised");
-          const latest = await reopen(page, true);
+          const latest = await reopen(page, true, category);
           await select(latest);
           await expect(added).toHaveCount(1);
           await expect(added).toContainText(label);
@@ -210,7 +224,9 @@ for (const width of [1280, 390]) {
           await expect(dialog.getByRole("alert")).toContainText("重试");
           await expect(field).toHaveValue("  t049  retry  ");
           await save(dialog);
-          const row = section.getByRole("listitem").filter({ hasText: key });
+          const row = section
+            .locator("tbody tr[data-property], .cp-list > li")
+            .filter({ hasText: key });
           await expect(row).toBeVisible();
           expect(await row.textContent()).toContain("t049  retry");
           expect(writes).toEqual(["PATCH", "PATCH"]);
@@ -305,7 +321,7 @@ for (const width of [1280, 390]) {
         );
         const section = await open(page, true);
         const before = await section
-          .getByRole("listitem")
+          .locator("tbody tr[data-property], .cp-list > li")
           .filter({ hasText: "t049.neighbor" })
           .innerText();
         const old = await editor(section, key, true);
@@ -330,7 +346,9 @@ for (const width of [1280, 390]) {
         expect(statuses).toEqual([mode === "目标消失" ? 404 : 409]);
         await button(old, "重新读取").click();
         await expect(
-          section.getByRole("listitem").filter({ hasText: "t049.neighbor" }),
+          section
+            .locator("tbody tr[data-property], .cp-list > li")
+            .filter({ hasText: "t049.neighbor" }),
         ).toHaveText(before, { useInnerText: true });
         await expect(section).not.toContainText("t049 stale");
         if (mode === "目标消失")
@@ -394,7 +412,9 @@ for (const width of [1280, 390]) {
       await expect(rowFor(latest, "t049.neighbor")).toHaveText(before, {
         useInnerText: true,
       });
-      const rows = latest.getByRole("listitem").filter({ hasText: "t049.new" });
+      const rows = latest
+        .locator("tbody tr[data-property], .cp-list > li")
+        .filter({ hasText: "t049.new" });
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText(firstWon ? "first" : "second");
     });
