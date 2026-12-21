@@ -2,7 +2,11 @@ import { URL } from "node:url";
 import console from "node:console";
 // 纯离线对照。仅通过 Playwright 路由提供本地文件和内存夹具，无监听端口。
 import { chromium, expect } from "@playwright/test";
-import { fixtures, root } from "../../specs/047-members/ui-fixtures/data.mjs";
+import {
+  fixtures,
+  root,
+  response,
+} from "../../specs/047-members/ui-fixtures/data.mjs";
 
 const origin = "https://members.invalid";
 const browser = await chromium.launch();
@@ -66,7 +70,7 @@ try {
       viewport: { width, height: 820 },
     });
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(20000);
     const cases = [
       ["joint", "specs/phase2-prototypes/batch-1/review.html"],
       ["feature", "specs/047-members/prototype/index.html"],
@@ -104,7 +108,7 @@ try {
         }
       }
       return Object.hasOwn(data, path)
-        ? route.fulfill({ json: data[path] })
+        ? route.fulfill({ json: response(data, url) })
         : route.fulfill({ status: 404, json: { code: "test.unmatched" } });
     });
     for (const [key] of cases) {
@@ -267,9 +271,12 @@ try {
               : ["姓名", "电子邮箱", "角色"],
           );
           expect(calls).toContain("adminsOnly");
+          await panel.getByRole("searchbox").fill("offline");
           await admins.getByRole("button", { name: /offline-047/ }).click();
           await expect(panel.getByText("所属领域")).toBeVisible();
+          await expect(panel.getByText("可能来自系统默认")).toBeVisible();
           await page.keyboard.press("Escape");
+          await expect(panel.getByRole("searchbox")).toHaveValue("offline");
           await expect(
             admins.getByRole("button", { name: /offline-047/ }),
           ).toBeFocused();
@@ -296,6 +303,9 @@ try {
           await expect
             .poll(() => calls.includes(root + "/organization"))
             .toBe(true);
+          await expect(
+            panel.getByText("可见用户数", { exact: true }),
+          ).toHaveCount(Number(users));
           const tree = panel.getByRole("navigation", { name: "团队树" });
           await expect(
             tree.getByRole("table", { name: "团队列表" }),

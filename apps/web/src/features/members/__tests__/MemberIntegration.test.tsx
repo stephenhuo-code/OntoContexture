@@ -257,6 +257,7 @@ it("enters from the settings menu and restores the same team after closing the s
     {
       "GET /bff/v1/settings/access": () => ({ body: access }),
       "GET /bff/v1/members/users": () => ({ body: { items: [{ user }] } }),
+      "GET /bff/v1/members/organization": () => ({ body: {} }),
       "GET /bff/v1/members/teams": () => ({ body: { items: [node] } }),
       ["GET /bff/v1/members/teams/" + group.id]: () => ({
         body: { node, defaultRoles: ready([]), defaultPersona: ready(persona) },

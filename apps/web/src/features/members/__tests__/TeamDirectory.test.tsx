@@ -24,6 +24,7 @@ function fixture() {
   vi.stubGlobal("fetch", async (req: Request) => {
     const url = new URL(req.url);
     calls.push(url);
+    if (url.pathname.endsWith("/organization")) return Response.json({});
     const p = url.searchParams;
     const parent = p.get("parentPath");
     if (url.pathname.endsWith("/teams"))
@@ -127,12 +128,14 @@ it("replays loaded tree pages and the current member page on return without savi
 it("removes a stale team selection if the exact path is no longer accessible", async () => {
   const save = vi.fn();
   vi.stubGlobal("fetch", async (request: Request) =>
-    new URL(request.url).pathname.endsWith("/teams")
-      ? Response.json({ items: [node("c")] })
-      : Response.json(
-          { message: "gone", code: "upstream.not_found" },
-          { status: 404 },
-        ),
+    new URL(request.url).pathname.endsWith("/organization")
+      ? Response.json({})
+      : new URL(request.url).pathname.endsWith("/teams")
+        ? Response.json({ items: [node("c")] })
+        : Response.json(
+            { message: "gone", code: "upstream.not_found" },
+            { status: 404 },
+          ),
   );
   render(<TeamDirectory save={save} users={false} openMember={vi.fn()} />);
   await click("团队c");
@@ -146,12 +149,17 @@ it("removes a stale team selection if the exact path is no longer accessible", a
   );
 });
 it("protects an open owner summary when membership access is withdrawn during pagination", async () => {
-  const g = { ...node("c"), teamType: "Group" };
+  const g = { ...node("c"), teamType: "Group", userCount: 237 };
   const asset = { id: "t", name: "组资产一", fqn: "db.t", entityType: "table" };
   const calls: string[] = [];
   vi.stubGlobal("fetch", async (request: Request) => {
     const u = new URL(request.url);
     calls.push(u.pathname);
+    if (u.pathname.endsWith("/organization"))
+      return Response.json({
+        userCount: 237,
+        owners: [{ name: "组织负责人", type: "user" }],
+      });
     if (u.pathname.endsWith("/teams")) return Response.json({ items: [g] });
     if (u.pathname.endsWith("/c"))
       return Response.json({
@@ -191,6 +199,8 @@ it("protects an open owner summary when membership access is withdrawn during pa
   expect(await screen.findByRole("alert")).toHaveTextContent("访问受限");
   await waitFor(() => expect(screen.queryByText("个人负责人姓名")).toBeNull());
   expect(screen.queryByText("组内用户")).toBeNull();
+  expect(screen.queryByText("组织负责人")).toBeNull();
+  expect(screen.queryAllByText("237")).toHaveLength(0);
   expect(screen.getByText("相同（key）")).toBeVisible();
   expect(calls.filter((p) => p.endsWith("/users"))).toHaveLength(2);
 });
@@ -199,6 +209,7 @@ it("locates a team behind the first page without reading unrelated siblings", as
   vi.stubGlobal("fetch", async (req: Request) => {
     const url = new URL(req.url);
     calls.push(url);
+    if (url.pathname.endsWith("/organization")) return Response.json({});
     const p = url.searchParams;
     if (url.pathname.endsWith("/c"))
       return Response.json({

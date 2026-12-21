@@ -294,6 +294,7 @@ it("shows contact, confirmed admin flag, domains and personal default independen
     />,
   );
   await screen.findByText("contact@example.org");
+  expect(screen.getByText("可能来自系统默认")).toBeVisible();
   for (const text of [
     "管理员否",
     "所属领域制造",
@@ -382,6 +383,7 @@ it.each([true, false])(
       expect(el.textContent?.includes("艾丽")).toBe(users);
       expect(el.textContent?.includes("237")).toBe(users);
     }
+    expect(overview.textContent?.includes("可见用户数")).toBe(users);
     expect(table.textContent?.includes("237")).toBe(users);
   },
 );
