@@ -10,8 +10,7 @@ const clear = "rgba(0, 0, 0, 0)";
 const ink = "rgb(23, 35, 56)",
   muted = "rgb(98, 112, 135)",
   blue = "rgb(36, 94, 220)",
-  hover = "rgb(237, 241, 247)",
-  line = "rgb(228, 233, 241)";
+  hover = "rgb(237, 241, 247)";
 const plain = { color: ink, backgroundColor: clear, borderTopWidth: "0px" };
 const selected = {
   color: blue,
@@ -159,24 +158,21 @@ try {
         await cards
           .getByRole("button", { name: users ? "用户" : "团队" })
           .click();
-        await expect(panel.getByRole("tab")).toHaveCount(
-          Number(users) + Number(teams),
+        await expect(panel.getByRole("tab")).toHaveCount(0);
+        await style(
+          panel.locator(".members-directory .account-heading-icon"),
+          "title",
+          { backgroundColor: blue, color: "rgb(255, 255, 255)" },
         );
-        const userTab = panel.getByRole("tab", { name: "用户" });
-        const teamTab = panel.getByRole("tab", { name: "团队" });
-        await page.mouse.move(0, 0);
-        if (users && teams)
-          await checkTabs(page, userTab, teamTab, width + " users");
-        await style(panel.getByRole("tablist"), "tab line", {
-          borderBottomColor: line,
-        });
         if (users) {
           await expect(
             panel.getByRole("searchbox", { name: "搜索姓名或用户名" }),
           ).toBeVisible();
           const row = panel.getByRole("button", { name: /offline-047/ });
           await page.mouse.move(0, 0);
-          await style(userTab, "user tab", selected);
+          await expect(
+            panel.getByRole("heading", { name: "用户", exact: true }),
+          ).toBeVisible();
           const search = panel.getByRole("searchbox");
           await style(search, "search", {
             color: ink,
@@ -231,14 +227,21 @@ try {
           await expect(row).toBeFocused();
         }
         if (teams) {
-          await panel.getByRole("tab", { name: "团队" }).click();
+          if (users) {
+            await page.keyboard.press("Escape");
+            await expect(
+              cards.getByRole("button", { name: "用户" }),
+            ).toBeFocused();
+            await cards.getByRole("button", { name: "团队" }).click();
+          }
           await expect(
             panel.getByRole("navigation", { name: "团队树" }),
           ).toBeVisible();
           await expect.poll(() => calls.includes(root + "/teams")).toBe(true);
           await page.mouse.move(0, 0);
-          if (users) await checkTabs(page, teamTab, userTab, width + " teams");
-          await style(teamTab, "teams tab", selected);
+          await expect(
+            panel.getByRole("heading", { name: "组织", exact: true }),
+          ).toBeVisible();
           const tree = panel.getByRole("navigation", { name: "团队树" });
           await expect(
             tree.getByRole("table", { name: "团队列表" }),

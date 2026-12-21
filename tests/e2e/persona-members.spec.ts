@@ -71,7 +71,11 @@ test("046 和 047 引用同一成员详情并保持只读", async ({ page }) => 
     .fill("t046-overlap");
   expect(await inspect(page, id)).toEqual(first);
   await button(page, "关闭成员详情").click();
-  await settings.getByRole("tab", { name: "团队" }).click();
+  await button(settings, "返回成员分类").click();
+  await button(
+    settings.getByRole("navigation", { name: "成员分类" }),
+    "团队",
+  ).click();
   await button(settings, "t046-team").click();
   await expect(
     settings.getByText("默认 Persona", { exact: true }).locator(".."),

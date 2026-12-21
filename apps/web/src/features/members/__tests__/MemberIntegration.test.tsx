@@ -68,9 +68,7 @@ it("renders inside the 045 host, uses its only title and restores the selected m
   await userEvent.click(await screen.findByRole("button", { name: "用户" }));
   expect(await screen.findByRole("table", { name: "用户列表" })).toBeVisible();
   const row = await screen.findByRole("button", { name: /demo-member/ });
-  expect(screen.getAllByRole("heading", { name: "成员与团队" })).toHaveLength(
-    1,
-  );
+  expect(screen.getAllByRole("heading", { name: "用户" })).toHaveLength(1);
   await userEvent.click(row);
   expect(await screen.findByRole("heading", { name: "概览" })).toBeVisible();
   expect(screen.getByText("@demo-member")).toBeVisible();
@@ -156,7 +154,7 @@ it("drops sensitive search history on authority loss, without calling it an empt
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "用户" }));
-  await screen.findByText(user.name);
+  await screen.findByRole("button", { name: /demo-member/ });
   fireEvent.change(screen.getByRole("searchbox"), {
     target: { value: "sensitive" },
   });
@@ -231,7 +229,7 @@ it("keeps the directory on a domain change and distinguishes search misses, clea
   };
   const view = render(<MembersAdapter {...props} domainFqn="D" />);
   fireEvent.click(screen.getByRole("button", { name: "用户" }));
-  await screen.findByText(user.name);
+  await screen.findByRole("button", { name: /demo-member/ });
   view.rerender(<MembersAdapter {...props} domainFqn="D2" />);
   expect(fetch).toHaveBeenCalledTimes(1);
   const input = screen.getByRole("searchbox");
@@ -242,7 +240,9 @@ it("keeps the directory on a domain change and distinguishes search misses, clea
   fireEvent.click(screen.getByText("重试"));
   expect(await screen.findByRole("alert")).toHaveTextContent("加载失败");
   fireEvent.click(screen.getByText("重试"));
-  expect(await screen.findByText(user.name)).toBeVisible();
+  expect(
+    await screen.findByRole("button", { name: /demo-member/ }),
+  ).toBeVisible();
 });
 
 it("enters from the settings menu and restores the same team after closing the shared detail", async () => {

@@ -67,18 +67,24 @@ for (const width of [390, 1280])
         expect(reads).toEqual([]);
       } else {
         await entry.click();
+        const cards = panel.getByRole("navigation", { name: "成员分类" });
+        await expect(cards.getByRole("button", { name: "团队" })).toHaveCount(
+          role === "USERS" ? 0 : 1,
+        );
+        await expect(cards.getByRole("button", { name: "用户" })).toHaveCount(
+          role === "TEAMS" ? 0 : 1,
+        );
+        await expect(
+          panel.getByRole("heading", { name: "成员与团队", exact: true }),
+        ).toHaveCount(1);
         await panel
           .getByRole("navigation", { name: "成员分类" })
           .getByRole("button", { name: role === "TEAMS" ? "团队" : "用户" })
           .click();
-        const users = panel.getByRole("tab", { name: "用户" });
-        const teams = panel.getByRole("tab", { name: "团队" });
-        await expect(
-          panel.getByRole("heading", { name: "成员与团队", exact: true }),
-        ).toHaveCount(1);
         if (role === "TEAMS") {
-          await expect(users).toHaveCount(0);
-          await expect(teams).toHaveAttribute("aria-selected", "true");
+          await expect(
+            panel.getByRole("heading", { name: "组织", exact: true }),
+          ).toBeVisible();
           await expect(
             panel
               .getByRole("navigation", { name: "团队树" })
@@ -87,8 +93,9 @@ for (const width of [390, 1280])
           ).toBeVisible();
           expect(reads.every((p) => !p.endsWith("/users"))).toBe(true);
         } else {
-          await expect(users).toHaveAttribute("aria-selected", "true");
-          await expect(teams).toHaveCount(role === "USERS" ? 0 : 1);
+          await expect(
+            panel.getByRole("heading", { name: "用户", exact: true }),
+          ).toBeVisible();
           const search = panel.getByRole("searchbox", {
             name: "搜索姓名或用户名",
           });
@@ -250,8 +257,6 @@ for (const [role, casePath] of [
         .getByRole("navigation", { name: "成员分类" })
         .getByRole("button", { name: "团队" })
         .click();
-      const tab = panel.getByRole("tab", { name: "团队" });
-      await tab.click();
       const tree = panel.getByRole("navigation", { name: "团队树" });
       const path = uuidList(casePath);
       const target = fixture("SUBJECT");
@@ -373,17 +378,16 @@ for (const width of [390, 1280])
         expect(reads).toEqual([]);
       } else {
         const first = role === "TEAMS" ? "团队" : "用户";
+        await expect(
+          panel
+            .getByRole("navigation", { name: "成员分类" })
+            .getByRole("button"),
+        ).toHaveCount(role === "BOTH" ? 2 : 1);
         await panel
           .getByRole("navigation", { name: "成员分类" })
           .getByRole("button", { name: first })
           .click();
-        await expect(panel.getByRole("tab", { name: first })).toHaveAttribute(
-          "aria-selected",
-          "true",
-        );
-        await expect(panel.getByRole("tab")).toHaveCount(
-          role === "BOTH" ? 2 : 1,
-        );
+        await expect(panel.getByRole("tab")).toHaveCount(0);
         if (role === "TEAMS")
           await expect(
             panel.getByRole("navigation", { name: "团队树" }),
@@ -392,6 +396,10 @@ for (const width of [390, 1280])
         expect(
           await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
+        await page.keyboard.press("Escape");
+        await expect(
+          panel.getByRole("navigation", { name: "成员分类" }),
+        ).toBeVisible();
       }
       await page.keyboard.press("Escape");
       await expect(panel).toHaveCount(0);
@@ -446,7 +454,9 @@ for (const role of ["SHELL_ADMIN", "OM_ADMIN"]) {
         .getByRole("navigation", { name: "成员分类" })
         .getByRole("button", { name: "用户" })
         .click();
-      await expect(panel.getByRole("tab")).toHaveCount(2);
+      await expect(
+        panel.getByRole("heading", { name: "用户", exact: true }),
+      ).toBeVisible();
       await expect(
         panel.getByRole("button", {
           name: /编辑成员|新增用户|同步用户|创建团队/,
@@ -580,16 +590,19 @@ test("046 直接成员与两条 047 入口共用详情，移除后仍继承，�
     .toBe(403);
   await page.reload();
   await expect(panel).toBeVisible();
+  await expect(
+    panel
+      .getByRole("navigation", { name: "成员分类" })
+      .getByRole("button", { name: "用户" }),
+  ).toHaveCount(0);
   await panel
     .getByRole("navigation", { name: "成员分类" })
     .getByRole("button", { name: "团队" })
     .click();
-  await expect(panel.getByRole("tab", { name: "团队" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(
+    panel.getByRole("heading", { name: "组织", exact: true }),
+  ).toBeVisible();
   await expect(panel.getByText(target, { exact: true })).toHaveCount(0);
-  await expect(panel.getByRole("tab", { name: "用户" })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 
@@ -832,14 +845,17 @@ for (const role of ["TEAM_CYCLE", "STALLED_CURSOR"]) {
       .getByRole("navigation", { name: "成员分类" })
       .getByRole("button", { name: "用户" })
       .click();
-    await expect(panel.getByRole("tab", { name: "用户" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(
+      panel.getByRole("button", { name: "返回成员分类" }),
+    ).toBeVisible();
     const response = page.waitForResponse(
       (r) => new URL(r.url()).pathname === root + "/teams",
     );
-    await panel.getByRole("tab", { name: "团队" }).click();
+    await panel.getByRole("button", { name: "返回成员分类" }).click();
+    await panel
+      .getByRole("navigation", { name: "成员分类" })
+      .getByRole("button", { name: "团队" })
+      .click();
     const result = await response;
     expect(result.status()).toBe(502);
     expect(await result.json()).not.toHaveProperty("items");

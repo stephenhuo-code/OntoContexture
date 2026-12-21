@@ -44,11 +44,17 @@ it("opens a category without prefetch and clears the previous tab, including on 
   fireEvent.click(screen.getByRole("button", { name: "用户" }));
   const input = screen.getByRole("searchbox");
   fireEvent.change(input, { target: { value: "secret" } });
-  fireEvent.click(screen.getByRole("tab", { name: "团队" }));
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(screen.getByRole("heading", { name: "用户" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "返回成员分类" }));
+  expect(screen.getByRole("button", { name: "用户" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "团队" }));
+  expect(screen.getByRole("heading", { name: "组织" })).toBeVisible();
   expect(
     screen.queryByRole("searchbox", { name: "搜索姓名或用户名" }),
   ).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "用户" }));
+  fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
   expect(screen.getByRole("searchbox")).toHaveValue("");
   await act(async () => controller.abort());
   expect(screen.queryByRole("tab")).toBeNull();
