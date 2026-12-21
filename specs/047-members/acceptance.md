@@ -171,3 +171,9 @@ pnpm exec playwright test -c tests/e2e/playwright.config.ts --list --project=chr
 | 待填写 | 待填写 | 待核实 | | | |
 
 独立评审人及结论待登记。产品负责人整体结论待登记。
+
+## 2026-12-21 界面验收记录
+
+产品负责人在本对话收到 047 的 24 场景报告、实现截图及界面确认请求后回复「合并发布」，确认该版界面可集成发布。此记录仅覆盖本轮界面，真实环境验证及整体验收另记。
+
+UI-PARITY PASS a99957a983b92baff5f0f5ea31453fdcfdca2fd94124f2e16255b39d0a398e38 产品负责人
