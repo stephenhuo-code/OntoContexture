@@ -87,7 +87,23 @@ try {
     const esc = () => page.keyboard.press("Escape");
     for (const source of ["profile", "personas", "members"]) {
       await page.goto(origin + "/home?from=" + source + "#" + source);
-      if (source === "profile") await button(group.name).click();
+      if (source === "profile") {
+        await button(group.name).click();
+        await expect(
+          panel.getByRole("table", { name: "团队用户" }),
+        ).toBeVisible();
+        await expect(
+          panel.getByRole("navigation", { name: "团队树" }),
+        ).toHaveCount(0);
+        await expect(
+          panel.getByRole("heading", { name: group.name, exact: true }),
+        ).toBeVisible();
+        await expect(
+          panel
+            .getByRole("navigation", { name: "成员路径" })
+            .locator('[aria-current="page"]'),
+        ).toHaveText(group.name);
+      }
       if (source === "personas") await button(/offline-046/).click();
       if (source === "members") {
         await button("管理员").click();
@@ -109,6 +125,10 @@ try {
       await expect(detail).toHaveCount(0);
       await expect(entry).toBeFocused();
       if (source === "profile") {
+        await expect(panel.getByRole("tab", { name: "用户" })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
         await esc();
         await expect(button(group.name)).toBeFocused();
       }

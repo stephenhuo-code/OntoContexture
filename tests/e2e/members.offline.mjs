@@ -326,17 +326,44 @@ try {
           await groupButton.hover();
           await style(groupButton, "team hover", { backgroundColor: hover });
           await groupButton.click();
-          await style(groupButton, "current team", activeNode);
+          await expect(tree).toHaveCount(0);
           await expect(
-            panel.getByRole("heading", { name: "团队信息" }),
+            panel.getByRole("region", { name: "组织概览" }),
+          ).toHaveCount(0);
+          const trail = panel.getByRole("navigation", { name: "成员路径" });
+          await expect(trail.locator('[aria-current="page"]')).toHaveText(
+            "group-047",
+          );
+          await expect(trail.getByRole("button")).toHaveText([
+            "成员与团队",
+            "组织",
+          ]);
+          await expect(
+            panel.getByRole("heading", { name: "group-047" }),
           ).toBeInViewport();
           await page.mouse.move(0, 0);
-          if (users)
-            await style(
-              panel.getByRole("button", { name: /offline-047/ }),
-              "roster",
-              plain,
-            );
+          const userTab = panel.getByRole("tab", { name: "用户" });
+          const assets = panel.getByRole("tab", { name: "资产" });
+          if (users) {
+            await expect(userTab).toHaveAttribute("aria-selected", "true");
+            const row = panel
+              .getByRole("table", { name: "团队用户" })
+              .getByRole("button", { name: /offline-047/ });
+            await expect(row).toBeVisible();
+            await row.click();
+            await expect(
+              panel.getByRole("dialog", { name: "成员详情" }),
+            ).toContainText("offline profile");
+            await page.keyboard.press("Escape");
+            await expect(row).toBeFocused();
+            await assets.click();
+          } else {
+            await expect(userTab).toHaveCount(0);
+            await expect(
+              panel.getByText("可见用户数", { exact: true }),
+            ).toHaveCount(0);
+          }
+          await expect(assets).toHaveAttribute("aria-selected", "true");
           const assetButton = panel.getByRole("button", { name: /asset-047/ });
           await style(assetButton, "asset", plain);
           await style(assetButton.locator("small"), "asset FQN", {
@@ -349,6 +376,16 @@ try {
           const close = panel.getByRole("button", { name: "关闭摘要" });
           await style(close, "asset close", { ...plain, color: blue });
           await close.click();
+          await expect(assetButton).toBeFocused();
+          await assetButton.click();
+          await expect(close).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(close).toHaveCount(0);
+          await expect(assetButton).toBeFocused();
+          await expect(assets).toHaveAttribute("aria-selected", "true");
+          await page.keyboard.press("Escape");
+          await expect(groupButton).toBeFocused();
+          await expect(groupButton).toBeInViewport();
         }
         await panel.getByRole("button", { name: "返回成员分类" }).click();
         await expect(cards).toBeVisible();

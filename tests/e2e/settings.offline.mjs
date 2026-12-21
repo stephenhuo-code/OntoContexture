@@ -413,17 +413,28 @@ try {
     const teamLink = panel.getByRole("button", { name: group.name });
     await teamLink.click();
     await expect(
-      panel.getByRole("heading", { name: "组织", exact: true }),
+      panel.getByRole("heading", { name: group.name, exact: true }),
     ).toBeVisible();
     await expect(
-      panel.getByRole("button", { name: group.name, exact: true }),
-    ).toHaveAttribute("aria-current", "true");
+      panel
+        .getByRole("navigation", { name: "成员路径" })
+        .locator('[aria-current="page"]'),
+    ).toHaveText(group.name);
+    await expect(panel.getByRole("navigation", { name: "团队树" })).toHaveCount(
+      0,
+    );
     await sectionIsolation(panel);
     await panel.getByText(member.name, { exact: true }).click();
     await expect(panel).toContainText("详情仅本次可见");
     await page.keyboard.press("Escape");
     await expect(panel).not.toContainText("详情仅本次可见");
-    await expect(panel.getByText("团队信息", { exact: true })).toBeVisible();
+    await expect(
+      panel.getByRole("heading", { name: group.name, exact: true }),
+    ).toBeVisible();
+    await expect(panel.getByRole("tab", { name: "用户" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await page.keyboard.press("Escape");
     await expect(teamLink).toBeFocused();
     const check = panel.getByRole("button", { name: "查看权限" });
