@@ -332,7 +332,7 @@
   background: var(--b1-bg, #f5f7fb);
 }
 .cp-definitions th:nth-child(3) {
-  width: 14%;
+  width: 140px;
 }
 .cp-definitions th:nth-child(4) {
   width: 27%;

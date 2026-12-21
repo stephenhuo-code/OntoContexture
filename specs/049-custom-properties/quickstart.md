@@ -74,13 +74,16 @@ make lint
 使用已安装的 Playwright Chromium、Node 22 和本树同版本 Web 构建产物。若需重新构建，先按 §2 执行 web build。无需服务器、登录账号或现场变量。当前机器使用已有离线动态库，系统已提供依赖时可省去首行。
 
 ```bash
+export FONTCONFIG_FILE=/tmp/phase2-r9.3hIwliPp/fonts.conf  # 或本机可用的中文字体配置
 export LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu
 flock /tmp/onto-phase2-b1-heavy.lock timeout 130s node --experimental-strip-types tests/e2e/custom-properties.offline.mjs
 ```
 
+旧稿标签仅作历史回归。分类改版按 spec.md 的 FR-003 和 acceptance.md 手验步骤检查构建版，截图输出至 test-results/049-categories/。
+
 核对 390×844、1280×844 各输出联合稿、分项原型与构建版三条通过记录。浏览器上下文断网并禁用 Service Worker，拦截 HTTP 和 WebSocket，仅读取指定目录的静态文件与内存 GET 夹具。写请求、外部地址、未匹配路径或页面异常都会失败。每个视口应有用户定义三次、表和术语定义各一次、本人值两次。此项独立于下节预约脚本，不使用已部署应用，不验证真实委托及持久化。
 
-第八轮追加配色回归。执行上方命令前先在 apps/web 下用本地 node_modules/.bin/vite build 重建 dist。脚本在内存中打包并挂载真实 DefinitionEditor 和 ValueEditor，不提供写适配器，样式取自构建产物。等待过渡完成，再以 getComputedStyle 检查标签底线、字重、悬停、输入焦点、提示、图标、类型徽标、编辑器按钮和本地校验错误。脚本收集两个视口差异，最终断言列表为空。需核对最终退出码，单个页面的交互通过日志不代表颜色检查已经通过。
+第八轮追加配色回归。执行上方命令前先在 apps/web 下用本地 node_modules/.bin/vite build 重建 dist。脚本在内存中打包并挂载真实 DefinitionEditor 和 ValueEditor，不提供写适配器，样式取自构建产物。等待过渡完成，再以 getComputedStyle 检查历史原型配色、构建版定义标题底线、输入焦点、编辑器按钮和本地校验错误。脚本收集两个视口差异，最终断言列表为空。需核对最终退出码，单个页面的交互通过日志不代表颜色检查已经通过。
 
 ## 3. 真实依赖与端到端验证
 

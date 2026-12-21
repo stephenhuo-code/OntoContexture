@@ -24,25 +24,36 @@ const items = ["string", "integer", "enum"].map((fieldType) => ({
   fieldType,
   supported: fieldType !== "enum",
 }));
+const referenceTypes = ["entityReference", "entityReference".repeat(5)];
 const definitions = {
   category: "user",
   typeRef: { type: "type", id: "00000000-0000-4000-8000-000000000049" },
-  items: items.map((item, i) => ({
-    ...item,
-    name: [
-      "officeLocation",
-      "employeeNumber",
-      "employmentType" + "ExtendedMetadataField".repeat(3),
-    ][i],
-    displayName: ["办公地点", "员工编号", "用工类型及归属组织的历史分类信息"][
-      i
-    ],
-    description: [
-      "日常办公所在的城市",
-      "内部人员编号",
-      "员工的用工形式与所属单位信息，用于核对历史记录中保存的用工分类及相关说明。",
-    ][i],
-  })),
+  items: items
+    .map((item, i) => ({
+      ...item,
+      name: [
+        "officeLocation",
+        "employeeNumber",
+        "employmentType" + "ExtendedMetadataField".repeat(3),
+      ][i],
+      displayName: ["办公地点", "员工编号", "用工类型及归属组织的历史分类信息"][
+        i
+      ],
+      description: [
+        "日常办公所在的城市",
+        "内部人员编号",
+        "员工的用工形式与所属单位信息，用于核对历史记录中保存的用工分类及相关说明。",
+      ][i],
+    }))
+    .concat(
+      referenceTypes.map((fieldType, i) => ({
+        name: "reference" + i,
+        fieldType,
+        supported: false,
+        displayName: "关联对象",
+        description: "关联的元数据对象",
+      })),
+    ),
   canCreate: false,
   canEdit: false,
   createTypes: [],
@@ -383,7 +394,7 @@ async function run(browser, width) {
   } finally {
     release();
   }
-  await expect(rows).toHaveCount(items.length);
+  await expect(rows).toHaveCount(definitions.items.length);
   await readOnly(section);
   await page.keyboard.press("Escape");
   await expect(user).toBeFocused();
@@ -391,7 +402,7 @@ async function run(browser, width) {
   await expect(panel).toHaveCount(0);
   await page.goto(origin + "/home?case=direct#properties");
   await user.click();
-  await expect(rows).toHaveCount(items.length);
+  await expect(rows).toHaveCount(definitions.items.length);
   await readOnly(section);
   await settings("visible");
   await entry.focus();
@@ -402,13 +413,36 @@ async function run(browser, width) {
     await expect(button(section, name).locator("svg")).toBeVisible();
   await capture("categories");
   await user.click();
-  await expect(rows).toHaveCount(items.length);
+  await expect(rows).toHaveCount(definitions.items.length);
   await fit(panel);
   await readOnly(section);
   for (const [i, label] of ["文本", "整数", "enum"].entries())
     await expect(rows.nth(i).getByRole("cell").nth(2)).toHaveText(label);
-  await expect(rows.filter({ hasText: "只读" })).toHaveCount(items.length);
+  await expect(rows.filter({ hasText: "只读" })).toHaveCount(
+    definitions.items.length,
+  );
   await capture("table");
+  if (width === 1440)
+    expect(
+      await panel.locator(".account-body").evaluate((el) => el.clientWidth),
+    ).toBe(826);
+  for (const [i, label] of referenceTypes.entries()) {
+    const cell = rows.getByText(label, { exact: true });
+    const metrics = await cell.evaluate((el) => {
+      const range = el.ownerDocument.createRange();
+      range.selectNodeContents(el);
+      return {
+        lines: range.getClientRects().length,
+        fits:
+          el.scrollWidth <= el.clientWidth &&
+          el.scrollHeight <= el.clientHeight,
+      };
+    });
+    expect(metrics.fits).toBe(true);
+    if (i === 1) expect(metrics.lines).toBeGreaterThan(1);
+    else if (width >= 1280)
+      expect(metrics.lines, "桌面 entityReference 应为一行").toBe(1);
+  }
   const search = section.getByRole("searchbox", { name: "搜索属性名称" });
   await page.mouse.move(0, 0);
   await style(section.locator(".cp-caption"), "定义标题", {
@@ -445,7 +479,7 @@ async function run(browser, width) {
   await type.selectOption("integer");
   await expect(rows).toHaveCount(0);
   await button(section, "清除筛选").click();
-  await expect(rows).toHaveCount(items.length);
+  await expect(rows).toHaveCount(definitions.items.length);
   expect(calls.length).toBe(count);
   const back = button(section, "返回分类");
   await back.click();
@@ -513,7 +547,7 @@ async function run(browser, width) {
 const browser = await chromium.launch();
 try {
   console.log("Chromium", browser.version());
-  for (const width of [390, 1280]) await run(browser, width);
+  for (const width of [1440, 390, 1280]) await run(browser, width);
 } finally {
   await browser.close();
 }
