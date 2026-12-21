@@ -1,6 +1,6 @@
 import type { MemberScope } from "./detailInvalidation";
 import { TeamAssets } from "./TeamAssets";
-import { Fragment, useState, useCallback, useEffect } from "react";
+import { Fragment, useRef, useState, useCallback, useEffect } from "react";
 import type {
   ApiError,
   MemberTeamNode,
@@ -256,11 +256,17 @@ function TeamInfo({
   setPages,
   domainFqn,
   data,
+  reveal,
   users,
   openMember,
   restoreFocus,
   retry,
-}: { data: MemberTeamDetail; retry: () => void } & Props & Paging) {
+}: {
+  data: MemberTeamDetail;
+  retry: () => void;
+  reveal: (title: HTMLHeadingElement | null) => void;
+} & Props &
+  Paging) {
   const [userFailure, deny] = useState<ApiError>();
   const restrict = useCallback(
     (error: ApiError) => {
@@ -280,7 +286,7 @@ function TeamInfo({
     );
   return (
     <article className="min-w-0 space-y-3">
-      <h2 className="font-semibold">
+      <h2 ref={reveal} tabIndex={-1} className="font-semibold">
         {node.team.displayName || node.team.name}
       </h2>
       <h3 className="font-medium">团队信息</h3>
@@ -345,6 +351,7 @@ function SelectionPanel({
   ...props
 }: Props &
   Paging & {
+    reveal: (title: HTMLHeadingElement | null) => void;
     selection: Selection;
     lost: (error: ApiError) => void;
     located: (path: string[]) => void;
@@ -375,6 +382,17 @@ function SelectionPanel({
   );
 }
 export function TeamDirectory(props: Props) {
+  // 只定位用户刚选中的团队。重读或从成员详情返回时保留原焦点。
+  const pending = useRef(false);
+  const title = useRef<HTMLHeadingElement | null>(null);
+  const reveal = useCallback((heading: HTMLHeadingElement | null) => {
+    title.current = heading;
+    if (heading && pending.current) {
+      pending.current = false;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView?.({ block: "start" });
+    }
+  }, []);
   const [filter, setFilter] = useState(props.initial?.filter ?? "");
   const [selection, setSelection] = useState<Selection | undefined>(
     props.initial?.selection ??
@@ -444,6 +462,9 @@ export function TeamDirectory(props: Props) {
                 setLoaded((old) => new Set(old).add(cursor))
               }
               choose={(n) => {
+                pending.current = true;
+                if (selection?.path?.join(",") === n.path.join(","))
+                  reveal(title.current);
                 setUnavailable(undefined);
                 setPages([]);
                 setSelection({ teamId: n.team.id, path: n.path });
@@ -473,6 +494,7 @@ export function TeamDirectory(props: Props) {
         />
       ) : selection ? (
         <SelectionPanel
+          reveal={reveal}
           lost={lost}
           {...props}
           pages={pages}
