@@ -1,8 +1,16 @@
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { URL } from "node:url";
 import { directory, response } from "./data.mjs";
 const data = directory();
+// 并行重建会清空 dist。每轮采集固定为服务启动时的同一份本地构建。
+const dist = "apps/web/dist";
+const files = new Map([["/home", readFileSync(dist + "/index.html")]]);
+for (const file of readdirSync(dist + "/static")) {
+  if (/^[\w.-]+\.(css|js)$/.test(file)) {
+    files.set("/static/" + file, readFileSync(dist + "/static/" + file));
+  }
+}
 createServer((req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
   const path = url.pathname;
@@ -11,7 +19,7 @@ createServer((req, res) => {
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify(response(data, url)));
     }
-    if (path === "/home" || /^\/static\/[\w.-]+\.(css|js)$/.test(path)) {
+    if (files.has(path)) {
       res.setHeader(
         "Content-Type",
         path === "/home"
@@ -20,11 +28,7 @@ createServer((req, res) => {
             ? "text/javascript"
             : "text/css",
       );
-      return res.end(
-        readFileSync(
-          "apps/web/dist" + (path === "/home" ? "/index.html" : path),
-        ),
-      );
+      return res.end(files.get(path));
     }
   }
   res.writeHead(404).end();
