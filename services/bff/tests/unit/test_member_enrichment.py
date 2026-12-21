@@ -1,5 +1,6 @@
 """047 组织与团队扩展只消费本人可核实的数据。"""
 
+import asyncio
 from collections import Counter
 from typing import Any
 from uuid import UUID
@@ -80,8 +81,8 @@ class Source:
         if path == "/users":
             if self.failure:
                 raise ContextureError("upstream.unavailable", "失败", status_code=self.failure)
-            assert params["isBot"] == "false" and "teams" in params["fields"]
-            return dict(data=self.users, paging={"total": len(self.users)})
+            assert params["isBot"] == "false"
+            return dict(data=self.users, paging={"total": len({u["id"] for u in self.users})})
         assert path == "/search/query" and G in params["query_filter"]
         asset = dict(
             entityType="table",
@@ -111,7 +112,7 @@ async def test_organization_filters_hidden_paths_and_references() -> None:
         subscription="Slack, Microsoft Teams",
         domains=[dict(name="生产", fqn="a.b")],
         owners=[dict(id=U, type="user", name="甲"), dict(id=G, type="team", name=G)],
-        userCount=1,
+        userCount=2,
     )
     assert "private" not in str(result)
 
@@ -163,3 +164,71 @@ async def test_unverified_count_and_session_expiry() -> None:
     with pytest.raises(ContextureError) as exc:
         await organization(s.directory, ACCESS)
     assert exc.value.status_code == 401
+
+
+async def test_failed_directory_not_replayed_per_row() -> None:
+    s = Source()
+    s.hidden.remove(B)
+    s.failure = 503
+    async for node in s.tree.level(()):
+        assert "userCount" not in await enrich_team(s.tree, node, ACCESS)
+    assert s.calls["/users"] == 1
+
+
+async def test_unverified_asset_and_contact_are_omitted() -> None:
+    s = Source()
+    s.info["email"] = "staff@CONTEXTURE.local"
+    s.info["domains"] = [dict(id=D, type="domain", name="missing")]
+    s.info["owners"] = [{"type": "unknown"}]
+    s.info["profile"] = {"subscription": {"unknown": {"endpoint": "private"}}}
+    assert await organization(s.directory, TEAM_ONLY) == {
+        "name": "Organization",
+        "description": "描述",
+    }
+
+    async def incomplete(ctx: Any, path: str, params: Row) -> Any:
+        if path == "/search/query":
+            return {"hits": {"total": {"value": 0}, "hits": []}}
+        return await s.get(ctx, path, params)
+
+    tree = Tree(Directory(user_context(), incomplete))
+    node = await tree.node(await tree.locate(G, (A, G)))
+    token = current_om_scope.set(OmScope())
+    try:
+        assert "assetCount" not in await enrich_team(tree, node, TEAM_ONLY)
+    finally:
+        current_om_scope.reset(token)
+
+
+async def test_visible_organization_includes_direct_and_ungrouped_people() -> None:
+    s = Source()
+    s.users.extend(
+        [
+            dict(id=A, isBot=False, teams=[]),
+            dict(id=A, isBot=False, teams=[]),
+            dict(id=G, isBot=False, teams=[dict(type="team", id=ROOT)]),
+            dict(id=H, isBot=False, deleted=True),
+        ]
+    )
+    assert (await organization(s.directory, ACCESS))["userCount"] == 4
+    assert not s.calls["/teams"]
+
+
+async def test_slow_optional_counts_leave_time_for_list() -> None:
+    from contexture_bff.app.member_enrichment import request_deadline
+
+    s = Source()
+
+    async def slow(ctx: Any, path: str, params: Row) -> Any:
+        if path == "/users":
+            await asyncio.sleep(5)
+        return await s.get(ctx, path, params)
+
+    tree = Tree(Directory(user_context(), slow))
+    node = await tree.node(await tree.locate(A, (A,)))
+    token = request_deadline.set(asyncio.get_running_loop().time() + 0.2)
+    try:
+        async with asyncio.timeout(0.2):
+            assert await enrich_team(tree, node, ACCESS) == {"childCount": 1, "description": "描述"}
+    finally:
+        request_deadline.reset(token)
