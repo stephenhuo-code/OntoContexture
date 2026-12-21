@@ -325,3 +325,78 @@ button.user-menu-profile {
     padding: 0 10px;
   }
 }
+
+.profile-group > h3 {
+  margin: 24px 4px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.profile-group > dl {
+  margin: 0;
+  background: var(--b1-surface);
+  border: 1px solid var(--b1-line);
+  border-radius: 12px;
+}
+.profile-group > dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 15px 20px;
+}
+.profile-group > dl > div + div {
+  border-top: 1px solid var(--b1-line);
+}
+.profile-group dt {
+  font-weight: 600;
+}
+.profile-group dt small {
+  display: block;
+  margin-top: 2px;
+  color: var(--b1-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.profile-group dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 8px;
+  text-align: right;
+  margin: 0;
+}
+.profile-group .account-message {
+  margin: 0;
+}
+.profile-group dd button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--b1-blue);
+  background: transparent;
+  font: inherit;
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 5px;
+  text-align: right;
+}
+.profile-group dd button:enabled:hover {
+  background: var(--b1-hover);
+}
+.profile-group dd button:focus-visible {
+  outline: 2px solid var(--b1-focus);
+  outline-offset: 2px;
+}
+.profile-group dd button:disabled {
+  color: var(--b1-muted);
+  opacity: 0.56;
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .profile-group > dl > div {
+    padding: 12px;
+    gap: 10px;
+  }
+}

@@ -1,5 +1,5 @@
 import { personalDefault } from "../../features/personas/defaults";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BioEditor } from "./BioEditor";
 import { zh } from "../../i18n/zh-CN";
 import { useShellSession } from "../ShellSessionProvider";
@@ -11,6 +11,8 @@ import { Projection, Unavailable, display } from "./Projection";
 export function ProfileSection(ctx: SectionContext) {
   const { session, choose, navLoading } = useShellSession();
   const { user, personas } = session;
+  const basicTitle = useId();
+  const accessTitle = useId();
   const canTeam =
     useCapabilities()?.memberTeams === "visible" &&
     settingsRegistry.section("members");
@@ -67,95 +69,126 @@ export function ProfileSection(ctx: SectionContext) {
                 />
               )}
             </div>
-            <h3 className="account-section-title">基本信息</h3>
-            {core.status === "ready" && (
-              <>
-                <div className="account-row">
-                  首选名称<span>{core.preferredName || "未设置"}</span>
+            <section className="profile-group" aria-labelledby={basicTitle}>
+              <h3 id={basicTitle}>基本信息</h3>
+              <dl>
+                {core.status === "ready" && (
+                  <>
+                    <div>
+                      <dt>首选名称</dt>
+                      <dd>{core.preferredName || "未设置"}</dd>
+                    </div>
+                    <div>
+                      <dt>邮箱</dt>
+                      <dd>{core.contactEmail || "未提供联系邮箱"}</dd>
+                    </div>
+                  </>
+                )}
+                <div>
+                  <dt>所属团队</dt>
+                  <dd>
+                    {a.status === "ready" ? (
+                      <>
+                        {a.teams.length
+                          ? a.teams.map((team) =>
+                              canTeam ? (
+                                <button
+                                  key={team.id}
+                                  data-settings-focus={"team-" + team.id}
+                                  onClick={() =>
+                                    ctx.open({
+                                      section: "members",
+                                      initialTeamId: team.id,
+                                    })
+                                  }
+                                >
+                                  {display(team)}
+                                </button>
+                              ) : (
+                                <span key={team.id}>{display(team)} </span>
+                              ),
+                            )
+                          : "无"}
+                      </>
+                    ) : (
+                      <Unavailable
+                        status={a.status}
+                        name="所属团队"
+                        reload={reload}
+                      />
+                    )}
+                  </dd>
                 </div>
-                <div className="account-row">
-                  邮箱<span>{core.contactEmail || "未提供联系邮箱"}</span>
-                </div>
-              </>
-            )}
-            {a.status === "ready" ? (
-              <>
-                <div className="account-row">
-                  所属团队
-                  <span>
-                    {a.teams.length
-                      ? a.teams.map((team) =>
-                          canTeam ? (
-                            <button
-                              key={team.id}
-                              data-settings-focus={"team-" + team.id}
-                              onClick={() =>
-                                ctx.open({
-                                  section: "members",
-                                  initialTeamId: team.id,
-                                })
-                              }
-                            >
-                              {display(team)}
-                            </button>
-                          ) : (
-                            <span key={team.id}>{display(team)} </span>
-                          ),
-                        )
+              </dl>
+            </section>
+            <section className="profile-group" aria-labelledby={accessTitle}>
+              <h3 id={accessTitle}>身份与访问</h3>
+              <dl>
+                <div>
+                  <dt>
+                    用户角色<small>切换工作区展示，不改变访问权限。</small>
+                  </dt>
+                  <dd>
+                    {personas.length
+                      ? personas.map((p) => (
+                          <button
+                            key={p.id}
+                            disabled={navLoading}
+                            onClick={() =>
+                              void choose(p.id, ctx.signal).then(() => {
+                                if (!ctx.signal.aborted) reload();
+                              })
+                            }
+                          >
+                            {personaLabel(p)}
+                          </button>
+                        ))
                       : "无"}
-                  </span>
+                  </dd>
                 </div>
-                <div className="account-row">
-                  所属领域
-                  <span>{a.domains.map(display).join("、") || "无"}</span>
+                <div>
+                  <dt>
+                    默认用户角色<small>仅显示个人保存的默认角色。</small>
+                  </dt>
+                  <dd>
+                    {d.status === "ready" ? (
+                      personalDefault(d.persona, personas, null)
+                    ) : (
+                      <Unavailable
+                        status={d.status}
+                        name="默认用户角色"
+                        reload={reload}
+                      />
+                    )}
+                  </dd>
                 </div>
-              </>
-            ) : (
-              <Unavailable
-                status={a.status}
-                name="团队与领域"
-                reload={reload}
-              />
-            )}
-            <h3 className="account-section-title">身份与访问</h3>
-            <div className="account-row">
-              持有的 Persona
-              <span>
-                {personas.length
-                  ? personas.map((p) => (
-                      <button
-                        key={p.id}
-                        disabled={navLoading}
-                        onClick={() =>
-                          void choose(p.id, ctx.signal).then(() => {
-                            if (!ctx.signal.aborted) reload();
-                          })
-                        }
-                      >
-                        {personaLabel(p)}
-                      </button>
-                    ))
-                  : "无"}
-              </span>
-            </div>
-            {d.status === "ready" ? (
-              <div className="account-row">
-                本人默认
-                {/* ready 已由 BFF 排除系统默认；仅复核最新持有集合，无需再访问管理接口。 */}
-                <span>{personalDefault(d.persona, personas, null)}</span>
-              </div>
-            ) : (
-              <Unavailable status={d.status} name="本人默认" reload={reload} />
-            )}
-            <div className="account-row">
-              权限
-              <button
-                data-settings-focus="profile-permissions"
-                onClick={() => ctx.open({ section: "permissions" })}
-              >
-                查看权限
-              </button>
-            </div>
+                <div>
+                  <dt>所属领域</dt>
+                  <dd>
+                    {a.status === "ready" ? (
+                      a.domains.map(display).join("、") || "无"
+                    ) : (
+                      <Unavailable
+                        status={a.status}
+                        name="所属领域"
+                        reload={reload}
+                      />
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>权限</dt>
+                  <dd>
+                    <button
+                      data-settings-focus="profile-permissions"
+                      onClick={() => ctx.open({ section: "permissions" })}
+                    >
+                      查看权限
+                    </button>
+                  </dd>
+                </div>
+              </dl>
+            </section>
             {Extension && (
               <Extension
                 key={JSON.stringify([
