@@ -1,0 +1,1057 @@
+{
+  "prototypeSha256": "b4d65213f4a7e8e47d50a2f75667e747367588a7abefc0891c472661fbf0c9f4",
+  "scenes": [
+    {
+      "name": "1280 · 按对象进入",
+      "requirement": "US1 FR-003，新版三组卡片替代旧标签，按需读取。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"表\"]"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"术语\"]"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 用户定义只读",
+      "requirement": "US1 FR-003/004，核对原键、显示名、类型、描述和只读操作。历史原型有管理按钮。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"enum\")"
+        },
+        {
+          "visible": "td strong:text-is(\"site\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 长原键",
+      "requirement": "US1 FR-003，独立夹具长原键换行。旧版无五列表格，保留历史同类列表作参照。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"enum\")"
+        },
+        {
+          "visible": "td strong:text-is(\"site\")"
+        },
+        {
+          "click": "td strong:has-text(\"assignmentHistory\")"
+        },
+        {
+          "visible": "tr:has-text(\"assignmentHistory\") td:text-is(\"只读\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 组合筛选无匹配",
+      "requirement": "US1 FR-003，旧版仅关键词。新版先选类型再输入无匹配词。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "visible": "#body .blank button"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "click": "select[aria-label=\"筛选类型\"]"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "select[aria-label=\"筛选类型\"]:has(option:checked:not([value=\"\"]))"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "visible": ".cp-empty button"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 清除筛选",
+      "requirement": "US1 FR-003，恢复只读定义。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "click": "#body .blank button"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "visible": ".cp-empty button"
+        },
+        {
+          "click": ".cp-empty button"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"enum\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 返回并恢复焦点",
+      "requirement": "US1 FR-003，旧标签切换，新版按 Esc 和返回分类后聚焦原卡片。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        },
+        {
+          "click": ".tabs button:text-is(\"术语\")"
+        },
+        {
+          "visible": ".tabs .active:text-is(\"术语\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"用户\"]:focus"
+        },
+        {
+          "click": ".cp-card[aria-label=\"术语\"]"
+        },
+        {
+          "visible": ".cp-empty"
+        },
+        {
+          "click": "[aria-label=\"返回分类\"]"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"术语\"]:focus"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 术语定义为空",
+      "requirement": "US1 FR-003，旧稿整区空数据，新版保留分类上下文。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"暂无数据\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"术语\"]"
+        },
+        {
+          "visible": ".cp-empty:has-text(\"未找到自定义属性\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 表定义拒绝",
+      "requirement": "US1 FR-002，旧稿整区拒绝，新版仅拒绝当前类别。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"没有访问权限\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"表\"]"
+        },
+        {
+          "visible": ".cp-section [role=\"alert\"]:has-text(\"无权查看\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 读取中",
+      "requirement": "US1 FR-003，旧稿只有已加载态，新版展示加载状态。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home?mode=slow#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": ".cp-section [role=\"status\"]:has-text(\"正在加载属性定义\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 读取失败",
+      "requirement": "US1 FR-010，核实错误与重试入口。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home?mode=retry#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"加载失败\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": ".cp-section [role=\"alert\"] button"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 读取重试",
+      "requirement": "US1 FR-010，重试后显示真实组件的只读行。",
+      "viewport": [1280, 844],
+      "hash": "#properties",
+      "actual": "/home?mode=retry#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"加载失败\")"
+        },
+        {
+          "click": "#body .blank button"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "click": ".cp-section [role=\"alert\"] button"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 本人零与未填",
+      "requirement": "US2 FR-007/008，资料内只读。旧稿有编辑入口。",
+      "viewport": [1280, 844],
+      "hash": "#profile",
+      "actual": "/home#profile",
+      "referenceSteps": [
+        {
+          "visible": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\") + .box > :last-child"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-section h2"
+        },
+        {
+          "click": ".cp-section h2"
+        },
+        {
+          "visible": ".cp-value:text-is(\"0\")"
+        },
+        {
+          "click": ".cp-value:text-is(\"0\")"
+        },
+        {
+          "visible": ".cp-value:text-is(\"未填写\") >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 本人无定义",
+      "requirement": "US2 FR-007，原型无分区独立空态，以只读手验为准。",
+      "viewport": [1280, 844],
+      "hash": "#profile",
+      "actual": "/home?mode=empty#profile",
+      "referenceSteps": [
+        {
+          "visible": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\") + .box > :last-child"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-section h2"
+        },
+        {
+          "click": ".cp-section h2"
+        },
+        {
+          "visible": ".cp-section p:text-is(\"暂无自定义属性\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 本人字段拒绝",
+      "requirement": "US2 FR-007，原型整区拒绝，新版独立裁剪本人值。",
+      "viewport": [1280, 844],
+      "hash": "#profile",
+      "actual": "/home?mode=denied#profile",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"没有访问权限\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-section h2"
+        },
+        {
+          "click": ".cp-section h2"
+        },
+        {
+          "visible": ".cp-section [role=\"alert\"]"
+        }
+      ]
+    },
+    {
+      "name": "390 · 按对象进入",
+      "requirement": "US1 FR-003，新版三组卡片替代旧标签，按需读取。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"表\"]"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"术语\"]"
+        }
+      ]
+    },
+    {
+      "name": "390 · 用户定义只读",
+      "requirement": "US1 FR-003/004，核对原键、显示名、类型、描述和只读操作。历史原型有管理按钮。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"enum\")"
+        },
+        {
+          "visible": "td strong:text-is(\"site\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 长原键",
+      "requirement": "US1 FR-003，独立夹具长原键换行。旧版无五列表格，保留历史同类列表作参照。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"enum\")"
+        },
+        {
+          "visible": "td strong:text-is(\"site\")"
+        },
+        {
+          "click": "td strong:has-text(\"assignmentHistory\")"
+        },
+        {
+          "visible": "tr:has-text(\"assignmentHistory\") td:text-is(\"只读\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 组合筛选无匹配",
+      "requirement": "US1 FR-003，旧版仅关键词。新版先选类型再输入无匹配词。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "visible": "#body .blank button"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "click": "select[aria-label=\"筛选类型\"]"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "select[aria-label=\"筛选类型\"]:has(option:checked:not([value=\"\"]))"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "visible": ".cp-empty button"
+        }
+      ]
+    },
+    {
+      "name": "390 · 清除筛选",
+      "requirement": "US1 FR-003，恢复只读定义。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "click": "#body .blank button"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索属性名称\"]", "zz-no-result"]
+        },
+        {
+          "visible": ".cp-empty button"
+        },
+        {
+          "click": ".cp-empty button"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"enum\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 返回并恢复焦点",
+      "requirement": "US1 FR-003，旧标签切换，新版按 Esc 和返回分类后聚焦原卡片。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        },
+        {
+          "click": ".tabs button:text-is(\"术语\")"
+        },
+        {
+          "visible": ".tabs .active:text-is(\"术语\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"只读\") >> nth=0"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"用户\"]:focus"
+        },
+        {
+          "click": ".cp-card[aria-label=\"术语\"]"
+        },
+        {
+          "visible": ".cp-empty"
+        },
+        {
+          "click": "[aria-label=\"返回分类\"]"
+        },
+        {
+          "visible": ".cp-card[aria-label=\"术语\"]:focus"
+        }
+      ]
+    },
+    {
+      "name": "390 · 术语定义为空",
+      "requirement": "US1 FR-003，旧稿整区空数据，新版保留分类上下文。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"暂无数据\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"术语\"]"
+        },
+        {
+          "visible": ".cp-empty:has-text(\"未找到自定义属性\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 表定义拒绝",
+      "requirement": "US1 FR-002，旧稿整区拒绝，新版仅拒绝当前类别。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"没有访问权限\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"表\"]"
+        },
+        {
+          "visible": ".cp-section [role=\"alert\"]:has-text(\"无权查看\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 读取中",
+      "requirement": "US1 FR-003，旧稿只有已加载态，新版展示加载状态。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home?mode=slow#properties",
+      "referenceSteps": [
+        {
+          "visible": "#body h1:text-is(\"自定义属性\")"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": ".cp-section [role=\"status\"]:has-text(\"正在加载属性定义\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 读取失败",
+      "requirement": "US1 FR-010，核实错误与重试入口。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home?mode=retry#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"加载失败\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "visible": ".cp-section [role=\"alert\"] button"
+        }
+      ]
+    },
+    {
+      "name": "390 · 读取重试",
+      "requirement": "US1 FR-010，重试后显示真实组件的只读行。",
+      "viewport": [390, 844],
+      "hash": "#properties",
+      "actual": "/home?mode=retry#properties",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"加载失败\")"
+        },
+        {
+          "click": "#body .blank button"
+        },
+        {
+          "visible": "input[placeholder=\"搜索属性名称\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": ".cp-card[aria-label=\"用户\"]"
+        },
+        {
+          "click": ".cp-section [role=\"alert\"] button"
+        },
+        {
+          "visible": "tr[data-property] td:text-is(\"整数\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 本人零与未填",
+      "requirement": "US2 FR-007/008，资料内只读。旧稿有编辑入口。",
+      "viewport": [390, 844],
+      "hash": "#profile",
+      "actual": "/home#profile",
+      "referenceSteps": [
+        {
+          "visible": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\") + .box > :last-child"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-section h2"
+        },
+        {
+          "click": ".cp-section h2"
+        },
+        {
+          "visible": ".cp-value:text-is(\"0\")"
+        },
+        {
+          "click": ".cp-value:text-is(\"0\")"
+        },
+        {
+          "visible": ".cp-value:text-is(\"未填写\") >> nth=0"
+        }
+      ]
+    },
+    {
+      "name": "390 · 本人无定义",
+      "requirement": "US2 FR-007，原型无分区独立空态，以只读手验为准。",
+      "viewport": [390, 844],
+      "hash": "#profile",
+      "actual": "/home?mode=empty#profile",
+      "referenceSteps": [
+        {
+          "visible": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\")"
+        },
+        {
+          "click": "#body .section:text-is(\"自定义属性\") + .box > :last-child"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-section h2"
+        },
+        {
+          "click": ".cp-section h2"
+        },
+        {
+          "visible": ".cp-section p:text-is(\"暂无自定义属性\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 本人字段拒绝",
+      "requirement": "US2 FR-007，原型整区拒绝，新版独立裁剪本人值。",
+      "viewport": [390, 844],
+      "hash": "#profile",
+      "actual": "/home?mode=denied#profile",
+      "referenceSteps": [
+        {
+          "click": "select[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Home"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "press": "Enter"
+        },
+        {
+          "visible": "#body h2:text-is(\"没有访问权限\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".cp-section h2"
+        },
+        {
+          "click": ".cp-section h2"
+        },
+        {
+          "visible": ".cp-section [role=\"alert\"]"
+        }
+      ]
+    }
+  ]
+}
