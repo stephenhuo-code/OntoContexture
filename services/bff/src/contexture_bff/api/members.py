@@ -22,6 +22,7 @@ from contexture_bff.adapters.om_members import Directory, DirectoryGet, Row, ent
 from contexture_bff.api.deps import require_settings_context, services, session_row
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
 from contexture_bff.app.member_assets import Incomplete, Summary, batch, verified_source
+from contexture_bff.app.member_enrichment import request_deadline
 from contexture_bff.app.member_models import (
     Assets,
     MemberDetail,
@@ -424,9 +425,11 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[R
     async with asyncio.timeout_at(end) as window:
         watcher = asyncio.create_task(disconnect(window))
         token = _active_budget.set(state)
+        deadline_token = request_deadline.set(end)
         try:
             yield state
         finally:
+            request_deadline.reset(deadline_token)
             _active_budget.reset(token)
             request.state.member_calls = state.calls
             span.set_attribute("upstream.calls", state.calls)
