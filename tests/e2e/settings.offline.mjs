@@ -191,9 +191,15 @@ try {
         status: "ready",
         description: "离线简介",
         preferredName: "离线首选名",
+        contactEmail:
+          "long-address-for-responsive-layout@offline.example.invalid",
         canEditDescription: true,
       },
-      affiliations: { status: "ready", teams: [group], domains: [] },
+      affiliations: {
+        status: "ready",
+        teams: [group],
+        domains: [{ name: "离线所属域" }],
+      },
       personalDefault: { status: "ready", persona: QE },
     };
     const json = {
@@ -303,6 +309,38 @@ try {
     const panel = page.getByRole("dialog", { name: "设置", exact: true });
     await fit(panel);
     await hostColors(page, panel);
+    for (const [title, labels] of [
+      ["基本信息", ["首选名称", "邮箱", "所属团队"]],
+      ["身份与访问", ["用户角色", "默认用户角色", "所属领域", "权限"]],
+    ]) {
+      const region = panel.getByRole("region", { name: title, exact: true });
+      const card = region.locator("dl");
+      await fit(card);
+      await expect(region.locator("h3 + dl")).toHaveCount(1);
+      await ordered(card.locator("dt"), labels);
+      await color(card, "background-color", "#ffffff");
+      await color(card, "border-top-color", palette.line);
+      expect(await style(card, "border-top-width")).toBe("1px");
+      expect(await style(card, "border-radius")).toBe("12px");
+      for (const [i, row] of (
+        await card.locator(":scope > div").all()
+      ).entries()) {
+        expect(await style(row, "border-top-width")).toBe(i ? "1px" : "0px");
+        if (i) await color(row, "border-top-color", palette.line);
+        const left = await row.locator("dt").boundingBox();
+        const right = await row.locator("dd").boundingBox();
+        expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+        expect(await style(row.locator("dd"), "text-align")).toBe("right");
+        expect(
+          await row.evaluate((el) =>
+            Array.from(el.children).every(
+              (cell) => cell.scrollWidth <= cell.clientWidth + 1,
+            ),
+          ),
+        ).toBe(true);
+      }
+    }
+    await expect(panel.getByText("离线所属域")).toBeVisible();
     const edit = panel.getByRole("button", { name: "编辑简介", exact: true });
     await color(panel.locator(".account-cover"), "background-color", "#d7eaff");
     await color(panel.locator(".account-summary > span"), "color", "#335a9a");
@@ -425,7 +463,9 @@ try {
     await page.keyboard.press("Escape");
     await expect(avatar).toBeFocused();
     await page.goto(origin + "/home#profile");
-    await expect(panel.getByText("本人默认")).toContainText(labels[0]);
+    await expect(
+      panel.locator("dt").filter({ hasText: "默认用户角色" }).locator("../dd"),
+    ).toContainText(labels[0]);
     for (const name of labels)
       await expect(panel.getByRole("button", { name })).toBeVisible();
     await page.goto(origin + "/home#navigation");

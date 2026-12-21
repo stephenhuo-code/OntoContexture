@@ -123,7 +123,7 @@ it("持有关系读取失败时不把资料或空名单展示给用户", async (
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "shell.holdings_failed",
   );
-  expect(screen.queryByText("持有的 Persona")).toBeNull();
+  expect(screen.queryByText("用户角色")).toBeNull();
   expect(calls.some((c) => c.path.includes("/settings/"))).toBe(false);
 });
 it("未核实默认值与扩展加载失败独立展示，简介保持多行纯文本只读", async () => {
@@ -165,7 +165,7 @@ it("未核实默认值与扩展加载失败独立展示，简介保持多行纯�
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByText("编辑简介")).toBeNull();
   expect(screen.queryByRole("button", { name: "只读团队" })).toBeNull();
-  expect(screen.getByText(/本人默认读取失败/)).toBeVisible();
+  expect(screen.getByText(/默认用户角色读取失败/)).toBeVisible();
   expect(screen.queryByText("未设置")).toBeNull();
   const extension = within(
     await screen.findByRole("region", { name: "自定义属性" }),
@@ -193,4 +193,56 @@ it("普通失败可原稿重试，Tab 和逆向 Tab 均留在编辑层", async (
   const writes = calls.filter((c) => c.method === "PATCH");
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toEqual(writes[0].body);
+});
+
+it("分组隔离团队与领域，关联读取失败可重试，系统回退不算个人保存", async () => {
+  history.replaceState(null, "", "#profile");
+  let failed = true;
+  stubShellApi(
+    {},
+    {
+      "GET /bff/v1/settings/access": () => ({ body: { personal: "visible" } }),
+      "GET /bff/v1/settings/profile": () => ({
+        body: {
+          core: {
+            status: "ready",
+            preferredName: "测试姓名",
+            contactEmail: null,
+            canEditDescription: false,
+          },
+          affiliations: failed
+            ? { status: "failed" }
+            : {
+                status: "ready",
+                teams: [{ name: "测试团队" }],
+                domains: [{ name: "测试领域" }],
+              },
+          personalDefault: { status: "ready", persona: null },
+        },
+      }),
+    },
+  );
+  await openShell();
+  const basic = () => within(screen.getByRole("region", { name: "基本信息" }));
+  const identity = () =>
+    within(screen.getByRole("region", { name: "身份与访问" }));
+  await screen.findByText("测试姓名");
+  expect(basic().getByText(/所属团队读取失败/)).toBeVisible();
+  expect(identity().getByText(/所属领域读取失败/)).toBeVisible();
+  expect(identity().getByText("用户角色").nextElementSibling).toHaveTextContent(
+    /^无$/,
+  );
+  expect(
+    identity().getByText("默认用户角色").nextElementSibling,
+  ).toHaveTextContent(/^未设置$/);
+  expect(identity().getByText(/工作区展示.*权限/)).toBeVisible();
+  expect(identity().getByText(/个人保存/)).toBeVisible();
+  failed = false;
+  await userEvent.click(identity().getByRole("button", { name: "重试" }));
+  await screen.findByText("测试领域");
+  expect(basic().getByText("测试团队")).toBeVisible();
+  expect(basic().queryByText("所属领域")).toBeNull();
+  expect(identity().getByText("测试领域")).toBeVisible();
+  expect(identity().queryByText("所属团队")).toBeNull();
+  expect(identity().getByRole("button", { name: "查看权限" })).toBeEnabled();
 });
