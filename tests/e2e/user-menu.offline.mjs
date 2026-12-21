@@ -97,7 +97,14 @@ try {
     const nav = await styles(ref.locator(".nav").nth(1), navProps);
     await page.goto(origin + "/home");
     const trigger = page.getByLabel(/当前账号：/);
-    await trigger.click();
+    const portrait = trigger.locator('svg[aria-hidden="true"]');
+    await expect(portrait).toBeVisible();
+    const artwork = await portrait.innerHTML();
+    const position = await portrait.boundingBox();
+    expect(
+      await styles(portrait, "width height borderRadius backgroundColor"),
+    ).toEqual(["32px", "32px", "50%", "rgb(222, 235, 255)"]);
+    await portrait.click();
     const menu = page.getByRole("menu", { name: "真实工程师" });
     const profile = menu.getByRole("menuitem", { name: "个人资料" });
     await expect(profile).toBeVisible();
@@ -107,6 +114,8 @@ try {
     await expect(menu.getByRole("separator")).toHaveCount(3);
     await expect(profile.locator('[data-icon="chevron"]')).toBeVisible();
     const avatar = profile.locator("svg").first();
+    expect(await avatar.innerHTML()).toBe(artwork);
+    expect(await portrait.boundingBox()).toEqual(position);
     expect(
       await styles(avatar, "width height borderRadius backgroundColor"),
     ).toEqual(["42px", "42px", "50%", "rgb(222, 235, 255)"]);
@@ -146,6 +155,8 @@ try {
     await expect(current).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    expect(await portrait.innerHTML()).toBe(artwork);
+    expect(await portrait.boundingBox()).toEqual(position);
     access.personal = "denied";
     session.user.display_name = "很长的姓名".repeat(10);
     session.currentPersona.persona.name = "长岗位".repeat(12);

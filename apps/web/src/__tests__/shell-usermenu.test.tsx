@@ -114,3 +114,22 @@ it.each(["", "subject-1", "42ecbb9c-9cdf-4079-aed0-c6ce87aa5121"])(
     expect(within(menu).getByText("test-org")).toBeVisible();
   },
 );
+
+it("一级栏展开和收起时，账号按钮与资料头共用装饰头像", async () => {
+  stubShellApi();
+  await openShell("/home", true);
+  for (const rail of [false, true]) {
+    if (rail)
+      await userEvent.click(screen.getByRole("button", { name: "收起侧栏" }));
+    const trigger = screen.getByLabelText(/当前账号：/);
+    const portrait = trigger.querySelector('svg[aria-hidden="true"]');
+    expect(portrait).toBeVisible();
+    await userEvent.click(trigger);
+    const profile = screen.getByRole("group", { name: "资料" });
+    expect(profile.querySelector("svg")?.innerHTML).toEqual(
+      portrait?.innerHTML,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+  }
+});

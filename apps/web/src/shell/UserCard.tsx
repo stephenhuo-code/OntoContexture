@@ -1,3 +1,4 @@
+import { UserPortrait } from "./UserPortrait";
 // 用户卡片（FR-027）：头像、显示名、当前领域；右侧为个人空间按钮。点击头像与名称打开用户菜单（FR-028、FR-029）
 import { Tooltip } from "@contexture/ui";
 import { useEffect, useRef, useState } from "react";
@@ -79,9 +80,7 @@ export function UserCard({ rail, inbox }: { rail: boolean; inbox: boolean }) {
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className="user-avatar" aria-hidden="true">
-          {name.slice(0, 1)}
-        </span>
+        <UserPortrait className="user-avatar" />
         {rail ? (
           <span className="visually-hidden">{domain}</span>
         ) : (
