@@ -2,7 +2,7 @@
 
 分支 `047-members`，规格 `e0207d8`，方案 `3591798`，公共原型 `741ff97`。原任务提交 `020ca64`，整改已核准，按 aaa903b 联审依据及负责人指令启动第一批五路并行本地开发。
 
-**输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[成员 GET](contracts/members.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。本轮以联合基线 fead068 的 `specs/Phase2-第一批技术方案联审.md` 为准。
+**输入**　[规格与 22 个场景](spec.md)、[计划及 G1–G6](plan.md)、[D1–D6](research.md)、[读取模型](data-model.md)、[成员 GET](../../contracts/openapi/bff.yaml)、[接入协议](contracts/integration.md)、[V1–V6](quickstart.md)、[源码依据](om-parity.md)。本轮以联合基线 fead068 的 `specs/Phase2-第一批技术方案联审.md` 为准。
 
 ## 第七轮 351cf88 现场复验
 
@@ -275,7 +275,7 @@ T001–T004、T008–T012 是跨故事准备和公共门禁。T060–T068 覆盖
 ## 2026-12-21 只读扩展（FR-019–022、SC-007）
 
 - [x] T069 核实五图、确认版摘要与只读边界，修订规格、计划及模型。
-- [ ] T070 先提交第八个 GET、管理员筛选与可选字段契约、权限和负例红测。并行准备 Web、夹具和跨区失败断言。
+- [x] T070 先提交第八个 GET、管理员筛选与可选字段契约、权限和负例红测。并行准备 Web、夹具和跨区失败断言。
 - [ ] T071 契约红测提交后接入 BFF、类型及 UI，验证筛选分页、来源、缺值和受限身份。
 - [ ] T072 复跑原场景与新增双屏场景、跨区返回、静态检查、覆盖率及可用自动化，记录真实依赖限制。
 - [ ] T073 更新 acceptance.md 和对照证据，沿用 T067–T068 独立评审与负责人手验。

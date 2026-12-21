@@ -59,3 +59,9 @@
 ## 分区联验输入（真实验证均待预约）
 
 G1 由 045 提供会话、公共规则和装配，046 提供完整判重及改成员通知。G2 比较四种授权及撤权的公共读与拒绝审计。G3 覆盖双父路径、稀疏搜索、深页重放和取消。G4 与 048 以同一 Group UUID、同一身份比对 D、D.child、D2 和无域样本，覆盖 006 各类、列、仅无域 page 例外、重复 ID、分片失败及 10,001 条窗口。047 排除列且必须续取，048 单独核完整统计。G5 保留离线红绿、覆盖率和真实验证证据，G6 全部验证完成后编写手验文档再独立评审及手验。
+
+## D7 2026-12-21 用户五图与只读授权增量
+
+- OM 锁定源码 openmetadata-spec/src/main/resources/json/schema/entity/teams/user.json 定义 email、isAdmin、roles、defaultPersona、domains。J/jdbi3/UserRepository.java 的 fetchAndSetDefaultPersona 和 updateDefaultPersona 涉及系统默认值，不能据此认定个人直接持有。B/app/member_user_fields.py 仅展示已验证、非技术联系邮箱及能与当前可见分配匹配的默认 Persona，缺少证据时按状态呈现。
+- 同目录 team.json 的 profile、email、owners、domains 与 schema/type/profile.json 的 subscription 支持组织和团队投影。B/app/member_enrichment.py 只返回已核实的渠道名称，禁止传回端点和配置。childrenCount 和 userCount 不能证明当前身份下的可见数量。计数依赖完整可见范围和读取预算，组资产沿用 FR-015 和 FR-018。
+- 图中管理操作没有获得授权。管理员分类使用 OM isAdmin 过滤目标成员，查看者仍走个人空间及用户查看权。正式契约见仓库 contracts/openapi/bff.yaml，分区 members.yaml 保留首版七个操作快照。
