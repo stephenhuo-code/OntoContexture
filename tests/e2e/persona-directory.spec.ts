@@ -83,7 +83,7 @@ test.describe("已核准本人偏好变更", () => {
     };
     const before = await ids();
     await page.getByLabel(/当前账号：/).click();
-    await page.getByRole("menuitem", { name: /当前领域/ }).click();
+    await page.getByRole("menuitem", { name: "域范围", exact: true }).click();
     const picker = page.getByRole("dialog", { name: "选择当前领域" });
     await picker
       .getByRole("treeitem", { name: "t046-domain", exact: true })

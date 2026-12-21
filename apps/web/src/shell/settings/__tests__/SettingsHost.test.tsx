@@ -299,7 +299,7 @@ it.each([false, true])(
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items).toHaveLength(6);
     expect(items[0]).toBe(entry);
-    ["当前领域", "当前 Persona", "我的数据与关注", "设置", "退出"].forEach(
+    ["域范围", "当前 Persona", "我的数据与关注", "设置", "退出"].forEach(
       (text, index) => expect(items[index + 1]).toHaveTextContent(text),
     );
     await userEvent.click(items[4]);

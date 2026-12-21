@@ -8,10 +8,10 @@ import { openShell, stubShellApi } from "./shell-test-utils";
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
-  [false, ["当前领域", "当前 Persona", "退出"]],
-  [true, ["当前领域", "当前 Persona", "设置", "退出"]],
+  [false, ["域范围", "当前 Persona", "退出"]],
+  [true, ["域范围", "当前 Persona", "设置", "退出"]],
 ])(
-  "菜单依次为资料区、当前领域、当前 Persona、设置（仅管理员 %s）、退出",
+  "菜单依次为资料区、域范围、当前 Persona、设置（仅管理员 %s）、退出",
   async (isAdmin, rows) => {
     stubShellApi({
       isAdmin,
@@ -25,12 +25,16 @@ it.each([
     for (const text of ["真实工程师", "AI 工程师", "local"])
       expect(within(profile).getByText(text)).toBeVisible();
     expect(profile).not.toHaveTextContent(/subject-1|用户 *ID|租户[：:]/);
+    const domain = within(menu).getByRole("menuitem", { name: "域范围" });
+    expect(within(domain).getByText("域范围")).toBeVisible();
+    expect(within(domain).getByText("全部领域")).toBeVisible();
+    expect(domain).toHaveAccessibleDescription("全部领域");
     expect(profile.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
     expect(profile.querySelector('[data-icon="chevron"]')).toBeNull();
     expect(
       within(menu)
         .getAllByRole("menuitem")
-        .map((m) => m.textContent?.replace(/(当前领域|当前 Persona).*/, "$1")),
+        .map((m) => m.textContent?.replace(/(域范围|当前 Persona).*/, "$1")),
     ).toEqual(rows);
     expect(menu).not.toHaveTextContent(
       /Classic|AI 模式|我的数据|帮助|语言|外观/,

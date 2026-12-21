@@ -2,8 +2,8 @@ import { UserPortrait } from "./UserPortrait";
 import { launch, useMenuAccess } from "./settings/access";
 import { settingsRegistry, type Target } from "./settings/registry";
 import { personaLabel as label } from "./settings/PersonaLabel";
-// 用户菜单（FR-028、FR-029）：资料、当前领域、当前 Persona（子菜单）、设置（仅管理员）、退出
-import { useEffect, useRef, type KeyboardEvent } from "react";
+// 用户菜单（FR-028、FR-029）：资料、域范围、当前 Persona（子菜单）、设置（仅管理员）、退出
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { useSession } from "../auth/SessionProvider";
 import { zh } from "../i18n/zh-CN";
 import { NavIcon } from "./icons";
@@ -28,6 +28,7 @@ export function UserMenu({
   onPicked: () => void;
 }) {
   const { session, choose } = useShellSession();
+  const domainValue = useId();
   const access = useMenuAccess();
   const personal = access?.personal === "visible";
   const go = (target: Target) => {
@@ -116,11 +117,15 @@ export function UserMenu({
           type="button"
           role="menuitem"
           className="menu-row"
+          aria-label={t.menu.domain}
+          aria-describedby={domainValue}
           onClick={onDomain}
         >
           <NavIcon name="globe" strokeWidth={1.5} />
           <span>{t.menu.domain}</span>
-          <small>{session.currentDomain?.name ?? t.allDomains}</small>
+          <small id={domainValue}>
+            {session.currentDomain?.name ?? t.allDomains}
+          </small>
         </button>
         <button
           type="button"

@@ -23,7 +23,7 @@ const DOMAINS = {
 
 async function openPicker() {
   await userEvent.click(screen.getByLabelText(/当前账号：/));
-  await userEvent.click(screen.getByRole("menuitem", { name: /当前领域/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "域范围" }));
   return screen.findByRole("dialog", { name: "选择当前领域" });
 }
 

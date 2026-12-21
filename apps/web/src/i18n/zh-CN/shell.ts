@@ -63,7 +63,7 @@ export default {
     navLoading: "正在加载导航",
     menu: {
       profile: "资料",
-      domain: "当前领域",
+      domain: "域范围",
       persona: "当前 Persona",
       settings: "设置",
     },
