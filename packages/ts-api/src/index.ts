@@ -30,7 +30,8 @@ export type UserRef = components["schemas"]["UserRef"];
 export type MemberRow = components["schemas"]["MemberRow"];
 export type MemberOrganization = components["schemas"]["MemberOrganization"];
 export type MemberRoles = components["schemas"]["MemberRoles"];
-export type MemberDefaultPersona = components["schemas"]["MemberDefaultPersona"];
+export type MemberDefaultPersona =
+  components["schemas"]["MemberDefaultPersona"];
 export type MemberDetail = components["schemas"]["MemberDetail"];
 export type PersonaLabel = components["schemas"]["PersonaLabel"];
 export type GovernanceOptions = components["schemas"]["GovernanceOptions"];
