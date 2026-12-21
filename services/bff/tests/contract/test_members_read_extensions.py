@@ -9,7 +9,7 @@ from contract.test_members_api import local as local
 from contract.test_members_api import session as session
 
 Session = tuple[LocalClient, Any]
-DOMAIN = dict(USER, type="domain")
+DOMAIN = {"fqn": "org.rd", "name": "研发"}
 PROFILE = {
     "description": "说明",
     "email": "team@example.org",
@@ -119,8 +119,10 @@ async def test_hide_user_data(session: Session, permission: str) -> None:
     ]:
         rt.read.return_value = body
         response = await client.get(url(path))
-        assert response.status_code == 200 and "userCount" not in response.text
-        assert "owners" not in response.json()
+        assert response.status_code == 502 and "userCount" not in response.text
+    rt.read.return_value = {"owners": [USER], "name": "组织"}
+    response = await client.get(url("/organization"))
+    assert response.status_code == 200 and response.json() == {"name": "组织"}
 
 
 @pytest.mark.parametrize(
