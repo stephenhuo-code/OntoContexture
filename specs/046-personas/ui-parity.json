@@ -1,0 +1,789 @@
+{
+  "prototypeSha256": "575c6a17c650ec2df8e2bbb233eea4f03ea11fef421b38ba857d696b1b6f88e7",
+  "scenes": [
+    {
+      "name": "1280 · 目录与默认标记",
+      "requirement": "US1 FR-001/004 目录可读，实际创建禁用",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 筛选至一项",
+      "requirement": "US1 FR-003 检索和清除",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "供应商"]
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\"):has-text(\"供应商\")"
+        },
+        {
+          "hidden": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "能源"]
+        },
+        {
+          "visible": ".cp-list button.cp-row:has-text(\"能源\")"
+        },
+        {
+          "hidden": ".cp-list button.cp-row >> nth=1"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 搜索无结果",
+      "requirement": "US1 FR-003 检索和清除",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": "#stage h3:text-is(\"没有匹配的结果\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": ".cp-list p:text-is(\"未找到匹配的 Persona\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 清除搜索",
+      "requirement": "US1 FR-003 检索和清除",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": "#stage h3:text-is(\"没有匹配的结果\")"
+        },
+        {
+          "click": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": ".cp-list p:text-is(\"未找到匹配的 Persona\")"
+        },
+        {
+          "click": "button:text-is(\"清除搜索\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 非默认详情",
+      "requirement": "US1 FR-004/007 仅查看，编辑、成员、设为默认禁用",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "click": "#stage button.item:has-text(\"位直接成员\") >> nth=0"
+        },
+        {
+          "visible": "button:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "click": ".cp-list button.cp-row >> nth=0"
+        },
+        {
+          "visible": "button:disabled:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 默认项详情",
+      "requirement": "US4 FR-004/010 原型无默认，夹具第二项为默认，取消禁用",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "click": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "visible": "button:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "click": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": "button:disabled:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"取消默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 · 详情返回",
+      "requirement": "US1 FR-002 逐层返回",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [1280, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "click": "#stage button.item:has-text(\"位直接成员\") >> nth=0"
+        },
+        {
+          "visible": "button:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "hidden": "button:text-is(\"管理成员\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "click": ".cp-list button.cp-row >> nth=0"
+        },
+        {
+          "visible": "button:disabled:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "hidden": "button:disabled:text-is(\"管理成员\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 目录与默认标记",
+      "requirement": "US1 FR-001/004 目录可读，实际创建禁用",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 筛选至一项",
+      "requirement": "US1 FR-003 检索和清除",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "供应商"]
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\"):has-text(\"供应商\")"
+        },
+        {
+          "hidden": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "能源"]
+        },
+        {
+          "visible": ".cp-list button.cp-row:has-text(\"能源\")"
+        },
+        {
+          "hidden": ".cp-list button.cp-row >> nth=1"
+        }
+      ]
+    },
+    {
+      "name": "390 · 搜索无结果",
+      "requirement": "US1 FR-003 检索和清除",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": "#stage h3:text-is(\"没有匹配的结果\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": ".cp-list p:text-is(\"未找到匹配的 Persona\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 清除搜索",
+      "requirement": "US1 FR-003 检索和清除",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": "#stage h3:text-is(\"没有匹配的结果\")"
+        },
+        {
+          "click": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "fill": ["input[placeholder=\"搜索 Persona\"]", "offline-no-match"]
+        },
+        {
+          "visible": ".cp-list p:text-is(\"未找到匹配的 Persona\")"
+        },
+        {
+          "click": "button:text-is(\"清除搜索\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        }
+      ]
+    },
+    {
+      "name": "390 · 非默认详情",
+      "requirement": "US1 FR-004/007 仅查看，编辑、成员、设为默认禁用",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "click": "#stage button.item:has-text(\"位直接成员\") >> nth=0"
+        },
+        {
+          "visible": "button:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "click": ".cp-list button.cp-row >> nth=0"
+        },
+        {
+          "visible": "button:disabled:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 默认项详情",
+      "requirement": "US4 FR-004/010 原型无默认，夹具第二项为默认，取消禁用",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "click": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "visible": "button:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "click": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": "button:disabled:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"取消默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 详情返回",
+      "requirement": "US1 FR-002 逐层返回",
+      "actual": "/home#personas",
+      "hash": "#personas",
+      "viewport": [390, 820],
+      "referenceSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "click": "#stage button.item:has-text(\"位直接成员\") >> nth=0"
+        },
+        {
+          "visible": "button:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "#stage button.item:has-text(\"位直接成员\") >> nth=1"
+        },
+        {
+          "hidden": "button:text-is(\"管理成员\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": "button:disabled:text-is(\"新建 Persona\")"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "visible": ".cp-tag:text-is(\"系统默认\")"
+        },
+        {
+          "click": ".cp-list button.cp-row >> nth=0"
+        },
+        {
+          "visible": "button:disabled:text-is(\"编辑\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"管理成员\")"
+        },
+        {
+          "visible": "button:disabled:text-is(\"设为默认\")"
+        },
+        {
+          "visible": "button:text-is(\"定制导航\")"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": "input[placeholder=\"搜索 Persona\"]"
+        },
+        {
+          "visible": ".cp-list button.cp-row >> nth=1"
+        },
+        {
+          "hidden": "button:disabled:text-is(\"管理成员\")"
+        }
+      ]
+    }
+  ]
+}
