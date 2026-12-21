@@ -1,0 +1,1105 @@
+{
+  "prototypeSha256": "3a2ef0fddbc4fa91cded5b319725b7e5fff8b852094def110456d85700a5debd",
+  "scenes": [
+    {
+      "name": "1440 · 默认拥有与表摘要",
+      "requirement": "US1 FR-001、005、009 · 统计、选中首行与详情，实际禁止关注写入",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "visible": ".split .key:text-is(\"类型\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "visible": "article dt:text-is(\"类型\")"
+        },
+        {
+          "hidden": "article button:text-is(\"关注\")"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 列摘要",
+      "requirement": "US2 FR-008–010 · 选中列后核对所属表，列只读",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": ".split [onclick^=\"choice=6;\"]"
+        },
+        {
+          "visible": ".split :text-is(\"所属表\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "click": "[aria-pressed=\"false\"]"
+        },
+        {
+          "visible": "article dt:text-is(\"所属表\")"
+        },
+        {
+          "hidden": "article button"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 无匹配",
+      "requirement": "US2 FR-012 · 无匹配时清空摘要",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "hidden": ".split .picked"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "hidden": "article"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 清除筛选",
+      "requirement": "US2 FR-009、012 · 恢复选择和摘要",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "click": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "visible": ".split .picked"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "click": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "visible": "article"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 切换关注",
+      "requirement": "US3 FR-009、012 · 关注标签，实际为已核实的空集夹具",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": ".tabs button:text-is(\"关注\")"
+        },
+        {
+          "visible": "h1:text-is(\"我的关注\")"
+        },
+        {
+          "hidden": ".stats"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "click": "[role=\"tab\"]:text-is(\"关注\")"
+        },
+        {
+          "visible": "p:text-is(\"暂无记录\")"
+        },
+        {
+          "hidden": "article"
+        },
+        {
+          "hidden": ".md-counts"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 统计部分不可核",
+      "requirement": "US1 FR-005、012 · 其余统计及可用摘要保留",
+      "hash": "#assets",
+      "actual": "/home?partial#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "visible": "#body .tip:has-text(\"暂时无法核实\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "visible": "button:text-is(\"重试统计\")"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 重试统计",
+      "requirement": "US1 FR-012 · 恢复已核实统计",
+      "hash": "#assets",
+      "actual": "/home?partial#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "visible": "#body .tip:has-text(\"暂时无法核实\")"
+        },
+        {
+          "click": "#body .tip button:text-is(\"重试\")"
+        },
+        {
+          "hidden": "#body .tip:has-text(\"暂时无法核实\")"
+        },
+        {
+          "visible": ".stats"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "visible": "button:text-is(\"重试统计\")"
+        },
+        {
+          "click": "button:text-is(\"重试统计\")"
+        },
+        {
+          "hidden": "button:text-is(\"重试统计\")"
+        },
+        {
+          "visible": "article"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 范围内无记录",
+      "requirement": "US1 FR-012 · 确认空集",
+      "hash": "#assets",
+      "actual": "/home?empty#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "visible": "#body h2:text-is(\"暂无数据\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "p:text-is(\"暂无记录\")"
+        },
+        {
+          "hidden": "article"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 加载失败",
+      "requirement": "US2 FR-012 · 提供重试入口",
+      "hash": "#assets",
+      "actual": "/home?failed#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "visible": "#body h2:text-is(\"加载失败\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "button:text-is(\"重新检索\")"
+        },
+        {
+          "hidden": "article"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 失败恢复",
+      "requirement": "US2 FR-012 · 重试可用后重新显示选择",
+      "hash": "#assets",
+      "actual": "/home?failed#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "#body button:text-is(\"重新加载\")"
+        },
+        {
+          "visible": ".split .picked"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "button:text-is(\"重试\")"
+        },
+        {
+          "visible": "article"
+        }
+      ]
+    },
+    {
+      "name": "1440 · 入口受限",
+      "requirement": "US1 FR-002 · 不展示受保护信息",
+      "hash": "#assets",
+      "actual": "/home?denied#assets",
+      "viewport": [
+        1440,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "visible": "#body h2:text-is(\"没有访问权限\")"
+        },
+        {
+          "hidden": ".split"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "text=无权访问此分区"
+        },
+        {
+          "hidden": ".md-counts"
+        }
+      ]
+    },
+    {
+      "name": "390 · 默认拥有与表摘要",
+      "requirement": "US1 FR-001、005、009 · 统计、选中首行与详情，实际禁止关注写入",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "visible": ".split .key:text-is(\"类型\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "visible": "article dt:text-is(\"类型\")"
+        },
+        {
+          "hidden": "article button:text-is(\"关注\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 列摘要",
+      "requirement": "US2 FR-008–010 · 选中列后核对所属表，列只读",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": ".split [onclick^=\"choice=6;\"]"
+        },
+        {
+          "visible": ".split :text-is(\"所属表\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "click": "[aria-pressed=\"false\"]"
+        },
+        {
+          "visible": "article dt:text-is(\"所属表\")"
+        },
+        {
+          "hidden": "article button"
+        }
+      ]
+    },
+    {
+      "name": "390 · 无匹配",
+      "requirement": "US2 FR-012 · 无匹配时清空摘要",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "hidden": ".split .picked"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "hidden": "article"
+        }
+      ]
+    },
+    {
+      "name": "390 · 清除筛选",
+      "requirement": "US2 FR-009、012 · 恢复选择和摘要",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "click": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "visible": ".split .picked"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "fill": [
+            "input[aria-label=\"搜索资产\"]",
+            "不存在的样本"
+          ]
+        },
+        {
+          "visible": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "click": "button:text-is(\"清除筛选\")"
+        },
+        {
+          "visible": "article"
+        }
+      ]
+    },
+    {
+      "name": "390 · 切换关注",
+      "requirement": "US3 FR-009、012 · 关注标签，实际为已核实的空集夹具",
+      "hash": "#assets",
+      "actual": "/home#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": ".tabs button:text-is(\"关注\")"
+        },
+        {
+          "visible": "h1:text-is(\"我的关注\")"
+        },
+        {
+          "hidden": ".stats"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "click": "[role=\"tab\"]:text-is(\"关注\")"
+        },
+        {
+          "visible": "p:text-is(\"暂无记录\")"
+        },
+        {
+          "hidden": "article"
+        },
+        {
+          "hidden": ".md-counts"
+        }
+      ]
+    },
+    {
+      "name": "390 · 统计部分不可核",
+      "requirement": "US1 FR-005、012 · 其余统计及可用摘要保留",
+      "hash": "#assets",
+      "actual": "/home?partial#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "visible": "#body .tip:has-text(\"暂时无法核实\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "visible": "button:text-is(\"重试统计\")"
+        }
+      ]
+    },
+    {
+      "name": "390 · 重试统计",
+      "requirement": "US1 FR-012 · 恢复已核实统计",
+      "hash": "#assets",
+      "actual": "/home?partial#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "End"
+        },
+        {
+          "visible": "#body .tip:has-text(\"暂时无法核实\")"
+        },
+        {
+          "click": "#body .tip button:text-is(\"重试\")"
+        },
+        {
+          "hidden": "#body .tip:has-text(\"暂时无法核实\")"
+        },
+        {
+          "visible": ".stats"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".md-counts"
+        },
+        {
+          "visible": "article"
+        },
+        {
+          "visible": "button:text-is(\"重试统计\")"
+        },
+        {
+          "click": "button:text-is(\"重试统计\")"
+        },
+        {
+          "hidden": "button:text-is(\"重试统计\")"
+        },
+        {
+          "visible": "article"
+        }
+      ]
+    },
+    {
+      "name": "390 · 范围内无记录",
+      "requirement": "US1 FR-012 · 确认空集",
+      "hash": "#assets",
+      "actual": "/home?empty#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "visible": "#body h2:text-is(\"暂无数据\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "p:text-is(\"暂无记录\")"
+        },
+        {
+          "hidden": "article"
+        }
+      ]
+    },
+    {
+      "name": "390 · 加载失败",
+      "requirement": "US2 FR-012 · 提供重试入口",
+      "hash": "#assets",
+      "actual": "/home?failed#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "visible": "#body h2:text-is(\"加载失败\")"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "button:text-is(\"重新检索\")"
+        },
+        {
+          "hidden": "article"
+        }
+      ]
+    },
+    {
+      "name": "390 · 失败恢复",
+      "requirement": "US2 FR-012 · 重试可用后重新显示选择",
+      "hash": "#assets",
+      "actual": "/home?failed#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "#body button:text-is(\"重新加载\")"
+        },
+        {
+          "visible": ".split .picked"
+        }
+      ],
+      "actualSteps": [
+        {
+          "click": "button:text-is(\"重试\")"
+        },
+        {
+          "visible": "article"
+        }
+      ]
+    },
+    {
+      "name": "390 · 入口受限",
+      "requirement": "US1 FR-002 · 不展示受保护信息",
+      "hash": "#assets",
+      "actual": "/home?denied#assets",
+      "viewport": [
+        390,
+        844
+      ],
+      "referenceSteps": [
+        {
+          "visible": "#body .stats"
+        },
+        {
+          "visible": ".split .picked"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "click": "[aria-label=\"评审场景\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "press": "ArrowDown"
+        },
+        {
+          "visible": "#body h2:text-is(\"没有访问权限\")"
+        },
+        {
+          "hidden": ".split"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": "text=无权访问此分区"
+        },
+        {
+          "hidden": ".md-counts"
+        }
+      ]
+    }
+  ]
+}
