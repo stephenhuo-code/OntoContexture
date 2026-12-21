@@ -73,3 +73,9 @@ ui=/root/src/OntoContexture/tools/ui-parity.mjs
 node "$ui" prepare specs/046-personas
 node "$ui" capture specs/046-personas http://127.0.0.1:18446
 ```
+
+## 2026-12-21 补采报告与联合交互确认
+
+产品负责人在本次协调对话收到第一批联合记录、补采报告包和差异说明后回复「确认合并」。本版界面按已验收的开放范围通过。此前待确认的报告状态以本条为准。未开放的写入和隔离验证仍按收尾清单跟踪。
+
+UI-PARITY PASS d9f7e4eb5b2621ce8e5c7c3189d6a6d45752d2450ad9410909bf136b50e01271 产品负责人
