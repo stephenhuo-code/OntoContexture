@@ -206,3 +206,9 @@ pnpm exec playwright test -c tests/e2e/playwright.config.ts --list --project=chr
 产品负责人在本对话收到 047 的 24 场景报告、实现截图及界面确认请求后回复「合并发布」，确认该版界面可集成发布。此记录仅覆盖本轮界面，真实环境验证及整体验收另记。
 
 UI-PARITY PASS a99957a983b92baff5f0f5ea31453fdcfdca2fd94124f2e16255b39d0a398e38 产品负责人
+
+## 2026-12-21 独立团队详情界面确认
+
+产品负责人在本对话查看独立团队详情截图、分层返回说明及 36 场景报告链接后，回复「发布」，同意本版界面集成发布。此确认仅适用于本轮界面。
+
+UI-PARITY PASS 8d9e794bd16d6678d24db95424868954b8f984cf6b8a94238e8e3cc28fdd00b4 产品负责人
