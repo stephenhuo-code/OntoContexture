@@ -15,6 +15,12 @@ class Tree:
         self.directory = directory
         self.cache: dict[str, dict[str, Row]] = {}
         self.nodes: dict[str, Row] = {}
+        # 只在本次读取内复用可选投影，不参与路径或分页身份。
+        self.descriptions: dict[str, str] = {}
+        self.memberships_read = False
+        self.memberships: dict[str, set[str]] | None = None
+        self.counts: dict[str, Row] = {}
+        self.enrichment_end: float | None = None
 
     async def children(self, path: tuple[str, ...]) -> dict[str, Row]:
         key = path[-1] if path else ""
@@ -34,6 +40,9 @@ class Tree:
                 team = {**ref(item, "team"), "teamType": item["teamType"]}
                 if self.nodes.setdefault(ident, team) != team:
                     raise invalid()
+                description = item.get("description")
+                if isinstance(description, str) and description.strip():
+                    self.descriptions[ident] = description
                 values[ident] = team
             self.cache[key] = values
         if any(key in path for key in self.cache[key]):
