@@ -2,7 +2,7 @@
 
 **Branch** `047-members` | **Date** 2026-12-18 | **Spec** [规格](spec.md) · `e0207d8`
 
-**Input** 以 `specs/047-members/spec.md` 为验收依据。保留[分项原型](prototype/index.html)、[源码对照](om-parity.md)及公共基线 `741ff97` 的[联合决定](../phase2-prototypes/batch-1/review.md)。方案已联审，任务已提交。本轮为分析整改待复核，未授权实施。
+**Input** 以 `specs/047-members/spec.md` 为验收依据。保留[分项原型](prototype/index.html)、[源码对照](om-parity.md)及公共基线 `741ff97` 的[联合决定](../phase2-prototypes/batch-1/review.md)。方案已联审，任务已提交。本轮已获用户授权实施只读扩展，待复核。
 
 ## Summary
 
@@ -136,3 +136,12 @@ I 已映射 18 条 FR 和 6 条 SC 到分层验证及 G5。II 七条只读契约
 ## Complexity Tracking
 
 无宪法例外申请。前缀重放和可见路径遍历的代价在 G3 实测，超出既有能力时返回评审。
+
+## 2026-12-21 只读扩展与 Constitution Check
+
+US1–4、FR-019–022、SC-007 以五图和用户确认字段为界。保留 e0207d8 的 HTML 基准和原 18 场景，追加双屏管理员、组织及详情断言，跨区另测。新增行为与旧标签布局的差异由负责人在原手验中一次裁决。
+
+- I、II 先提交契约与失败测试，后实现及重生成客户端。listMemberUsers 增加可选 adminsOnly=true，在分页前按 OM isAdmin 过滤并隔离续页上下文。省略仍为全部。新增 GET /bff/v1/members/organization（getMemberOrganization）。旧响应仍有效。
+- III、VI、VII 复用上文组件清单、OM User、Team 和组织根及其公开接口。仅新增可选响应投影，无新增服务、许可、补丁、存储或同步。字段映射按 data-model.md。
+- IV、V 沿用本人会话、单租户、请求预算、审计和追踪。组织读取须核团队权及对象权限，关系逐项裁剪。禁止把联系方式写入遥测。未核实计数省略，失败不得回退示例。
+- 设计复核无新增例外。离线仅验证契约与界面，真实权限、计数、覆盖率和跨区一致性仍按原门禁核验。
