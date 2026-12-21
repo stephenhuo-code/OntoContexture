@@ -16,8 +16,10 @@ from contexture_bff.adapters.om_members import (
 )
 from contexture_bff.app.member_access import Visibility
 from contexture_bff.app.member_assets import Summary, read_assets
+from contexture_bff.app.member_enrichment import enrich_team, organization
 from contexture_bff.app.member_paging import page
 from contexture_bff.app.member_tree import Tree
+from contexture_bff.app.member_user_fields import attributes, default_persona, domains, role_set
 from contexture_core.auth import RequestContext
 from contexture_core.errors import ContextureError
 
@@ -36,25 +38,32 @@ def issue(exc: ContextureError) -> Row:
 
 
 async def user_rows(
-    directory: Directory, access: Access, q: str, group: Row | None = None
+    directory: Directory,
+    access: Access,
+    q: str,
+    group: Row | None = None,
+    *,
+    admins_only: bool = False,
 ) -> AsyncIterator[Row]:
-    params: Row = {"isBot": "false"}
+    params: Row = {"isBot": "false", "fields": "roles"}
+    if admins_only:
+        params["isAdmin"] = "true"
     if access.get("memberTeams") == "visible":
-        params["fields"] = "teams"
+        params["fields"] = "teams,roles"
     if group:
         params["team"] = group["name"]
     async for user in directory.scan("/users", **params):
         if type(user.get("isBot")) is not bool:
             raise invalid()
-        if user.get("isBot") is not False:
+        if user.get("isBot") is not False or (admins_only and user.get("isAdmin") is not True):
             continue
         item = ref(user, "user")
         if q and not any(q in str(item.get(k, "")).casefold() for k in ("name", "displayName")):
             continue
         if not await directory.visible("user", item["id"]):
             continue
-        result: Row = {"user": item}
-        if "fields" in params:
+        result: Row = {"user": item, **attributes(user)}
+        if access.get("memberTeams") == "visible":
             try:
                 teams = await directory.refs(user.get("teams"), "team")
             except ContextureError as exc:
@@ -64,6 +73,8 @@ async def user_rows(
                 if group and not any(t["id"] == group["id"] for t in teams):
                     continue
                 result["teams"] = teams
+        # 仅在 page 完成去重和游标重放后核对本页角色引用。
+        result["_roles"] = {k: user.get(k) for k in ("roles", "inheritedRoles")}
         yield result
 
 
@@ -98,7 +109,7 @@ async def personas(directory: Directory, key: str, teams: list[Row], labels: Lab
             group = await directory.entity("team", team["id"], "defaultPersona")
             default = group.get("defaultPersona")
             if group.get("teamType") == "Group" and isinstance(default, dict):
-                sources.setdefault(entity_id(default), []).append(team)
+                sources.setdefault(entity_id(rows([default])[0]), []).append(team)
         except ContextureError as exc:
             if exc.status_code == 401:
                 raise
@@ -115,7 +126,7 @@ async def personas(directory: Directory, key: str, teams: list[Row], labels: Lab
 
 async def detail(directory: Directory, key: str, access: Access, labels: Labels | None) -> Row:
     user = await directory.entity("user", key)
-    result: Row = {"user": ref(user, "user")}
+    result: Row = {"user": ref(user, "user"), **attributes(user)}
     if isinstance(user.get("description"), str):
         result["description"] = user["description"]
     teams: list[Row] = []
@@ -132,24 +143,35 @@ async def detail(directory: Directory, key: str, access: Access, labels: Labels 
         }
     try:
         roles = await directory.entity("user", key, "roles")
-        result["roles"] = ready(
-            {
-                "direct": await directory.refs(roles.get("roles"), "role"),
-                "inherited": await directory.refs(roles.get("inheritedRoles"), "role"),
-            }
-        )
+        result["roles"] = ready(await role_set(directory, roles))
     except ContextureError as exc:
         result["roles"] = issue(exc)
     try:
         result["personas"] = await personas(directory, key, teams, labels)
     except ContextureError as exc:
         result["personas"] = issue(exc)
+    if not await directory.visible("user", key, full=True):
+        result["domains"] = result["defaultPersona"] = {"state": "denied"}
+        return result
+    try:
+        result["domains"] = ready(await domains(directory, key))
+    except ContextureError as exc:
+        result["domains"] = issue(exc)
+    try:
+        result["defaultPersona"] = await default_persona(directory, key, result["personas"])
+    except ContextureError as exc:
+        result["defaultPersona"] = issue(exc)
     return result
 
 
-async def team_detail(tree: Tree, path: tuple[str, ...], labels: Labels | None) -> Row:
+async def team_detail(
+    tree: Tree, path: tuple[str, ...], labels: Labels | None, access: Access
+) -> Row:
     node = await tree.node(path)
-    result: Row = {"node": node}
+    result: Row = {
+        "node": {**node, **await enrich_team(tree, node, access)},
+        **await enrich_team(tree, node, access, detail=True),
+    }
     directory = tree.directory
     key = path[-1]
     try:
@@ -200,43 +222,44 @@ class MemberReader:
     ) -> Row:
         directory = Directory(ctx, self.get)
         current = current_om_scope.get()
+        if operation == "getMemberOrganization":
+            return await organization(directory, access)
         if operation == "getMemberUser":
             return await detail(directory, str(params["userId"]), access, self.labels)
         q = (params.get("q") or "").strip().casefold()
-        path = tuple(str(k) for k in params.get("path") or params.get("parentPath") or [])
+        requested: list[Any] = params.get("path") or params.get("parentPath") or []
+        path = tuple(str(k) for k in requested)
+        tree = Tree(directory)
+        admins_only = operation == "listMemberUsers" and params.get("adminsOnly") is True
         if operation == "listMemberUsers":
-            source = user_rows(directory, access, q)
+            source = user_rows(directory, access, q, admins_only=admins_only)
+        elif operation == "listMemberTeams":
+            if path:
+                await tree.locate(path[-1], path)
+            source = tree.level(path)
         else:
-            tree = Tree(directory)
-            if operation == "listMemberTeams":
-                if path:
-                    await tree.locate(path[-1], path)
-                source = tree.level(path)
+            path = await tree.locate(str(params["teamId"]), path)
+            if operation == "getMemberTeam":
+                return await team_detail(tree, path, self.labels, access)
+            if operation == "listMemberTeamUsers":
+                source = team_users(tree, path, access)
             else:
-                path = await tree.locate(str(params["teamId"]), path)
-                if operation == "getMemberTeam":
-                    return await team_detail(tree, path, self.labels)
-                if operation == "listMemberTeamUsers":
-                    source = team_users(tree, path, access)
-                else:
-                    if tree.nodes[path[-1]]["teamType"] != "Group":
-                        raise ContextureError(
-                            "members.invalid", "仅组提供团队资产", status_code=422
-                        )
-                    return await read_assets(
-                        directory,
-                        params,
-                        path[-1],
-                        access.get("memberUsers") == "visible",
-                        self.summary,
-                    )
+                if tree.nodes[path[-1]]["teamType"] != "Group":
+                    raise ContextureError("members.invalid", "仅组提供团队资产", status_code=422)
+                return await read_assets(
+                    directory,
+                    params,
+                    path[-1],
+                    access.get("memberUsers") == "visible",
+                    self.summary,
+                )
         scope = json.dumps(
             [
                 ctx.tenant_id,
                 ctx.user_id,
                 current.persona_id if current else None,
                 access,
-                operation,
+                [operation, "adminsOnly"] if admins_only else operation,
                 q,
                 path,
             ],
@@ -246,4 +269,13 @@ class MemberReader:
         items, cursor = await page(
             source, lambda r: r[field]["id"], scope, params.get("limit", 20), params.get("after")
         )
+        if field == "team":
+            for node in items:
+                node.update(await enrich_team(tree, node, access))
+        else:
+            for item in items:
+                try:
+                    item["roles"] = ready(await role_set(directory, item.pop("_roles")))
+                except ContextureError as exc:
+                    item["roles"] = issue(exc)
         return {"items": items, **({"next": cursor} if cursor else {})}

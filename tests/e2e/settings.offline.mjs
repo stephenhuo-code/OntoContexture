@@ -412,10 +412,12 @@ try {
     await expect(edit).toBeFocused();
     const teamLink = panel.getByRole("button", { name: group.name });
     await teamLink.click();
-    await expect(panel.getByRole("tab", { name: "团队" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await expect(
+      panel.getByRole("heading", { name: "组织", exact: true }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: group.name, exact: true }),
+    ).toHaveAttribute("aria-current", "true");
     await sectionIsolation(panel);
     await panel.getByText(member.name, { exact: true }).click();
     await expect(panel).toContainText("详情仅本次可见");

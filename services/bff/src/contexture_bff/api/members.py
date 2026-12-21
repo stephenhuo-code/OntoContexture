@@ -22,9 +22,11 @@ from contexture_bff.adapters.om_members import Directory, DirectoryGet, Row, ent
 from contexture_bff.api.deps import require_settings_context, services, session_row
 from contexture_bff.app.member_access import Visibility, audit_scope, resolve_member_access
 from contexture_bff.app.member_assets import Incomplete, Summary, batch, verified_source
+from contexture_bff.app.member_enrichment import request_deadline
 from contexture_bff.app.member_models import (
     Assets,
     MemberDetail,
+    MemberOrganization,
     MemberRow,
     Page,
     TeamAssetSummary,
@@ -375,6 +377,12 @@ def validate_query(request: Request, params: dict[str, Any]) -> None:
 def redact(body: dict[str, Any], access: dict[str, Visibility], operation: str) -> None:
     if access.get("memberUsers") != "visible":
         body.pop("users", None)
+        if any(owner["type"] != "team" for owner in body.get("owners", [])):
+            body.pop("owners")
+        # 未获用户读取权时，读取层不得提供任何层级的成员计数。
+        nodes = body["items"] if operation == "listMemberTeams" else [body.get("node", {})]
+        if "userCount" in body or any("userCount" in node for node in nodes):
+            raise error("upstream.unavailable", 502)
     if access.get("memberTeams") != "visible":
         if operation == "listMemberUsers":
             for item in body["items"]:
@@ -417,9 +425,11 @@ async def read_window(request: Request, budget: float | None) -> AsyncIterator[R
     async with asyncio.timeout_at(end) as window:
         watcher = asyncio.create_task(disconnect(window))
         token = _active_budget.set(state)
+        deadline_token = request_deadline.set(end)
         try:
             yield state
         finally:
+            request_deadline.reset(deadline_token)
             _active_budget.reset(token)
             request.state.member_calls = state.calls
             span.set_attribute("upstream.calls", state.calls)
@@ -504,6 +514,16 @@ TeamId = Annotated[UUID, Path(alias="teamId")]
 
 
 @router.get(
+    "/organization",
+    operation_id="getMemberOrganization",
+    response_model=MemberOrganization,
+    response_model_exclude_unset=True,
+)
+async def organization(request: Request, response: Response, ctx: MemberContext) -> Any:
+    return await execute(request, response, ctx, "getMemberOrganization", MemberOrganization)
+
+
+@router.get(
     "/users",
     operation_id="listMemberUsers",
     response_model=Page[MemberRow],
@@ -514,11 +534,20 @@ async def users(
     response: Response,
     ctx: MemberContext,
     q: str | None = None,
+    admins_only: Annotated[bool, Query(alias="adminsOnly")] = False,
     limit: Limit = 20,
     after: After = None,
 ) -> Any:
     return await execute(
-        request, response, ctx, "listMemberUsers", Page[MemberRow], q=q, limit=limit, after=after
+        request,
+        response,
+        ctx,
+        "listMemberUsers",
+        Page[MemberRow],
+        q=q,
+        limit=limit,
+        **({"adminsOnly": admins_only} if "adminsOnly" in request.query_params else {}),
+        after=after,
     )
 
 

@@ -1,13 +1,14 @@
 # 047 对接约定 · 045、046、048
 
-2026-12-18 方案整改已核准，本分支离线开发中。047 拥有目录、团队树、只读成员详情和候选查询。浏览器只走 BFF，会话提供身份，所有路由独立核对 045 外层资格及对象权限。以下均为 GET，本树已增量并入 `contracts/openapi/bff.yaml` 并生成客户端。详细字段见 [OpenAPI](members.yaml) 和 [数据模型](../data-model.md)。
+2026-12-18 方案整改已核准，本分支离线开发中。047 拥有目录、团队树、只读成员详情和候选查询。浏览器只走 BFF，会话提供身份，所有路由独立核对 045 外层资格及对象权限。以下均为 GET，本树已增量并入 `contracts/openapi/bff.yaml` 并生成客户端。详细字段见 [正式 OpenAPI](../../../contracts/openapi/bff.yaml) 和 [数据模型](../data-model.md)。
 
 ## 浏览器接口
 
 | 路径 | operationId | 入参与返回 |
 | --- | --- | --- |
-| `/bff/v1/members/users` | listMemberUsers | 可选 q、limit、after。返回 `{items: MemberRow[], next?: string}`。046 候选与 047 目录用同一接口，按 items[].user 取引用 |
+| `/bff/v1/members/users` | listMemberUsers | 可选 q、limit、after、adminsOnly。仅 true 在分页前筛选 OM 管理员，省略或 false 保持全部可见用户。返回 `{items: MemberRow[], next?: string}`。046 候选与 047 目录用同一接口，按 items[].user 取引用 |
 | `/bff/v1/members/users/{userId}` | getMemberUser | userId 是 OM 用户 UUID。返回 MemberDetail，含 user、可见简介、团队、直接及继承角色和 Persona 分区 |
+| `/bff/v1/members/organization` | getMemberOrganization | 需团队查看权，按字段返回获准的 MemberOrganization。字段映射见 data-model.md |
 | `/bff/v1/members/teams` | listMemberTeams | 可选 parentPath、limit、after。省略 parentPath 读可见顶层，否则读该路径下一层。返回 `{items: TeamNode[], next?: string}` |
 | `/bff/v1/members/teams/{teamId}` | getMemberTeam | teamId 是 OM 团队 UUID。可选 path，指定时须验证整条路径。省略时仅定位一条完整可见路径，返回 TeamDetail 含 path，用于 045 进入团队 |
 | `/bff/v1/members/teams/{teamId}/users` | listMemberTeamUsers | 必填 path，可选 limit、after。返回与用户目录同形的页。仅团队可见时不请求，直达拒绝 |
@@ -15,7 +16,7 @@
 | `/bff/v1/members/teams/{teamId}/assets/{assetId}` | getMemberTeamAsset | 必填 path，通过已核实的组资产引用获取只读摘要，复用 006 的读取和投影能力，额外保护个人引用。无关注写入 |
 
 - limit 默认 20，范围 1–100。after 原样回送前页 next，缺 next 表示本次查询结束。切换搜索、身份、团队、路径或资产领域须从第一页开始。q 只匹配姓名或用户名片段，去两端空白，空串等同全部。没有任意过滤表达式、身份、领域或权限参数。
-- MemberRow 为 `{user: UserRef, teams?: TeamRef[]}`。引用沿用 Ref，必需 type 与 OM UUID id，用户/团队额外要求 name，可选 displayName、fullyQualifiedName。用 type + id 比较，展示 displayName 或 name，用户名用 name。无邮件、隐藏计数或凭证。缺 teams 表示不可用，不能解读为无团队。
+- MemberRow 为 `{user: UserRef, teams?: TeamRef[], contactEmail?: string, roles?: MemberRoles, isAdmin?: boolean}`。引用沿用 Ref，必需 type 与 OM UUID id，用户/团队额外要求 name，可选 displayName、fullyQualifiedName。用 type + id 比较，展示 displayName 或 name，用户名用 name。引用本身无邮件、隐藏计数或凭证。新增字段未返回表示未核实。缺 teams 表示不可用，不能解读为无团队。
 - path 和 parentPath 在 URL 中是从顶层到节点的 UUID 逗号串，不含组织标题。返回值为有序 UUID 数组。子资源 path 的末项必须等于 teamId。按完整路径区分树中多个位置，按团队 ID 识别同一实体。无完整路径时不提升节点。路径失效不得静默改走兄弟路径。
 - 通用错误沿用 Error。401 清理身份状态，403 阻止访问，404 对象或路径不可用，409 翻页上下文失效需重新读取，422 参数无效，502/504 保留独立且仍获权的成功区域并允许重试，503 按下表处理。权限未确定时不展示旧数据。
 

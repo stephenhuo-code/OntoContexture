@@ -701,6 +701,23 @@ export interface paths {
         patch: operations["updateSettingsBio"];
         trace?: never;
     };
+    "/bff/v1/members/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前身份可核实的组织信息 */
+        get: operations["getMemberOrganization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bff/v1/members/users": {
         parameters: {
             query?: never;
@@ -1182,9 +1199,22 @@ export interface components {
             /** @enum {string} */
             state: "denied" | "unavailable";
         };
+        MemberRoles: {
+            /** @constant */
+            state: "ready";
+            value: components["schemas"]["RoleSet"];
+        } | components["schemas"]["MemberBlockIssue"];
+        MemberDefaultPersona: {
+            /** @constant */
+            state: "ready";
+            value: components["schemas"]["PersonaLabel"] | null;
+        } | components["schemas"]["MemberBlockIssue"];
         MemberRow: {
             user: components["schemas"]["UserRef"];
             teams?: components["schemas"]["TeamRef"][];
+            contactEmail?: string;
+            isAdmin?: boolean;
+            roles?: components["schemas"]["MemberRoles"];
         };
         RoleSet: {
             direct: components["schemas"]["RoleRef"][];
@@ -1206,16 +1236,20 @@ export interface components {
                 state: "ready";
                 value: components["schemas"]["TeamRef"][];
             } | components["schemas"]["MemberBlockIssue"];
-            roles: {
-                /** @constant */
-                state: "ready";
-                value: components["schemas"]["RoleSet"];
-            } | components["schemas"]["MemberBlockIssue"];
+            roles: components["schemas"]["MemberRoles"];
             personas: {
                 /** @constant */
                 state: "ready";
                 value: components["schemas"]["PersonaSet"];
             } | components["schemas"]["MemberBlockIssue"];
+            contactEmail?: string;
+            isAdmin?: boolean;
+            domains?: {
+                /** @constant */
+                state: "ready";
+                value: components["schemas"]["DomainRef"][];
+            } | components["schemas"]["MemberBlockIssue"];
+            defaultPersona?: components["schemas"]["MemberDefaultPersona"];
         };
         MemberPath: string[];
         TeamNode: {
@@ -1224,6 +1258,20 @@ export interface components {
             teamType: "BusinessUnit" | "Division" | "Department" | "Group";
             path: components["schemas"]["MemberPath"];
             hasVisibleChildren: boolean;
+            description?: string;
+            childCount?: number;
+            userCount?: number;
+            assetCount?: number;
+        };
+        /** @description 仅返回有权查看的非敏感信息，缺失字段表示未核实。 */
+        MemberOrganization: {
+            name?: string;
+            description?: string;
+            email?: string;
+            subscription?: string;
+            domains?: components["schemas"]["DomainRef"][];
+            owners?: components["schemas"]["EntityReference"][];
+            userCount?: number;
         };
         TeamDetail: {
             node: components["schemas"]["TeamNode"];
@@ -1232,11 +1280,13 @@ export interface components {
                 state: "ready";
                 value: components["schemas"]["RoleRef"][];
             } | components["schemas"]["MemberBlockIssue"];
-            defaultPersona?: {
-                /** @constant */
-                state: "ready";
-                value: components["schemas"]["PersonaLabel"] | null;
-            } | components["schemas"]["MemberBlockIssue"];
+            description?: string;
+            email?: string;
+            subscription?: string;
+            domains?: components["schemas"]["DomainRef"][];
+            owners?: components["schemas"]["EntityReference"][];
+            userCount?: number;
+            defaultPersona?: components["schemas"]["MemberDefaultPersona"];
         };
         TeamAsset: {
             /** Format: uuid */
@@ -3476,9 +3526,40 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getMemberOrganization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 仅返回已核实且有权查看的非敏感字段 */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOrganization"];
+                };
+            };
+            401: components["responses"]["MemberError401"];
+            403: components["responses"]["MemberError403"];
+            404: components["responses"]["MemberError404"];
+            409: components["responses"]["MemberError409"];
+            422: components["responses"]["MemberError422"];
+            502: components["responses"]["MemberError502"];
+            503: components["responses"]["MemberError503"];
+            504: components["responses"]["MemberError504"];
+        };
+    };
     listMemberUsers: {
         parameters: {
             query?: {
+                /** @description 为 true 时只列出 OM isAdmin 为真的用户，省略或 false 时保留全部可见候选。 */
+                adminsOnly?: boolean;
                 /** @description 姓名或用户名的字面子串，去首尾空白后空串等同未提供 */
                 q?: components["parameters"]["MemberQ"];
                 limit?: components["parameters"]["MemberLimit"];

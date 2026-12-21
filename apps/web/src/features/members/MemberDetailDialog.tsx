@@ -2,7 +2,7 @@ import { personaLabel as personaName } from "../personas/label";
 import { useEffect, useState, type ReactNode } from "react";
 import type { MemberDetail, ApiError } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
-import { MemberLabel, Failure } from "./MemberDirectory";
+import { Failure } from "./MemberDirectory";
 
 import { watchers } from "./detailInvalidation";
 function labels(refs: { name: string; displayName?: string }[]) {
@@ -17,7 +17,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 function Details({ data, retry }: { data: MemberDetail; retry: () => void }) {
-  const { teams, roles, personas } = data;
+  const { teams, roles, personas, domains, defaultPersona } = data;
   function issue(state: string) {
     return state === "denied" ? (
       "访问受限"
@@ -29,16 +29,44 @@ function Details({ data, retry }: { data: MemberDetail; retry: () => void }) {
   }
   return (
     <>
-      <div className="flex items-center gap-3">
-        <MemberLabel row={{ user: data.user }} />
+      <div className="members-identity">
+        <span className="members-avatar" aria-hidden>
+          {Array.from(data.user.displayName || data.user.name)[0]}
+        </span>
+        <div>
+          <strong>{data.user.displayName || data.user.name}</strong>
+          <small>@{data.user.name}</small>
+        </div>
       </div>
-      {data.description && (
-        <p className="members-description whitespace-pre-wrap break-words">
-          {data.description}
-        </p>
-      )}
-      <h3 className="font-medium">工作空间</h3>
+      <h3 className="members-overview">概览</h3>
+      <h3>基本信息</h3>
       <dl>
+        <Row label="首选名称">{data.user.displayName || "未设置"}</Row>
+        <Row label="描述">
+          <span className="whitespace-pre-wrap">
+            {data.description === undefined
+              ? "未核实"
+              : data.description || "无描述"}
+          </span>
+        </Row>
+        <Row label="电子邮箱">
+          {data.contactEmail === undefined
+            ? "未核实"
+            : data.contactEmail || "无"}
+        </Row>
+      </dl>
+      <h3>身份与访问</h3>
+      <dl>
+        <Row label="管理员">
+          {data.isAdmin === undefined ? "未核实" : data.isAdmin ? "是" : "否"}
+        </Row>
+        <Row label="所属领域">
+          {!domains
+            ? "未核实"
+            : domains.state === "ready"
+              ? labels(domains.value)
+              : issue(domains.state)}
+        </Row>
         <Row label="团队">
           {teams.state === "ready" ? labels(teams.value) : issue(teams.state)}
         </Row>
@@ -52,6 +80,18 @@ function Details({ data, retry }: { data: MemberDetail; retry: () => void }) {
         )}
       </dl>
       <h3 className="font-medium">Persona</h3>
+      <dl>
+        <Row label="默认 Persona">
+          {!defaultPersona
+            ? "未核实"
+            : defaultPersona.state === "ready"
+              ? defaultPersona.value
+                ? personaName(defaultPersona.value)
+                : "未设置"
+              : issue(defaultPersona.state)}
+          <small className="block">可能来自系统默认</small>
+        </Row>
+      </dl>
       {personas.state === "ready" ? (
         <dl>
           <Row label="直接分配">

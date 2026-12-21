@@ -1,9 +1,10 @@
 import type { MemberScope } from "./detailInvalidation";
 import { TeamAssets } from "./TeamAssets";
-import { useState, useCallback, useEffect } from "react";
+import { Fragment, useRef, useState, useCallback, useEffect } from "react";
 import type {
   ApiError,
   MemberTeamNode,
+  MemberOrganization,
   MemberTeamDetail,
 } from "@contexture/ts-api";
 import { bff } from "../../api";
@@ -12,6 +13,7 @@ import { personaLabel as personaName } from "../personas/label";
 import { useTeamRead, pathSerializer } from "./teamQuery";
 
 export type TreePosition = {
+  filter?: string;
   selection?: Selection;
   expanded: string[];
   pages?: string[];
@@ -27,6 +29,8 @@ type Props = MemberScope & {
   domainFqn?: string | null;
 };
 type TreeProps = {
+  users: boolean;
+  filter: string;
   selected?: string;
   choose: (node: MemberTeamNode) => void;
   expanded: Set<string>;
@@ -68,61 +72,102 @@ function Level({
   useEffect(() => {
     if (target && cursor && !found && !loaded.has(cursor)) showPage(cursor);
   }, [target, cursor, found, loaded, showPage]);
-  if (error) return <Failure error={error} retry={retry} />;
-  if (!value) return <p role="status">加载中…</p>;
+  if (error)
+    return (
+      <tr>
+        <td colSpan={props.users ? 6 : 5}>
+          <Failure error={error} retry={retry} />
+        </td>
+      </tr>
+    );
+  if (!value)
+    return (
+      <tr>
+        <td colSpan={props.users ? 6 : 5}>
+          <p role="status">加载中…</p>
+        </td>
+      </tr>
+    );
   return (
-    <ul className={parent ? "pl-3" : ""}>
-      {value.items.length === 0 && <li>暂无可见团队</li>}
+    <>
+      {value.items.length === 0 && (
+        <tr>
+          <td colSpan={props.users ? 6 : 5}>暂无可见团队</td>
+        </tr>
+      )}
       {value.items.map((node) => {
         const key = node.path.join(",");
         const name = node.team.displayName || node.team.name;
         return (
-          <li key={key}>
-            <div className="flex items-center gap-1 py-1">
-              {node.hasVisibleChildren ? (
-                <button
-                  type="button"
-                  className="members-icon"
-                  aria-expanded={expanded.has(key)}
-                  aria-label={(expanded.has(key) ? "收起" : "展开") + name}
-                  onClick={() => toggle(key)}
-                >
-                  {expanded.has(key) ? "⌄" : "›"}
-                </button>
-              ) : (
-                <span className="w-2" />
-              )}
-              <button
-                type="button"
-                className="members-node truncate"
-                aria-current={selected === key}
-                onClick={() => choose(node)}
-              >
-                {name}
-              </button>
-            </div>
+          <Fragment key={key}>
+            <tr
+              data-path={key}
+              hidden={
+                !!props.filter &&
+                !expanded.has(key) &&
+                ![name, node.team.name].some((n) =>
+                  n.toLocaleLowerCase().includes(props.filter),
+                )
+              }
+            >
+              <td style={{ paddingInlineStart: 8 + Math.min(depth, 5) * 12 }}>
+                <div className="flex items-center gap-1 py-1">
+                  {node.hasVisibleChildren ? (
+                    <button
+                      type="button"
+                      className="members-icon"
+                      aria-expanded={expanded.has(key)}
+                      aria-label={(expanded.has(key) ? "收起" : "展开") + name}
+                      onClick={() => toggle(key)}
+                    >
+                      {expanded.has(key) ? "⌄" : "›"}
+                    </button>
+                  ) : (
+                    <span className="w-2" />
+                  )}
+                  <button
+                    type="button"
+                    className="members-node truncate"
+                    aria-current={selected === key}
+                    onClick={() => choose(node)}
+                  >
+                    {name}
+                  </button>
+                </div>
+              </td>
+              <td>{node.teamType}</td>
+              <td>{node.childCount ?? "未核实"}</td>
+              {props.users && <td>{node.userCount ?? "未核实"}</td>}
+              <td>
+                {node.teamType === "Group"
+                  ? (node.assetCount ?? "未核实")
+                  : "—"}
+              </td>
+              <td>{field(node.description)}</td>
+            </tr>
             {node.hasVisibleChildren && expanded.has(key) && (
               <Level {...props} parent={node.path} />
             )}
-          </li>
+          </Fragment>
         );
       })}
-      {value.next && (
-        <li>
-          {props.loaded.has(value.next) ? (
-            <Level {...props} after={value.next} matched={found} />
-          ) : (
-            <button
-              className="members-link"
-              type="button"
-              onClick={() => props.showPage(value.next!)}
-            >
-              加载更多团队
-            </button>
-          )}
-        </li>
-      )}
-    </ul>
+      {value.next &&
+        (props.loaded.has(value.next) ? (
+          <Level {...props} after={value.next} matched={found} />
+        ) : (
+          <tr>
+            <td colSpan={props.users ? 6 : 5}>
+              <button
+                className="members-link"
+                type="button"
+                onClick={() => props.showPage(value.next!)}
+              >
+                加载更多团队
+              </button>
+            </td>
+          </tr>
+        ))}
+    </>
   );
 }
 
@@ -213,25 +258,114 @@ const types = {
   Division: "分部",
   Group: "组",
 };
+function field(value?: string) {
+  return value === undefined ? "未核实" : value || "无";
+}
+function OverviewFields({
+  data,
+  users,
+}: {
+  data: MemberOrganization;
+  users: boolean;
+}) {
+  const owners = data.owners?.filter((owner) => users || owner.type === "team");
+  return (
+    <>
+      <div>
+        <dt>域</dt>
+        <dd>{field(data.domains?.map((domain) => domain.name).join("、"))}</dd>
+      </div>
+      <div>
+        <dt>所有者</dt>
+        <dd>
+          {owners?.length !== data.owners?.length && !owners?.length
+            ? "未核实"
+            : field(
+                owners
+                  ?.map((owner) => owner.displayName || owner.name || "未核实")
+                  .join("、"),
+              )}
+        </dd>
+      </div>
+      <div>
+        <dt>电子邮箱</dt>
+        <dd>{field(data.email)}</dd>
+      </div>
+      <div>
+        <dt>订阅</dt>
+        <dd>{field(data.subscription)}</dd>
+      </div>
+      {users && (
+        <div>
+          <dt>可见用户数</dt>
+          <dd>{data.userCount ?? "未核实"}</dd>
+        </div>
+      )}
+      <div className="members-description">
+        <dt>描述</dt>
+        <dd>{field(data.description)}</dd>
+      </div>
+    </>
+  );
+}
+function readOrganization(signal: AbortSignal) {
+  return bff.GET("/bff/v1/members/organization", { signal });
+}
+function Organization({ users, signal }: Pick<Props, "users" | "signal">) {
+  const { value, error, retry } = useTeamRead(
+    "organization",
+    readOrganization,
+    undefined,
+    { signal },
+  );
+  return (
+    <section aria-label="组织概览" className="members-organization space-y-3">
+      {error ? (
+        <Failure error={error} retry={retry} />
+      ) : value ? (
+        <>
+          <h3>{field(value.name)}</h3>
+          <dl>
+            <OverviewFields users={users} data={value} />
+          </dl>
+        </>
+      ) : (
+        <p role="status">加载中…</p>
+      )}
+    </section>
+  );
+}
+type RosterAccess = {
+  userFailure?: ApiError;
+  deny: (failure: ApiError | undefined) => void;
+};
 function TeamInfo({
+  userFailure,
+  deny,
   epoch,
   signal,
   pages,
   setPages,
   domainFqn,
   data,
+  reveal,
   users,
   openMember,
   restoreFocus,
   retry,
-}: { data: MemberTeamDetail; retry: () => void } & Props & Paging) {
-  const [userFailure, deny] = useState<ApiError>();
+}: {
+  data: MemberTeamDetail;
+  retry: () => void;
+  reveal: (title: HTMLHeadingElement | null) => void;
+} & Props &
+  Paging &
+  RosterAccess) {
   const restrict = useCallback(
     (error: ApiError) => {
       setPages([]);
       deny(error);
     },
-    [setPages],
+    [setPages, deny],
   );
   const { node, defaultRoles: roles, defaultPersona: persona } = data;
   const block = (state: string) =>
@@ -244,24 +378,28 @@ function TeamInfo({
     );
   return (
     <article className="min-w-0 space-y-3">
-      <h2 className="font-semibold">
+      <h2 ref={reveal} tabIndex={-1} className="font-semibold">
         {node.team.displayName || node.team.name}
       </h2>
       <h3 className="font-medium">团队信息</h3>
-      <dl className="space-y-2">
-        <dt>团队类型</dt>
-        <dd>
-          {types[node.teamType]} · {node.teamType}
-        </dd>
-        <dt>默认角色</dt>
-        <dd>
-          {roles.state === "ready"
-            ? roles.value.map((r) => r.displayName || r.name).join("、") ||
-              "未设置"
-            : block(roles.state)}
-        </dd>
+      <dl>
+        <div>
+          <dt>团队类型</dt>
+          <dd>
+            {types[node.teamType]} · {node.teamType}
+          </dd>
+        </div>
+        <div>
+          <dt>默认角色</dt>
+          <dd>
+            {roles.state === "ready"
+              ? roles.value.map((r) => r.displayName || r.name).join("、") ||
+                "未设置"
+              : block(roles.state)}
+          </dd>
+        </div>
         {node.teamType === "Group" && persona && (
-          <>
+          <div>
             <dt>默认 Persona</dt>
             <dd>
               {persona.state === "ready"
@@ -270,8 +408,9 @@ function TeamInfo({
                   : "未设置"
                 : block(persona.state)}
             </dd>
-          </>
+          </div>
         )}
+        <OverviewFields data={data} users={users && !userFailure} />
       </dl>
       {users &&
         (userFailure ? (
@@ -304,7 +443,9 @@ function SelectionPanel({
   lost,
   ...props
 }: Props &
-  Paging & {
+  Paging &
+  RosterAccess & {
+    reveal: (title: HTMLHeadingElement | null) => void;
     selection: Selection;
     lost: (error: ApiError) => void;
     located: (path: string[]) => void;
@@ -335,6 +476,18 @@ function SelectionPanel({
   );
 }
 export function TeamDirectory(props: Props) {
+  // 只定位用户刚选中的团队。重读或从成员详情返回时保留原焦点。
+  const pending = useRef(false);
+  const title = useRef<HTMLHeadingElement | null>(null);
+  const reveal = useCallback((heading: HTMLHeadingElement | null) => {
+    title.current = heading;
+    if (heading && pending.current) {
+      pending.current = false;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView?.({ block: "start" });
+    }
+  }, []);
+  const [filter, setFilter] = useState(props.initial?.filter ?? "");
   const [selection, setSelection] = useState<Selection | undefined>(
     props.initial?.selection ??
       (props.initialTeamId ? { teamId: props.initialTeamId } : undefined),
@@ -351,16 +504,23 @@ export function TeamDirectory(props: Props) {
     setUnavailable(error);
   }, []);
   const [revision, restart] = useState(0);
+  const [userFailure, deny] = useState<ApiError>();
+  const showUsers = props.users && !userFailure;
+  const retryUsers = useCallback((error: ApiError | undefined) => {
+    deny(error);
+    if (!error) restart((n) => n + 1);
+  }, []);
   const { save } = props;
   useEffect(
     () =>
       save?.({
+        filter,
         selection,
         expanded: [...expanded],
         pages,
         loaded: [...loaded],
       }),
-    [selection, expanded, pages, loaded, save],
+    [filter, selection, expanded, pages, loaded, save],
   );
   const locate = useCallback((path: string[]) => {
     expand(
@@ -369,29 +529,63 @@ export function TeamDirectory(props: Props) {
     setSelection({ teamId: path[path.length - 1], path });
   }, []);
   return (
-    <div className="members-view grid gap-5 text-sm md:grid-cols-[minmax(9rem,1fr)_2fr]">
-      <nav aria-label="团队树">
-        <h2 className="font-semibold">组织</h2>
-        <Level
-          key={revision}
-          selected={selection?.path?.join(",")}
-          loaded={loaded}
-          showPage={(cursor) => setLoaded((old) => new Set(old).add(cursor))}
-          choose={(n) => {
-            setUnavailable(undefined);
-            setPages([]);
-            setSelection({ teamId: n.team.id, path: n.path });
-          }}
-          expanded={expanded}
-          toggle={(key) =>
-            expand((old) => {
-              const next = new Set(old);
-              if (next.has(key)) next.delete(key);
-              else next.add(key);
-              return next;
-            })
-          }
+    <div className="members-view members-teams space-y-4 text-sm">
+      <Organization users={showUsers} key={revision} signal={props.signal} />
+      <nav aria-label="团队树" className="members-sheet">
+        <input
+          className="members-search"
+          type="search"
+          placeholder="筛选已加载的团队"
+          aria-label="筛选已加载的团队"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
         />
+        {filter.trim() && (
+          <p role="status">
+            仅筛选已加载的团队，保留展开的上级。可清空筛选后展开或加载更多。
+          </p>
+        )}
+        <table aria-label="团队列表">
+          <thead>
+            <tr>
+              <th>团队</th>
+              <th>类型</th>
+              <th>子团队</th>
+              {showUsers && <th>用户</th>}
+              <th>资产</th>
+              <th>描述</th>
+            </tr>
+          </thead>
+          <tbody>
+            <Level
+              users={showUsers}
+              filter={filter.trim().toLocaleLowerCase()}
+              key={revision}
+              selected={selection?.path?.join(",")}
+              loaded={loaded}
+              showPage={(cursor) =>
+                setLoaded((old) => new Set(old).add(cursor))
+              }
+              choose={(n) => {
+                pending.current = true;
+                if (selection?.path?.join(",") === n.path.join(","))
+                  reveal(title.current);
+                setUnavailable(undefined);
+                setPages([]);
+                setSelection({ teamId: n.team.id, path: n.path });
+              }}
+              expanded={expanded}
+              toggle={(key) =>
+                expand((old) => {
+                  const next = new Set(old);
+                  if (next.has(key)) next.delete(key);
+                  else next.add(key);
+                  return next;
+                })
+              }
+            />
+          </tbody>
+        </table>
       </nav>
       {unavailable ? (
         <Failure
@@ -405,6 +599,10 @@ export function TeamDirectory(props: Props) {
         />
       ) : selection ? (
         <SelectionPanel
+          key={revision}
+          deny={retryUsers}
+          userFailure={userFailure}
+          reveal={reveal}
           lost={lost}
           {...props}
           pages={pages}
@@ -412,9 +610,7 @@ export function TeamDirectory(props: Props) {
           selection={selection}
           located={locate}
         />
-      ) : (
-        <p>请选择团队</p>
-      )}
+      ) : null}
     </div>
   );
 }

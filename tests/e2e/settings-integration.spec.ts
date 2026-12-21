@@ -47,7 +47,7 @@ test("双管理员从 Persona 核对成员、导航，返回保留搜索，换�
   expect(seen.status()).toBe(200);
   expect((await seen.json()).user.id).toBe(target.id);
   const dialog = panel.getByRole("dialog", { name: "成员详情" });
-  await expect(dialog.getByText(member, { exact: true })).toBeVisible();
+  await expect(dialog.getByText("@" + member, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await panel.getByText("定制导航", { exact: true }).click();

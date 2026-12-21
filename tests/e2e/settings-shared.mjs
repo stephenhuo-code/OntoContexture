@@ -179,6 +179,13 @@ try {
                 .catch(() => null)
             : null;
         await nav.click();
+        if (key === "members") {
+          const cards = panel.getByRole("navigation", { name: "成员分类" });
+          await expect(
+            cards.getByRole("button", { name: "团队" }),
+          ).toBeVisible();
+          await cards.getByRole("button", { name: "用户" }).click();
+        }
         if (key === "properties")
           await panel
             .getByRole("region", { name: "自定义属性" })
@@ -214,7 +221,9 @@ try {
         }
         await expect(nav).toHaveAttribute("aria-current", "page");
         if (key === "members")
-          await expect(panel.getByRole("tab")).toHaveCount(2);
+          await expect(
+            panel.getByRole("table", { name: "用户列表" }),
+          ).toBeVisible();
         if (key === "navigation")
           await expect(
             panel.getByRole("combobox", { name: "Persona" }),
