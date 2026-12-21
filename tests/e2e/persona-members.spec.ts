@@ -20,7 +20,9 @@ async function inspect(page: Page, id: string) {
   expect(r.status()).toBe(200);
   const data: MemberDetail = await r.json();
   expect(data.user.id).toBe(id);
-  await expect(dialog.getByText("t046-overlap", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText("@t046-overlap", { exact: true }),
+  ).toBeVisible();
   await expect(dialog.getByText("t046-hidden")).toHaveCount(0);
   expect(JSON.stringify(data)).not.toContain("t046-hidden");
   await expect(
@@ -59,7 +61,11 @@ test("046 和 047 引用同一成员详情并保持只读", async ({ page }) => 
   await expect(panel).toBeHidden();
   const settings = await account(page, "设置");
   await button(settings, "成员与团队").click();
-  await settings.getByRole("tab", { name: "用户" }).click();
+  await button(
+    settings.getByRole("navigation", { name: "成员分类" }),
+    "用户",
+  ).click();
+
   await settings
     .getByRole("searchbox", { name: "搜索姓名或用户名" })
     .fill("t046-overlap");
@@ -106,6 +112,10 @@ test.describe("核准直接成员写入", () => {
     await expect(panel).toBeHidden();
     const settings = await account(page, "设置");
     await button(settings, "成员与团队").click();
+    await button(
+      settings.getByRole("navigation", { name: "成员分类" }),
+      "用户",
+    ).click();
     await settings
       .getByRole("searchbox", { name: "搜索姓名或用户名" })
       .fill("t046-overlap");

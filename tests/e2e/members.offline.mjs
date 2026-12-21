@@ -2,42 +2,10 @@ import { URL } from "node:url";
 import console from "node:console";
 // 纯离线对照。仅通过 Playwright 路由提供本地文件和内存夹具，无监听端口。
 import { chromium, expect } from "@playwright/test";
-import { shellSession } from "../../apps/web/src/__tests__/shell-fixtures.ts";
+import { fixtures, root } from "../../specs/047-members/ui-fixtures/data.mjs";
 
 const origin = "https://members.invalid";
 const browser = await chromium.launch();
-const user = {
-  type: "user",
-  id: "00000000-0000-4000-8000-000000000001",
-  name: "offline-047",
-};
-const group = {
-  team: {
-    type: "team",
-    id: "00000000-0000-4000-8000-000000000002",
-    name: "group-047",
-  },
-  teamType: "Group",
-  hasVisibleChildren: false,
-};
-group.path = [group.team.id];
-const dept = {
-  team: {
-    ...group.team,
-    name: "dept-047",
-    id: "00000000-0000-4000-8000-000000000003",
-  },
-  teamType: "Department",
-  hasVisibleChildren: true,
-};
-dept.path = [dept.team.id];
-const asset = {
-  id: "00000000-0000-4000-8000-000000000004",
-  name: "asset-047",
-  entityType: "table",
-  fqn: "test.asset",
-};
-const teamPath = "/bff/v1/members/teams/" + group.team.id;
 const clear = "rgba(0, 0, 0, 0)";
 const ink = "rgb(23, 35, 56)",
   muted = "rgb(98, 112, 135)",
@@ -91,10 +59,6 @@ async function checkTabs(page, on, off, label) {
   await style(off, label + " hover", { ...idle, backgroundColor: hover });
   await page.mouse.move(0, 0);
 }
-const ready = (value) => ({ state: "ready", value });
-const empty = ready({ direct: [], inherited: [] });
-const session = shellSession({ loginInstance: "a".repeat(64) });
-const root = "/bff/v1/members";
 try {
   for (const width of [390, 1280]) {
     const context = await browser.newContext({
@@ -123,38 +87,7 @@ try {
       if (/^\/static\/[\w.-]+\.(css|js)$/.test(path))
         return route.fulfill({ path: "apps/web/dist" + path });
       if (path.startsWith(root)) calls.push(path);
-      const access = {
-        personal: "visible",
-        members: users || teams ? "visible" : "denied",
-        memberUsers: users ? "visible" : "denied",
-        memberTeams: teams ? "visible" : "denied",
-      };
-      const data = {
-        "/bff/v1/me": session.user,
-        "/bff/v1/shell/session": session,
-        "/bff/v1/settings/access": access,
-        [root + "/users"]: { items: [{ user }] },
-        [root + "/users/" + user.id]: {
-          user,
-          description: "offline profile",
-          teams: ready([]),
-          roles: { state: "unavailable" },
-          personas: empty,
-        },
-        [root + "/teams"]: { items: [group, dept] },
-        [teamPath]: {
-          node: group,
-          defaultRoles: ready([]),
-          defaultPersona: ready(null),
-        },
-        [teamPath + "/users"]: { items: [{ user }] },
-        [teamPath + "/assets"]: { state: "ready", items: [asset] },
-        [teamPath + "/assets/" + asset.id]: {
-          asset,
-          teams: ready([group.team]),
-          domains: ready([]),
-        },
-      };
+      const data = fixtures(users, teams);
       return Object.hasOwn(data, path)
         ? route.fulfill({ json: data[path] })
         : route.fulfill({ status: 404, json: { code: "test.unmatched" } });
@@ -218,6 +151,14 @@ try {
         await expect(
           panel.getByRole("heading", { name: "成员与团队", exact: true }),
         ).toHaveCount(1);
+        const cards = panel.getByRole("navigation", { name: "成员分类" });
+        await expect(cards.getByRole("button")).toHaveCount(
+          Number(users) + Number(teams),
+        );
+        expect(calls).toEqual([]);
+        await cards
+          .getByRole("button", { name: users ? "用户" : "团队" })
+          .click();
         await expect(panel.getByRole("tab")).toHaveCount(
           Number(users) + Number(teams),
         );
@@ -244,7 +185,10 @@ try {
           });
           await search.focus();
           await style(search, "focused search", { borderTopColor: blue });
-          await style(row, "member", plain);
+          await expect(
+            panel.getByRole("table", { name: "用户列表" }),
+          ).toBeVisible();
+          await style(row, "member", { ...plain, color: blue });
           await row.hover();
           await style(row, "member hover", { backgroundColor: hover });
           // 仅在断网夹具里切换原生禁用态，不触发应用事件。
@@ -279,10 +223,10 @@ try {
             ...plain,
             color: blue,
           });
-          await style(dialog.getByText("offline profile"), "profile", {
-            color: "rgb(83, 98, 122)",
-            backgroundColor: "rgb(245, 247, 251)",
-          });
+          await expect(
+            dialog.getByRole("heading", { name: "概览" }),
+          ).toBeVisible();
+          await expect(dialog.getByText("offline profile")).toBeVisible();
           await page.keyboard.press("Escape");
           await expect(row).toBeFocused();
         }
@@ -296,6 +240,9 @@ try {
           if (users) await checkTabs(page, teamTab, userTab, width + " teams");
           await style(teamTab, "teams tab", selected);
           const tree = panel.getByRole("navigation", { name: "团队树" });
+          await expect(
+            tree.getByRole("table", { name: "团队列表" }),
+          ).toBeVisible();
           const groupButton = tree.getByRole("button", {
             name: "group-047",
             exact: true,
@@ -307,7 +254,7 @@ try {
           );
           await style(groupButton, "team", {
             ...plain,
-            color: "rgb(55, 70, 94)",
+            color: blue,
           });
           await groupButton.hover();
           await style(groupButton, "team hover", { backgroundColor: hover });
@@ -333,6 +280,8 @@ try {
           await style(close, "asset close", { ...plain, color: blue });
           await close.click();
         }
+        await panel.getByRole("button", { name: "返回成员分类" }).click();
+        await expect(cards).toBeVisible();
       }
       expect(
         await panel.evaluate((el) => el.scrollWidth <= el.clientWidth),

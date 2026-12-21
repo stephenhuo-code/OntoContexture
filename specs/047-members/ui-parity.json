@@ -1,0 +1,371 @@
+{
+  "prototypeSha256": "54716f5c1944b8542d26eecb74f91ea8eee8483cd4920bb0b39951cd91e042fb",
+  "scenes": [
+    {
+      "name": "1280 分类入口",
+      "requirement": "US1 FR-001/002 新图分类卡替代初始用户页",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        }
+      ]
+    },
+    {
+      "name": "1280 用户表格",
+      "requirement": "US2 FR-004/006 名称与获准团队",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        }
+      ]
+    },
+    {
+      "name": "1280 成员概览",
+      "requirement": "US2 FR-006/007 只读分组和局部失败",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        },
+        {
+          "click": ".members-row"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        }
+      ]
+    },
+    {
+      "name": "1280 返回名单",
+      "requirement": "US1 FR-003 Esc 关闭详情",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        },
+        {
+          "click": ".members-row"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": ".members-row:focus"
+        }
+      ]
+    },
+    {
+      "name": "1280 团队层级",
+      "requirement": "US3 FR-009 团队类型与展开入口",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        }
+      ]
+    },
+    {
+      "name": "1280 组详情",
+      "requirement": "US3/4 FR-010/011 选择团队查看成员与只读资产",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\")"
+        }
+      ]
+    },
+    {
+      "name": "390 分类入口",
+      "requirement": "US1 FR-001/002 新图分类卡替代初始用户页",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        }
+      ]
+    },
+    {
+      "name": "390 用户表格",
+      "requirement": "US2 FR-004/006 名称与获准团队",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        }
+      ]
+    },
+    {
+      "name": "390 成员概览",
+      "requirement": "US2 FR-006/007 只读分组和局部失败",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        },
+        {
+          "click": ".members-row"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        }
+      ]
+    },
+    {
+      "name": "390 返回名单",
+      "requirement": "US1 FR-003 Esc 关闭详情",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "visible": ".box button.item >> nth=0"
+        },
+        {
+          "click": ".box button.item >> nth=0"
+        },
+        {
+          "visible": "[role=dialog][aria-label=\"成员详情\"]"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": ".box button.item >> nth=0"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"用户\"]"
+        },
+        {
+          "visible": "table[aria-label=\"用户列表\"]"
+        },
+        {
+          "click": ".members-row"
+        },
+        {
+          "visible": ".members-detail .members-overview"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "visible": ".members-row:focus"
+        }
+      ]
+    },
+    {
+      "name": "390 团队层级",
+      "requirement": "US3 FR-009 团队类型与展开入口",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        }
+      ]
+    },
+    {
+      "name": "390 组详情",
+      "requirement": "US3/4 FR-010/011 选择团队查看成员与只读资产",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\")"
+        }
+      ]
+    }
+  ]
+}

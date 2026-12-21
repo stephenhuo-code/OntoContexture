@@ -25,7 +25,7 @@ it("denies unconfirmed tabs without fetching any directory", () => {
   expect(screen.getByRole("alert")).toHaveTextContent("权限");
   expect(fetch).not.toHaveBeenCalled();
 });
-it("prefers users and clears the previous tab, including on abort", async () => {
+it("opens a category without prefetch and clears the previous tab, including on abort", async () => {
   const fetch = vi
     .fn()
     .mockImplementation(async () => Response.json({ items: [] }));
@@ -38,10 +38,16 @@ it("prefers users and clears the previous tab, including on abort", async () => 
       access={{ memberUsers: "visible", memberTeams: "visible" }}
     />,
   );
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByRole("navigation", { name: "成员分类" })).toBeVisible();
+  expect(screen.queryByText("预配")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
   const input = screen.getByRole("searchbox");
   fireEvent.change(input, { target: { value: "secret" } });
   fireEvent.click(screen.getByRole("tab", { name: "团队" }));
-  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(
+    screen.queryByRole("searchbox", { name: "搜索姓名或用户名" }),
+  ).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "用户" }));
   expect(screen.getByRole("searchbox")).toHaveValue("");
   await act(async () => controller.abort());
@@ -74,6 +80,15 @@ it("never requests user data in team-only mode", async () => {
       access={{ memberUsers: "denied", memberTeams: "visible" }}
     />,
   );
+  expect(screen.queryByRole("button", { name: "用户" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "团队" }));
+  expect(
+    await screen.findByRole("table", { name: "团队列表" }),
+  ).toHaveTextContent("Group");
+  const search = screen.getByRole("searchbox", { name: "筛选已加载的团队" });
+  fireEvent.change(search, { target: { value: "不存在" } });
+  expect(screen.queryByRole("button", { name: "甲组" })).toBeNull();
+  fireEvent.change(search, { target: { value: "甲" } });
   fireEvent.click(await screen.findByRole("button", { name: "甲组" }));
   expect(await screen.findByText("默认角色")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "团队信息" })).toBeVisible();
@@ -141,6 +156,7 @@ it("restores search under fresh permissions without persisting results", async (
       }}
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ali" } });
   fireEvent.click(await screen.findByRole("button", { name: /alice/ }));
   view.unmount();

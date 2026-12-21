@@ -67,6 +67,10 @@ for (const width of [390, 1280])
         expect(reads).toEqual([]);
       } else {
         await entry.click();
+        await panel
+          .getByRole("navigation", { name: "成员分类" })
+          .getByRole("button", { name: role === "TEAMS" ? "团队" : "用户" })
+          .click();
         const users = panel.getByRole("tab", { name: "用户" });
         const teams = panel.getByRole("tab", { name: "团队" });
         await expect(
@@ -110,7 +114,9 @@ for (const width of [390, 1280])
           await button.click();
           expect((await detail).status()).toBe(200);
           const dialog = page.getByRole("dialog", { name: "成员详情" });
-          await expect(dialog.getByText(target, { exact: true })).toBeVisible();
+          await expect(
+            dialog.getByText("@" + target, { exact: true }),
+          ).toBeVisible();
           await expect(
             dialog.getByRole("button", { name: /管理|编辑|分配|同步|关注/ }),
           ).toHaveCount(0);
@@ -240,6 +246,10 @@ for (const [role, casePath] of [
       await panel
         .getByRole("button", { name: "成员与团队", exact: true })
         .click();
+      await panel
+        .getByRole("navigation", { name: "成员分类" })
+        .getByRole("button", { name: "团队" })
+        .click();
       const tab = panel.getByRole("tab", { name: "团队" });
       await tab.click();
       const tree = panel.getByRole("navigation", { name: "团队树" });
@@ -363,6 +373,10 @@ for (const width of [390, 1280])
         expect(reads).toEqual([]);
       } else {
         const first = role === "TEAMS" ? "团队" : "用户";
+        await panel
+          .getByRole("navigation", { name: "成员分类" })
+          .getByRole("button", { name: first })
+          .click();
         await expect(panel.getByRole("tab", { name: first })).toHaveAttribute(
           "aria-selected",
           "true",
@@ -390,6 +404,10 @@ test("重登后不恢复旧主体的成员与搜索", async ({ page }) => {
   const first = await shell(page);
   const panel = await direct(page);
   const target = fixture("SUBJECT");
+  await panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button", { name: "用户" })
+    .click();
   await panel.getByRole("searchbox").fill(target);
   await expect(panel.getByText(target, { exact: true }).first()).toBeVisible();
   await panel.getByRole("button", { name: "关闭", exact: true }).click();
@@ -424,6 +442,10 @@ for (const role of ["SHELL_ADMIN", "OM_ADMIN"]) {
       await panel
         .getByRole("button", { name: "成员与团队", exact: true })
         .click();
+      await panel
+        .getByRole("navigation", { name: "成员分类" })
+        .getByRole("button", { name: "用户" })
+        .click();
       await expect(panel.getByRole("tab")).toHaveCount(2);
       await expect(
         panel.getByRole("button", {
@@ -437,7 +459,10 @@ for (const role of ["SHELL_ADMIN", "OM_ADMIN"]) {
 
 async function openPath(page: Page, path: string[]) {
   const panel = await direct(page);
-  await panel.getByRole("tab", { name: "团队" }).click();
+  await panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button", { name: "团队" })
+    .click();
   const tree = panel.getByRole("navigation", { name: "团队树" });
   for (const [i, id] of path.entries()) {
     const prefix = path.slice(0, i + 1);
@@ -520,6 +545,10 @@ test("046 直接成员与两条 047 入口共用详情，移除后仍继承，�
   expect(overlap(before)).toBe(true);
   await panel.getByRole("button", { name: "关闭", exact: true }).click();
   await direct(page);
+  await panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button", { name: "用户" })
+    .click();
   await panel.getByRole("searchbox").fill(target);
   expect(await open()).toEqual(before);
   await panel.getByRole("button", { name: "关闭", exact: true }).click();
@@ -551,6 +580,10 @@ test("046 直接成员与两条 047 入口共用详情，移除后仍继承，�
     .toBe(403);
   await page.reload();
   await expect(panel).toBeVisible();
+  await panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button", { name: "团队" })
+    .click();
   await expect(panel.getByRole("tab", { name: "团队" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -572,7 +605,10 @@ for (const role of ["ONE_PARENT", "NO_PARENT"]) {
       const panel =
         role === "ONE_PARENT" ? await openPath(page, a) : await direct(page);
       if (role === "NO_PARENT")
-        await panel.getByRole("tab", { name: "团队" }).click();
+        await panel
+          .getByRole("navigation", { name: "成员分类" })
+          .getByRole("button", { name: "团队" })
+          .click();
       const tree = panel.getByRole("navigation", { name: "团队树" });
       const roots = await all<MemberTeamNode>(page, "/teams", (n) => n.team.id);
       expect(roots.has(id)).toBe(false);
@@ -615,14 +651,16 @@ test("部门名单跨组去重、收起及多父路径选择", async ({ page }) 
   ).toHaveCount(1);
   await panel.getByRole("button", { name: "关闭", exact: true }).click();
   await direct(page);
-  await panel.getByRole("tab", { name: "团队" }).click();
+  await panel
+    .getByRole("navigation", { name: "成员分类" })
+    .getByRole("button", { name: "团队" })
+    .click();
   const tree = panel.getByRole("navigation", { name: "团队树" });
   const [a, b] = [uuidList("PATH_A"), uuidList("PATH_B")];
   expect(a.slice(-2)).toEqual(b.slice(-2));
   expect(a[0]).not.toBe(b[0]);
   expect(a.length).toBeGreaterThanOrEqual(3);
   async function expand(path: string[]) {
-    let branch = tree.getByRole("list").first();
     for (const [index, id] of path.entries()) {
       const prefix = path.slice(0, index + 1);
       const { node } = await read<{ node: MemberTeamNode }>(
@@ -630,6 +668,7 @@ test("部门名单跨组去重、收起及多父路径选择", async ({ page }) 
         "/teams/" + id + "?path=" + prefix.join(","),
       );
       const label = node.team.displayName || node.team.name;
+      const branch = tree.locator('tr[data-path="' + prefix.join(",") + '"]');
       const button = branch.getByRole("button", { name: label, exact: true });
       if (index === path.length - 1) {
         const pending = page.waitForResponse(
@@ -641,13 +680,9 @@ test("部门名单跨组去重、收起及多父路径选择", async ({ page }) 
         expect((await result.json()).node.path).toEqual(path);
         await expect(button).toHaveAttribute("aria-current", "true");
       } else {
-        const item = branch.locator(":scope > li").filter({
-          has: page.getByRole("button", { name: label, exact: true }),
-        });
-        await item
+        await branch
           .getByRole("button", { name: "展开" + label, exact: true })
           .click();
-        branch = item.locator(":scope > ul");
       }
     }
   }
@@ -793,6 +828,10 @@ for (const role of ["TEAM_CYCLE", "STALLED_CURSOR"]) {
     await login(page, fixture(role));
     const { reads, writes } = watch(page);
     const panel = await direct(page);
+    await panel
+      .getByRole("navigation", { name: "成员分类" })
+      .getByRole("button", { name: "用户" })
+      .click();
     await expect(panel.getByRole("tab", { name: "用户" })).toHaveAttribute(
       "aria-selected",
       "true",

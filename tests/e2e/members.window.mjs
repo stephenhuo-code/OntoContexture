@@ -35,5 +35,8 @@ test("预约后必须核对同一 HTTPS 源", () => {
   }
   const ready = collect({ ...env, CTX_E2E_BASE_URL: origin });
   assert.equal(ready.status, 0);
+  assert.match(ready.log, /撤权后拒读/);
+  assert.match(ready.log, /多父路径选择/);
+  assert.match(ready.log, /重登后不恢复旧主体/);
   assert.match(ready.log, /Total: 32 tests in 1 file/);
 });

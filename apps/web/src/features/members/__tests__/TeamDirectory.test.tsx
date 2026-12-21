@@ -102,7 +102,7 @@ it("replays loaded tree pages and the current member page on return without savi
     signal: new AbortController().signal,
   } as const;
   const { unmount } = render(<MembersAdapter {...props} />);
-  fireEvent.click(screen.getByRole("tab", { name: "团队" }));
+  fireEvent.click(screen.getByRole("button", { name: "团队" }));
   await click("加载更多团队");
   await click("展开团队b");
   await click("团队c");

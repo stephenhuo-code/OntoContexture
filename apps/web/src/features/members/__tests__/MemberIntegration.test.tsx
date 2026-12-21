@@ -65,11 +65,16 @@ it("renders inside the 045 host, uses its only title and restores the selected m
     },
   );
   await openShell();
+  await userEvent.click(await screen.findByRole("button", { name: "用户" }));
+  expect(await screen.findByRole("table", { name: "用户列表" })).toBeVisible();
   const row = await screen.findByRole("button", { name: /demo-member/ });
   expect(screen.getAllByRole("heading", { name: "成员与团队" })).toHaveLength(
     1,
   );
   await userEvent.click(row);
+  expect(await screen.findByRole("heading", { name: "概览" })).toBeVisible();
+  expect(screen.getByText("@demo-member")).toBeVisible();
+  expect(screen.getByText("首选名称")).toBeVisible();
   expect(await screen.findAllByText("同名（base）")).toHaveLength(2);
   await userEvent.keyboard("{Escape}");
   await waitFor(() =>
@@ -150,6 +155,7 @@ it("drops sensitive search history on authority loss, without calling it an empt
       remember={remember}
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
   await screen.findByText(user.name);
   fireEvent.change(screen.getByRole("searchbox"), {
     target: { value: "sensitive" },
@@ -224,6 +230,7 @@ it("keeps the directory on a domain change and distinguishes search misses, clea
     signal: new AbortController().signal,
   };
   const view = render(<MembersAdapter {...props} domainFqn="D" />);
+  fireEvent.click(screen.getByRole("button", { name: "用户" }));
   await screen.findByText(user.name);
   view.rerender(<MembersAdapter {...props} domainFqn="D2" />);
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -269,7 +276,7 @@ it("enters from the settings menu and restores the same team after closing the s
   await userEvent.click(
     await screen.findByRole("button", { name: "成员与团队" }),
   );
-  await userEvent.click(await screen.findByRole("tab", { name: "团队" }));
+  await userEvent.click(await screen.findByRole("button", { name: "团队" }));
   await userEvent.click(
     await screen.findByRole("button", { name: group.name }),
   );
