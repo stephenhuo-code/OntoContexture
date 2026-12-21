@@ -90,3 +90,20 @@ python -m tools.coverage_gate --base fc6e14b --lcov apps/web/coverage-045-r9/lco
 ```
 
 后续手验在批准版本从偏好进入权限，再返回。5 秒有效期内对目标可见且范围不变的普通切换，进入前仍核对同一登录，快速完成时无核权文字闪现。切换不能续期。返回、显式直达、关闭重开及过期后应完整核权。聚焦、恢复页面与恢复可见相邻触发时检查合并，权限摘要必须立即消失并按最新资格重读。换身份、主动撤权及延迟模拟留到隔离窗口。菜单交付后再按 FR-001 对照 `#menu`，无独立登录名时不展示用户 UUID 或字段前缀。
+
+## 第十轮 · 个人资料双卡片
+
+2026-12-21，基线 `11c117c`。红测 `93add92` 复现分组缺失与默认角色失败文案不符，修复 `2f0d0d3`。对应 US2 场景 9、FR-008、FR-009 和 FR-014。头像菜单、页头、封面和其他页面的 Persona 术语保持原状。
+
+1. 在桌面和窄屏从头像进入资料。基本信息卡依次为首选名称、邮箱、所属团队。身份与访问卡依次为用户角色、默认用户角色、所属领域、权限。两组标题均在卡片外，白底、浅边、圆角和行间分隔清晰，长值换行，不遮挡左侧标签。
+2. 核对工作区展示和个人保存默认的说明。仅有系统回退时默认值显示“未设置”。权限读取失败与未设置须可区分。团队与领域读取失败时两卡各有提示，重试成功后显示实际归属。无团队查看权时不提供跳转，有权时可进入团队后返回。
+3. 查看权限后返回，扩展值区仍独立。简介编辑、冲突及撤权在离线夹具复核，真实写入仍受原门禁限制。
+
+单 worker 定向运行 ProfileSection、JointSections、SettingsHost 共 71/71 通过。Vitest 对 ProfileSection.tsx 生成 LCOV，项目 tools.coverage_gate 按 11c117c 核算变更行 7/8（87.50%）。Vite 构建、Web 和受影响的 settings-persona、persona-default 两份 E2E 脚本类型检查、ESLint、Prettier、差异检查均通过。E2E 中只调整资料页默认值定位，限定右侧值。未运行现场 E2E、Web 全套或 DOKS。
+
+断网 Chromium 在 1280×840 和 390×840 下通过。脚本检查标题与卡片关系、顺序、色值、边框、列间距、右对齐、长邮箱换行及原有跨区交互。复跑命令如下。
+
+```bash
+flock /tmp/onto-phase2-b1-heavy.lock corepack pnpm --filter @contexture/web exec vite build
+LD_LIBRARY_PATH=/tmp/ctx-preview/usr/lib/x86_64-linux-gnu FONTCONFIG_FILE=/tmp/phase2-r9.3hIwliPp/fonts.conf node --experimental-strip-types tests/e2e/settings.offline.mjs
+```
