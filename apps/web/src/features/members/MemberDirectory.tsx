@@ -86,9 +86,11 @@ export function UserList({
   initial,
   save,
   renderRow,
+  table = false,
   disabled = false,
   onReadyChange,
 }: {
+  table?: boolean;
   renderRow: (row: MemberRow) => ReactNode;
   disabled?: boolean;
   onReadyChange?: (ready: boolean) => void;
@@ -118,12 +120,17 @@ export function UserList({
     { epoch, signal },
   );
   const ready = !!value;
+  const showTeams = table && value?.items.some((r) => r.teams !== undefined);
   useLayoutEffect(() => {
     onReadyChange?.(ready);
   }, [ready, onReadyChange]);
   useLayoutEffect(() => () => onReadyChange?.(false), [onReadyChange]);
   return (
-    <div className="members-view space-y-3">
+    <div
+      className={
+        table ? "members-view members-sheet" : "members-view space-y-3"
+      }
+    >
       <input
         type="search"
         disabled={disabled}
@@ -166,11 +173,38 @@ export function UserList({
       ) : (
         <>
           {value!.items.length ? (
-            <ul className="members-list rounded-lg border">
-              {value!.items.map((row) => (
-                <li key={row.user.id}>{renderRow(row)}</li>
-              ))}
-            </ul>
+            table ? (
+              <table aria-label="用户列表">
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>用户名</th>
+                    {showTeams && <th>团队</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {value!.items.map((row) => (
+                    <tr key={row.user.id}>
+                      <td>{renderRow(row)}</td>
+                      <td>{row.user.name}</td>
+                      {showTeams && (
+                        <td>
+                          {row.teams
+                            ?.map((t) => t.displayName || t.name)
+                            .join("、") || (row.teams ? "无" : "暂时无法核实")}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <ul className="members-list rounded-lg border">
+                {value!.items.map((row) => (
+                  <li key={row.user.id}>{renderRow(row)}</li>
+                ))}
+              </ul>
+            )
           ) : (
             <p>{q ? "没有匹配的成员" : "暂无可见成员"}</p>
           )}
@@ -238,13 +272,24 @@ export function MemberDirectory({
   return (
     <UserList
       {...position}
+      table
       renderRow={(row) => (
-        <MemberButton
-          row={row}
-          openMember={openMember}
-          restoreFocus={restoreFocus}
-          className="flex w-full items-center gap-3 p-3"
-        />
+        <button
+          type="button"
+          className="members-row members-name"
+          aria-label={
+            row.user.displayName
+              ? row.user.displayName + " " + row.user.name
+              : row.user.name
+          }
+          ref={(button) => restoreFocus?.(row.user.id, button)}
+          onClick={() => openMember(row.user.id)}
+        >
+          <span className="members-avatar" aria-hidden>
+            {Array.from(row.user.displayName || row.user.name)[0]}
+          </span>
+          <span>{row.user.displayName || row.user.name}</span>
+        </button>
       )}
     />
   );

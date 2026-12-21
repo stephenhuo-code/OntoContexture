@@ -2,7 +2,7 @@ import { personaLabel as personaName } from "../personas/label";
 import { useEffect, useState, type ReactNode } from "react";
 import type { MemberDetail, ApiError } from "@contexture/ts-api";
 import { bff, toApiError } from "../../api";
-import { MemberLabel, Failure } from "./MemberDirectory";
+import { Failure } from "./MemberDirectory";
 
 import { watchers } from "./detailInvalidation";
 function labels(refs: { name: string; displayName?: string }[]) {
@@ -29,15 +29,26 @@ function Details({ data, retry }: { data: MemberDetail; retry: () => void }) {
   }
   return (
     <>
-      <div className="flex items-center gap-3">
-        <MemberLabel row={{ user: data.user }} />
+      <div className="members-identity">
+        <span className="members-avatar" aria-hidden>
+          {Array.from(data.user.displayName || data.user.name)[0]}
+        </span>
+        <div>
+          <strong>{data.user.displayName || data.user.name}</strong>
+          <small>@{data.user.name}</small>
+        </div>
       </div>
-      {data.description && (
-        <p className="members-description whitespace-pre-wrap break-words">
-          {data.description}
-        </p>
-      )}
-      <h3 className="font-medium">工作空间</h3>
+      <h3 className="members-overview">概览</h3>
+      <h3>基本信息</h3>
+      <dl>
+        <Row label="首选名称">{data.user.displayName || "未设置"}</Row>
+        <Row label="描述">
+          <span className="whitespace-pre-wrap">
+            {data.description || "无描述"}
+          </span>
+        </Row>
+      </dl>
+      <h3>身份与访问</h3>
       <dl>
         <Row label="团队">
           {teams.state === "ready" ? labels(teams.value) : issue(teams.state)}

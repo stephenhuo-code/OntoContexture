@@ -6,6 +6,48 @@ import { MemberDirectory, type SearchPosition } from "./MemberDirectory";
 import { MemberDetailDialog } from "./MemberDetailDialog";
 import { TeamDirectory, type TreePosition } from "./TeamDirectory";
 
+function CategoryIcon({ kind }: { kind: string }) {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    >
+      {kind === "团队" ? (
+        <>
+          <circle cx="12" cy="8" r="3.5" />
+          <path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M5 7a3 3 0 0 0 0 6m14-6a3 3 0 0 1 0 6M1 19a4 4 0 0 1 3-4m19 4a4 4 0 0 0-3-4" />
+        </>
+      ) : (
+        <>
+          <circle cx="12" cy="7" r="4" />
+          <path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" />
+        </>
+      )}
+    </svg>
+  );
+}
+const descriptions = {
+  团队: "按组织层级查看团队及其可见信息。",
+  用户: "按姓名或用户名查找成员，查看个人资料。",
+};
+function Title({ kind }: { kind?: keyof typeof descriptions }) {
+  return (
+    <div className="members-title">
+      <span className="account-heading-icon" aria-hidden>
+        <CategoryIcon kind={kind ?? "团队"} />
+      </span>
+      <div>
+        <h2>{kind === "团队" ? "组织" : (kind ?? "成员与团队")}</h2>
+        <p>{kind ? descriptions[kind] : "查看组织中的团队和成员。"}</p>
+      </div>
+    </div>
+  );
+}
 type Access = "visible" | "denied" | "unknown";
 type Props = {
   access?: { memberUsers: Access; memberTeams: Access };
@@ -55,6 +97,10 @@ function restore(data: unknown): Position | undefined {
       return {
         tab: "团队",
         value: {
+          filter:
+            "filter" in value && typeof value.filter === "string"
+              ? value.filter
+              : "",
           expanded: value.expanded,
           loaded:
             "loaded" in value && strings(value.loaded) ? value.loaded : [],
@@ -89,7 +135,8 @@ export function MembersSection(props: Props) {
   const users = access?.memberUsers === "visible";
   const teams = access?.memberTeams === "visible";
   const [position, setPosition] = useState(() => restore(props.restored));
-  const [tab, select] = useState(
+  const [directory, enter] = useState(!!target.initialTeamId || !!position);
+  const [tab, select] = useState<keyof typeof descriptions>(
     (teams && (target.initialTeamId || position?.tab === "团队")) || !users
       ? "团队"
       : "用户",
@@ -132,6 +179,14 @@ export function MembersSection(props: Props) {
     },
     [save],
   );
+  const returnFocus = useRef(false);
+  function home() {
+    remember(undefined);
+    setPosition(undefined);
+    focus.current = undefined;
+    returnFocus.current = true;
+    enter(false);
+  }
   const id = target.userId;
   const unregister = useRef<(() => void) | undefined>(undefined);
   const close = useCallback(() => {
@@ -178,32 +233,67 @@ export function MembersSection(props: Props) {
         />
       </MemberAccessLoss.Provider>
     );
-  return (
-    <MemberAccessLoss.Provider value={invalidate}>
-      <section className="members-view space-y-4">
-        <div role="tablist" className="members-tabs flex gap-5">
-          {(["用户", "团队"] as const).map(
-            (t) =>
-              (t === "用户" ? users : teams) && (
+  if (!directory)
+    return (
+      <section className="members-view members-home">
+        <Title />
+        <nav aria-label="成员分类" className="members-cards">
+          {(["团队", "用户"] as const).map(
+            (kind) =>
+              (kind === "团队" ? teams : users) && (
                 <button
-                  key={t}
                   type="button"
-                  role="tab"
-                  aria-selected={tab === t}
-                  className="members-tab"
-                  onClick={() => {
-                    if (t !== tab) {
-                      select(t);
-                      setPosition(undefined);
-                      focus.current = undefined;
-                      remember(undefined);
+                  key={kind}
+                  ref={(button) => {
+                    if (button && returnFocus.current && kind === tab) {
+                      button.focus();
+                      returnFocus.current = false;
                     }
                   }}
+                  aria-label={kind}
+                  onClick={() => {
+                    select(kind);
+                    enter(true);
+                  }}
                 >
-                  {t}
+                  <span aria-hidden className="members-badge">
+                    <CategoryIcon kind={kind} />
+                  </span>
+                  <span>
+                    <strong>{kind}</strong>
+                    <small>{descriptions[kind]}</small>
+                  </span>
                 </button>
               ),
           )}
+        </nav>
+      </section>
+    );
+  return (
+    <MemberAccessLoss.Provider value={invalidate}>
+      <section
+        className="members-view members-directory space-y-4"
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            !event.nativeEvent.isComposing &&
+            !target.initialTeamId
+          ) {
+            event.preventDefault();
+            home();
+          }
+        }}
+      >
+        <div className="members-top">
+          <Title kind={tab} />
+          <button
+            type="button"
+            className="members-link"
+            autoFocus={!position && !target.initialTeamId}
+            onClick={home}
+          >
+            <span aria-hidden>← </span>返回成员分类
+          </button>
         </div>
         {tab === "用户" ? (
           <MemberDirectory
