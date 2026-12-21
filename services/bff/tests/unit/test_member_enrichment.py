@@ -232,3 +232,49 @@ async def test_slow_optional_counts_leave_time_for_list() -> None:
             assert await enrich_team(tree, node, ACCESS) == {"childCount": 1, "description": "描述"}
     finally:
         request_deadline.reset(token)
+
+
+async def test_real_member_window_binds_and_resets_enrichment_deadline() -> None:
+    from fastapi import Request
+
+    from contexture_bff.api.members import read_window
+    from contexture_bff.app.member_enrichment import request_deadline
+
+    request = Request({"type": "http"})
+    now = asyncio.get_running_loop().time()
+    request.state.member_start = now
+    request.state.member_ingress = now + 4
+    previous = request_deadline.set(now + 10)
+    try:
+        async with asyncio.timeout(None) as admission:
+            request.state.member_admission = admission
+            with pytest.raises(ValueError, match="interrupted"):
+                async with read_window(request, 8) as budget:
+                    assert request_deadline.get() == budget.end == now + 4
+                    raise ValueError("interrupted")
+            assert request_deadline.get() == now + 10
+    finally:
+        request_deadline.reset(previous)
+
+
+@pytest.mark.parametrize("owner", [dict(type="user", id=G), team(H), dict(team(G), deleted=True)])
+async def test_count_matches_existing_group_asset_stream(owner: Row) -> None:
+    from contexture_bff.app.member_assets import read_assets
+
+    s = Source()
+
+    async def get(ctx: Any, path: str, params: Row) -> Any:
+        data = await s.get(ctx, path, params)
+        if path == "/search/query":
+            data["hits"]["hits"][0]["_source"]["owners"] = [owner]
+        return data
+
+    directory = Directory(user_context(), get)
+    tree = Tree(directory)
+    node = await tree.node(await tree.locate(G, (A, G)))
+    token = current_om_scope.set(OmScope())
+    try:
+        assets = await read_assets(directory, {"path": [A, G]}, G, False, None)
+        assert (await enrich_team(tree, node, TEAM_ONLY))["assetCount"] == len(assets["items"]) == 0
+    finally:
+        current_om_scope.reset(token)
