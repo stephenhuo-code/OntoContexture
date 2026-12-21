@@ -29,9 +29,19 @@ const definitions = {
   typeRef: { type: "type", id: "00000000-0000-4000-8000-000000000049" },
   items: items.map((item, i) => ({
     ...item,
-    name: ["officeLocation", "employeeNumber", "employmentType"][i],
-    displayName: ["办公地点", "员工编号", "用工类型"][i],
-    description: ["日常办公所在的城市", "内部人员编号", "员工的用工形式"][i],
+    name: [
+      "officeLocation",
+      "employeeNumber",
+      "employmentType" + "ExtendedMetadataField".repeat(3),
+    ][i],
+    displayName: ["办公地点", "员工编号", "用工类型及归属组织的历史分类信息"][
+      i
+    ],
+    description: [
+      "日常办公所在的城市",
+      "内部人员编号",
+      "员工的用工形式与所属单位信息，用于核对历史记录中保存的用工分类及相关说明。",
+    ][i],
   })),
   canCreate: false,
   canEdit: false,
@@ -414,6 +424,24 @@ async function run(browser, width) {
   await search.fill("用工");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("employmentType");
+  await expect(rows.getByRole("cell").first()).toHaveText(
+    definitions.items[2].name,
+  );
+  await expect(rows.getByRole("cell").nth(3)).toHaveText(
+    definitions.items[2].description,
+  );
+  const fits = await rows
+    .locator("td")
+    .evaluateAll((cells) =>
+      cells.every(
+        (cell) =>
+          cell.scrollWidth <= cell.clientWidth &&
+          cell.scrollHeight <= cell.clientHeight,
+      ),
+    );
+  expect(fits).toBe(true);
+  await capture("long");
+  await expect(button(section, "返回分类")).toContainText("返回分类");
   await type.selectOption("integer");
   await expect(rows).toHaveCount(0);
   await button(section, "清除筛选").click();

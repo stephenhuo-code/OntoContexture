@@ -170,7 +170,9 @@ it("空定义仅在获准时提供一个新增入口", async () => {
   render(
     <CustomPropertiesSection
       {...props()}
-      write={vi.fn()}
+      write={async () => {
+        throw new Error("此场景只打开编辑器");
+      }}
       restored={{ category: "user" }}
     />,
   );
