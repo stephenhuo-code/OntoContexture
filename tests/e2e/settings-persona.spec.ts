@@ -58,7 +58,9 @@ test("切域保留当前项，系统默认变更重判，失去持有的选择�
   await a.click();
   const choice = await (await select).json();
   expect(choice.savedAsDefault).toBe(true);
-  await expect(panel.getByText("本人默认")).toContainText("t045-a");
+  await expect(
+    panel.locator("dt").filter({ hasText: "默认用户角色" }).locator("../dd"),
+  ).toContainText("t045-a");
   await page.keyboard.press("Escape");
   const current = await changeDomain(page);
   expect(current.persona.id).toBe(choice.currentPersona.persona.id);
@@ -76,7 +78,9 @@ test("切域保留当前项，系统默认变更重判，失去持有的选择�
       );
     },
   );
-  await expect(panel.getByText("本人默认")).toContainText("未设置");
+  await expect(
+    panel.locator("dt").filter({ hasText: "默认用户角色" }).locator("../dd"),
+  ).toContainText("未设置");
   const target = panel.getByRole("button", { name: /（t045-b）$/ });
   await expect(target).toBeEnabled();
   console.info(
@@ -104,5 +108,7 @@ test("切域保留当前项，系统默认变更重判，失去持有的选择�
   expect((await rejected).status()).toBe(409);
   await expect(page.getByText(/所选 Persona 已不可用/)).toBeVisible();
   await expect(target).toHaveCount(0);
-  await expect(panel.getByText("本人默认")).toContainText("未设置");
+  await expect(
+    panel.locator("dt").filter({ hasText: "默认用户角色" }).locator("../dd"),
+  ).toContainText("未设置");
 });

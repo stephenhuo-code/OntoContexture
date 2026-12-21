@@ -96,7 +96,10 @@ test.describe("跨记录保护已核准", () => {
         await expect(page.getByText("已切换", { exact: true })).toBeVisible();
         const profile = await account(page, "个人资料");
         await expect(
-          profile.getByText("本人默认", { exact: true }).locator(".."),
+          profile
+            .locator("dt")
+            .filter({ hasText: "默认用户角色" })
+            .locator("../dd"),
         ).toContainText("未设置");
         await page.keyboard.press("Escape");
         const admin = await browser.newPage();
@@ -119,7 +122,10 @@ test.describe("跨记录保护已核准", () => {
           expect(session.currentPersona.persona?.id).toBe(b!.id);
           const panel = await account(page, "个人资料");
           await expect(
-            panel.getByText("本人默认", { exact: true }).locator(".."),
+            panel
+              .locator("dt")
+              .filter({ hasText: "默认用户角色" })
+              .locator("../dd"),
           ).toContainText(label("b"));
           await page.keyboard.press("Escape");
         };

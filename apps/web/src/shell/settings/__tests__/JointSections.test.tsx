@@ -216,7 +216,9 @@ async function chooseWithProfile() {
   expect(
     calls.filter((c) => c.path.endsWith("/settings/profile")),
   ).toHaveLength(2);
-  expect(screen.getByText("本人默认")).toHaveTextContent(QE.name);
+  expect(screen.getByText("默认用户角色").nextElementSibling).toHaveTextContent(
+    QE.name,
+  );
   return identity;
 }
 it("049 个人插槽在切换 Persona 后与资料共同重读", async () => {
@@ -263,7 +265,7 @@ it("简介读回确认后 049 插槽重读，未改简介不能提交", async ()
   });
   await openShell();
   await screen.findByText("暂无自定义属性", {}, { timeout: 8000 });
-  expect(screen.getByText(/本人默认读取失败/)).toBeVisible();
+  expect(screen.getByText(/默认用户角色读取失败/)).toBeVisible();
   await userEvent.click(screen.getByText("编辑简介"));
   const save = screen.getByRole("button", { name: "保存" });
   expect(save).toBeDisabled();
@@ -334,7 +336,9 @@ it.each(["确认保存", "仅切换", "切换失败"])(
     );
     await openShell();
     const label = (p: typeof first) => "质量（" + p.fixedName + "）";
-    expect(await screen.findByText("本人默认")).toHaveTextContent(label(first));
+    expect(
+      (await screen.findByText("默认用户角色")).nextElementSibling,
+    ).toHaveTextContent(label(first));
     expect(screen.getByRole("button", { name: label(first) })).toBeEnabled();
     await userEvent.click(screen.getByRole("button", { name: label(second) }));
     await waitFor(() => expect(reads).toBe(2));
@@ -342,9 +346,9 @@ it.each(["确认保存", "仅切换", "切换失败"])(
       action: "select",
       personaId: second.id,
     });
-    expect(await screen.findByText("本人默认")).toHaveTextContent(
-      label(mode === "确认保存" ? second : first),
-    );
+    expect(
+      (await screen.findByText("默认用户角色")).nextElementSibling,
+    ).toHaveTextContent(label(mode === "确认保存" ? second : first));
     expect(location.hash).toBe("#profile");
     const toast = mode === "切换失败" ? /切换未生效/ : /已切换/;
     const result = await screen.findByText(toast);
@@ -353,7 +357,9 @@ it.each(["确认保存", "仅切换", "切换失败"])(
     personal = null;
     fireEvent.focus(window);
     await waitFor(() =>
-      expect(screen.getByText("本人默认")).toHaveTextContent("未设置"),
+      expect(
+        screen.getByText("默认用户角色").nextElementSibling,
+      ).toHaveTextContent("未设置"),
     );
     expect(reads).toBe(3);
   },
@@ -394,12 +400,16 @@ it.each(["打开", "重新聚焦"])(
     });
     await openShell();
     if (!revoked) {
-      expect(await screen.findByText("本人默认")).toHaveTextContent(QE.name);
+      expect(
+        (await screen.findByText("默认用户角色")).nextElementSibling,
+      ).toHaveTextContent(QE.name);
       revoked = true;
       fireEvent.focus(window);
     }
     await waitFor(() =>
-      expect(screen.getByText("本人默认")).toHaveTextContent("未设置"),
+      expect(
+        screen.getByText("默认用户角色").nextElementSibling,
+      ).toHaveTextContent("未设置"),
     );
     expect(screen.queryByRole("button", { name: QE.name })).toBeNull();
     expect(screen.getByRole("button", { name: SQE.name })).toBeEnabled();
@@ -599,7 +609,7 @@ it.each(["success", "denied", "expired"])(
       },
     );
     await openShell();
-    await screen.findByText("本人默认");
+    await screen.findByText("默认用户角色");
     const original = window.fetch;
     let finish!: (r: Response) => void;
     const pending = new Promise<Response>((resolve) => {
@@ -685,7 +695,9 @@ it("已失去持有的旧默认不能从资料引用重新出现", async () => {
     },
   );
   await openShell();
-  expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+  expect(
+    (await screen.findByText("默认用户角色")).nextElementSibling,
+  ).toHaveTextContent("未设置");
   expect(screen.queryByRole("button", { name: QE.name })).toBeNull();
 });
 
@@ -747,9 +759,9 @@ it.each(["资料", "菜单"])(
     });
     await openShell();
     const name = "重名（" + second.fixedName + "）";
-    expect(await screen.findByText("本人默认")).toHaveTextContent(
-      "重名（" + first.fixedName + "）",
-    );
+    expect(
+      (await screen.findByText("默认用户角色")).nextElementSibling,
+    ).toHaveTextContent("重名（" + first.fixedName + "）");
     if (entry === "菜单") {
       await userEvent.keyboard("{Escape}");
       await userEvent.click(screen.getByLabelText(/当前账号：/));
@@ -763,7 +775,9 @@ it.each(["资料", "菜单"])(
     } else {
       await userEvent.click(await screen.findByRole("button", { name }));
     }
-    expect(await screen.findByText("本人默认")).toHaveTextContent("未设置");
+    expect(
+      (await screen.findByText("默认用户角色")).nextElementSibling,
+    ).toHaveTextContent("未设置");
     expect(screen.getByText("已切换", { exact: true })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByLabelText(/当前账号：/));
