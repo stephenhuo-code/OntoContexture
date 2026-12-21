@@ -285,11 +285,29 @@ it("enters from the settings menu and restores the same team after closing the s
   expect(await screen.findAllByText("同名（base）")).toHaveLength(2);
   await userEvent.click(screen.getByLabelText("关闭成员详情"));
   expect(
-    await screen.findByRole("button", { name: group.name }),
-  ).toHaveAttribute("aria-current", "true");
+    await screen.findByRole("heading", { name: group.name }),
+  ).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "团队树" })).toBeNull();
+  const trail = screen.getByRole("navigation", { name: "成员路径" });
+  expect(trail.closest(".account-main > header")).toBeTruthy();
+  expect(trail.querySelector('[aria-current="page"]')).toHaveTextContent(
+    group.name,
+  );
   await waitFor(() =>
     expect(screen.getByText(user.name).closest("button")).toHaveFocus(),
   );
+  const org = screen.getByRole("button", { name: "组织" });
+  org.focus();
+  await userEvent.keyboard("{Escape}");
+  expect(await screen.findByRole("button", { name: group.name })).toHaveFocus();
+  await userEvent.click(screen.getByRole("button", { name: group.name }));
+  await screen.findByRole("heading", { name: group.name });
+  const home = screen
+    .getByRole("navigation", { name: "成员路径" })
+    .querySelector("button")!;
+  expect(home).toHaveTextContent("成员与团队");
+  await userEvent.click(home);
+  expect(screen.getByRole("button", { name: "团队" })).toHaveFocus();
   expect(
     calls
       .filter((c) => c.path.includes("/members/"))

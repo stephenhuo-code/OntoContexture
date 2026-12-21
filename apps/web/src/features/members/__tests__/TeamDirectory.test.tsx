@@ -35,6 +35,11 @@ function fixture() {
             ? { items: [node("b")] }
             : { items: [node("a")], next: "two" },
       );
+    if (url.pathname.endsWith("/b"))
+      return Response.json({
+        node: node("b"),
+        defaultRoles: { state: "ready", value: [] },
+      });
     if (url.pathname.endsWith("/c"))
       return Response.json({
         node: node(p.get("path")?.split(",")[0] ?? "a", "c"),
@@ -79,10 +84,8 @@ it("locates an ID using its authorized path without reading users for team-only 
   render(
     <TeamDirectory users={false} initialTeamId="c" openMember={vi.fn()} />,
   );
-  expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  expect(await screen.findByRole("heading", { name: "团队c" })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "团队树" })).toBeNull();
   expect(await screen.findByText("未设置")).toBeVisible();
   expect(screen.getByText("部门 · Department")).toBeVisible();
   expect(calls.some((u) => u.pathname.endsWith("/users"))).toBe(false);
@@ -116,13 +119,18 @@ it("replays loaded tree pages and the current member page on return without savi
   expect(JSON.stringify(restored)).not.toContain("乙用户");
   unmount();
   render(<MembersAdapter {...props} epoch={3} restored={restored} />);
-  expect(screen.getByRole("searchbox")).toHaveValue("团队c");
-  expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(await screen.findByRole("heading", { name: "团队c" })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "团队树" })).toBeNull();
   expect(await screen.findByText("乙用户")).toBeVisible();
   expect(screen.getByText("乙用户").closest("button")).toHaveFocus();
+  await click("组织");
+  expect(screen.getByRole("searchbox")).toHaveValue("团队c");
+  expect(await screen.findByRole("button", { name: "团队c" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "收起团队b" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
 });
 
 it("removes a stale team selection if the exact path is no longer accessible", async () => {
@@ -193,8 +201,20 @@ it("protects an open owner summary when membership access is withdrawn during pa
   await click("团队c");
   expect(await screen.findByText("相同（key）")).toBeVisible();
   expect(screen.getByText("加载失败，重试")).toBeVisible();
-  fireEvent.click(await screen.findByText("组资产一"));
+  expect(screen.getByRole("tab", { name: "用户" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByRole("table", { name: "团队用户" })).toBeVisible();
+  expect(calls.some((path) => path.endsWith("/assets"))).toBe(false);
+  fireEvent.click(screen.getByRole("tab", { name: "资产" }));
+  const assetButton = (await screen.findByText("组资产一")).closest("button")!;
+  fireEvent.click(assetButton);
   expect(await screen.findByText("个人负责人姓名")).toBeVisible();
+  fireEvent.keyDown(screen.getByText("关闭摘要"), { key: "Escape" });
+  expect(screen.queryByText("个人负责人姓名")).toBeNull();
+  expect(assetButton).toHaveFocus();
+  fireEvent.click(screen.getByRole("tab", { name: "用户" }));
   await click("下一页");
   expect(await screen.findByRole("alert")).toHaveTextContent("访问受限");
   await waitFor(() => expect(screen.queryByText("个人负责人姓名")).toBeNull());
@@ -202,7 +222,7 @@ it("protects an open owner summary when membership access is withdrawn during pa
   expect(screen.queryByText("组织负责人")).toBeNull();
   expect(screen.queryAllByText("237")).toHaveLength(0);
   expect(screen.getByText("相同（key）")).toBeVisible();
-  expect(calls.filter((p) => p.endsWith("/users"))).toHaveLength(2);
+  expect(calls.filter((p) => p.endsWith("/users"))).toHaveLength(3);
 });
 it("locates a team behind the first page without reading unrelated siblings", async () => {
   const calls: URL[] = [];
@@ -227,10 +247,9 @@ it("locates a team behind the first page without reading unrelated siblings", as
   render(
     <TeamDirectory initialTeamId="c" users={false} openMember={vi.fn()} />,
   );
-  expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
+  await screen.findByRole("heading", { name: "团队c" });
+  await click("组织");
+  expect(await screen.findByRole("button", { name: "团队c" })).toHaveFocus();
   expect(
     calls
       .filter((u) => u.searchParams.has("after"))
@@ -254,4 +273,27 @@ it("refreshes only the active team roster preserving path and cursor", async () 
   await act(() => invalidateMemberDetails(8, ["1"]));
   expect(calls.map(String)).toEqual([...previous, previous.at(-1)].map(String));
   expect(screen.getByText("乙用户")).toBeVisible();
+});
+
+it("navigates only through the selected visible parents and restores the list on Escape", async () => {
+  const calls = fixture();
+  render(<TeamDirectory users openMember={vi.fn()} />);
+  await click("加载更多团队");
+  await click("展开团队b");
+  await click("团队c");
+  expect(await screen.findByRole("heading", { name: "团队c" })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "团队a" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "团队c" })).toBeNull();
+  await click("团队b");
+  expect(await screen.findByRole("heading", { name: "团队b" })).toHaveFocus();
+  expect(
+    calls.some(
+      (url) =>
+        url.pathname.endsWith("/b") && url.searchParams.get("path") === "b",
+    ),
+  ).toBe(true);
+  fireEvent.keyDown(screen.getByRole("button", { name: "组织" }), {
+    key: "Escape",
+  });
+  expect(await screen.findByRole("button", { name: "团队b" })).toHaveFocus();
 });
