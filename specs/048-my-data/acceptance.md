@@ -64,3 +64,9 @@ node "$CLI" prepare "$F"
 node "$CLI" capture "$F" http://127.0.0.1:48480
 node "$CLI" check "$F"
 ```
+
+## 2026-12-21 补采报告与联合交互确认
+
+产品负责人在本次协调对话收到第一批联合记录、补采报告包和差异说明后回复「确认合并」。本版界面按已验收的开放范围通过。此前待确认的报告状态以本条为准。未开放的写入和隔离验证仍按收尾清单跟踪。
+
+UI-PARITY PASS 2ab5b6f3deb9ef8dbdad4aaaf1c9d53a32920aa6cea6c62761da12afe32d408f 产品负责人
