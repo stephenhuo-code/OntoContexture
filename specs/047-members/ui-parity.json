@@ -366,6 +366,176 @@
           "visible": "button:has-text(\"asset-047\")"
         }
       ]
+    },
+    {
+      "name": "1280 团队筛选",
+      "requirement": "US3 FR-009 新图要求的已加载团队筛选，原型仅有树",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-node:text-is(\"dept-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "hidden": ".members-node:text-is(\"dept-047\")"
+        },
+        {
+          "visible": ".members-node:text-is(\"group-047\")"
+        }
+      ]
+    },
+    {
+      "name": "1280 只读资产摘要",
+      "requirement": "US4 FR-011/015 打开当前组的资产摘要",
+      "viewport": [1280, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        },
+        {
+          "click": ".tree button[onclick*=\"previewAsset\"] >> nth=0"
+        },
+        {
+          "visible": ".pop"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\")"
+        },
+        {
+          "click": "button:has-text(\"asset-047\")"
+        },
+        {
+          "visible": "[aria-label=\"资产摘要\"] h4"
+        }
+      ]
+    },
+    {
+      "name": "390 团队筛选",
+      "requirement": "US3 FR-009 新图要求的已加载团队筛选，原型仅有树",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "visible": ".members-node:text-is(\"dept-047\")"
+        },
+        {
+          "fill": ["input[aria-label=\"筛选已加载的团队\"]", "group"]
+        },
+        {
+          "hidden": ".members-node:text-is(\"dept-047\")"
+        },
+        {
+          "visible": ".members-node:text-is(\"group-047\")"
+        }
+      ]
+    },
+    {
+      "name": "390 只读资产摘要",
+      "requirement": "US4 FR-011/015 打开当前组的资产摘要",
+      "viewport": [390, 820],
+      "hash": "#members",
+      "actual": "/home#members",
+      "referenceSteps": [
+        {
+          "click": ".tabs button:text-is(\"团队\")"
+        },
+        {
+          "visible": ".tree nav"
+        },
+        {
+          "visible": ".tree h2"
+        },
+        {
+          "click": ".tree button[onclick*=\"previewAsset\"] >> nth=0"
+        },
+        {
+          "visible": ".pop"
+        }
+      ],
+      "actualSteps": [
+        {
+          "visible": ".members-cards"
+        },
+        {
+          "click": ".members-cards [aria-label=\"团队\"]"
+        },
+        {
+          "visible": "table[aria-label=\"团队列表\"]"
+        },
+        {
+          "click": ".members-node:text-is(\"group-047\")"
+        },
+        {
+          "visible": "button:has-text(\"asset-047\")"
+        },
+        {
+          "click": "button:has-text(\"asset-047\")"
+        },
+        {
+          "visible": "[aria-label=\"资产摘要\"] h4"
+        }
+      ]
     }
   ]
 }

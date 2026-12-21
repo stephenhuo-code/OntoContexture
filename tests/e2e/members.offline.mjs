@@ -150,6 +150,13 @@ try {
         await expect(
           panel.getByRole("heading", { name: "成员与团队", exact: true }),
         ).toHaveCount(1);
+        await expect(panel.locator(".members-home h2")).toBeVisible();
+        await expect(panel.locator(".account-body > h2")).toBeHidden();
+        await style(
+          panel.locator(".members-home .members-title"),
+          "heading layout",
+          { display: "flex" },
+        );
         const cards = panel.getByRole("navigation", { name: "成员分类" });
         await expect(cards.getByRole("button")).toHaveCount(
           Number(users) + Number(teams),
@@ -159,6 +166,10 @@ try {
           .getByRole("button", { name: users ? "用户" : "团队" })
           .click();
         await expect(panel.getByRole("tab")).toHaveCount(0);
+        await expect(panel.locator(".account-body > h2")).toBeHidden();
+        await expect(
+          panel.locator(".members-directory .members-title"),
+        ).toBeVisible();
         await style(
           panel.locator(".members-directory .account-heading-icon"),
           "title",

@@ -105,6 +105,9 @@ it("replays loaded tree pages and the current member page on return without savi
   fireEvent.click(screen.getByRole("button", { name: "团队" }));
   await click("加载更多团队");
   await click("展开团队b");
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "团队c" },
+  });
   await click("团队c");
   await click("下一页");
   fireEvent.click(await screen.findByText("乙用户"));
@@ -112,6 +115,7 @@ it("replays loaded tree pages and the current member page on return without savi
   expect(JSON.stringify(restored)).not.toContain("乙用户");
   unmount();
   render(<MembersAdapter {...props} epoch={3} restored={restored} />);
+  expect(screen.getByRole("searchbox")).toHaveValue("团队c");
   expect(await screen.findByRole("button", { name: "团队c" })).toHaveAttribute(
     "aria-current",
     "true",
