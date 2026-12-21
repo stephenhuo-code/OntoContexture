@@ -542,8 +542,8 @@ async def users(
         "listMemberUsers",
         Page[MemberRow],
         q=q,
-        adminsOnly=admins_only,
         limit=limit,
+        **({"adminsOnly": admins_only} if "adminsOnly" in request.query_params else {}),
         after=after,
     )
 
