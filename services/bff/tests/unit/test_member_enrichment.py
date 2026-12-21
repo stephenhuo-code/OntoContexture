@@ -50,7 +50,7 @@ class Source:
             "domains": [dict(id=D, type="domain", name="生产", fullyQualifiedName="a.b")],
             "owners": [dict(id=U, type="user", name="private"), team(B), team(G)],
         }
-        self.users = [
+        self.users: list[Row] = [
             dict(id=U, isBot=False, teams=[team(G), team(H)]),
             dict(id=V, isBot=False, teams=[team(G)]),
             dict(id=D, isBot=False, teams=[team(H)]),
